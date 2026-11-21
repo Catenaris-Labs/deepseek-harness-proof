@@ -153,6 +153,7 @@ Whether any particular policy plugin is written correctly is also out of scope; 
 | [unit15-approval-recovery/](unit15-approval-recovery/REPORT.md) | End-to-end: Web approval recovery, competing windows, and late replies |
 | [unit16-auto-review-failure/](unit16-auto-review-failure/REPORT.md) | End-to-end: Auto review failures, manual approval, and independent review of subsequent calls |
 | [unit17-stop-boundary/](unit17-stop-boundary/REPORT.md) | End-to-end: stopping before dispatch, active Bash cancellation, and late model output |
+| [unit18-model-stream-retry/](unit18-model-stream-retry/REPORT.md) | End-to-end: model stream failure, retry, output limits, and cancellation |
 | [side-lookup/](side-lookup/REPORT.md) | Side check: registry changes between preparation and execution |
 | [smh-lean/](smh-lean/) | smh's Lean protocol library, shared by all units |
 | [docs/PLAN.md](docs/PLAN.md) | Project plan, environment notes, open questions for the team |

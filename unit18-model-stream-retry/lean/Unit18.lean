@@ -1,0 +1,195 @@
+import Lean.Data.Json
+
+open Lean
+
+namespace Unit18
+
+abbrev Call := String
+
+inductive Phase | streaming | backingOff | runnable | done | failed | stopped | truncated
+  deriving DecidableEq
+
+structure Attempt where
+  phase : Phase := .streaming
+  pending : List (Call × Bool) := []
+  committed : List Call := []
+  userMessages : Nat := 1
+  executed : List Call := []
+  deriving DecidableEq
+
+inductive Event
+  | buffer (id : Call) (complete : Bool)
+  | finish
+  | runBatch
+  | streamError (canRetry : Bool)
+  | retry
+  | stop
+  | truncate
+
+def step (a : Attempt) (event : Event) : Attempt :=
+  match a.phase, event with
+  | .streaming, .buffer id complete => { a with pending := a.pending ++ [(id, complete)] }
+  | .streaming, .streamError canRetry =>
+    { a with phase := if canRetry then .backingOff else .failed, pending := [] }
+  | .backingOff, .retry => { a with phase := .streaming }
+  | .streaming, .finish =>
+    { a with
+      phase := .runnable
+      committed := (a.pending.filter (fun proposal => proposal.2)).map Prod.fst
+      pending := [] }
+  | .runnable, .runBatch => { a with phase := .done, executed := a.executed ++ a.committed }
+  | .streaming, .truncate => { a with phase := .truncated, pending := [] }
+  | .streaming, .stop | .backingOff, .stop | .runnable, .stop =>
+    { a with phase := .stopped, pending := [], committed := [] }
+  | _, _ => a
+
+theorem failed_attempt_does_not_dispatch (a : Attempt) (h : a.phase = .streaming) (canRetry : Bool) :
+    let b := step a (.streamError canRetry)
+    b.pending = [] ∧ (step b .runBatch).executed = a.executed := by
+  cases canRetry <;> simp [step, h]
+
+theorem only_complete_proposals_are_committed (a : Attempt) (h : a.phase = .streaming) (id : Call)
+    (absent : (id, true) ∉ a.pending) :
+    id ∉ (step a .finish).committed := by
+  simpa [step, h] using absent
+
+theorem streaming_cannot_dispatch (a : Attempt) (h : a.phase = .streaming) :
+    step a .runBatch = a := by simp [step, h]
+
+theorem retry_preserves_user_and_executed_tools (a : Attempt) :
+    (step a .retry).userMessages = a.userMessages ∧ (step a .retry).executed = a.executed := by
+  cases h : a.phase <;> simp [step, h]
+
+theorem retry_discards_failed_buffer (a : Attempt) (h : a.phase = .streaming) :
+    let retry := step (step a (.streamError true)) .retry
+    (step (step retry .finish) .runBatch).executed = a.executed := by
+  simp [step, h]
+
+theorem user_admitted_once_through_any_attempt_events (a : Attempt) (events : List Event) :
+    (events.foldl step a).userMessages = a.userMessages := by
+  induction events generalizing a with
+  | nil => rfl
+  | cons event rest ih =>
+    change (rest.foldl step (step a event)).userMessages = a.userMessages
+    rw [ih]
+    cases h : a.phase <;> cases event <;> simp [step, h]
+
+theorem a_committed_batch_runs_at_most_once (a : Attempt) :
+    step (step a .runBatch) .runBatch = step a .runBatch := by
+  cases h : a.phase <;> simp [step, h]
+
+theorem truncation_blocks_even_complete_calls (a : Attempt) (h : a.phase = .streaming) :
+    (step (step a .truncate) .runBatch).executed = a.executed := by
+  simp [step, h]
+
+theorem stop_during_backoff_cancels_retry (a : Attempt) (h : a.phase = .backingOff) :
+    step (step a .stop) .retry = step a .stop := by
+  simp [step, h]
+
+theorem terminal_attempts_ignore_late_events (a : Attempt) (events : List Event)
+    (closed : a.phase = .stopped ∨ a.phase = .failed ∨ a.phase = .truncated) :
+    events.foldl step a = a := by
+  induction events with
+  | nil => rfl
+  | cons event rest ih =>
+    have same : step a event = a := by
+      rcases closed with h | h | h <;> cases event <;> simp [step, h]
+    simpa only [List.foldl_cons, same] using ih
+
+inductive Scenario | initialRetry | laterRetry | exhausted | stopBackoff | stopStream | truncated
+  deriving DecidableEq, FromJson
+
+inductive Recovery | retry | exhaust | stop
+
+inductive Response | seed | drop (recovery : Recovery) | recover | final | hold | cap
+
+def plan : Scenario → List Response
+  | .initialRetry => [.drop .retry, .recover, .final]
+  | .laterRetry => [.seed, .drop .retry, .recover, .final]
+  | .exhausted => [.seed, .drop .retry, .drop .exhaust]
+  | .stopBackoff => [.seed, .drop .stop]
+  | .stopStream => [.seed, .hold]
+  | .truncated => [.seed, .cap]
+
+def observeResponse (a : Attempt) : Response → Attempt
+  | .seed => [.buffer "seed" true, .finish, .runBatch].foldl step a
+  | .recover => [.buffer "recovered" true, .finish, .runBatch].foldl step a
+  | .final => [Event.finish, .runBatch].foldl step a
+  | .drop recovery =>
+    let buffered := [Event.buffer "failed-complete" true, .buffer "failed-partial" false].foldl step a
+    match recovery with
+    | .retry => step (step buffered (.streamError true)) .retry
+    | .exhaust => step buffered (.streamError false)
+    | .stop => step (step buffered (.streamError true)) .stop
+  | .hold => [.buffer "failed-complete" true, .buffer "failed-partial" false, .stop].foldl step a
+  | .cap => [.buffer "failed-complete" true, .buffer "failed-partial" false, .truncate].foldl step a
+
+structure RequestObservation where
+  userCopies : Nat
+  toolsInHistory : List String
+  resultsInHistory : List String
+  deriving DecidableEq, FromJson
+
+/-- A new step reuses committed results. A retried attempt only receives the
+same user input and settled history, never the discarded provider buffer. -/
+def trace : List Response → Attempt → List RequestObservation × Attempt
+  | [], a => ([], a)
+  | response :: remaining, a =>
+    let ready := if a.phase = .done then { a with phase := .streaming, committed := [] } else a
+    if ready.phase = .streaming then
+      let current : RequestObservation := ⟨ready.userMessages, ready.executed, ready.executed⟩
+      let (history, last) := trace remaining (observeResponse ready response)
+      (current :: history, last)
+    else ([], ready)
+
+structure Output where
+  requests : List RequestObservation
+  retrySteps : List Nat
+  startedRetries : Nat
+  observedBatches : Nat
+  failedAttempts : Nat
+  tentativeBatchesIsolated : Bool
+  admittedUsers : Nat
+  calls : List String
+  results : List String
+  fileWrites : List String
+  badFileWrites : Nat
+  cancelClosedProvider : Bool
+  endReason : String
+  terminalCount : Nat
+  visiblePromptCopies : Nat
+  visibleCorrectTerminal : Bool
+  deriving FromJson
+
+def judge (scenario : Scenario) (out : Output) : Option String := do
+  let (requests, finalState) := trace (plan scenario) {}
+  let retries := match scenario with
+    | .initialRetry => [1]
+    | .laterRetry | .exhausted | .stopBackoff => [2]
+    | _ => []
+  let failures := match scenario with
+    | .exhausted => 2
+    | .initialRetry | .laterRetry | .stopBackoff => 1
+    | _ => 0
+  let terminal := match finalState.phase with
+    | .failed => "error:TRANSPORT"
+    | .stopped => "aborted:user"
+    | .truncated => "max-tokens"
+    | .done => "completed"
+    | _ => "unsettled"
+  let observedBatches := failures + if scenario = .stopStream ∨ scenario = .truncated then 1 else 0
+  if out.observedBatches != observedBatches || out.failedAttempts != failures || !out.tentativeBatchesIsolated then
+    return "the provider boundary or attempt settlement was not exercised"
+  if out.requests != requests || out.admittedUsers != 1 || out.visiblePromptCopies != 1 then
+    return "retry changed previously settled tool history or duplicated user admission"
+  if out.retrySteps != retries || out.startedRetries != (if scenario = .stopBackoff then 0 else retries.length)
+      || out.cancelClosedProvider != decide (scenario = .stopStream) then
+    return "retry scheduling and cancellation did not follow the tested order"
+  if out.calls != finalState.executed || out.results != finalState.executed
+      || out.fileWrites != finalState.executed || out.badFileWrites != 0 then
+    return "a tentative operation ran, an already completed operation ran again, or a valid operation was lost"
+  if out.endReason != terminal || out.terminalCount != 1 || !out.visibleCorrectTerminal then
+    return "the turn did not close visibly with the expected terminal outcome"
+  none
+
+end Unit18

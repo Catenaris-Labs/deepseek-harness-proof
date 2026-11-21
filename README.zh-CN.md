@@ -152,6 +152,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 | [unit14-queue-claim/](unit14-queue-claim/REPORT.md) | 端到端：队列编辑、移除和插话与领取的并发验证 |
 | [unit15-approval-recovery/](unit15-approval-recovery/REPORT.md) | 端到端：Web 审批刷新恢复、多窗口抢答和迟到答复 |
 | [unit16-auto-review-failure/](unit16-auto-review-failure/REPORT.md) | 端到端：Auto review 技术失败、人工接续和同轮后续审核 |
+| [unit17-stop-boundary/](unit17-stop-boundary/REPORT.md) | 端到端：分派前停止、取消运行中的 Bash 和迟到模型输出 |
 | [side-lookup/](side-lookup/REPORT.md) | 附带检查：注册表在调用准备和执行之间发生变化 |
 | [smh-lean/](smh-lean/) | 各单元共享的 smh Lean 协议库 |
 | [docs/PLAN.md](docs/PLAN.md) | 项目计划、环境记录、待团队确认的问题 |

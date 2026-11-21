@@ -4,6 +4,8 @@
 
 **技术报告** · 被测版本：[`deepseek-ai/deepseek-harness`](https://github.com/deepseek-ai/deepseek-harness) 提交 `2e39e70496aa02986ca6a820c5d497e816b69d7e`（2026-11-18）
 
+第二版从[并发调用的审批绑定与取消](unit5-approval-binding/REPORT.md)开始。[Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1) 跟踪运行时授权与隔离的验证工作。
+
 ## 摘要
 
 DeepSeek Harness 是一个 agent 运行框架：模型提出工具调用，框架决定这些调用能不能执行、怎样执行。决定权集中在一道“工具调用关卡”上：可见性限制、策略、用户审批、守卫。它是模型和真实副作用（读写文件、运行命令、访问网络）之间唯一的防线。
@@ -139,6 +141,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 | [unit3-ptc/](unit3-ptc/REPORT.md) | 单元 3：代码模式下的直接调用与工具子调用 |
 | [unit4-args/](unit4-args/REPORT.md) | 单元 4：实际执行、会话日志与结果观察者的一致性 |
 | [side-lookup/](side-lookup/REPORT.md) | 附带检查：注册表在调用准备和执行之间发生变化 |
+| [unit5-approval-binding/](unit5-approval-binding/REPORT.md) | 单元 5：单次审批绑定和取消后的迟到答复 |
 | [smh-lean/](smh-lean/) | 各单元共享的 smh Lean 协议库 |
 | [docs/PLAN.md](docs/PLAN.md) | 项目计划、环境记录、待团队确认的问题 |
 

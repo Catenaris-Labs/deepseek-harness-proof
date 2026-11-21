@@ -1,0 +1,80 @@
+[
+  {
+    "semantics": "step, approval_origin (A1: one-shot approval and call identity)",
+    "source": {
+      "path": "docs/subsystems/approval.md",
+      "lines": [
+        19,
+        28
+      ],
+      "sha256": "8eb1c242764ceab21b231d093222c8c0605d99c9db78c6fee603a8a8277efb3b",
+      "firstLine": "```",
+      "lastLine": "type ApprovalOutcome = 'allowed-once' | 'rejected' | 'cancelled' | 'unavailable'"
+    }
+  },
+  {
+    "semantics": "cancelled_stays_cancelled and observeCall (A2, A3: withdrawal and audit pairs)",
+    "source": {
+      "path": "docs/subsystems/approval.md",
+      "lines": [
+        68,
+        91
+      ],
+      "sha256": "02082a540617bc89eda547b978478c6b0391802d2494b7d9a2bc8a5519598dcf",
+      "firstLine": "  readonly toolName: string",
+      "lastLine": ""
+    }
+  },
+  {
+    "semantics": "request (A1: SDK delivery preserves session and call identity)",
+    "source": {
+      "path": "packages/sdk/server/src/server.ts",
+      "lines": [
+        127,
+        143
+      ],
+      "sha256": "459592b4322b6aff991b67d488d2c2e83985a9d64f251007748d82145b51e89c",
+      "firstLine": "    this.disposers.push(ctx.on('approval/request', async (request, next) => {",
+      "lastLine": "      return result.outcome"
+    }
+  },
+  {
+    "semantics": "step_other (A1, A2: the transport maintains request-local resolution)",
+    "source": {
+      "path": "packages/sdk/protocol/src/transport.ts",
+      "lines": [
+        126,
+        160
+      ],
+      "sha256": "a58d96a77242ee30bff672ecb0055ff51db6cd45c766c04e50483d2893b1624c",
+      "firstLine": "  request(method: string, params: object, signal?: AbortSignal): Promise<unknown> {",
+      "lastLine": "      }"
+    }
+  },
+  {
+    "semantics": "step_terminal (A2: transport ignores responses without a pending request)",
+    "source": {
+      "path": "packages/sdk/protocol/src/transport.ts",
+      "lines": [
+        246,
+        253
+      ],
+      "sha256": "060f43b8f6045c2833577a03ea5ab674d4205a5b667e250397b9fdd578e54c8a",
+      "firstLine": "  private handleIncomingResponse(id: JsonRpcId, frame: Record<string, unknown>): void {",
+      "lastLine": "        typeof error.code === 'number' ? error.code : undefined,"
+    }
+  },
+  {
+    "semantics": "observeCall (A3: approval service appends the asked and decided pair)",
+    "source": {
+      "path": "packages/interaction/user-approval/src/index.ts",
+      "lines": [
+        243,
+        261
+      ],
+      "sha256": "ec5ec650d8ee2c0d9065b00074885907f90eb640a5d980084122bba8ca80b4ab",
+      "firstLine": "  async request(req: ApprovalRequest): Promise<ApprovalOutcome> {",
+      "lastLine": "    return outcome"
+    }
+  }
+]

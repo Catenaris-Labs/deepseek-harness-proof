@@ -4,6 +4,8 @@ English | [中文](README.zh-CN.md)
 
 **Technical report** · Target: [`deepseek-ai/deepseek-harness`](https://github.com/deepseek-ai/deepseek-harness) commit `2e39e70496aa02986ca6a820c5d497e816b69d7e` (2026-11-18)
 
+Version 2 begins with [approval binding under concurrent calls and cancellation](unit5-approval-binding/REPORT.md). [Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1) tracks the runtime authorization and isolation work.
+
 ## Abstract
 
 DeepSeek Harness is an agent runtime: the model proposes tool calls, and the harness decides whether and how they run. That decision is made at a single *tool-call gate* made up of visibility restrictions, policy, user approval and guards. The gate is the only barrier between the model and real side effects such as file writes, command execution and network access.
@@ -138,6 +140,7 @@ Whether any particular policy plugin is written correctly is also out of scope; 
 | [unit2-visibility/](unit2-visibility/REPORT.md) | Unit 2: scopes, inheritance, restrictions and step snapshots |
 | [unit3-ptc/](unit3-ptc/REPORT.md) | Unit 3: direct calls and sub-calls in code mode |
 | [unit4-args/](unit4-args/REPORT.md) | Unit 4: consistency of execution, session log and result observers |
+| [unit5-approval-binding/](unit5-approval-binding/REPORT.md) | Unit 5: per-call approval binding and late replies after cancellation |
 | [side-lookup/](side-lookup/REPORT.md) | Side check: registry changes between preparation and execution |
 | [smh-lean/](smh-lean/) | smh's Lean protocol library, shared by all units |
 | [docs/PLAN.md](docs/PLAN.md) | Project plan, environment notes, open questions for the team |

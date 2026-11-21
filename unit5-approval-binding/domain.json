@@ -1,0 +1,10 @@
+{
+  "fields": {
+    "placement": {"enum": ["sameSession", "differentSessions", "sameCallId"]},
+    "first": {"enum": ["a", "b"]},
+    "planA": {"enum": ["approveThenCancel", "denyThenCancel", "cancelThenApprove", "cancelThenDeny"]},
+    "planB": {"enum": ["approveThenCancel", "denyThenCancel", "cancelThenApprove", "cancelThenDeny"]},
+    "schedule": {"enum": ["aabb", "abab", "abba", "baab", "baba", "bbaa"]}
+  },
+  "observe": ["requests", "asks", "steps"]
+}

@@ -151,6 +151,7 @@ Whether any particular policy plugin is written correctly is also out of scope; 
 | [unit13-prompt-dedup/](unit13-prompt-dedup/REPORT.md) | End-to-end: prompt deduplication under concurrency and lost responses |
 | [unit14-queue-claim/](unit14-queue-claim/REPORT.md) | End-to-end: queue edits, removals and steering racing with claim |
 | [unit15-approval-recovery/](unit15-approval-recovery/REPORT.md) | End-to-end: Web approval recovery, competing windows, and late replies |
+| [unit16-auto-review-failure/](unit16-auto-review-failure/REPORT.md) | End-to-end: Auto review failures, manual approval, and independent review of subsequent calls |
 | [side-lookup/](side-lookup/REPORT.md) | Side check: registry changes between preparation and execution |
 | [smh-lean/](smh-lean/) | smh's Lean protocol library, shared by all units |
 | [docs/PLAN.md](docs/PLAN.md) | Project plan, environment notes, open questions for the team |

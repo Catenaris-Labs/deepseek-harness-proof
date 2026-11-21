@@ -150,6 +150,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 | [unit12-tool-removal/](unit12-tool-removal/REPORT.md) | 后续复查：运行中移除工具和停用会话投影服务 |
 | [unit13-prompt-dedup/](unit13-prompt-dedup/REPORT.md) | 端到端：并发提交和受理回执丢失时的任务去重 |
 | [unit14-queue-claim/](unit14-queue-claim/REPORT.md) | 端到端：队列编辑、移除和插话与领取的并发验证 |
+| [unit15-approval-recovery/](unit15-approval-recovery/REPORT.md) | 端到端：Web 审批刷新恢复、多窗口抢答和迟到答复 |
 | [side-lookup/](side-lookup/REPORT.md) | 附带检查：注册表在调用准备和执行之间发生变化 |
 | [smh-lean/](smh-lean/) | 各单元共享的 smh Lean 协议库 |
 | [docs/PLAN.md](docs/PLAN.md) | 项目计划、环境记录、待团队确认的问题 |

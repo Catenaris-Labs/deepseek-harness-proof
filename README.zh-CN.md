@@ -4,7 +4,7 @@
 
 **技术报告** · 被测版本：[`deepseek-ai/deepseek-harness`](https://github.com/deepseek-ai/deepseek-harness) 提交 `2e39e70496aa02986ca6a820c5d497e816b69d7e`（2026-11-18）
 
-第二版从[并发调用的审批绑定与取消](unit5-approval-binding/REPORT.md)开始。[Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1) 跟踪运行时授权与隔离的验证工作。
+第二版验证运行时授权与隔离。每个单元都用 Lean 陈述并证明性质，再用差分检查或集成测试比对真实实现。[Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1) 跟踪这项工作。
 
 ## 摘要
 
@@ -140,12 +140,13 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 | [unit2-visibility/](unit2-visibility/REPORT.md) | 单元 2：工具作用域、继承、限制与步骤快照 |
 | [unit3-ptc/](unit3-ptc/REPORT.md) | 单元 3：代码模式下的直接调用与工具子调用 |
 | [unit4-args/](unit4-args/REPORT.md) | 单元 4：实际执行、会话日志与结果观察者的一致性 |
-| [side-lookup/](side-lookup/REPORT.md) | 附带检查：注册表在调用准备和执行之间发生变化 |
 | [unit5-approval-binding/](unit5-approval-binding/REPORT.md) | 单元 5：单次审批绑定和取消后的迟到答复 |
+| [unit6-sandbox-failure/](unit6-sandbox-failure/REPORT.md) | 单元 6：Bash 沙箱不可用时拒绝执行的 Lean 模型与进程集成测试 |
+| [side-lookup/](side-lookup/REPORT.md) | 附带检查：注册表在调用准备和执行之间发生变化 |
 | [smh-lean/](smh-lean/) | 各单元共享的 smh Lean 协议库 |
 | [docs/PLAN.md](docs/PLAN.md) | 项目计划、环境记录、待团队确认的问题 |
 
-每个单元目录的内容：
+使用 Lean 和 smh 的单元包含以下文件：
 
 | 文件 | 作用 |
 |---|---|

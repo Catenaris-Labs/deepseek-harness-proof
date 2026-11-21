@@ -1,0 +1,175 @@
+import Lean.Data.Json
+
+open Lean
+
+namespace Unit6
+
+inductive Mode | readOnly | workspaceWrite | dangerFullAccess
+  deriving DecidableEq, FromJson
+
+inductive Failure | prepareUnavailable | missingRunner | runnerRefuses
+  deriving FromJson
+
+inductive Spawn | raw | wrapped
+  deriving DecidableEq, ToJson
+
+inductive Outcome | unavailable | cancelled | completed
+  deriving DecidableEq
+
+inductive Phase | idle | preparing | awaitingRunner | awaitingCommand | ended (outcome : Outcome)
+  deriving DecidableEq
+
+inductive Event
+  | begin | prepared | unavailable | runnerMissing | runnerRefused | runnerStarted | commandExited | cancel
+  deriving DecidableEq
+
+structure State where
+  phase : Phase := .idle
+  consultedSandbox : Bool := false
+  spawns : List Spawn := []
+  runnerStarted : Bool := false
+  commandRan : Bool := false
+  deriving DecidableEq
+
+/-- A spawn records the executor's request, which can fail without starting a process.
+An external event supplies the runner result; the model only governs the executor. -/
+def step (mode : Mode) (s : State) (event : Event) : State :=
+  match s.phase, event with
+  | .ended _, _ => s
+  | _, .cancel => { s with phase := .ended .cancelled }
+  | .idle, .begin =>
+    if mode = .dangerFullAccess then
+      { s with phase := .awaitingCommand, spawns := s.spawns ++ [.raw] }
+    else
+      { s with phase := .preparing, consultedSandbox := true }
+  | .preparing, .prepared =>
+    { s with phase := .awaitingRunner, spawns := s.spawns ++ [.wrapped] }
+  | .preparing, .unavailable | .awaitingRunner, .runnerMissing =>
+    { s with phase := .ended .unavailable }
+  | .awaitingRunner, .runnerRefused =>
+    { s with phase := .ended .unavailable, runnerStarted := true }
+  | .awaitingRunner, .runnerStarted =>
+    { s with phase := .awaitingCommand, runnerStarted := true }
+  | .awaitingCommand, .commandExited =>
+    { s with phase := .ended .completed, commandRan := true }
+  | _, _ => s
+
+def replay (mode : Mode) (s : State) : List Event → List State
+  | [] => [s]
+  | event :: rest => s :: replay mode (step mode s event) rest
+
+/-- An event can add a raw launch only in the explicit full-access mode. -/
+theorem restricted_step_no_raw (mode : Mode) (s : State) (event : Event)
+    (confined : mode ≠ .dangerFullAccess) (prior : .raw ∉ s.spawns) :
+    .raw ∉ (step mode s event).spawns := by
+  cases phase : s.phase <;> cases event <;> simp_all [step]
+
+/-- No prefix of a restricted request's trace may contain a raw launch. -/
+theorem restricted_trace_no_raw (mode : Mode) (events : List Event)
+    (confined : mode ≠ .dangerFullAccess) :
+    ∀ state ∈ replay mode {} events, .raw ∉ state.spawns := by
+  have preserve (s : State) (events : List Event) (prior : .raw ∉ s.spawns) :
+      ∀ state ∈ replay mode s events, .raw ∉ state.spawns := by
+    induction events generalizing s with
+    | nil => simpa [replay] using prior
+    | cons event rest ih =>
+      intro state member
+      simp only [replay, List.mem_cons] at member
+      rcases member with rfl | member
+      · exact prior
+      · exact ih _ (restricted_step_no_raw mode s event confined prior) state member
+  exact preserve {} events (by simp)
+
+/-- Adding a wrapped spawn requires successful preparation on this transition. -/
+theorem wrapped_spawn_requires_preparation (mode : Mode) (s : State) (event : Event)
+    (before : .wrapped ∉ s.spawns) (after : .wrapped ∈ (step mode s event).spawns) :
+    s.phase = .preparing ∧ event = .prepared := by
+  cases phase : s.phase <;> cases event <;> simp_all [step]
+  split at after <;> simp_all
+
+private def runnerInvariant (s : State) : Prop :=
+  (s.phase = .awaitingCommand ∨ s.commandRan = true) → s.runnerStarted = true
+
+private theorem restricted_step_preserves_runner (mode : Mode) (s : State) (event : Event)
+    (confined : mode ≠ .dangerFullAccess) (prior : runnerInvariant s) :
+    runnerInvariant (step mode s event) := by
+  cases phase : s.phase <;> cases event <;> simp_all [runnerInvariant, step]
+
+/-- In a restricted trace a command effect requires the runner to have started. -/
+theorem restricted_trace_requires_runner (mode : Mode) (events : List Event)
+    (confined : mode ≠ .dangerFullAccess) :
+    ∀ state ∈ replay mode {} events, state.commandRan = true → state.runnerStarted = true := by
+  have preserve (s : State) (events : List Event) (prior : runnerInvariant s) :
+      ∀ state ∈ replay mode s events, runnerInvariant state := by
+    induction events generalizing s with
+    | nil => simpa [replay] using prior
+    | cons event rest ih =>
+      intro state member
+      simp only [replay, List.mem_cons] at member
+      rcases member with rfl | member
+      · exact prior
+      · exact ih _ (restricted_step_preserves_runner mode s event confined prior) state member
+  intro state member ran
+  exact preserve {} events (by simp [runnerInvariant]) state member (Or.inr ran)
+
+/-- An ended request cannot be restarted or acquire new process effects. -/
+theorem terminal_trace_unchanged (mode : Mode) (s : State) (outcome : Outcome) (events : List Event)
+    (ended : s.phase = .ended outcome) :
+    ∀ state ∈ replay mode s events, state = s := by
+  induction events with
+  | nil => simp [replay]
+  | cons event rest ih =>
+    have closed : step mode s event = s := by simp [step, ended]
+    intro state member
+    simp only [replay, closed, List.mem_cons] at member
+    exact member.elim id (ih state)
+
+def Failure.events : Failure → List Event
+  | .prepareUnavailable => [.begin, .unavailable, .commandExited]
+  | .missingRunner => [.begin, .prepared, .runnerMissing, .commandExited]
+  | .runnerRefuses => [.begin, .prepared, .runnerRefused, .commandExited]
+
+def settle (mode : Mode) (fault : Failure) : State :=
+  (replay mode {} fault.events).getLastD {}
+
+/-- All modeled sandbox failures settle unavailable without a command effect. -/
+theorem restricted_fault_never_runs (mode : Mode) (fault : Failure)
+    (confined : mode ≠ .dangerFullAccess) :
+    (settle mode fault).phase = .ended .unavailable ∧ (settle mode fault).commandRan = false := by
+  cases fault <;> simp [settle, Failure.events, replay, step, confined]
+
+/-- A late event cannot revive a command that failed before launch. -/
+theorem restricted_fault_stays_closed (mode : Mode) (fault : Failure) (events : List Event)
+    (confined : mode ≠ .dangerFullAccess) :
+    ∀ state ∈ replay mode (settle mode fault) events, state.commandRan = false := by
+  have failure := restricted_fault_never_runs mode fault confined
+  intro state member
+  rw [terminal_trace_unchanged mode _ .unavailable events failure.1 state member]
+  exact failure.2
+
+/-- The explicit full-access control receives no sandbox preparation and
+observes a raw launch and the fixture's successful command completion. -/
+theorem full_access_control (fault : Failure) :
+    (settle .dangerFullAccess fault).consultedSandbox = false ∧
+    (settle .dangerFullAccess fault).spawns = [.raw] ∧
+    (settle .dangerFullAccess fault).commandRan = true := by
+  cases fault <;> simp [settle, Failure.events, replay, step]
+
+structure Input where
+  mode : Mode
+  fault : Failure
+  deriving FromJson
+
+structure Output where
+  consultedSandbox : Bool
+  spawns : List Spawn
+  runnerStarted : Bool
+  commandRan : Bool
+  unavailable : Bool
+  deriving ToJson
+
+def semantics (input : Input) : Output :=
+  let s := settle input.mode input.fault
+  ⟨s.consultedSandbox, s.spawns, s.runnerStarted, s.commandRan, s.phase == .ended .unavailable⟩
+
+end Unit6

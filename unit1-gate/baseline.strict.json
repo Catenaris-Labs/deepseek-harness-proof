@@ -1,8 +1,8 @@
 {
   "run": {
     "smh": "0.1.0",
-    "config": "/Users/zenan.li/Documents/Projects/deepseek-harness-proof/unit1-gate/smh.json",
-    "domain": "/Users/zenan.li/Documents/Projects/deepseek-harness-proof/unit1-gate/domain.json",
+    "config": "unit1-gate/smh.json",
+    "domain": "unit1-gate/domain.json",
     "mode": "exhaustive",
     "cases": 21000,
     "batch": 50000,

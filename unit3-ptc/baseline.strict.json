@@ -1,8 +1,8 @@
 {
   "run": {
     "smh": "0.1.0",
-    "config": "/Users/zenan.li/Documents/Projects/deepseek-harness-proof/unit3-ptc/smh.json",
-    "domain": "/Users/zenan.li/Documents/Projects/deepseek-harness-proof/unit3-ptc/domain.json",
+    "config": "unit3-ptc/smh.json",
+    "domain": "unit3-ptc/domain.json",
     "mode": "exhaustive",
     "cases": 7488,
     "batch": 50000,
@@ -26,7 +26,7 @@
     "preconditionStats": null,
     "timeout": 600.0,
     "shrink": false,
-    "baseline": "/Users/zenan.li/Documents/Projects/deepseek-harness-proof/unit3-ptc/report.strict.json"
+    "baseline": "unit3-ptc/report.strict.json"
   },
   "results": {
     "dsh-2e39e70": {

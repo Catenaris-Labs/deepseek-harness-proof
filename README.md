@@ -1,28 +1,169 @@
-# DeepSeek Harness 工具调用验证
+# Formal Verification of the DeepSeek Harness Tool-Call Gate
 
-本项目验证 DeepSeek Harness 在提交 `2e39e70496aa02986ca6a820c5d497e816b69d7e` 上的工具调用规则。Lean 定理描述模型的性质，semantic-modeling-harness（smh）把同一批输入交给模型和真实 TypeScript 代码，并比较可观测结果。
+English | [中文](README.zh-CN.md)
 
-[技术报告](docs/REPORT.md) · [项目计划与环境记录](docs/PLAN.md)
+**Technical report** · Target: [`deepseek-ai/deepseek-harness`](https://github.com/deepseek-ai/deepseek-harness) commit `2e39e70496aa02986ca6a820c5d497e816b69d7e` (2026-11-18)
 
-## 仓库结构
+## Abstract
 
-| 目录 | 内容 |
+DeepSeek Harness is an agent runtime: the model proposes tool calls, and the harness decides whether and how they run. That decision is made at a single *tool-call gate* made up of visibility restrictions, policy, user approval and guards. The gate is the only barrier between the model and real side effects such as file writes, command execution and network access.
+
+We split the gate into four units. For each unit we wrote rules from the official documentation, formalized them as a Lean semantic model and proved safety properties about it. We then used the differential-testing tool smh to check the model against the real TypeScript code, and injected bugs to show that the check itself can catch errors.
+
+Result: **assuming plugins follow the rules, we found no path that lets a tool run while bypassing the gate.** We found one gap between what the documentation promises and what the runtime enforces: a plugin can rewrite a call's arguments and tool name, so that what runs, what is logged and what was approved disagree. A two-line change fixes it. We also found several documentation inconsistencies that need a decision from the maintainers.
+
+---
+
+## 1. What DeepSeek Harness is
+
+DeepSeek Harness (`dsh`) is an open-source agent runtime from DeepSeek AI, currently in developer preview. It is built on the Cordis plugin framework with an "everything is a plugin" architecture. The model adapter, the tool registry, the session log and even the agent loop itself are plugins, and any of them can be replaced through configuration. There is no privileged core: you extend the harness by mounting a plugin next to the others.
+
+An agent runs in a loop. It sends the session history and the available tools to the model, the model returns a set of tool calls, the harness executes them and writes the results back to the session, and the next round begins. Everything the model sees must be reconstructable from the session log.
+
+### 1.1 The tool-call gate
+
+Between the model proposing a tool call and the tool actually running, the call passes through these layers:
+
+1. **Visibility.** A tool is registered globally or inside a scope (a preset or an agent). A scope can `restrict` the tools it inherits. A restricted tool is absent from the prompt and refuses execution. At the start of each step, AgentLoop takes a snapshot of the visible tools (`resolve`), and every call in that step is checked against the snapshot.
+2. **Executor.** In native mode the model calls tools directly. In code mode (PTC) the model can only call `run_code`; the program then issues sub-calls through bindings.
+3. **Execution pipeline.** Every call, including each PTC sub-call, goes through these stages in order:
+   - `tools/pre-execute` policy: allow, deny, cancel, or ask for approval;
+   - user approval: only "allowed once" proceeds;
+   - guards: any guard can deny the call, and guards can only deny, never allow;
+   - `tools/execute` wrappers, then the tool body;
+   - `tools/post-execute`, and finally the `tools/result` notification.
+4. **Logging.** Calls and results are written to the session log (`tool/call`, `tool/result`; PTC sub-calls also log `tool/ptc-dispatch-start` and `tool/ptc-dispatch`).
+
+Policy, guards and wrappers are all supplied by plugins. So the gate is only as safe as two things: whether the pipeline behaves as documented, and whether a plugin can overstep what it is allowed to do.
+
+## 2. What we did
+
+### 2.1 The question
+
+The documentation makes many promises about the gate, for example:
+
+- "a denial cannot be overturned";
+- "guards can only make restrictions tighter";
+- "sub-calls traverse the full pipeline";
+- "arguments cannot be rewritten because history, audit, UI, and execution must agree".
+
+Our question: **does the real code keep these promises?**
+
+### 2.2 Method
+
+Proving theorems is not enough on its own. A theorem is about the model, and if the model differs from the code, the proof says nothing about the code. So every unit goes through five steps:
+
+1. **Rules before code.** We wrote numbered rules from the official docs, READMEs, JSDoc and design notes, each citing its source, and only then read the code to fill gaps. This keeps bugs in the code from being copied into the model. Where the docs were ambiguous or contradicted each other, we recorded an open question and wrote one model variant per reading.
+2. **Lean model and theorems.** We wrote the rules as executable Lean functions and proved safety properties about them, such as "no call runs if any guard denies it" and "a restriction only shrinks the visible set". No proof uses `sorry`, and the function smh runs is the same function the theorems are about.
+3. **Differential check.** [semantic-modeling-harness](https://github.com/Lizn-zn/semantic-modeling-harness/tree/ebb170b16cb37734a30a2284c59d412857c6ad43) (smh) enumerates inputs and gives each one both to the Lean model and to the real code, through a probe that only translates and holds no logic, then compares the outputs. Input spaces are kept finite wherever possible so the check is exhaustive.
+4. **Triage every difference.** Each mismatch is explained as a bug in the code, a mistake in the model, or an ambiguity in the docs. The model is never changed just to make a mismatch go away.
+5. **Show the check works.** We deliberately broke the model, wrote realistic bug patches, and generated mutants automatically, to confirm the check catches them. Every mutant that survives is explained.
+
+### 2.3 Scope
+
+| Unit | What is checked | Inputs | Cases |
+|---|---|---|---|
+| 1 Gate | One call through policy, approval, guards, cancellation and wrappers | whether the tool exists, five policy decisions, four approval answers, 0–3 guards, seven cancellation points, and more | 21,000, exhaustive |
+| 2 Visibility | Registration, shadowing, restriction, disposal, step snapshots | operation sequences over the global, preset and agent layers | 89,063 valid sequences, exhaustive; plus 5,000 random long sequences |
+| 3 Code mode | Direct calls, sub-calls, mid-program restriction or replacement, cancellation | direct call target, program calls, policy, approval, guards, mid-program event | 7,488, exhaustive |
+| 4 Consistency | Whether what runs, what is logged and what observers see are the same call | four actions at each of four extension points | 256, exhaustive |
+| Side check | Registry changes between preparation and execution | with or without snapshot, kind of change, when it happens | 32, exhaustive |
+
+The real code under test includes the tool registry, scopes, the native and PTC executors, batch scheduling, the execution pipeline and the approval service. Only external inputs are stubbed: policy listeners, the approval responder, guards and tool bodies return fixed answers chosen by the input. The PTC runtime is a scripted double that calls bindings in order, the same approach upstream's own tests use.
+
+## 3. Results
+
+### 3.1 Main result
+
+**Assuming plugins follow the rules, the gate keeps its documented promises.** In no case did a tool run after a policy denial, an unapproved ask, a guard denial, a restriction, or a cancellation. Specifically:
+
+- Unit 1: denials and cancellations cannot be overturned; guards only tighten and their order does not matter; an ask proceeds only after approval; approved calls still go through guards.
+- Unit 2: a scope's own registrations are exempt from restrictions; restrictions intersect and their order does not matter; a step snapshot stops admitting a tool as soon as it is disposed, replaced or newly restricted, and never brings back a disposed registration.
+- Unit 3: in PTC mode only `run_code` is directly callable; every sub-call goes through the full pipeline; restricted tools have no binding in the program; a restriction or same-name replacement during a program takes effect immediately.
+- Side check: model-initiated calls carry a step snapshot, so any registry change after preparation makes the call fail instead of running a different definition.
+
+These properties are proved on the Lean models (35 theorems across the units), and the models agree with the code on every case, under the reading described in Issue 2 below. Of 25 hand-written bug patches, the check caught 22. The 3 that survived, one each in units 1, 2 and 3, are all explained: each is either unreachable from the real entry point or equivalent to the original code in the production configuration. The unit 4 fix patch removes every difference.
+
+### 3.2 Issues found
+
+**Issue 1: arguments and tool name can be rewritten (confirmed, fix recommended).** In four places the documentation says execution arguments and call identity cannot be rewritten. But the execution object is a plain JS object, and `readonly` exists only in the TypeScript types. A plugin that assigns `exec.arguments` or `exec.name` while sidestepping the types can cause the following:
+
+- the arguments that run, and even the tool that runs, differ from what the session log records;
+- wrappers run after approval and guards, so a call they rewrite is never reviewed;
+- the result observer and the session log, two audit records, contradict each other.
+
+170 of 256 combinations show such a mismatch. Making the two fields non-writable when the execution object is created removes every difference; this two-line change is verified ([unit4-args/bugs/fix-freeze-identity.diff](unit4-args/bugs/fix-freeze-identity.diff)). Upstream treats plugins as trusted code, and no current plugin does this. So this is not an externally exploitable vulnerability; it is a gap between what the documentation states and what the runtime enforces.
+
+**Issue 2: calls that are bound to fail still go through policy and approval (needs confirmation).** A call with no executable definition is not rejected up front. It goes through policy, approval and guards first, and only then fails with `UNKNOWN_TOOL`. A user can therefore be asked to approve a tool that does not exist or has been restricted away, and the call will not run even if approved. This happens in three places:
+
+- a direct call to a tool that does not exist;
+- in PTC mode, a direct call to a name that does not exist;
+- in a PTC program, a call to a tool that was restricted or replaced mid-program.
+
+A code comment shows this is intentional, but the documentation does not say so. PTC mode also has an asymmetry: a direct call to a visible ordinary tool is rejected before policy runs.
+
+**Issue 3: inconsistent documentation (needs confirmation).**
+
+- The glossary says scopes are "two levels, flat" and that scoped registrations do not inherit down. The code and the subsystem docs, however, let an agent inherit a preset scope's registrations and restrictions, and production does build that chain. A model following the glossary disagrees with the code on 12,320 cases.
+- A preset scope's `allow` restriction hides tools the preset registered itself: the preset sees them, the agents under it do not. Two passages in the docs disagree about this. In production only agent scopes call `restrict`, so it does not trigger today.
+- One pipeline document says all three waterfalls "may transform a call", which contradicts the four passages cited in Issue 1.
+
+**Observation: programmatic calls without a snapshot.** A call made outside AgentLoop without a step snapshot runs the new definition if the tool is replaced under the same name after policy has allowed it. The documentation makes no promise for such calls. Upstream currently makes them only from the experimental `cua-mcp` package.
+
+### 3.3 Limitations
+
+This report covers only what was actually checked. Not covered:
+
+- the real PTC Node runtime (subprocesses, sandbox, timeouts);
+- concurrency and interleaving: smh replays each case sequentially from a fresh state;
+- result handling after `tools/post-execute`;
+- conditional activation (`when`) and scope re-parenting when a preset is upgraded;
+- whether identity fields other than arguments and name (`callId`, `agent`, and so on) can be rewritten. For the same reason as Issue 1, they most likely can.
+
+Whether any particular policy plugin is written correctly is also out of scope; their answers are treated as external inputs in the models.
+
+### 3.4 Recommendations
+
+1. Report Issue 1 upstream, with the two-line fix and the smh reproduction steps.
+2. Ask upstream whether Issue 2 is intended. If it is, document it; if not, make calls without an executable definition fail before policy.
+3. Ask upstream to reconcile the conflicting documentation in Issue 3.
+
+---
+
+## Repository layout
+
+| Directory | Contents |
 |---|---|
-| [docs/](docs/) | 总报告与项目计划 |
-| [unit1-gate/](unit1-gate/REPORT.md) | 单次调用的策略、审批、守卫与取消 |
-| [unit2-visibility/](unit2-visibility/REPORT.md) | 工具作用域、继承、限制与步骤快照 |
-| [unit3-ptc/](unit3-ptc/REPORT.md) | 代码模式下的直接调用与工具子调用 |
-| [unit4-args/](unit4-args/REPORT.md) | 实际执行、会话日志与结果观察者的一致性 |
-| [side-lookup/](side-lookup/REPORT.md) | 注册表在调用准备和执行之间发生变化时的行为 |
-| [smh-lean/](smh-lean/) | 各实验共享的 Lean 协议实现 |
+| [unit1-gate/](unit1-gate/REPORT.md) | Unit 1: policy, approval, guards and cancellation for one call |
+| [unit2-visibility/](unit2-visibility/REPORT.md) | Unit 2: scopes, inheritance, restrictions and step snapshots |
+| [unit3-ptc/](unit3-ptc/REPORT.md) | Unit 3: direct calls and sub-calls in code mode |
+| [unit4-args/](unit4-args/REPORT.md) | Unit 4: consistency of execution, session log and result observers |
+| [side-lookup/](side-lookup/REPORT.md) | Side check: registry changes between preparation and execution |
+| [smh-lean/](smh-lean/) | smh's Lean protocol library, shared by all units |
+| [docs/PLAN.md](docs/PLAN.md) | Project plan, environment notes, open questions for the team |
 
-各单元目录内的 `lean/`、`probe.ts`、`domain*.json` 和 `smh.json` 构成实验入口。`RULES.md` 和 `trace.json` 记录规则及其来源，`REPORT.md` 记录结果与复现命令。已归类的 `baseline*.json` 随仓库保留，原始检查报告和变异运行日志由本地命令生成。
+Each unit directory contains:
 
-## 复现
+| File | Purpose |
+|---|---|
+| `RULES.md` | Numbered rules written from the docs, each citing its source; open questions |
+| `domain*.json` | Input space |
+| `probe.ts` | Translates inputs into calls on the real code; holds no gate logic |
+| `lean/` | Lean semantic model (or judge) and theorems |
+| `smh.json` | smh configuration: input space, model, implementation |
+| `triage.py` | Explains each difference between model and code (only in units that have differences) |
+| `baseline*.json` | Triaged differences |
+| `bugs/` | Hand-written bug patches (unit 4 also has the fix patch) |
+| `trace.json` | Links from the model to upstream doc and source lines, pinned by hash |
+| `REPORT.md` | Detailed results and reproduction commands for the unit |
 
-需要 Git、Node.js 24.9 或更新版本、Python 3 和可运行 `lake` 的 Lean 环境。各 Lean 工程均固定在 Lean 4.36.0。
+The side check is smaller and has only `domain.json`, `probe.ts`, `lean/`, `smh.json` and `REPORT.md`. Per-unit reports are in Chinese only for now. Raw smh reports (`report*.json`) and mutation logs (`mutate.*`) are not committed; generate them locally with the commands below.
 
-在本仓库根目录准备依赖：
+## Reproduction
+
+You need Git, Node.js 24.9 or later, Python 3, and Lean 4.36.0 (install with [elan](https://github.com/leanprover/elan) and make sure `lake` is on your `PATH`).
+
+From the repository root, fetch the code under test and smh:
 
 ```sh
 git clone https://github.com/deepseek-ai/deepseek-harness.git upstream
@@ -33,16 +174,14 @@ git clone https://github.com/Lizn-zn/semantic-modeling-harness.git ../semantic-m
 git -C ../semantic-modeling-harness checkout --detach ebb170b16cb37734a30a2284c59d412857c6ad43
 ```
 
-例如，从仓库根目录运行单次调用放行的穷举检查：
+Then go into a unit directory, build its Lean model, and run the check. For unit 1:
 
 ```sh
-(
-  cd unit1-gate &&
-  (cd lean && lake build) &&
-  ../../semantic-modeling-harness/bin/smh check smh.json \
-    --semantics 'lean/.lake/build/bin/unit1-semantics late' \
-    --report report.late.json
-)
+cd unit1-gate
+(cd lean && lake build)
+../../semantic-modeling-harness/bin/smh check smh.json \
+  --semantics 'lean/.lake/build/bin/unit1-semantics late' \
+  --report report.late.json
 ```
 
-其余实验的命令和预期结果见上表链接的各单元报告。
+The commands and expected results for the other units are in each unit's `REPORT.md`. Mutation testing edits files in `upstream/` in place and restores them when it finishes, so do not modify `upstream/` while it runs.

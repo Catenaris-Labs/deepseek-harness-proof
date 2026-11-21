@@ -1,6 +1,8 @@
 # DeepSeek Harness 工具调用关卡的形式化验证
 
-**技术报告** · 被测版本：`deepseek-ai/deepseek-harness` 提交 `2e39e70`（2026-11-18）
+[English](README.md) | 中文
+
+**技术报告** · 被测版本：[`deepseek-ai/deepseek-harness`](https://github.com/deepseek-ai/deepseek-harness) 提交 `2e39e70496aa02986ca6a820c5d497e816b69d7e`（2026-11-18）
 
 ## 摘要
 
@@ -90,7 +92,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 - 包装层在审批和守卫之后运行，它改写的调用从来没被审查过；
 - 结果观察者和会话日志，两份审计记录互相矛盾。
 
-256 种组合里有 170 种出现这种不一致。在创建执行对象时把这两个字段设为不可写，两行代码就能消除全部差异，已经验证。上游把插件视为可信代码，目前也没有插件这样做，所以这不是外部可利用的漏洞，而是“文档声明了、运行时没有强制”的差距。
+256 种组合里有 170 种出现这种不一致。在创建执行对象时把这两个字段设为不可写，两行代码就能消除全部差异，已经验证（[unit4-args/bugs/fix-freeze-identity.diff](unit4-args/bugs/fix-freeze-identity.diff)）。上游把插件视为可信代码，目前也没有插件这样做，所以这不是外部可利用的漏洞，而是“文档声明了、运行时没有强制”的差距。
 
 **问题 2：注定失败的调用先走策略和审批（待确认）。** 查不到可执行定义的调用，不会被立即拒绝，而是先经过策略、审批、守卫，最后才报 `UNKNOWN_TOOL`。因此用户可能被要求批准一个根本不存在、或者已经被限制掉的工具，批准了也不会执行。这出现在三个地方：
 
@@ -128,26 +130,58 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 
 ---
 
-## 附录：材料
+## 仓库结构
 
 | 目录 | 内容 |
 |---|---|
-| [unit1-gate/](../unit1-gate/REPORT.md) | 单元 1：放行 |
-| [unit2-visibility/](../unit2-visibility/REPORT.md) | 单元 2：可见性 |
-| [unit3-ptc/](../unit3-ptc/REPORT.md) | 单元 3：代码模式 |
-| [unit4-args/](../unit4-args/REPORT.md) | 单元 4：执行与日志的一致性 |
-| [side-lookup/](../side-lookup/REPORT.md) | 附带检查：注册表变化 |
-| [项目计划](PLAN.md) | 计划、环境准备、待团队确认的问题 |
+| [unit1-gate/](unit1-gate/REPORT.md) | 单元 1：单次调用的策略、审批、守卫与取消 |
+| [unit2-visibility/](unit2-visibility/REPORT.md) | 单元 2：工具作用域、继承、限制与步骤快照 |
+| [unit3-ptc/](unit3-ptc/REPORT.md) | 单元 3：代码模式下的直接调用与工具子调用 |
+| [unit4-args/](unit4-args/REPORT.md) | 单元 4：实际执行、会话日志与结果观察者的一致性 |
+| [side-lookup/](side-lookup/REPORT.md) | 附带检查：注册表在调用准备和执行之间发生变化 |
+| [smh-lean/](smh-lean/) | 各单元共享的 smh Lean 协议库 |
+| [docs/PLAN.md](docs/PLAN.md) | 项目计划、环境记录、待团队确认的问题 |
 
-每个单元目录都包含：
+每个单元目录的内容：
 
-- 规则 `RULES.md`（逐条注明文档出处）；
-- 输入空间 `domain.json`；
-- probe；
-- Lean 模型与定理；
-- smh 配置；
-- 归类脚本；
-- bug 补丁；
-- `trace.json`：把模型对应到 `2e39e70` 的文档行和源码行，并 pin 了哈希。
+| 文件 | 作用 |
+|---|---|
+| `RULES.md` | 从文档写出的编号规则，逐条注明出处；待确认的问题 |
+| `domain*.json` | 输入空间 |
+| `probe.ts` | 把输入翻译成对真实代码的调用，不含关卡逻辑 |
+| `lean/` | Lean 语义模型（或判定器）和定理 |
+| `smh.json` | smh 配置：输入空间、模型、实现 |
+| `triage.py` | 逐条解释模型和代码的差异（有差异的单元才有） |
+| `baseline*.json` | 已归类的差异 |
+| `bugs/` | 手写的 bug 补丁（单元 4 还有修复补丁） |
+| `trace.json` | 模型到上游文档行和源码行的对应，已 pin 哈希 |
+| `REPORT.md` | 该单元的详细结果和复现命令 |
 
-各单元报告里有复现命令和详细数字。
+附带检查规模较小，只有 `domain.json`、`probe.ts`、`lean/`、`smh.json` 和 `REPORT.md`。各单元报告目前只有中文版。smh 生成的原始报告（`report*.json`）和变异测试日志（`mutate.*`）不进仓库，按下面的命令在本地生成。
+
+## 复现
+
+需要 Git、Node.js 24.9 或更新版本、Python 3，以及 Lean 4.36.0（通过 [elan](https://github.com/leanprover/elan) 安装，确保 `lake` 在 `PATH` 里）。
+
+在本仓库根目录准备上游代码和 smh：
+
+```sh
+git clone https://github.com/deepseek-ai/deepseek-harness.git upstream
+git -C upstream checkout --detach 2e39e70496aa02986ca6a820c5d497e816b69d7e
+(cd upstream && npx -y pnpm@11.28.5 install --frozen-lockfile)
+
+git clone https://github.com/Lizn-zn/semantic-modeling-harness.git ../semantic-modeling-harness
+git -C ../semantic-modeling-harness checkout --detach ebb170b16cb37734a30a2284c59d412857c6ad43
+```
+
+然后进入某个单元目录，先构建 Lean 模型，再运行检查。以单元 1 为例：
+
+```sh
+cd unit1-gate
+(cd lean && lake build)
+../../semantic-modeling-harness/bin/smh check smh.json \
+  --semantics 'lean/.lake/build/bin/unit1-semantics late' \
+  --report report.late.json
+```
+
+其余单元的命令和预期结果见各自的 `REPORT.md`。变异测试会原地修改 `upstream/` 里的文件并在结束时恢复，运行期间不要改动 `upstream/`。

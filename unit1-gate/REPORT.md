@@ -87,14 +87,14 @@ python3 triage.py baseline.strict.json
 
 | 补丁 | 结果 | 能暴露它的最小输入 |
 |---|---|---|
-| approved-skips-guards：人工批准后跳过守卫 | 抓住 | ask + allowed-once + 守卫 `[true]` |
-| ask-ignores-agent：没有 agent 的 ask 也去问审批 | 抓住 | ask + 没有 agent |
-| only-two-guards：只看前两个守卫 | 抓住 | 守卫 `[false, false, true]` |
-| last-guard-wins：报告最后一个拒绝的守卫 | 抓住 | 守卫 `[true, true]` |
-| cancellation-beats-denial：取消压过拒绝 | 抓住 | ask + 没有审批服务 + 在 pre 时取消 |
-| no-recheck-before-dispatch：守卫之后不再检查取消 | 抓住 | ghost + 在 pre 时取消 + 包装层不调用 `next()` |
-| wrapper-masks-unknown：包装层的结果掩盖了未知工具 | 抓住 | ghost + 包装层不调用 `next()` |
-| no-entry-abort-check：prepare 里不检查“调用前已取消” | **存活** | — |
+| bug-approved-skips-guards：人工批准后跳过守卫 | 抓住 | ask + allowed-once + 守卫 `[true]` |
+| bug-ask-ignores-agent：没有 agent 的 ask 也去问审批 | 抓住 | ask + 没有 agent |
+| bug-only-two-guards：只看前两个守卫 | 抓住 | 守卫 `[false, false, true]` |
+| bug-last-guard-wins：报告最后一个拒绝的守卫 | 抓住 | 守卫 `[true, true]` |
+| bug-cancellation-beats-denial：取消压过拒绝 | 抓住 | ask + 没有审批服务 + 在 pre 时取消 |
+| bug-no-recheck-before-dispatch：守卫之后不再检查取消 | 抓住 | ghost + 在 pre 时取消 + 包装层不调用 `next()` |
+| bug-wrapper-masks-unknown：包装层的结果掩盖了未知工具 | 抓住 | ghost + 包装层不调用 `next()` |
+| bug-no-entry-abort-check：prepare 里不检查“调用前已取消” | **存活** | — |
 
 存活的那个补丁，从这个入口不可达。原因是 `batch.ts` 的 `runGroup` 在第 131 行就用 `signal.aborted` 把已取消的批次标成 aborted，之后不再调用 `prepare`。所以从 `ctx.tools.execute()` 进来，永远到不了 `prepare` 里的这次检查。PTC 的子调用直接调用 `prepare`，可能到得了这里，放到单元 3 去查。
 

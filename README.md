@@ -146,6 +146,7 @@ Whether any particular policy plugin is written correctly is also out of scope; 
 | [unit8-network-isolation/](unit8-network-isolation/REPORT.md) | Unit 8: loopback port allowlist for native Bash under macOS Seatbelt |
 | [unit9-web-approval/](unit9-web-approval/REPORT.md) | Follow-up: Web approvals under concurrent calls and connection recovery |
 | [unit10-auto-review-switch/](unit10-auto-review-switch/REPORT.md) | Follow-up: mid-turn Auto review selection and pre-dispatch cancellation |
+| [unit11-auto-review-reload/](unit11-auto-review-reload/REPORT.md) | Follow-up: same-turn execution through Auto review plugin reload |
 | [side-lookup/](side-lookup/REPORT.md) | Side check: registry changes between preparation and execution |
 | [smh-lean/](smh-lean/) | smh's Lean protocol library, shared by all units |
 | [docs/PLAN.md](docs/PLAN.md) | Project plan, environment notes, open questions for the team |

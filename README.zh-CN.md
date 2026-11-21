@@ -143,6 +143,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 | [unit5-approval-binding/](unit5-approval-binding/REPORT.md) | 单元 5：单次审批绑定和取消后的迟到答复 |
 | [unit6-sandbox-failure/](unit6-sandbox-failure/REPORT.md) | 单元 6：Bash 沙箱不可用时拒绝执行的 Lean 模型与进程集成测试 |
 | [unit7-session-isolation/](unit7-session-isolation/REPORT.md) | 单元 7：会话额外写权限隔离、撤销与逐调用策略快照 |
+| [unit8-network-isolation/](unit8-network-isolation/REPORT.md) | 单元 8：macOS Seatbelt 下 Bash 的回环端口允许列表 |
 | [side-lookup/](side-lookup/REPORT.md) | 附带检查：注册表在调用准备和执行之间发生变化 |
 | [smh-lean/](smh-lean/) | 各单元共享的 smh Lean 协议库 |
 | [docs/PLAN.md](docs/PLAN.md) | 项目计划、环境记录、待团队确认的问题 |

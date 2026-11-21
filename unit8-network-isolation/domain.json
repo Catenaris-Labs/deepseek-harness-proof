@@ -1,0 +1,9 @@
+{
+  "fields": {
+    "allow": {"enum": ["empty", "first", "second", "both"]},
+    "family": {"enum": ["ipv4", "ipv6"]},
+    "entry": {"enum": ["foreground", "background"]},
+    "request": {"enum": ["readOnly", "workspaceWrite", "override", "fullAccess", "runnerUnavailable"]}
+  },
+  "observe": ["first", "second"]
+}

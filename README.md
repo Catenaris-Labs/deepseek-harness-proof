@@ -143,6 +143,7 @@ Whether any particular policy plugin is written correctly is also out of scope; 
 | [unit5-approval-binding/](unit5-approval-binding/REPORT.md) | Unit 5: per-call approval binding and late replies after cancellation |
 | [unit6-sandbox-failure/](unit6-sandbox-failure/REPORT.md) | Unit 6: fail-closed Bash sandbox startup, Lean model and process integration checks |
 | [unit7-session-isolation/](unit7-session-isolation/REPORT.md) | Unit 7: session-scoped write grants, revocation and retained policies |
+| [unit8-network-isolation/](unit8-network-isolation/REPORT.md) | Unit 8: loopback port allowlist for native Bash under macOS Seatbelt |
 | [side-lookup/](side-lookup/REPORT.md) | Side check: registry changes between preparation and execution |
 | [smh-lean/](smh-lean/) | smh's Lean protocol library, shared by all units |
 | [docs/PLAN.md](docs/PLAN.md) | Project plan, environment notes, open questions for the team |

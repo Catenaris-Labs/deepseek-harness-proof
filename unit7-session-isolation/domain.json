@@ -1,0 +1,9 @@
+{
+  "fields": {
+    "owner": {"enum": ["a", "b"]},
+    "plan": {"enum": ["single", "duplicate", "overlap"]},
+    "revocation": {"enum": ["explicit", "unload"]},
+    "seeded": {"bool": true}
+  },
+  "observe": ["steps", "retained"]
+}

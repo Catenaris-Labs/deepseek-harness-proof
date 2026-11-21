@@ -142,6 +142,7 @@ Whether any particular policy plugin is written correctly is also out of scope; 
 | [unit4-args/](unit4-args/REPORT.md) | Unit 4: consistency of execution, session log and result observers |
 | [unit5-approval-binding/](unit5-approval-binding/REPORT.md) | Unit 5: per-call approval binding and late replies after cancellation |
 | [unit6-sandbox-failure/](unit6-sandbox-failure/REPORT.md) | Unit 6: fail-closed Bash sandbox startup, Lean model and process integration checks |
+| [unit7-session-isolation/](unit7-session-isolation/REPORT.md) | Unit 7: session-scoped write grants, revocation and retained policies |
 | [side-lookup/](side-lookup/REPORT.md) | Side check: registry changes between preparation and execution |
 | [smh-lean/](smh-lean/) | smh's Lean protocol library, shared by all units |
 | [docs/PLAN.md](docs/PLAN.md) | Project plan, environment notes, open questions for the team |

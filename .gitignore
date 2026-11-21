@@ -8,6 +8,7 @@
 /unit*/report.*.json
 /unit*/mutate.*.json
 /unit*/mutate.*.log
+/unit7-session-isolation/.fixtures-*/
 /side-lookup/report.json
 /side-lookup/report.*.json
 /side-lookup/mutate.json

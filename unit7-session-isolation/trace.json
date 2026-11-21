@@ -1,0 +1,80 @@
+[
+  {
+    "semantics": "resolve, other_sessions_trace_unchanged, retained_policy_unchanged (S1, S3)",
+    "source": {
+      "path": "docs/subsystems/sandbox.md",
+      "lines": [
+        206,
+        219
+      ],
+      "sha256": "a350bd285f28e34bb5ea8b3e4361eacd236b299b1d978e91c979c1cd620b0036",
+      "firstLine": "```ts cordis-catalog",
+      "lastLine": " *   relative or contains a NUL byte."
+    }
+  },
+  {
+    "semantics": "non_live_no_grant, last_revocation_denies, other_registration_remains (S1, S2)",
+    "source": {
+      "path": "docs/subsystems/sandbox.md",
+      "lines": [
+        223,
+        235
+      ],
+      "sha256": "b66c76aa0ec6418efbe6bdbb11a152937359e8f8b81cb1340ca30561c8af951c",
+      "firstLine": "/**",
+      "lastLine": "registerWritableRoot(session: Session, directory: string): () => void"
+    }
+  },
+  {
+    "semantics": "resolve, capture (S1, S3)",
+    "source": {
+      "path": "packages/sandbox/sandbox-policy/src/index.ts",
+      "lines": [
+        212,
+        223
+      ],
+      "sha256": "5102330dfaaaa335284ffd1b1ed772e54f44add5cc83a17f298892fa1a9bf87e",
+      "firstLine": "  resolve(request: SandboxPolicyRequest = {}): SandboxExecutionPolicy {",
+      "lastLine": "    }"
+    }
+  },
+  {
+    "semantics": "applyChange (S2)",
+    "source": {
+      "path": "packages/sandbox/sandbox-policy/src/index.ts",
+      "lines": [
+        252,
+        268
+      ],
+      "sha256": "3f062fd41c8c3187b848cf2af4b421ca9ac9b455361f91ced24c00571fc4daa4",
+      "firstLine": "  registerWritableRoot(session: Session, directory: string): () => void {",
+      "lastLine": "    return dispose"
+    }
+  },
+  {
+    "semantics": "write, denied_preserves_content (S4: real write tool passes per-call policy)",
+    "source": {
+      "path": "packages/fs/tool-fs/src/write.ts",
+      "lines": [
+        113,
+        128
+      ],
+      "sha256": "e3c29eca3021d7ac90f84859b6389f59f750d54529da7c7b88be0821515d828e",
+      "firstLine": "      const input = parseWriteArgs(args)",
+      "lastLine": "        // stable model-facing diagnostic; anything else passes through."
+    }
+  },
+  {
+    "semantics": "writable (S4: filesystem authorizes the target before the write)",
+    "source": {
+      "path": "packages/fs/fs-sandbox/src/index.ts",
+      "lines": [
+        156,
+        174
+      ],
+      "sha256": "4d5bdd6d2c4a95e8b19b08a7c77f993a92e56c10d9e92753a5a64c7e47abcd52",
+      "firstLine": "  private async checkedTarget(target: FsTarget, sandboxPolicy?: SandboxExecutionPolicy): Promise<FsTarget> {",
+      "lastLine": "    if (!contained) {"
+    }
+  }
+]

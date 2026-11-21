@@ -148,6 +148,7 @@ Whether any particular policy plugin is written correctly is also out of scope; 
 | [unit10-auto-review-switch/](unit10-auto-review-switch/REPORT.md) | Follow-up: mid-turn Auto review selection and pre-dispatch cancellation |
 | [unit11-auto-review-reload/](unit11-auto-review-reload/REPORT.md) | Follow-up: same-turn execution through Auto review plugin reload |
 | [unit12-tool-removal/](unit12-tool-removal/REPORT.md) | Follow-up: active tool removal and projection service withdrawal |
+| [unit13-prompt-dedup/](unit13-prompt-dedup/REPORT.md) | End-to-end: prompt deduplication under concurrency and lost responses |
 | [side-lookup/](side-lookup/REPORT.md) | Side check: registry changes between preparation and execution |
 | [smh-lean/](smh-lean/) | smh's Lean protocol library, shared by all units |
 | [docs/PLAN.md](docs/PLAN.md) | Project plan, environment notes, open questions for the team |

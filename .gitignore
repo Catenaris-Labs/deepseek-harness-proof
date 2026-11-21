@@ -13,3 +13,5 @@
 /side-lookup/report.*.json
 /side-lookup/mutate.json
 /side-lookup/mutate.log
+/side-lookup/mutate.*.json
+/side-lookup/mutate.*.log

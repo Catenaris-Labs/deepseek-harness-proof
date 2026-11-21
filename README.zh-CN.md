@@ -57,7 +57,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 
 1. **规则先于代码。** 先从官方文档、README、JSDoc 和设计笔记里写出编号规则，每条注明出处，再读代码补漏。这样代码里的 bug 不会被抄进模型。文档有歧义或互相矛盾的地方，记为待确认的问题，并为不同读法各写一个模型变体。
 2. **Lean 模型和定理。** 把规则写成可执行的 Lean 函数，在上面证明安全性质，例如“任何守卫拒绝都不执行”、“限制只会让可见集合变小”。证明不留 `sorry`；smh 运行的函数就是被证明的那个函数。
-3. **差分检查。** 用 [semantic-modeling-harness](https://github.com/Lizn-zn/semantic-modeling-harness/tree/ebb170b16cb37734a30a2284c59d412857c6ad43)（smh）枚举输入，同一个输入分别交给 Lean 模型和真实代码（通过一个不含逻辑、只做翻译的 probe），比较输出。输入空间尽量做成有限的，以便穷举。
+3. **差分检查。** 用 [semantic-modeling-harness](https://github.com/Lizn-zn/semantic-modeling-harness/tree/67df033adb1a0fbe0acb2c1c46e0a31e3c1057c4)（smh）枚举输入，同一个输入分别交给 Lean 模型和真实代码（通过一个不含逻辑、只做翻译的 probe），比较输出。输入空间尽量做成有限的，以便穷举。
 4. **逐条归类。** 每个不一致都要解释：是代码的 bug、模型写错了，还是文档有歧义。不允许为了消掉差异去改模型。
 5. **证明检查有效。** 故意改错模型、手写贴近现实的 bug 补丁、自动生成变异体，确认检查能发现它们。每个没被发现的变异体都要说明原因。
 
@@ -180,7 +180,7 @@ git -C upstream checkout --detach 2e39e70496aa02986ca6a820c5d497e816b69d7e
 (cd upstream && npx -y pnpm@11.28.5 install --frozen-lockfile)
 
 git clone https://github.com/Lizn-zn/semantic-modeling-harness.git ../semantic-modeling-harness
-git -C ../semantic-modeling-harness checkout --detach ebb170b16cb37734a30a2284c59d412857c6ad43
+git -C ../semantic-modeling-harness checkout --detach 67df033adb1a0fbe0acb2c1c46e0a31e3c1057c4
 ```
 
 然后进入某个单元目录，先构建 Lean 模型，再运行检查。以单元 1 为例：
@@ -193,4 +193,4 @@ cd unit1-gate
   --report report.late.json
 ```
 
-其余单元的命令和预期结果见各自的 `REPORT.md`。变异测试会原地修改 `upstream/` 里的文件并在结束时恢复，运行期间不要改动 `upstream/`。
+其余单元的命令和预期结果见各自的 `REPORT.md`。变异测试尽可能使用隔离的工作区副本，若原地修改文件则会在结束时恢复。运行期间请保持 `upstream/` 不变。

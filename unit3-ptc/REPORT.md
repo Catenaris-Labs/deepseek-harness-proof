@@ -48,6 +48,17 @@ python3 triage.py report.strict.json
 ../../semantic-modeling-harness/bin/smh check smh.json --semantics "lean/.lake/build/bin/unit3-semantics late"
 ```
 
+在仓库根目录用 README 锁定的 smh 重跑生成变异：
+
+```sh
+../semantic-modeling-harness/bin/smh mutate unit3-ptc/smh.json \
+  --semantics 'lean/.lake/build/bin/unit3-semantics late' --sample 2000 --seed 4 \
+  --source upstream/packages/core/tool-executor-ptc/src/index.ts:30-37 \
+  --source upstream/packages/core/tool-executor-ptc/src/ptc.ts:463-560 \
+  --source upstream/packages/core/tool-executor-ptc/src/ptc.ts:640-650 \
+  --report unit3-ptc/mutate.67df033.generated.json
+```
+
 ## 检查了什么
 
 输入（详见 [RULES.md](RULES.md)）：
@@ -101,7 +112,7 @@ python3 triage.py report.strict.json
 
 ## 检查能不能发现错误
 
-**手写的 bug 补丁**（对照 `late` 模型）：8 个里杀死 7 个。
+**手写的 bug 补丁**（smh `67df033`，对照 `late` 模型，穷举 7,488 个用例）：8 个里杀死 7 个。
 
 | 补丁 | 结果 |
 |---|---|
@@ -118,9 +129,9 @@ python3 triage.py report.strict.json
 
 “不检查程序已结束”存活，是因为后面还有一道检查：调度器在启动排队的调用前，会再检查运行信号（`ptc.ts` 第 412 行），取消后直接放弃这个调用。两道检查是冗余防御，去掉任意一道，可观察的行为都不变。
 
-这也回答了单元 1 留下的问题：管线 `prepare` 入口处的取消检查，经 `ctx.tools.execute()` 到不了（批处理会先跳过已取消的调用）；经 PTC 子调用同样到不了（这两道检查都在它前面）。
+这也回答了单元 1 留下的问题：经 `ctx.tools.execute()` 或 PTC 子调用进入时，入口处已经取消的调用会被上游拦截。普通调用仍会执行 `prepare` 的取消条件检查。
 
-**生成的变异体**（对照 `late` 模型，每个变异体随机抽 2,000 个用例）：范围是 `index.ts` 的 30–37 行，`ptc.ts` 的 463–560 行和 640–650 行。26 个里杀死 15 个。
+**生成的变异体**（smh `67df033`，对照 `late` 模型，每个变异体使用种子 4 抽样的 2,000 个用例）：范围是 `index.ts` 的 30–37 行，`ptc.ts` 的 463–560 行和 640–650 行。29 个变异体中有 2 个仅改变 TypeScript 类型（第 490、491 行），编译产物相同，计为等价。其余 27 个检出 15 个，存活 12 个。存活的有 9 个被用例运行到，3 个未运行到。
 
 被检出的 15 个（10 个结果不一致，5 个让 probe 崩溃），都落在和本单元有关的行上：
 
@@ -130,18 +141,19 @@ python3 triage.py report.strict.json
 - 第 530–560 行：结束日志的字段、排队状态、`prepare` 之后是否分派；
 - 第 646、649 行：SDK 用哪个视角生成，以及绑定是否建立。
 
-生成器没有对绑定里的取消检查、子调用的 `parent`、开始日志这几行生成变异体。它们由上面的手写补丁覆盖。另有 1 个变异体被判为等价（第 649 行的 `enumerable`）。
+**第 649 行的 `enumerable: true → false` 变异体存活，且有用例运行到这一行。** 桩运行时用 `functions[name]` 直接读取绑定，属性是否可枚举对这种读取没有影响，因此比较结果相同。真实的 Node PTC 运行时用 `Object.keys(binding.functions)` 生成暴露给程序的绑定名，属性可枚举性会影响该列表。同一行的另一个变异体删除了整个绑定注册，被 215 个抽样用例检出。 [Node PTC 运行时](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/ptc-runtime/ptc-runtime-node/src/worker.ts#L142)
 
-存活的 11 个都不在本单元范围内：
+存活的 12 个按实际观察归类如下：
 
 | 行 | 内容 | 为什么存活 |
 |---|---|---|
 | `ptc.ts` 466（3 个） | 识别 `read_image` / `cua` 这两个图片工具 | 输入空间里没有图片工具 |
-| `ptc.ts` 472、474 | 子调用次数上限 | 上限约 2,048 次，程序最多调用 2 次 |
-| `ptc.ts` 490、491 | TypeScript 类型声明 | 运行时等价 |
+| `ptc.ts` 468 | 删除绑定入口取消检查抛出的异常 | 用例触发了这条检查，调度器仍会放弃已取消的调用，比较结果相同 |
+| `ptc.ts` 472、474、475 | 子调用次数上限 | 用例会检查上限。程序最多调用 2 次，达不到约 2,048 次的上限 |
 | `ptc.ts` 535 | 跟踪日志写入任务，好让外层调用等日志写完再结束 | 删掉后日志仍会写入，只是可能晚于外层结果；probe 在批处理结束后读日志，看不出时序差别 |
 | `ptc.ts` 544 | 放弃排队中的调用 | 只有并发调用排队时才会走到；程序按顺序调用 |
-| `ptc.ts` 647 | `createRunCodeTool` 注册的程序工具的 SDK | PTC 执行器不走这条路径 |
+| `ptc.ts` 647 | `createRunCodeTool` 注册的程序工具的 SDK | 用例到达第 646 行的条件表达式，执行的是注册表分支 |
+| `ptc.ts` 649 | 改变绑定属性的 `enumerable` 标记 | 有用例执行绑定注册，桩运行时按名称读取绑定，结果相同 |
 | `index.ts` 30 | SDK 提示词段落的 `interpolate` 选项 | 只影响提示词，不影响执行 |
 
 ## 没有覆盖的

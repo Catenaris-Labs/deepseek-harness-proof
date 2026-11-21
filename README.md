@@ -57,7 +57,7 @@ Proving theorems is not enough on its own. A theorem is about the model, and if 
 
 1. **Rules before code.** We wrote numbered rules from the official docs, READMEs, JSDoc and design notes, each citing its source, and only then read the code to fill gaps. This keeps bugs in the code from being copied into the model. Where the docs were ambiguous or contradicted each other, we recorded an open question and wrote one model variant per reading.
 2. **Lean model and theorems.** We wrote the rules as executable Lean functions and proved safety properties about them, such as "no call runs if any guard denies it" and "a restriction only shrinks the visible set". No proof uses `sorry`, and the function smh runs is the same function the theorems are about.
-3. **Differential check.** [semantic-modeling-harness](https://github.com/Lizn-zn/semantic-modeling-harness/tree/ebb170b16cb37734a30a2284c59d412857c6ad43) (smh) enumerates inputs and gives each one both to the Lean model and to the real code, through a probe that only translates and holds no logic, then compares the outputs. Input spaces are kept finite wherever possible so the check is exhaustive.
+3. **Differential check.** [semantic-modeling-harness](https://github.com/Lizn-zn/semantic-modeling-harness/tree/67df033adb1a0fbe0acb2c1c46e0a31e3c1057c4) (smh) enumerates inputs and gives each one both to the Lean model and to the real code, through a probe that only translates and holds no logic, then compares the outputs. Input spaces are kept finite wherever possible so the check is exhaustive.
 4. **Triage every difference.** Each mismatch is explained as a bug in the code, a mistake in the model, or an ambiguity in the docs. The model is never changed just to make a mismatch go away.
 5. **Show the check works.** We deliberately broke the model, wrote realistic bug patches, and generated mutants automatically, to confirm the check catches them. Every mutant that survives is explained.
 
@@ -180,7 +180,7 @@ git -C upstream checkout --detach 2e39e70496aa02986ca6a820c5d497e816b69d7e
 (cd upstream && npx -y pnpm@11.28.5 install --frozen-lockfile)
 
 git clone https://github.com/Lizn-zn/semantic-modeling-harness.git ../semantic-modeling-harness
-git -C ../semantic-modeling-harness checkout --detach ebb170b16cb37734a30a2284c59d412857c6ad43
+git -C ../semantic-modeling-harness checkout --detach 67df033adb1a0fbe0acb2c1c46e0a31e3c1057c4
 ```
 
 Then go into a unit directory, build its Lean model, and run the check. For unit 1:
@@ -193,4 +193,4 @@ cd unit1-gate
   --report report.late.json
 ```
 
-The commands and expected results for the other units are in each unit's `REPORT.md`. Mutation testing edits files in `upstream/` in place and restores them when it finishes, so do not modify `upstream/` while it runs.
+The commands and expected results for the other units are in each unit's `REPORT.md`. Mutation testing uses isolated workspace copies when possible and restores any files it has to edit in place. Keep `upstream/` unchanged while it runs.

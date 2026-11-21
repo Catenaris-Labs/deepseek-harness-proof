@@ -92,14 +92,17 @@ python3 triage.py report.json
 
 ## 检查能不能发现错误
 
+以下结果用 smh `67df033` 穷举 256 个用例，沿用 `baseline.json` 中的已知差异。
+
 - **修复补丁** `fix-freeze-identity`：smh 判定为 `fixes-known`，170 个已知差异全部消失。说明规格确实能区分“对的实现”和“现在的实现”。
 - **bug 补丁** `bug-no-deep-freeze`（不冻结参数）：被抓住，新增 120 个拒绝。
-- **生成变异体**：范围是 `pipeline.ts` 的 117–183 行和 `batch.ts` 的 243–250 行，19 个里杀死 4 个。和本单元有关的行都被杀死了：
+- **生成变异体**：范围是 `pipeline.ts` 的 117–183 行和 `batch.ts` 的 243–250 行，19 个里检出 4 个：
+  - 第 129 行：执行器拒绝条件；
   - 第 155 行：参数快照的检查；
   - 第 159 行：登记执行；
   - `batch.ts` 第 244 行：是否写 `tool/call` 日志。
 
-  存活的 15 个和单元 1 里归类过的是同一批行（`reject`、`toolSet`、`schema`、`parent`、`deferContext`、`finalizeContent`、`projectContent`、`bodyInvoked`）：这些功能不在本单元范围内，单元 1 已经覆盖了取消的情况。另外，`batch.ts` 第 247 行只是去掉了 TypeScript 的非空断言 `!`，运行时等价。
+  存活的 15 个里，11 个的变异位置被用例运行到，4 个未运行到。其中 `pipeline.ts` 第 156 行删除了拒绝不可序列化参数的异常，输入参数均可序列化，其余存活涉及 `reject`、上下文字段、内容处理回调和取消状态。
 
 ## 没有覆盖的
 

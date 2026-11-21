@@ -26,9 +26,9 @@
 ```bash
 cd unit2-visibility/lean && PATH="$HOME/.elan/bin:$PATH" lake build && cd ..
 ../../semantic-modeling-harness/bin/smh check smh.json --report report.chain.json
-../../semantic-modeling-harness/bin/smh check smh.json --domain domain.random.json --sample 5000 --seed 1
-../../semantic-modeling-harness/bin/smh check smh.json --semantics "lean/.lake/build/bin/unit2-semantics own-exempt"
-../../semantic-modeling-harness/bin/smh check smh.json --semantics "lean/.lake/build/bin/unit2-semantics flat"
+../../semantic-modeling-harness/bin/smh check smh.json --domain domain.random.json --sample 5000 --seed 1 --report report.random.json
+../../semantic-modeling-harness/bin/smh check smh.json --semantics "lean/.lake/build/bin/unit2-semantics own-exempt" --report report.own-exempt.json
+../../semantic-modeling-harness/bin/smh check smh.json --semantics "lean/.lake/build/bin/unit2-semantics flat" --report report.flat.json
 ```
 
 ## 检查了什么

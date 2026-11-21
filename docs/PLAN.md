@@ -5,7 +5,7 @@
 对 `deepseek-ai/deepseek-harness`（提交 `2e39e70`，2026-11-18）的工具调用关卡，做三件事：
 
 1. 用 Lean 写语义模型，并证明关于权限的定理。
-2. 用 [semantic-modeling-harness](../semantic-modeling-harness)（下称 smh）检查模型和真实的 TypeScript 代码是否一致。
+2. 用 [semantic-modeling-harness](https://github.com/Lizn-zn/semantic-modeling-harness/tree/ebb170b16cb37734a30a2284c59d412857c6ad43)（下称 smh）检查模型和真实的 TypeScript 代码是否一致。
 3. 把发现的差异逐条归类，判断是代码的 bug、模型写错了，还是检查本身的配置问题，然后报告。
 
 光有定理不够：定理证明的是模型，模型和代码不一致时，证明对代码没有意义。smh 补上的就是这一步。
@@ -100,10 +100,10 @@ smh 一次只检查一个单元：一个函数、一个类，或者一个模块�
 | 阶段 | 内容 | 产出 |
 |---|---|---|
 | 0 | 环境准备（已完成） | `upstream/`、`smh-lean/` |
-| 1 | 单元 1（已完成，见 [unit1-gate/REPORT.md](unit1-gate/REPORT.md)） | 第一套完整的模型、定理、check 和 mutate 结果 |
-| 2 | 单元 4（已完成，见 [unit4-args/REPORT.md](unit4-args/REPORT.md)） | 已确认：参数和工具名都能被扩展点替换，执行和日志不一致；两行修复已验证 |
-| 3 | 单元 2（已完成，见 [unit2-visibility/REPORT.md](unit2-visibility/REPORT.md)）、单元 3（已完成，见 [unit3-ptc/REPORT.md](unit3-ptc/REPORT.md)） | 可见性：和 `tools.md` 完全一致，glossary 过时（Q4），祖先限制的范围有歧义（Q5）。代码模式：没有绕过；Q1 在 PTC 下多出两处，包括让用户审批一个注定失败的子调用 |
-| 4 | 附带检查和汇总报告（已完成，见 [side-lookup/REPORT.md](side-lookup/REPORT.md) 和 [REPORT.md](REPORT.md)） | 模型发起的调用在注册表变化时是安全的；不带快照的程序化调用会执行新定义（观察，不算违规） |
+| 1 | 单元 1（已完成，见 [unit1-gate/REPORT.md](../unit1-gate/REPORT.md)） | 第一套完整的模型、定理、check 和 mutate 结果 |
+| 2 | 单元 4（已完成，见 [unit4-args/REPORT.md](../unit4-args/REPORT.md)） | 已确认：参数和工具名都能被扩展点替换，执行和日志不一致；两行修复已验证 |
+| 3 | 单元 2（已完成，见 [unit2-visibility/REPORT.md](../unit2-visibility/REPORT.md)）、单元 3（已完成，见 [unit3-ptc/REPORT.md](../unit3-ptc/REPORT.md)） | 可见性：和 `tools.md` 完全一致，glossary 过时（Q4），祖先限制的范围有歧义（Q5）。代码模式：没有绕过；Q1 在 PTC 下多出两处，包括让用户审批一个注定失败的子调用 |
+| 4 | 附带检查和汇总报告（已完成，见 [side-lookup/REPORT.md](../side-lookup/REPORT.md) 和 [总报告](REPORT.md)） | 模型发起的调用在注册表变化时是安全的；不带快照的程序化调用会执行新定义（观察，不算违规） |
 
 单元 4 排在第二，因为它最可能产出实际发现，团队也在等这个结论。
 

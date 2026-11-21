@@ -2,3 +2,13 @@
 **/.lake/
 **/__pycache__/
 .DS_Store
+
+# Local smh output. Reviewed baselines are tracked separately.
+/unit*/report.json
+/unit*/report.*.json
+/unit*/mutate.*.json
+/unit*/mutate.*.log
+/side-lookup/report.json
+/side-lookup/report.*.json
+/side-lookup/mutate.json
+/side-lookup/mutate.log

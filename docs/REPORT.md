@@ -53,7 +53,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 
 1. **规则先于代码。** 先从官方文档、README、JSDoc 和设计笔记里写出编号规则，每条注明出处，再读代码补漏。这样代码里的 bug 不会被抄进模型。文档有歧义或互相矛盾的地方，记为待确认的问题，并为不同读法各写一个模型变体。
 2. **Lean 模型和定理。** 把规则写成可执行的 Lean 函数，在上面证明安全性质，例如“任何守卫拒绝都不执行”、“限制只会让可见集合变小”。证明不留 `sorry`；smh 运行的函数就是被证明的那个函数。
-3. **差分检查。** 用 [semantic-modeling-harness](../semantic-modeling-harness)（smh）枚举输入，同一个输入分别交给 Lean 模型和真实代码（通过一个不含逻辑、只做翻译的 probe），比较输出。输入空间尽量做成有限的，以便穷举。
+3. **差分检查。** 用 [semantic-modeling-harness](https://github.com/Lizn-zn/semantic-modeling-harness/tree/ebb170b16cb37734a30a2284c59d412857c6ad43)（smh）枚举输入，同一个输入分别交给 Lean 模型和真实代码（通过一个不含逻辑、只做翻译的 probe），比较输出。输入空间尽量做成有限的，以便穷举。
 4. **逐条归类。** 每个不一致都要解释：是代码的 bug、模型写错了，还是文档有歧义。不允许为了消掉差异去改模型。
 5. **证明检查有效。** 故意改错模型、手写贴近现实的 bug 补丁、自动生成变异体，确认检查能发现它们。每个没被发现的变异体都要说明原因。
 
@@ -132,12 +132,12 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 
 | 目录 | 内容 |
 |---|---|
-| [unit1-gate/](unit1-gate/REPORT.md) | 单元 1：放行 |
-| [unit2-visibility/](unit2-visibility/REPORT.md) | 单元 2：可见性 |
-| [unit3-ptc/](unit3-ptc/REPORT.md) | 单元 3：代码模式 |
-| [unit4-args/](unit4-args/REPORT.md) | 单元 4：执行与日志的一致性 |
-| [side-lookup/](side-lookup/REPORT.md) | 附带检查：注册表变化 |
-| [Plan.md](Plan.md) | 计划、环境准备、待团队确认的问题 |
+| [unit1-gate/](../unit1-gate/REPORT.md) | 单元 1：放行 |
+| [unit2-visibility/](../unit2-visibility/REPORT.md) | 单元 2：可见性 |
+| [unit3-ptc/](../unit3-ptc/REPORT.md) | 单元 3：代码模式 |
+| [unit4-args/](../unit4-args/REPORT.md) | 单元 4：执行与日志的一致性 |
+| [side-lookup/](../side-lookup/REPORT.md) | 附带检查：注册表变化 |
+| [项目计划](PLAN.md) | 计划、环境准备、待团队确认的问题 |
 
 每个单元目录都包含：
 

@@ -1,0 +1,11 @@
+--- upstream/packages/core/tools/src/index.ts
++++ upstream/packages/core/tools/src/index.ts
+@@ -176,7 +176,7 @@
+     if ([...allow ?? [], ...deny ?? []].includes(RUN_CODE_NAME)) {
+       throw new Error(`tools.restrict() cannot name reserved PTC mode presentation transport "${RUN_CODE_NAME}"; restrict end-capability tools instead`)
+     }
+-    const known = this.view(scope).restrictableNames
++    const known = this.view(scope).knownNames
+     const unknown = [...allow ?? [], ...deny ?? []].filter(name => !known.has(name))
+     if (unknown.length > 0) {
+       throw new Error(`tools.restrict() names unknown global tool${unknown.length > 1 ? 's' : ''} ${unknown.map(n => `"${n}"`).join(', ')}; known global tools: ${[...known].sort().join(', ') || '(none)'}`)

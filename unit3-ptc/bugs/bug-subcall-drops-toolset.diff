@@ -1,0 +1,10 @@
+--- upstream/packages/core/tool-executor-ptc/src/ptc.ts
++++ upstream/packages/core/tool-executor-ptc/src/ptc.ts
+@@ -483,7 +483,6 @@
+             schema,
+             arguments: normalized.dispatched,
+             ...exec.agent ? { agent: exec.agent } : {},
+-            ...exec.toolSet !== undefined ? { toolSet: exec.toolSet } : {},
+             parent: exec.token,
+             signal: runController.signal,
+           }

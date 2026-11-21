@@ -1,0 +1,13 @@
+Any caller cancellation after policy overrides a denial (the approval-cancelled condition is forgotten).
+
+--- upstream/packages/core/tools/src/pipeline.ts
++++ upstream/packages/core/tools/src/pipeline.ts
+@@ -205,7 +205,7 @@
+         ? await this.serviceAsk(exec, gate)
+         : { decision: gate, approvalCancelled: false }
+       const { decision } = askResolution
+-      if (this.callerCancelled(exec) && askResolution.approvalCancelled) {
++      if (this.callerCancelled(exec)) {
+         return { kind: 'post-result', exec, result: toolAbortedBeforeDispatchResult() }
+       }
+       if (decision.kind === 'cancel') {

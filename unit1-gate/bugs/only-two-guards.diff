@@ -1,0 +1,13 @@
+Only the first two guards of a layer are consulted (a hard-coded limit).
+
+--- upstream/packages/core/tools/src/index.ts
++++ upstream/packages/core/tools/src/index.ts
+@@ -392,7 +392,7 @@
+    */
+   checkGuards(exec: ToolExecution): ToolGuardDenial | undefined {
+     for (const layer of [this.guards.global, ...this.guards.chainLayers(exec.agent)]) {
+-      for (const guard of layer.guards.values()) {
++      for (const guard of [...layer.guards.values()].slice(0, 2)) {
+         const denial = guard(exec)
+         if (denial !== undefined) return typeof denial === 'string' ? { reason: denial } : denial
+       }

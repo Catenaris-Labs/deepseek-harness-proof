@@ -1,0 +1,11 @@
+--- upstream/packages/core/tools/src/index.ts
++++ upstream/packages/core/tools/src/index.ts
+@@ -178,7 +178,7 @@
+     }
+     const known = this.view(scope).restrictableNames
+     const unknown = [...allow ?? [], ...deny ?? []].filter(name => !known.has(name))
+-    if (unknown.length > 0) {
++    if (unknown.length > 0 && allow === undefined) {
+       throw new Error(`tools.restrict() names unknown global tool${unknown.length > 1 ? 's' : ''} ${unknown.map(n => `"${n}"`).join(', ')}; known global tools: ${[...known].sort().join(', ') || '(none)'}`)
+     }
+     return this.layers.effect(

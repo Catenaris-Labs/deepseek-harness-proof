@@ -1,0 +1,120 @@
+note: trying mutants one at a time: /Users/zenan.li/Documents/Projects/deepseek-harness-proof has more than 20000 files or 500 MB to copy
+SURVIVED  29 reach unknown: lines run when the code loads (definitions, class attributes, module constants), or the probe could not be inserted: decide by reading them
+  upstream/packages/core/tools/src/pipeline.ts:128:31  === to !==
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - const rejection = visible === undefined ? undefined : this.source.reject?.(name, parent !== undefined)
+    + const rejection = visible !== undefined ? undefined : this.source.reject?.(name, parent !== undefined)
+  upstream/packages/core/tools/src/pipeline.ts:128:93  !== to ===
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - const rejection = visible === undefined ? undefined : this.source.reject?.(name, parent !== undefined)
+    + const rejection = visible === undefined ? undefined : this.source.reject?.(name, parent === undefined)
+  upstream/packages/core/tools/src/pipeline.ts:138:23  !== to ===
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - ...exec.toolSet !== undefined ? { toolSet: exec.toolSet } : {},
+    + ...exec.toolSet === undefined ? { toolSet: exec.toolSet } : {},
+  upstream/packages/core/tools/src/pipeline.ts:139:17  !== to ===
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - ...parent !== undefined ? { parent } : {},
+    + ...parent === undefined ? { parent } : {},
+  upstream/packages/core/tools/src/pipeline.ts:140:22  !== to ===
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - ...exec.schema !== undefined ? { schema: exec.schema } : {},
+    + ...exec.schema === undefined ? { schema: exec.schema } : {},
+  upstream/packages/core/tools/src/pipeline.ts:142:9  statement deleted
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - deferredContexts.push(context)
+    + ;
+  upstream/packages/core/tools/src/pipeline.ts:145:9  statement deleted
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - concludingExecutions.add(this)
+    + ;
+  upstream/packages/core/tools/src/pipeline.ts:152:16  && to ||
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - rejected && !signal.aborted ? undefined : capturedFinalizer
+    + rejected || !signal.aborted ? undefined : capturedFinalizer
+  upstream/packages/core/tools/src/pipeline.ts:152:19  ! dropped
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - rejected && !signal.aborted ? undefined : capturedFinalizer
+    + rejected && signal.aborted ? undefined : capturedFinalizer
+  upstream/packages/core/tools/src/pipeline.ts:160:7  statement deleted
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - this.contentFinalizers.set(execution, finalizerFor())
+    + ;
+  upstream/packages/core/tools/src/pipeline.ts:161:11  ! dropped
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - if (!rejected) this.contentProjectors.set(execution, capturedProjector)
+    + if (rejected) this.contentProjectors.set(execution, capturedProjector)
+  upstream/packages/core/tools/src/pipeline.ts:180:7  statement deleted
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - this.contentFinalizers.set(execution, finalizerFor())
+    + ;
+  upstream/packages/core/tools/src/pipeline.ts:272:7  statement deleted
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - fused.dispose()
+    + ;
+  upstream/packages/core/tools/src/pipeline.ts:275:5  statement deleted
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - exec.signal = signal
+    + ;
+  upstream/packages/core/tools/src/pipeline.ts:277:77  !== to ===
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - const tool = this.resolveExecution(exec.name, exec.agent, exec.parent !== undefined, exec.toolSet)
+    + const tool = this.resolveExecution(exec.name, exec.agent, exec.parent === undefined, exec.toolSet)
+  upstream/packages/core/tools/src/pipeline.ts:279:7  statement deleted
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - state.bodyInvoked = true
+    + ;
+  upstream/packages/core/tools/src/pipeline.ts:279:27  true to false
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - state.bodyInvoked = true
+    + state.bodyInvoked = false
+  upstream/packages/core/tools/src/pipeline.ts:286:32  && to ||
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - return isAborted(signal) && isUnclassifiedCancellation(error, signal)
+    + return isAborted(signal) || isUnclassifiedCancellation(error, signal)
+  upstream/packages/core/tools/src/pipeline.ts:290:7  statement deleted
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - fused.dispose()
+    + ;
+  upstream/packages/core/tools/src/pipeline.ts:291:7  statement deleted
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - exec.signal = wrapperSignal
+    + ;
+  upstream/packages/core/tools/src/pipeline.ts:318:87  === to !==
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - const resultWithDeferredContexts: ToolExecutionResult = deferredContexts.length === 0
+    + const resultWithDeferredContexts: ToolExecutionResult = deferredContexts.length !== 0
+  upstream/packages/core/tools/src/pipeline.ts:318:91  constant + 1
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - const resultWithDeferredContexts: ToolExecutionResult = deferredContexts.length === 0
+    + const resultWithDeferredContexts: ToolExecutionResult = deferredContexts.length === 1
+  upstream/packages/core/tools/src/pipeline.ts:329:47  ! dropped
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - result: this.callerCancelled(exec) && !resultWithDeferredContexts.isError
+    + result: this.callerCancelled(exec) && resultWithDeferredContexts.isError
+  upstream/packages/core/tools/src/pipeline.ts:343:9  ! dropped
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - if (!isAborted(state.callerSignal) || !isUnclassifiedCancellation(error, state.callerSignal)) return toolErrorResult(error)
+    + if (isAborted(state.callerSignal) || !isUnclassifiedCancellation(error, state.callerSignal)) return toolErrorResult(error)
+  upstream/packages/core/tools/src/pipeline.ts:474:21  !== to ===
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - ...ask.reason !== undefined ? { reason: ask.reason } : {},
+    + ...ask.reason === undefined ? { reason: ask.reason } : {},
+  upstream/packages/core/tools/src/pipeline.ts:475:28  !== to ===
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - ...ask.displayReason !== undefined ? { displayReason: ask.displayReason } : {},
+    + ...ask.displayReason === undefined ? { displayReason: ask.displayReason } : {},
+  upstream/packages/core/tools/src/pipeline.ts:479:85  false to true
+    reach unknown: no crash statement for this language or line
+    - case 'allowed-once': return { decision: { kind: 'allow' }, approvalCancelled: false }
+    + case 'allowed-once': return { decision: { kind: 'allow' }, approvalCancelled: true }
+  upstream/packages/core/tools/src/pipeline.ts:482:28  false to true
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - approvalCancelled: false,
+    + approvalCancelled: true,
+  upstream/packages/core/tools/src/pipeline.ts:490:28  false to true
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - approvalCancelled: false,
+    + approvalCancelled: true,
+mutants   dsh-2e39e70: the check kills 30 of 59 valid mutants (51%) on all 18000 cases
+          killed 30, crashed 0, timed out 0, survived 29 (reached 0, not reached 0, reach unknown 29); invalid 0, equivalent 0

@@ -1,0 +1,275 @@
+{
+  "run": {
+    "smh": "0.1.0",
+    "config": "/Users/zenan.li/Documents/Projects/deepseek-harness-proof/unit2-visibility/smh.json",
+    "domain": "/Users/zenan.li/Documents/Projects/deepseek-harness-proof/unit2-visibility/domain.json",
+    "mode": "exhaustive",
+    "cases": 89063,
+    "batch": 50000,
+    "jobs": 8,
+    "domainSize": 112945,
+    "seed": null,
+    "observe": [
+      "steps"
+    ],
+    "semantics": "lean/.lake/build/bin/unit2-semantics chain",
+    "judge": null,
+    "precondition": "lean/.lake/build/bin/unit2-semantics precondition",
+    "preconditionStats": {
+      "asked": 112945,
+      "valid": 89063,
+      "repaired": 0,
+      "invalid": 0,
+      "duplicates": 23882,
+      "reasons": {}
+    },
+    "timeout": 600.0,
+    "workers": 1,
+    "implementation": "dsh-2e39e70",
+    "command": "../upstream/node_modules/.bin/tsx --tsconfig ../upstream/tsconfig.json probe.ts",
+    "sources": [],
+    "patches": [
+      "unit2-visibility/bugs/bug-allow-hides-deny.diff",
+      "unit2-visibility/bugs/bug-farther-shadows-nearer.diff",
+      "unit2-visibility/bugs/bug-own-not-exempt.diff",
+      "unit2-visibility/bugs/bug-own-restrictions-only.diff",
+      "unit2-visibility/bugs/bug-restrict-own-names.diff",
+      "unit2-visibility/bugs/bug-snapshot-by-name.diff",
+      "unit2-visibility/bugs/bug-union-of-restrictions.diff",
+      "unit2-visibility/bugs/bug-unknown-not-checked.diff"
+    ],
+    "build": null,
+    "baseline": null,
+    "mutantTimeout": 240.16723917000002
+  },
+  "score": {
+    "killed": 7,
+    "crashed": 0,
+    "timeout": 0,
+    "fixes-known": 0,
+    "survived": 1,
+    "invalid": 0,
+    "equivalent": 0,
+    "valid": 8,
+    "detected": 7,
+    "percent": 87.5
+  },
+  "mutants": [
+    {
+      "label": "bug-allow-hides-deny.diff",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 81,
+      "column": 1,
+      "before": "      if ((filter.allow !== undefined && !filter.allow.has(name))",
+      "after": "      if (filter.allow !== undefined ? !filter.allow.has(name)",
+      "patch": true,
+      "status": "killed",
+      "detail": "758 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "G",
+            "name": "x"
+          },
+          {
+            "op": "restrict",
+            "scope": "A",
+            "allow": "x",
+            "deny": "x"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "bug-farther-shadows-nearer.diff",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 203,
+      "column": 1,
+      "before": "    for (const layer of layers) {",
+      "after": "    for (const layer of [...layers].reverse()) {",
+      "patch": true,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": true,
+        "detail": "some case runs this line",
+        "example": {
+          "steps": [
+            {
+              "op": "reg",
+              "scope": "G",
+              "name": "x"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "bug-own-not-exempt.diff",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 222,
+      "column": 1,
+      "before": "",
+      "after": "        if (!layers.every(layer => layer.admits(name))) { visible.delete(name); registrations.delete(name); continue }",
+      "patch": true,
+      "status": "killed",
+      "detail": "1692 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "A",
+            "name": "x"
+          },
+          {
+            "op": "restrict",
+            "scope": "A",
+            "allow": "none",
+            "deny": null
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "bug-own-restrictions-only.diff",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 214,
+      "column": 1,
+      "before": "      if (layers.every(layer => layer.admits(name))) {",
+      "after": "      if (own === undefined || own.admits(name)) {",
+      "patch": true,
+      "status": "killed",
+      "detail": "1742 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "G",
+            "name": "x"
+          },
+          {
+            "op": "restrict",
+            "scope": "A",
+            "allow": "x",
+            "deny": "x"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "bug-restrict-own-names.diff",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 179,
+      "column": 1,
+      "before": "    const known = this.view(scope).restrictableNames",
+      "after": "    const known = this.view(scope).knownNames",
+      "patch": true,
+      "status": "killed",
+      "detail": "2080 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "A",
+            "name": "x"
+          },
+          {
+            "op": "restrict",
+            "scope": "A",
+            "allow": "x",
+            "deny": "x"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "bug-snapshot-by-name.diff",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 289,
+      "column": 1,
+      "before": "          if (current.visible.get(name) === definition",
+      "after": "          if (current.visible.has(name)) {",
+      "patch": true,
+      "status": "killed",
+      "detail": "6 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "G",
+            "name": "x"
+          },
+          {
+            "op": "snap"
+          },
+          {
+            "op": "reg",
+            "scope": "A",
+            "name": "x"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "bug-union-of-restrictions.diff",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 80,
+      "column": 1,
+      "before": "",
+      "after": "    if (this.restrictions.isEmpty()) return true",
+      "patch": true,
+      "status": "killed",
+      "detail": "54 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "G",
+            "name": "x"
+          },
+          {
+            "op": "restrict",
+            "scope": "A",
+            "allow": "x",
+            "deny": null
+          },
+          {
+            "op": "restrict",
+            "scope": "A",
+            "allow": "x",
+            "deny": "x"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "bug-unknown-not-checked.diff",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 181,
+      "column": 1,
+      "before": "    if (unknown.length > 0) {",
+      "after": "    if (unknown.length > 0 && allow === undefined) {",
+      "patch": true,
+      "status": "killed",
+      "detail": "63408 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "restrict",
+            "scope": "A",
+            "allow": "x",
+            "deny": "x"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    }
+  ]
+}

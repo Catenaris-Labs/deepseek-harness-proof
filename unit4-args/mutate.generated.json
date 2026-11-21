@@ -1,0 +1,341 @@
+{
+  "run": {
+    "smh": "0.1.0",
+    "config": "/Users/zenan.li/Documents/Projects/deepseek-harness-proof/unit4-args/smh.json",
+    "domain": "/Users/zenan.li/Documents/Projects/deepseek-harness-proof/unit4-args/domain.json",
+    "mode": "exhaustive",
+    "cases": 256,
+    "batch": 50000,
+    "jobs": 8,
+    "domainSize": 256,
+    "seed": null,
+    "observe": [],
+    "semantics": null,
+    "judge": "lean/.lake/build/bin/unit4-judge",
+    "precondition": null,
+    "preconditionStats": null,
+    "timeout": 600.0,
+    "workers": 1,
+    "implementation": "dsh-2e39e70",
+    "command": "../upstream/node_modules/.bin/tsx --tsconfig ../upstream/tsconfig.json probe.ts",
+    "sources": [
+      "upstream/packages/core/tools/src/pipeline.ts:117-183",
+      "upstream/packages/core/tools/src/batch.ts:243-250"
+    ],
+    "patches": [],
+    "build": null,
+    "baseline": "/Users/zenan.li/Documents/Projects/deepseek-harness-proof/unit4-args/baseline.json",
+    "mutantTimeout": 5.0
+  },
+  "score": {
+    "killed": 4,
+    "crashed": 0,
+    "timeout": 0,
+    "fixes-known": 0,
+    "survived": 15,
+    "invalid": 0,
+    "equivalent": 0,
+    "valid": 19,
+    "detected": 4,
+    "percent": 21.1
+  },
+  "mutants": [
+    {
+      "label": "=== to !==",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 128,
+      "column": 31,
+      "before": "    const rejection = visible === undefined ? undefined : this.source.reject?.(name, parent !== undefined)",
+      "after": "    const rejection = visible !== undefined ? undefined : this.source.reject?.(name, parent !== undefined)",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": null,
+        "detail": "unknown: a crash cannot be inserted at this line (e.g. a declaration)"
+      }
+    },
+    {
+      "label": "!== to ===",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 128,
+      "column": 93,
+      "before": "    const rejection = visible === undefined ? undefined : this.source.reject?.(name, parent !== undefined)",
+      "after": "    const rejection = visible === undefined ? undefined : this.source.reject?.(name, parent === undefined)",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": null,
+        "detail": "unknown: a crash cannot be inserted at this line (e.g. a declaration)"
+      }
+    },
+    {
+      "label": "!== to ===",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 129,
+      "column": 32,
+      "before": "    const rejected = rejection !== undefined",
+      "after": "    const rejected = rejection === undefined",
+      "patch": false,
+      "status": "killed",
+      "detail": "1 rejections",
+      "example": {
+        "pre": "keep",
+        "guard": "keep",
+        "wrapper": "keep",
+        "post": "keep"
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "!== to ===",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 137,
+      "column": 16,
+      "before": "      ...agent !== undefined ? { agent } : {},",
+      "after": "      ...agent === undefined ? { agent } : {},",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": null,
+        "detail": "unknown: a crash cannot be inserted at this line (e.g. a declaration)"
+      }
+    },
+    {
+      "label": "!== to ===",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 138,
+      "column": 23,
+      "before": "      ...exec.toolSet !== undefined ? { toolSet: exec.toolSet } : {},",
+      "after": "      ...exec.toolSet === undefined ? { toolSet: exec.toolSet } : {},",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": null,
+        "detail": "unknown: a crash cannot be inserted at this line (e.g. a declaration)"
+      }
+    },
+    {
+      "label": "!== to ===",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 139,
+      "column": 17,
+      "before": "      ...parent !== undefined ? { parent } : {},",
+      "after": "      ...parent === undefined ? { parent } : {},",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": null,
+        "detail": "unknown: a crash cannot be inserted at this line (e.g. a declaration)"
+      }
+    },
+    {
+      "label": "!== to ===",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 140,
+      "column": 22,
+      "before": "      ...exec.schema !== undefined ? { schema: exec.schema } : {},",
+      "after": "      ...exec.schema === undefined ? { schema: exec.schema } : {},",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": null,
+        "detail": "unknown: a crash cannot be inserted at this line (e.g. a declaration)"
+      }
+    },
+    {
+      "label": "statement deleted",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 142,
+      "column": 9,
+      "before": "        deferredContexts.push(context)",
+      "after": "        ;",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": null,
+        "detail": "unknown: a crash cannot be inserted at this line (e.g. a declaration)"
+      }
+    },
+    {
+      "label": "statement deleted",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 145,
+      "column": 9,
+      "before": "        concludingExecutions.add(this)",
+      "after": "        ;",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": null,
+        "detail": "unknown: a crash cannot be inserted at this line (e.g. a declaration)"
+      }
+    },
+    {
+      "label": "&& to ||",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 152,
+      "column": 16,
+      "before": "      rejected && !signal.aborted ? undefined : capturedFinalizer",
+      "after": "      rejected || !signal.aborted ? undefined : capturedFinalizer",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": null,
+        "detail": "unknown: a crash cannot be inserted at this line (e.g. a declaration)"
+      }
+    },
+    {
+      "label": "! dropped",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 152,
+      "column": 19,
+      "before": "      rejected && !signal.aborted ? undefined : capturedFinalizer",
+      "after": "      rejected && signal.aborted ? undefined : capturedFinalizer",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": null,
+        "detail": "unknown: a crash cannot be inserted at this line (e.g. a declaration)"
+      }
+    },
+    {
+      "label": "=== to !==",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 155,
+      "column": 20,
+      "before": "      if (detached === undefined) {",
+      "after": "      if (detached !== undefined) {",
+      "patch": false,
+      "status": "killed",
+      "detail": "256 rejections",
+      "example": {
+        "pre": "keep",
+        "guard": "keep",
+        "wrapper": "keep",
+        "post": "keep"
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "statement deleted",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 159,
+      "column": 7,
+      "before": "      this.deferredContexts.set(execution, deferredContexts)",
+      "after": "      ;",
+      "patch": false,
+      "status": "killed",
+      "detail": "134 rejections",
+      "example": {
+        "pre": "keep",
+        "guard": "keep",
+        "wrapper": "keep",
+        "post": "keep"
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "statement deleted",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 160,
+      "column": 7,
+      "before": "      this.contentFinalizers.set(execution, finalizerFor())",
+      "after": "      ;",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": null,
+        "detail": "unknown: a crash cannot be inserted at this line (e.g. a declaration)"
+      }
+    },
+    {
+      "label": "! dropped",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 161,
+      "column": 11,
+      "before": "      if (!rejected) this.contentProjectors.set(execution, capturedProjector)",
+      "after": "      if (rejected) this.contentProjectors.set(execution, capturedProjector)",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": null,
+        "detail": "unknown: a crash cannot be inserted at this line (e.g. a declaration)"
+      }
+    },
+    {
+      "label": "false to true",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 164,
+      "column": 22,
+      "before": "        bodyInvoked: false,",
+      "after": "        bodyInvoked: true,",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": null,
+        "detail": "unknown: a crash cannot be inserted at this line (e.g. a declaration)"
+      }
+    },
+    {
+      "label": "statement deleted",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 180,
+      "column": 7,
+      "before": "      this.contentFinalizers.set(execution, finalizerFor())",
+      "after": "      ;",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": null,
+        "detail": "unknown: a crash cannot be inserted at this line (e.g. a declaration)"
+      }
+    },
+    {
+      "label": "=== to !==",
+      "path": "upstream/packages/core/tools/src/batch.ts",
+      "line": 244,
+      "column": 24,
+      "before": "    if (this.input.log === undefined) return undefined",
+      "after": "    if (this.input.log !== undefined) return undefined",
+      "patch": false,
+      "status": "killed",
+      "detail": "256 rejections",
+      "example": {
+        "pre": "keep",
+        "guard": "keep",
+        "wrapper": "keep",
+        "post": "keep"
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "! dropped",
+      "path": "upstream/packages/core/tools/src/batch.ts",
+      "line": 247,
+      "column": 17,
+      "before": "    return agent!.session.append('tool/call', {",
+      "after": "    return agent.session.append('tool/call', {",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": null,
+        "detail": "unknown: a crash cannot be inserted at this line (e.g. a declaration)"
+      }
+    }
+  ]
+}

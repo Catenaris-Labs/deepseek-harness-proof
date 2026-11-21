@@ -1,0 +1,1072 @@
+{
+  "run": {
+    "smh": "0.1.0",
+    "config": "/Users/zenan.li/Documents/Projects/deepseek-harness-proof/unit2-visibility/smh.json",
+    "domain": "/Users/zenan.li/Documents/Projects/deepseek-harness-proof/unit2-visibility/domain.json",
+    "mode": "sample",
+    "cases": 7356,
+    "batch": 50000,
+    "jobs": 8,
+    "domainSize": 112945,
+    "seed": 2,
+    "observe": [
+      "steps"
+    ],
+    "semantics": "lean/.lake/build/bin/unit2-semantics chain",
+    "judge": null,
+    "precondition": "lean/.lake/build/bin/unit2-semantics precondition",
+    "preconditionStats": {
+      "asked": 8000,
+      "valid": 7356,
+      "repaired": 1046,
+      "invalid": 0,
+      "duplicates": 644,
+      "reasons": {}
+    },
+    "timeout": 600.0,
+    "workers": 1,
+    "implementation": "dsh-2e39e70",
+    "command": "../upstream/node_modules/.bin/tsx --tsconfig ../upstream/tsconfig.json probe.ts",
+    "sources": [
+      "upstream/packages/core/tools/src/index.ts:78-86",
+      "upstream/packages/core/tools/src/index.ts:162-298"
+    ],
+    "patches": [],
+    "build": null,
+    "baseline": null,
+    "mutantTimeout": 20.01617708
+  },
+  "score": {
+    "killed": 36,
+    "crashed": 0,
+    "timeout": 0,
+    "fixes-known": 0,
+    "survived": 7,
+    "invalid": 0,
+    "equivalent": 0,
+    "valid": 43,
+    "detected": 36,
+    "percent": 83.7
+  },
+  "mutants": [
+    {
+      "label": "!== to ===",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 81,
+      "column": 25,
+      "before": "      if ((filter.allow !== undefined && !filter.allow.has(name))",
+      "after": "      if ((filter.allow === undefined && !filter.allow.has(name))",
+      "patch": false,
+      "status": "killed",
+      "detail": "223 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "A",
+            "name": "x"
+          },
+          {
+            "op": "restrict",
+            "scope": "B",
+            "allow": null,
+            "deny": "x"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "&& to ||",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 81,
+      "column": 39,
+      "before": "      if ((filter.allow !== undefined && !filter.allow.has(name))",
+      "after": "      if ((filter.allow !== undefined || !filter.allow.has(name))",
+      "patch": false,
+      "status": "killed",
+      "detail": "120 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "G",
+            "name": "y"
+          },
+          {
+            "op": "restrict",
+            "scope": "A",
+            "allow": "y",
+            "deny": null
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "! dropped",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 81,
+      "column": 42,
+      "before": "      if ((filter.allow !== undefined && !filter.allow.has(name))",
+      "after": "      if ((filter.allow !== undefined && filter.allow.has(name))",
+      "patch": false,
+      "status": "killed",
+      "detail": "220 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "G",
+            "name": "y"
+          },
+          {
+            "op": "restrict",
+            "scope": "A",
+            "allow": "y",
+            "deny": null
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "|| to &&",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 82,
+      "column": 9,
+      "before": "        || (filter.deny !== undefined && filter.deny.has(name))) return false",
+      "after": "        && (filter.deny !== undefined && filter.deny.has(name))) return false",
+      "patch": false,
+      "status": "killed",
+      "detail": "281 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "G",
+            "name": "x"
+          },
+          {
+            "op": "restrict",
+            "scope": "A",
+            "allow": "x",
+            "deny": "x"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "!== to ===",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 82,
+      "column": 25,
+      "before": "        || (filter.deny !== undefined && filter.deny.has(name))) return false",
+      "after": "        || (filter.deny === undefined && filter.deny.has(name))) return false",
+      "patch": false,
+      "status": "killed",
+      "detail": "177 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "G",
+            "name": "x"
+          },
+          {
+            "op": "restrict",
+            "scope": "A",
+            "allow": "x",
+            "deny": "x"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "&& to ||",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 82,
+      "column": 39,
+      "before": "        || (filter.deny !== undefined && filter.deny.has(name))) return false",
+      "after": "        || (filter.deny !== undefined || filter.deny.has(name))) return false",
+      "patch": false,
+      "status": "killed",
+      "detail": "65 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "G",
+            "name": "y"
+          },
+          {
+            "op": "restrict",
+            "scope": "A",
+            "allow": "y",
+            "deny": null
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "false to true",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 82,
+      "column": 73,
+      "before": "        || (filter.deny !== undefined && filter.deny.has(name))) return false",
+      "after": "        || (filter.deny !== undefined && filter.deny.has(name))) return true",
+      "patch": false,
+      "status": "killed",
+      "detail": "328 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "G",
+            "name": "x"
+          },
+          {
+            "op": "restrict",
+            "scope": "A",
+            "allow": "x",
+            "deny": "x"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "true to false",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 84,
+      "column": 12,
+      "before": "    return true",
+      "after": "    return false",
+      "patch": false,
+      "status": "killed",
+      "detail": "957 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "A",
+            "name": "x"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "=== to !==",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 164,
+      "column": 15,
+      "before": "    if (scope === undefined) {",
+      "after": "    if (scope !== undefined) {",
+      "patch": false,
+      "status": "killed",
+      "detail": "7260 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "restrict",
+            "scope": "B",
+            "allow": "x",
+            "deny": "x"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "=== to !==",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 169,
+      "column": 15,
+      "before": "    if (allow === undefined && deny === undefined) {",
+      "after": "    if (allow !== undefined && deny === undefined) {",
+      "patch": false,
+      "status": "killed",
+      "detail": "3102 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "restrict",
+            "scope": "A",
+            "allow": "x",
+            "deny": null
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "&& to ||",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 169,
+      "column": 29,
+      "before": "    if (allow === undefined && deny === undefined) {",
+      "after": "    if (allow === undefined || deny === undefined) {",
+      "patch": false,
+      "status": "killed",
+      "detail": "3737 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "restrict",
+            "scope": "A",
+            "allow": null,
+            "deny": "x"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "=== to !==",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 169,
+      "column": 37,
+      "before": "    if (allow === undefined && deny === undefined) {",
+      "after": "    if (allow === undefined && deny !== undefined) {",
+      "patch": false,
+      "status": "killed",
+      "detail": "2440 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "restrict",
+            "scope": "A",
+            "allow": null,
+            "deny": "x"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "!== to ===",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 173,
+      "column": 16,
+      "before": "      ...allow !== undefined ? { allow: new Set(allow) } : {},",
+      "after": "      ...allow === undefined ? { allow: new Set(allow) } : {},",
+      "patch": false,
+      "status": "killed",
+      "detail": "168 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "G",
+            "name": "x"
+          },
+          {
+            "op": "restrict",
+            "scope": "B",
+            "allow": "none",
+            "deny": null
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "!== to ===",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 174,
+      "column": 15,
+      "before": "      ...deny !== undefined ? { deny: new Set(deny) } : {},",
+      "after": "      ...deny === undefined ? { deny: new Set(deny) } : {},",
+      "patch": false,
+      "status": "killed",
+      "detail": "121 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "G",
+            "name": "x"
+          },
+          {
+            "op": "restrict",
+            "scope": "A",
+            "allow": "x",
+            "deny": "x"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "! dropped",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 180,
+      "column": 68,
+      "before": "    const unknown = [...allow ?? [], ...deny ?? []].filter(name => !known.has(name))",
+      "after": "    const unknown = [...allow ?? [], ...deny ?? []].filter(name => known.has(name))",
+      "patch": false,
+      "status": "killed",
+      "detail": "5924 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "restrict",
+            "scope": "B",
+            "allow": "x",
+            "deny": "x"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "> to >=",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 181,
+      "column": 24,
+      "before": "    if (unknown.length > 0) {",
+      "after": "    if (unknown.length >= 0) {",
+      "patch": false,
+      "status": "killed",
+      "detail": "1132 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "restrict",
+            "scope": "A",
+            "allow": "none",
+            "deny": null
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "constant + 1",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 181,
+      "column": 26,
+      "before": "    if (unknown.length > 0) {",
+      "after": "    if (unknown.length > 1) {",
+      "patch": false,
+      "status": "killed",
+      "detail": "4280 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "restrict",
+            "scope": "A",
+            "allow": null,
+            "deny": "x"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "=== to !==",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 204,
+      "column": 17,
+      "before": "      if (layer === own) continue",
+      "after": "      if (layer !== own) continue",
+      "patch": false,
+      "status": "killed",
+      "detail": "959 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "A",
+            "name": "x"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "statement deleted",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 212,
+      "column": 7,
+      "before": "      knownNames.add(name)",
+      "after": "      ;",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": true,
+        "detail": "some case runs this line",
+        "example": {
+          "steps": [
+            {
+              "op": "reg",
+              "scope": "G",
+              "name": "x"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "statement deleted",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 213,
+      "column": 7,
+      "before": "      restrictableNames.add(name)",
+      "after": "      ;",
+      "patch": false,
+      "status": "killed",
+      "detail": "234 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "G",
+            "name": "x"
+          },
+          {
+            "op": "restrict",
+            "scope": "A",
+            "allow": "x",
+            "deny": "x"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "statement deleted",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 215,
+      "column": 9,
+      "before": "        visible.set(name, registration.definition)",
+      "after": "        ;",
+      "patch": false,
+      "status": "killed",
+      "detail": "1724 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "G",
+            "name": "x"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "statement deleted",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 216,
+      "column": 9,
+      "before": "        registrations.set(name, registration)",
+      "after": "        ;",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": true,
+        "detail": "some case runs this line",
+        "example": {
+          "steps": [
+            {
+              "op": "reg",
+              "scope": "G",
+              "name": "x"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "!== to ===",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 219,
+      "column": 13,
+      "before": "    if (own !== undefined) {",
+      "after": "    if (own === undefined) {",
+      "patch": false,
+      "status": "killed",
+      "detail": "7355 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "snap"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "statement deleted",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 221,
+      "column": 9,
+      "before": "        knownNames.add(name)",
+      "after": "        ;",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": true,
+        "detail": "some case runs this line",
+        "example": {
+          "steps": [
+            {
+              "op": "reg",
+              "scope": "G",
+              "name": "x"
+            },
+            {
+              "op": "reg",
+              "scope": "A",
+              "name": "y"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "statement deleted",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 222,
+      "column": 9,
+      "before": "        visible.set(name, registration.definition)",
+      "after": "        ;",
+      "patch": false,
+      "status": "killed",
+      "detail": "1750 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "A",
+            "name": "x"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "statement deleted",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 223,
+      "column": 9,
+      "before": "        registrations.set(name, registration)",
+      "after": "        ;",
+      "patch": false,
+      "status": "killed",
+      "detail": "1 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "B",
+            "name": "x"
+          },
+          {
+            "op": "snap"
+          },
+          {
+            "op": "reg",
+            "scope": "G",
+            "name": "x"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "=== to !==",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 240,
+      "column": 20,
+      "before": "    return toolSet === undefined ? this.view(scope).visible.get(name) : toolSet.view(scope).get(name)",
+      "after": "    return toolSet !== undefined ? this.view(scope).visible.get(name) : toolSet.view(scope).get(name)",
+      "patch": false,
+      "status": "killed",
+      "detail": "7355 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "snap"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "!== to ===",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 252,
+      "column": 17,
+      "before": "    if (toolSet !== undefined) return toolSet.view(scope).get(name)",
+      "after": "    if (toolSet === undefined) return toolSet.view(scope).get(name)",
+      "patch": false,
+      "status": "killed",
+      "detail": "7355 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "snap"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "=== to !==",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 254,
+      "column": 47,
+      "before": "    return view.registrations.get(name)?.when === undefined ? view.visible.get(name) : undefined",
+      "after": "    return view.registrations.get(name)?.when !== undefined ? view.visible.get(name) : undefined",
+      "patch": false,
+      "status": "killed",
+      "detail": "2521 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "G",
+            "name": "x"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "statement deleted",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 266,
+      "column": 5,
+      "before": "    signal.throwIfAborted()",
+      "after": "    ;",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": true,
+        "detail": "some case runs this line",
+        "example": {
+          "steps": [
+            {
+              "op": "reg",
+              "scope": "A",
+              "name": "x"
+            },
+            {
+              "op": "snap"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "statement deleted",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 273,
+      "column": 9,
+      "before": "        enabled = registration?.when === undefined || await registration.when(context)",
+      "after": "        ;",
+      "patch": false,
+      "status": "killed",
+      "detail": "46 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "A",
+            "name": "x"
+          },
+          {
+            "op": "snap"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "=== to !==",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 273,
+      "column": 38,
+      "before": "        enabled = registration?.when === undefined || await registration.when(context)",
+      "after": "        enabled = registration?.when !== undefined || await registration.when(context)",
+      "patch": false,
+      "status": "killed",
+      "detail": "46 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "A",
+            "name": "x"
+          },
+          {
+            "op": "snap"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "|| to &&",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 273,
+      "column": 52,
+      "before": "        enabled = registration?.when === undefined || await registration.when(context)",
+      "after": "        enabled = registration?.when === undefined && await registration.when(context)",
+      "patch": false,
+      "status": "killed",
+      "detail": "46 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "A",
+            "name": "x"
+          },
+          {
+            "op": "snap"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "statement deleted",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 275,
+      "column": 9,
+      "before": "        signal.throwIfAborted()",
+      "after": "        ;",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": false,
+        "detail": "no case runs this line"
+      }
+    },
+    {
+      "label": "statement deleted",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 278,
+      "column": 7,
+      "before": "      signal.throwIfAborted()",
+      "after": "      ;",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": true,
+        "detail": "some case runs this line",
+        "example": {
+          "steps": [
+            {
+              "op": "reg",
+              "scope": "A",
+              "name": "x"
+            },
+            {
+              "op": "snap"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "false to true",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 281,
+      "column": 18,
+      "before": "    let closed = false",
+      "after": "    let closed = true",
+      "patch": false,
+      "status": "killed",
+      "detail": "46 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "A",
+            "name": "x"
+          },
+          {
+            "op": "snap"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "true to false",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 283,
+      "column": 33,
+      "before": "      dispose: () => { closed = true },",
+      "after": "      dispose: () => { closed = false },",
+      "patch": false,
+      "status": "killed",
+      "detail": "1 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "A",
+            "name": "x"
+          },
+          {
+            "op": "snap"
+          },
+          {
+            "op": "close"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "|| to &&",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 286,
+      "column": 20,
+      "before": "        if (closed || scope !== agent) return visible",
+      "after": "        if (closed && scope !== agent) return visible",
+      "patch": false,
+      "status": "killed",
+      "detail": "46 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "A",
+            "name": "x"
+          },
+          {
+            "op": "snap"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "!== to ===",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 286,
+      "column": 29,
+      "before": "        if (closed || scope !== agent) return visible",
+      "after": "        if (closed || scope === agent) return visible",
+      "patch": false,
+      "status": "killed",
+      "detail": "46 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "A",
+            "name": "x"
+          },
+          {
+            "op": "snap"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "=== to !==",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 289,
+      "column": 41,
+      "before": "          if (current.visible.get(name) === definition",
+      "after": "          if (current.visible.get(name) !== definition",
+      "patch": false,
+      "status": "killed",
+      "detail": "46 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "A",
+            "name": "x"
+          },
+          {
+            "op": "snap"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "&& to ||",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 290,
+      "column": 13,
+      "before": "            && current.registrations.get(name) === view.registrations.get(name)) {",
+      "after": "            || current.registrations.get(name) === view.registrations.get(name)) {",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": null,
+        "detail": "unknown: a crash cannot be inserted at this line (e.g. a declaration)"
+      }
+    },
+    {
+      "label": "=== to !==",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 290,
+      "column": 48,
+      "before": "            && current.registrations.get(name) === view.registrations.get(name)) {",
+      "after": "            && current.registrations.get(name) !== view.registrations.get(name)) {",
+      "patch": false,
+      "status": "killed",
+      "detail": "46 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "A",
+            "name": "x"
+          },
+          {
+            "op": "snap"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "statement deleted",
+      "path": "upstream/packages/core/tools/src/index.ts",
+      "line": 291,
+      "column": 13,
+      "before": "            visible.set(name, definition)",
+      "after": "            ;",
+      "patch": false,
+      "status": "killed",
+      "detail": "46 mismatches",
+      "example": {
+        "steps": [
+          {
+            "op": "reg",
+            "scope": "A",
+            "name": "x"
+          },
+          {
+            "op": "snap"
+          }
+        ]
+      },
+      "exampleShrunk": false
+    }
+  ]
+}

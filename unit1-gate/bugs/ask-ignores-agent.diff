@@ -1,0 +1,13 @@
+An agent-less ask is routed to approval instead of denied.
+
+--- upstream/packages/core/tools/src/pipeline.ts
++++ upstream/packages/core/tools/src/pipeline.ts
+@@ -461,7 +461,7 @@
+         approvalCancelled: false,
+       }
+     }
+-    if (exec.agent === undefined) {
++    if (exec.agent === undefined && false) {
+       return {
+         decision: approvalDenial(`tool "${exec.name}" requires approval, but the call has no agent to route it through`, APPROVAL_UNAVAILABLE),
+         approvalCancelled: false,

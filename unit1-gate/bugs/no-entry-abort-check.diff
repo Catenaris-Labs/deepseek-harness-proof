@@ -1,0 +1,14 @@
+A call whose signal is already aborted is not short-circuited in prepare.
+
+--- upstream/packages/core/tools/src/pipeline.ts
++++ upstream/packages/core/tools/src/pipeline.ts
+@@ -192,9 +192,6 @@
+     const created = this.createExecution(input)
+     if (created.kind !== 'ready') return created
+     const exec = created.exec
+-    if (this.callerCancelled(exec)) {
+-      return { kind: 'final-result', exec, result: toolAbortedBeforeDispatchResult() }
+-    }
+     try {
+       const carrier = scopeTarget(this.tools, exec.agent)
+       const gate = await this.ctx.waterfall(

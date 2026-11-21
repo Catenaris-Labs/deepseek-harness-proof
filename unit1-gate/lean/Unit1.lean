@@ -1,0 +1,341 @@
+/-
+Unit 1: one tool call through the DeepSeek Harness gate (upstream 2e39e70).
+
+Written from `../RULES.md` (rules R1–R8 cite the upstream docs). The definition
+`semantics` is what `smh check` runs (Main.lean) and what the theorems are
+about. No `sorry`, `partial`, `implemented_by` or `extern`.
+
+`Variant.strict` takes the strict reading of question Q1 (an unregistered tool
+fails before any policy, approval or guard runs). `Variant.late` is the second
+reading (it fails only when dispatch looks the tool up), as the code comment
+says. All theorems except `strict_unknown_not_asked` hold for both.
+-/
+import Lean.Data.Json
+
+open Lean
+
+namespace Unit1
+
+inductive Tool | echo | ghost
+  deriving DecidableEq, Repr
+inductive Pre | next | allow | deny | cancel | ask
+  deriving DecidableEq, Repr
+inductive Answer | allowedOnce | rejected | cancelled | unavailable
+  deriving DecidableEq, Repr
+inductive Abort | none | entry | pre | approval | wrapper | body | after
+  deriving DecidableEq, Repr
+inductive Wrapper | next | short
+  deriving DecidableEq, Repr
+inductive Variant | strict | late
+  deriving DecidableEq, Repr
+
+private def enumOf {α : Type} (what : String) (table : List (String × α)) (j : Json) : Except String α := do
+  let s ← j.getStr?
+  match table.lookup s with
+  | some a => pure a
+  | none => throw s!"unknown {what} {s}"
+
+instance : FromJson Tool := ⟨enumOf "tool" [("echo", .echo), ("ghost", .ghost)]⟩
+instance : FromJson Pre := ⟨enumOf "pre"
+  [("next", .next), ("allow", .allow), ("deny", .deny), ("cancel", .cancel), ("ask", .ask)]⟩
+instance : FromJson Answer := ⟨enumOf "approval"
+  [("allowed-once", .allowedOnce), ("rejected", .rejected), ("cancelled", .cancelled),
+   ("unavailable", .unavailable)]⟩
+instance : FromJson Abort := ⟨enumOf "abort"
+  [("none", .none), ("entry", .entry), ("pre", .pre), ("approval", .approval),
+   ("wrapper", .wrapper), ("body", .body), ("after", .after)]⟩
+instance : FromJson Wrapper := ⟨enumOf "wrapper" [("next", .next), ("short", .short)]⟩
+
+structure Input where
+  tool : Tool
+  pre : Pre
+  approval : Option Answer
+  hasAgent : Bool
+  guards : List Bool
+  abort : Abort
+  wrapper : Wrapper
+  deriving FromJson
+
+/-- Approval denial codes (R4). -/
+inductive ApprovalCode | rejected | cancelled | unavailable
+  deriving DecidableEq, Repr
+
+/-- The error a call ends with. `policyDenied` carries the identity the
+    pre-execute stub attaches to its `deny` (R2). -/
+inductive Err
+  | abortedBeforeDispatch
+  | aborted
+  | unknownTool
+  | policyDenied
+  | approval (c : ApprovalCode)
+  | guard (k : Nat)
+  deriving DecidableEq, Repr
+
+structure Output where
+  runs : Bool
+  asked : Bool
+  guardsCalled : Nat
+  err : Option Err
+  deriving DecidableEq, Repr
+
+def Err.code : Err → Option String
+  | .abortedBeforeDispatch => some "ABORTED_BEFORE_DISPATCH"
+  | .aborted => some "ABORTED"
+  | .unknownTool => some "UNKNOWN_TOOL"
+  | .policyDenied => some "POLICY_DENIED"
+  | .approval .rejected => some "APPROVAL_REJECTED"
+  | .approval .cancelled => some "APPROVAL_CANCELLED"
+  | .approval .unavailable => some "APPROVAL_UNAVAILABLE"
+  | .guard _ => none
+
+def Err.name : Err → Option String
+  | .abortedBeforeDispatch | .aborted => some "AbortError"
+  | .unknownTool => some "ToolNotFoundError"
+  | .policyDenied => some "PolicyDenied"
+  | .approval _ => some "ApprovalError"
+  | .guard _ => none
+
+def Err.deniedBy : Err → Option Nat
+  | .guard k => some k
+  | _ => none
+
+instance : ToJson Output where
+  toJson o := Json.mkObj [
+    ("runs", toJson o.runs),
+    ("asked", toJson o.asked),
+    ("guardsCalled", toJson o.guardsCalled),
+    ("isError", toJson o.err.isSome),
+    ("code", toJson (o.err.bind Err.code)),
+    ("name", toJson (o.err.bind Err.name)),
+    ("deniedBy", toJson (o.err.bind Err.deniedBy))]
+
+/-- Index of the first denying guard (R5a). -/
+def firstDeny : List Bool → Option Nat
+  | [] => none
+  | true :: _ => some 0
+  | false :: t => (firstDeny t).map (· + 1)
+
+/-- Pre-execute policy plus approval (R1–R4, R8b, R8d, R8e). -/
+inductive Decision
+  | allow
+  | deny (e : Err)
+  | cancel
+  deriving DecidableEq, Repr
+
+/-- The decision, and whether the approval answerer was consulted. -/
+def decision (i : Input) : Decision × Bool :=
+  match i.pre with
+  | .next | .allow => (.allow, false)                      -- R1
+  | .deny => (.deny .policyDenied, false)                  -- R2
+  | .cancel => (.cancel, false)                            -- R3
+  | .ask =>
+    match i.approval with
+    | none => (.deny (.approval .unavailable), false)       -- R4a
+    | some a =>
+      if i.hasAgent = false then (.deny (.approval .unavailable), false)   -- R4b
+      -- R8e: a request whose signal is already aborted is not asked; R8b
+      else if i.abort = .pre then (.cancel, false)
+      -- R8e: cancellation while asking yields `cancelled`; the caller is cancelled: R8b
+      else if i.abort = .approval then (.cancel, true)
+      else match a with                                      -- R4c
+        | .allowedOnce => (.allow, true)
+        | .rejected => (.deny (.approval .rejected), true)
+        | .cancelled => (.deny (.approval .cancelled), true)
+        | .unavailable => (.deny (.approval .unavailable), true)
+
+/-- After policy, approval and guards allowed the call (R6, R7, R8). -/
+def dispatch (i : Input) : Bool × Option Err :=
+  match i.wrapper with
+  | .next =>
+    if i.abort = .wrapper then (false, some .abortedBeforeDispatch)          -- R8b
+    else if i.tool = .ghost then (false, some .unknownTool)                 -- R7
+    -- R8c: cancelled in the body, or while the wrapper holds the body's result
+    else (true, if i.abort = .body ∨ i.abort = .after then some .aborted else none)
+  | .short =>
+    if i.tool = .ghost then (false, some .unknownTool)                      -- R7 (code reading)
+    else if i.abort = .wrapper ∨ i.abort = .after then (false, some .abortedBeforeDispatch)  -- R8b
+    else (false, none)
+
+def semantics (v : Variant) (i : Input) : Output :=
+  if i.abort = .entry then ⟨false, false, 0, some .abortedBeforeDispatch⟩   -- R8a
+  else if v = .strict ∧ i.tool = .ghost then ⟨false, false, 0, some .unknownTool⟩  -- Q1 strict
+  else
+    let (d, asked) := decision i
+    match d with
+    | .deny e => ⟨false, asked, 0, some e⟩
+    | .cancel => ⟨false, asked, 0, some .abortedBeforeDispatch⟩
+    | .allow =>
+      match firstDeny i.guards with
+      | some k => ⟨false, asked, k + 1, some (.guard k)⟩                    -- R5, R8d
+      | none =>
+        if i.abort = .pre then ⟨false, asked, i.guards.length, some .abortedBeforeDispatch⟩
+        else
+          let (runs, err) := dispatch i
+          ⟨runs, asked, i.guards.length, err⟩
+
+/-! ## Lemmas about guards -/
+
+theorem firstDeny_none_iff (gs : List Bool) : firstDeny gs = none ↔ gs.any id = false := by
+  induction gs with
+  | nil => simp [firstDeny]
+  | cons g t ih => cases g <;> simp [firstDeny, ih]
+
+theorem firstDeny_le (gs : List Bool) (k : Nat) (h : firstDeny gs = some k) : k + 1 ≤ gs.length := by
+  induction gs generalizing k with
+  | nil => simp [firstDeny] at h
+  | cons g t ih =>
+    cases g with
+    | true => simp [firstDeny] at h; simp; omega
+    | false =>
+      simp [firstDeny] at h
+      obtain ⟨k', hk', rfl⟩ := h
+      have := ih k' hk'
+      simp; omega
+
+/-- When the body runs, exactly these conditions hold. Every other theorem
+    about `runs` follows from this one. -/
+theorem runs_iff (v : Variant) (i : Input) :
+    (semantics v i).runs = true ↔
+      i.abort ≠ .entry ∧ i.tool = .echo ∧ (decision i).1 = .allow ∧
+      i.guards.any id = false ∧ i.wrapper = .next ∧
+      i.abort ≠ .pre ∧ i.abort ≠ .wrapper := by
+  rw [← firstDeny_none_iff]
+  unfold semantics
+  rcases i with ⟨tool, pre, approval, hasAgent, guards, abort, wrapper⟩
+  cases tool <;> cases wrapper <;> cases abort <;> cases v <;>
+    simp only [dispatch] <;>
+    (rcases hd : decision _ with ⟨d, asked⟩) <;>
+    (cases d) <;>
+    (cases hf : firstDeny guards) <;>
+    simp_all
+
+/-! ## Rule 1: a denial is never overturned -/
+
+theorem deny_is_final (v : Variant) (i : Input) (h : i.pre = .deny) :
+    (semantics v i).runs = false := by
+  cases hr : (semantics v i).runs
+  · rfl
+  · have := (runs_iff v i).mp hr
+    simp [decision, h] at this
+
+theorem cancel_is_final (v : Variant) (i : Input) (h : i.pre = .cancel) :
+    (semantics v i).runs = false := by
+  cases hr : (semantics v i).runs
+  · rfl
+  · have := (runs_iff v i).mp hr
+    simp [decision, h] at this
+
+theorem guard_denial_is_final (v : Variant) (i : Input) (h : true ∈ i.guards) :
+    (semantics v i).runs = false := by
+  cases hr : (semantics v i).runs
+  · rfl
+  · have ⟨_, _, _, hany, _⟩ := (runs_iff v i).mp hr
+    have : i.guards.any id = true := List.any_eq_true.mpr ⟨true, h, rfl⟩
+    simp_all
+
+/-- Adding a guard never lets a call through that was blocked. -/
+theorem guards_only_narrow (v : Variant) (i : Input) (g : Bool)
+    (h : (semantics v { i with guards := g :: i.guards }).runs = true) :
+    (semantics v i).runs = true := by
+  have ⟨h1, h2, h3, h4, h5, h6, h7⟩ := (runs_iff v _).mp h
+  apply (runs_iff v i).mpr
+  refine ⟨h1, h2, ?_, ?_, h5, h6, h7⟩
+  · simpa [decision] using h3
+  · simp at h4 ⊢; exact h4.2
+
+/-- The order guards are registered in does not change whether the body runs. -/
+theorem guard_order_irrelevant (v : Variant) (i : Input) (gs gs' : List Bool)
+    (h : gs.Perm gs') :
+    (semantics v { i with guards := gs }).runs = (semantics v { i with guards := gs' }).runs := by
+  have hany : gs.any id = gs'.any id := by
+    cases ha : gs.any id <;> cases hb : gs'.any id <;> try rfl
+    · obtain ⟨x, hx, hxv⟩ := List.any_eq_true.mp hb
+      have := List.any_eq_false.mp ha x (h.mem_iff.mpr hx); simp_all
+    · obtain ⟨x, hx, hxv⟩ := List.any_eq_true.mp ha
+      have := List.any_eq_false.mp hb x (h.mem_iff.mp hx); simp_all
+  have hd : (decision { i with guards := gs }).1 = (decision { i with guards := gs' }).1 := by
+    simp [decision]
+  apply Bool.eq_iff_iff.mpr
+  rw [runs_iff, runs_iff, hany, hd]
+
+/-! ## Rule 2: no approval, no execution -/
+
+theorem ask_needs_grant (v : Variant) (i : Input) (hask : i.pre = .ask)
+    (hrun : (semantics v i).runs = true) :
+    i.approval = some .allowedOnce ∧ i.hasAgent = true := by
+  have ⟨_, _, hd, _⟩ := (runs_iff v i).mp hrun
+  rcases i with ⟨tool, pre, approval, hasAgent, guards, abort, wrapper⟩
+  subst hask
+  cases approval with
+  | none => simp [decision] at hd
+  | some a => cases hasAgent <;> cases abort <;> cases a <;> simp_all [decision]
+
+theorem no_channel_denies (v : Variant) (i : Input) (hask : i.pre = .ask)
+    (hnone : i.approval = none) : (semantics v i).runs = false := by
+  cases hr : (semantics v i).runs
+  · rfl
+  · have := (ask_needs_grant v i hask hr).1
+    simp_all
+
+/-! ## Cancellation and unknown tools -/
+
+theorem entry_abort_skips_everything (v : Variant) (i : Input) (h : i.abort = .entry) :
+    semantics v i = ⟨false, false, 0, some .abortedBeforeDispatch⟩ := by
+  simp [semantics, h]
+
+theorem unknown_never_runs (v : Variant) (i : Input) (h : i.tool = .ghost) :
+    (semantics v i).runs = false := by
+  cases hr : (semantics v i).runs
+  · rfl
+  · have := ((runs_iff v i).mp hr).2.1
+    simp_all
+
+/-- Strict reading of Q1: nobody is asked to approve a tool that does not exist. -/
+theorem strict_unknown_not_asked (i : Input) (h : i.tool = .ghost) :
+    (semantics .strict i).asked = false := by
+  unfold semantics
+  split <;> simp_all
+
+/-- A body that ran either succeeded or was cancelled after it started (R8c). -/
+theorem ran_then_ok_or_aborted (v : Variant) (i : Input) (h : (semantics v i).runs = true) :
+    (semantics v i).err = none ∨ (semantics v i).err = some .aborted := by
+  have ⟨h1, h2, h3, h4, h5, h6, h7⟩ := (runs_iff v i).mp h
+  rw [← firstDeny_none_iff] at h4
+  rcases i with ⟨tool, pre, approval, hasAgent, guards, abort, wrapper⟩
+  simp only at *
+  subst h2 h5
+  rcases hd : decision _ with ⟨d, asked⟩
+  rw [hd] at h3; simp at h3; subst h3
+  cases abort <;> cases v <;> simp_all [semantics, dispatch]
+
+/-- Guards are never consulted beyond their number. -/
+theorem guards_called_le (v : Variant) (i : Input) :
+    (semantics v i).guardsCalled ≤ i.guards.length := by
+  unfold semantics
+  split
+  · simp
+  split
+  · simp
+  rcases decision i with ⟨d, asked⟩
+  cases d with
+  | deny e => simp
+  | cancel => simp
+  | allow =>
+    simp only
+    cases hf : firstDeny i.guards with
+    | some k => simpa using firstDeny_le _ _ hf
+    | none =>
+      simp only
+      split
+      · simp
+      · rcases dispatch i with ⟨r, e⟩; simp
+
+/-- Deliberately wrong (R5 broken: an approved call skips the guards). Only
+    for showing that the check fails; no theorem is about it. -/
+def brokenSemantics (i : Input) : Output :=
+  if i.pre = .ask ∧ i.approval = some .allowedOnce then
+    let o := semantics .late { i with guards := [] }
+    { o with guardsCalled := 0 }
+  else semantics .late i
+
+end Unit1

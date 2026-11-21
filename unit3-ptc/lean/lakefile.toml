@@ -1,0 +1,13 @@
+name = "unit3"
+defaultTargets = ["unit3-semantics"]
+
+[[require]]
+name = "smh"
+path = "../../smh-lean"
+
+[[lean_lib]]
+name = "Unit3"
+
+[[lean_exe]]
+name = "unit3-semantics"
+root = "Main"

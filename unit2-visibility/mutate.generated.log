@@ -1,0 +1,33 @@
+note: trying mutants one at a time: /Users/zenan.li/Documents/Projects/deepseek-harness-proof has more than 20000 files or 500 MB to copy
+SURVIVED  5 reached: cases run these lines, but none shows the change: the domain may lack the input that would (other values, longer lists), observe may miss the field, the judge may be too lenient, or they are equivalent
+  upstream/packages/core/tools/src/index.ts:212:7  statement deleted
+    e.g. {"steps": [{"op": "reg", "scope": "G", "name": "x"}]}
+    - knownNames.add(name)
+    + ;
+  upstream/packages/core/tools/src/index.ts:216:9  statement deleted
+    e.g. {"steps": [{"op": "reg", "scope": "G", "name": "x"}]}
+    - registrations.set(name, registration)
+    + ;
+  upstream/packages/core/tools/src/index.ts:221:9  statement deleted
+    e.g. {"steps": [{"op": "reg", "scope": "G", "name": "x"}, {"op": "reg", "scope": "A", "name": "y"}]}
+    - knownNames.add(name)
+    + ;
+  upstream/packages/core/tools/src/index.ts:266:5  statement deleted
+    e.g. {"steps": [{"op": "reg", "scope": "A", "name": "x"}, {"op": "snap"}]}
+    - signal.throwIfAborted()
+    + ;
+  upstream/packages/core/tools/src/index.ts:278:7  statement deleted
+    e.g. {"steps": [{"op": "reg", "scope": "A", "name": "x"}, {"op": "snap"}]}
+    - signal.throwIfAborted()
+    + ;
+SURVIVED  1 not reached: no case runs these lines: widen the domain, unless they cannot be reached through the interface being checked (then they are equivalent)
+  upstream/packages/core/tools/src/index.ts:275:9  statement deleted
+    - signal.throwIfAborted()
+    + ;
+SURVIVED  1 reach unknown: lines run when the code loads (definitions, class attributes, module constants), or the probe could not be inserted: decide by reading them
+  upstream/packages/core/tools/src/index.ts:290:13  && to ||
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - && current.registrations.get(name) === view.registrations.get(name)) {
+    + || current.registrations.get(name) === view.registrations.get(name)) {
+mutants   dsh-2e39e70: the check kills 36 of 43 valid mutants (84%) on 7356 valid of 112945 cases
+          killed 36, crashed 0, timed out 0, survived 7 (reached 5, not reached 1, reach unknown 1); invalid 0, equivalent 0

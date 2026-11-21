@@ -1,0 +1,197 @@
+[
+  {
+    "semantics": "V3, V5 (inheritance, restrictions)",
+    "source": {
+      "path": "docs/subsystems/tools.md",
+      "lines": [
+        165,
+        165
+      ],
+      "sha256": "015f7398edef85cad10eb4db2a4542881178bfa7fcf9a85513475e2c5f0c0c9c",
+      "firstLine": "`ToolRestriction` applies to the tools a scope inherits: the deployment-global layer plus every ancestor scope on its chain. The registry compiles readonly names into private sets, intersects multiple restrictions, then overlays the scope's OWN registrations, which stay exempt so a delegated child keeps the tools it answers through. A deny-only filter admits later unlisted inherited tools, while an allow-list excludes them.",
+      "lastLine": "`ToolRestriction` applies to the tools a scope inherits: the deployment-global layer plus every ancestor scope on its chain. The registry compiles readonly names into private sets, intersects multiple restrictions, then overlays the scope's OWN registrations, which stay exempt so a delegated child keeps the tools it answers through. A deny-only filter admits later unlisted inherited tools, while an allow-list excludes them."
+    }
+  },
+  {
+    "semantics": "V9 (step snapshot)",
+    "source": {
+      "path": "docs/subsystems/tools.md",
+      "lines": [
+        182,
+        182
+      ],
+      "sha256": "56b31b812d570cc29c70cf071a69b15ed5d9687e8d85a8566df51f92a395127d",
+      "firstLine": "A registration may carry a `when` condition. AgentLoop calls `ctx.tools.resolve()` once per proposed step with the captured model selection; the returned set decides that step's tool declarations, executor sections, and every call in its batch, including PTC program subcalls. `ctx.tools.executable()` applies the set at execution and, without one, excludes conditional registrations. A same-name replacement or a new restriction stops unstarted calls from using an admitted registration, and the loop disposes the set once the step's batch settles.",
+      "lastLine": "A registration may carry a `when` condition. AgentLoop calls `ctx.tools.resolve()` once per proposed step with the captured model selection; the returned set decides that step's tool declarations, executor sections, and every call in its batch, including PTC program subcalls. `ctx.tools.executable()` applies the set at execution and, without one, excludes conditional registrations. A same-name replacement or a new restriction stops unstarted calls from using an admitted registration, and the loop disposes the set once the step's batch settles."
+    }
+  },
+  {
+    "semantics": "V9 (ResolvedToolSet.view)",
+    "source": {
+      "path": "docs/subsystems/tools.md",
+      "lines": [
+        211,
+        220
+      ],
+      "sha256": "49ccb55a29292489393f15ad23f8c56b0aac8c87a7add6a3effb1b0fa19169ec",
+      "firstLine": "/** One step's admitted registrations, also used by nested PTC calls. */",
+      "lastLine": "  view(scope: ScopeKey | undefined): ReadonlyMap<string, ToolDefinition>"
+    }
+  },
+  {
+    "semantics": "Q4 (flat two-level scopes)",
+    "source": {
+      "path": "docs/glossary.md",
+      "lines": [
+        13,
+        13
+      ],
+      "sha256": "6009d2796278c1dfe4d0a9d4be1a17f17ff91059bf886029d20288a3c124d543",
+      "firstLine": "- **scope** — the unit of per-agent registration: a contribution (tool, prompt section, variable, restriction, listener) is either *global* (visible to every agent) or *scoped* (owned by exactly one [scope key](#scope-key)). Two levels, flat: scoped registrations do not inherit down to subagents; subtree behavior is expressed with [lineage](#lineage) data, never scope structure.",
+      "lastLine": "- **scope** — the unit of per-agent registration: a contribution (tool, prompt section, variable, restriction, listener) is either *global* (visible to every agent) or *scoped* (owned by exactly one [scope key](#scope-key)). Two levels, flat: scoped registrations do not inherit down to subagents; subtree behavior is expressed with [lineage](#lineage) data, never scope structure."
+    }
+  },
+  {
+    "semantics": "V2, Q4 (shadowing, restriction)",
+    "source": {
+      "path": "docs/glossary.md",
+      "lines": [
+        18,
+        19
+      ],
+      "sha256": "0bbf2fc99f1e5135b2009c697b20733b5c9d204309c4c634eae2a484a412fef0",
+      "firstLine": "- **shadowing** — most-specific-wins name resolution: a scoped tool/section/variable replaces its same-named global twin for that scope alone. The per-agent persona and per-agent tool-variant mechanism.",
+      "lastLine": "- **restriction / scope-local registration** — a restriction (`tools.restrict`) filters the GLOBAL tool set for one scope (compose by intersection); scope-local registrations are merged after that filter. A filtered-away global tool is absent from the prompt AND refuses execution, indistinguishably from a nonexistent one."
+    }
+  },
+  {
+    "semantics": "V9 (README)",
+    "source": {
+      "path": "packages/core/tools/README.md",
+      "lines": [
+        71,
+        71
+      ],
+      "sha256": "f1232f90c4dfc15f6146d753c88b564e57103bddfc3c55c9e98509eae1cff5fc",
+      "firstLine": "`resolve({ agent, modelSelection, signal })` returns a step-owned `ResolvedToolSet`. Pass it as `toolSet` to prompt assembly and the step's `ctx.tools.execute()` batch, then dispose it after the batch settles; retries in the step reuse it. Executors apply the batch's set to every call, including PTC program subcalls. Registrations stay effect-owned; each selection admits only the original registration in its exact agent scope. Disposal, new restrictions, or same-name replacement prevent unstarted calls from using it; after cancellation, calls settle with the shared pipeline's cancellation results. Started operations retain their cooperative cancellation obligations. Conditional calls in a batch without a resolved set return `UNKNOWN_TOOL`.",
+      "lastLine": "`resolve({ agent, modelSelection, signal })` returns a step-owned `ResolvedToolSet`. Pass it as `toolSet` to prompt assembly and the step's `ctx.tools.execute()` batch, then dispose it after the batch settles; retries in the step reuse it. Executors apply the batch's set to every call, including PTC program subcalls. Registrations stay effect-owned; each selection admits only the original registration in its exact agent scope. Disposal, new restrictions, or same-name replacement prevent unstarted calls from using it; after cancellation, calls settle with the shared pipeline's cancellation results. Started operations retain their cooperative cancellation obligations. Conditional calls in a batch without a resolved set return `UNKNOWN_TOOL`."
+    }
+  },
+  {
+    "semantics": "V5 (README)",
+    "source": {
+      "path": "packages/core/tools/README.md",
+      "lines": [
+        88,
+        88
+      ],
+      "sha256": "0d6a3fc4eb246ef20caa4aefe5c55f076ab9c3226baaf9a047ed69230bdc0345",
+      "firstLine": "`ctx.tools.restrict(filter)` applies an allow or deny mask to the global tools one agent inherits; masks intersect, scoped registrations stay visible, and the restriction lifts when disposed. `ctx.tools.get(name, scope)` resolves a tool as one scope sees it. A Host-local presenter consumer passes the calling agent when it must match the definition that executed. `ctx.tools.schemas(scope)` returns the visible schemas without the `execute` functions.",
+      "lastLine": "`ctx.tools.restrict(filter)` applies an allow or deny mask to the global tools one agent inherits; masks intersect, scoped registrations stay visible, and the restriction lifts when disposed. `ctx.tools.get(name, scope)` resolves a tool as one scope sees it. A Host-local presenter consumer passes the calling agent when it must match the definition that executed. `ctx.tools.schemas(scope)` returns the visible schemas without the `execute` functions."
+    }
+  },
+  {
+    "semantics": "Rst.admits",
+    "source": {
+      "path": "packages/core/tools/src/index.ts",
+      "lines": [
+        78,
+        86
+      ],
+      "sha256": "9daf49a190d51873055677cf36ae03aac74896ddeb8f1c277254b29500924ea6",
+      "firstLine": "  /** Whether every compiled restriction in this layer admits a global tool name. */",
+      "lastLine": ""
+    }
+  },
+  {
+    "semantics": "V1 register",
+    "source": {
+      "path": "packages/core/tools/src/index.ts",
+      "lines": [
+        121,
+        152
+      ],
+      "sha256": "74701b917f1d9ffa3c537cd7b22cf4802e3787798f10d27eccb9171411c904e9",
+      "firstLine": "  /**",
+      "lastLine": "    )"
+    }
+  },
+  {
+    "semantics": "V4 restrict",
+    "source": {
+      "path": "packages/core/tools/src/index.ts",
+      "lines": [
+        154,
+        189
+      ],
+      "sha256": "b29fc7b3c0ed2a801395579bfa9998dccece1f72e86ce949bf77e3e519317ab3",
+      "firstLine": "",
+      "lastLine": "  }"
+    }
+  },
+  {
+    "semantics": "visible",
+    "source": {
+      "path": "packages/core/tools/src/index.ts",
+      "lines": [
+        191,
+        227
+      ],
+      "sha256": "f7a0beac1bd8545f0359dfdeaf229b560452688f6e59c697eaa7cc12329dd694",
+      "firstLine": "  /**",
+      "lastLine": "  }"
+    }
+  },
+  {
+    "semantics": "V8 get / executable",
+    "source": {
+      "path": "packages/core/tools/src/index.ts",
+      "lines": [
+        229,
+        255
+      ],
+      "sha256": "744f51c1bafb416ae3310de56fbe29f12db661773ec92583b179982c7ebc6c42",
+      "firstLine": "  /**",
+      "lastLine": "  }"
+    }
+  },
+  {
+    "semantics": "V9 resolve / snapView",
+    "source": {
+      "path": "packages/core/tools/src/index.ts",
+      "lines": [
+        257,
+        298
+      ],
+      "sha256": "1783f4d7727d3762664a47db5ba7e7fb00af8659e00940958625b73429a25a47",
+      "firstLine": "  /**",
+      "lastLine": ""
+    }
+  },
+  {
+    "semantics": "scope chain order",
+    "source": {
+      "path": "packages/core/scope/src/store.ts",
+      "lines": [
+        185,
+        200
+      ],
+      "sha256": "01856d2ca472f1ae10d8359d478c1f1bed6bbfd7bf7bae93dc9e08452a4f03de",
+      "firstLine": "  /**",
+      "lastLine": ""
+    }
+  },
+  {
+    "semantics": "production chain: preset -> agent",
+    "source": {
+      "path": "packages/preset/agent-preset-registry/src/index.ts",
+      "lines": [
+        280,
+        290
+      ],
+      "sha256": "de88dacb3f16c11591dd411636f24e792a6ce08ae04575a2e10495b1f0518cc1",
+      "firstLine": "  private join(ctx: Context, key: ScopeKey, generation: Generation): void {",
+      "lastLine": ""
+    }
+  }
+]

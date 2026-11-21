@@ -1,0 +1,12 @@
+{
+  "fields": {
+    "tool": {"enum": ["echo", "ghost"]},
+    "pre": {"enum": ["next", "allow", "deny", "cancel", "ask"]},
+    "approval": {"optional": {"enum": ["allowed-once", "rejected", "cancelled", "unavailable"]}},
+    "hasAgent": {"bool": true},
+    "guards": {"list": {"of": {"bool": true}, "maxLen": 3}},
+    "abort": {"enum": ["none", "entry", "pre", "approval", "wrapper", "body", "after"]},
+    "wrapper": {"enum": ["next", "short"]}
+  },
+  "observe": ["runs", "asked", "guardsCalled", "isError", "code", "name", "deniedBy"]
+}

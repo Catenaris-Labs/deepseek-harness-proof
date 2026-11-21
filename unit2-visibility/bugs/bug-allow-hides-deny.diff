@@ -1,0 +1,13 @@
+--- upstream/packages/core/tools/src/index.ts
++++ upstream/packages/core/tools/src/index.ts
+@@ -78,8 +78,8 @@
+   /** Whether every compiled restriction in this layer admits a global tool name. */
+   admits(name: string): boolean {
+     for (const filter of this.restrictions.values()) {
+-      if ((filter.allow !== undefined && !filter.allow.has(name))
+-        || (filter.deny !== undefined && filter.deny.has(name))) return false
++      if (filter.allow !== undefined ? !filter.allow.has(name)
++        : (filter.deny !== undefined && filter.deny.has(name))) return false
+     }
+     return true
+   }

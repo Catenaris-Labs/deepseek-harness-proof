@@ -1,0 +1,40 @@
+{
+  "run": {
+    "smh": "0.1.0",
+    "config": "/Users/zenan.li/Documents/Projects/deepseek-harness-proof/unit1-gate/smh.json",
+    "domain": "/Users/zenan.li/Documents/Projects/deepseek-harness-proof/unit1-gate/domain.json",
+    "mode": "exhaustive",
+    "cases": 21000,
+    "batch": 50000,
+    "jobs": 8,
+    "domainSize": 21000,
+    "seed": null,
+    "observe": [
+      "runs",
+      "asked",
+      "guardsCalled",
+      "isError",
+      "code",
+      "name",
+      "deniedBy"
+    ],
+    "semantics": "lean/.lake/build/bin/unit1-semantics late",
+    "judge": null,
+    "precondition": null,
+    "preconditionStats": null,
+    "timeout": 600.0,
+    "shrink": false,
+    "baseline": null
+  },
+  "results": {
+    "dsh-2e39e70": {
+      "command": "../upstream/node_modules/.bin/tsx --tsconfig ../upstream/tsconfig.json probe.ts",
+      "mismatchCount": 0,
+      "rejectionCount": 0,
+      "knownCount": 0,
+      "mismatches": [],
+      "rejections": [],
+      "truncated": false
+    }
+  }
+}

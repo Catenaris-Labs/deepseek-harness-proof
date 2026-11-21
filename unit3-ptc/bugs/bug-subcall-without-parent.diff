@@ -1,0 +1,10 @@
+--- upstream/packages/core/tool-executor-ptc/src/ptc.ts
++++ upstream/packages/core/tool-executor-ptc/src/ptc.ts
+@@ -484,7 +484,6 @@
+             arguments: normalized.dispatched,
+             ...exec.agent ? { agent: exec.agent } : {},
+             ...exec.toolSet !== undefined ? { toolSet: exec.toolSet } : {},
+-            parent: exec.token,
+             signal: runController.signal,
+           }
+           type DispatchOutcome = { isError: true; message: string }

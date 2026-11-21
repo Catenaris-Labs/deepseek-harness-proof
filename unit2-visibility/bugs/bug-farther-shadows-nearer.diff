@@ -1,0 +1,11 @@
+--- upstream/packages/core/tools/src/index.ts
++++ upstream/packages/core/tools/src/index.ts
+@@ -200,7 +200,7 @@
+     const layers = this.layers.chainLayers(scope)
+     const own = this.layers.peek(scope)
+     const inherited = new Map(this.layers.global.tools.entries())
+-    for (const layer of layers) {
++    for (const layer of [...layers].reverse()) {
+       if (layer === own) continue
+       for (const [name, registration] of layer.tools.entries()) inherited.set(name, registration)
+     }

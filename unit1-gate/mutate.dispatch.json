@@ -1,0 +1,396 @@
+{
+  "run": {
+    "smh": "0.1.0",
+    "config": "/Users/zenan.li/Documents/Projects/deepseek-harness-proof/unit1-gate/smh.json",
+    "domain": "/Users/zenan.li/Documents/Projects/deepseek-harness-proof/unit1-gate/domain.json",
+    "mode": "exhaustive",
+    "cases": 21000,
+    "batch": 50000,
+    "jobs": 8,
+    "domainSize": 21000,
+    "seed": null,
+    "observe": [
+      "runs",
+      "asked",
+      "guardsCalled",
+      "isError",
+      "code",
+      "name",
+      "deniedBy"
+    ],
+    "semantics": "lean/.lake/build/bin/unit1-semantics late",
+    "judge": null,
+    "precondition": null,
+    "preconditionStats": null,
+    "timeout": 600.0,
+    "workers": 1,
+    "implementation": "dsh-2e39e70",
+    "command": "../upstream/node_modules/.bin/tsx --tsconfig ../upstream/tsconfig.json probe.ts",
+    "sources": [
+      "upstream/packages/core/tools/src/pipeline.ts:263-345"
+    ],
+    "patches": [],
+    "build": null,
+    "baseline": null,
+    "mutantTimeout": 74.07996583
+  },
+  "score": {
+    "killed": 10,
+    "crashed": 0,
+    "timeout": 0,
+    "fixes-known": 0,
+    "survived": 9,
+    "invalid": 0,
+    "equivalent": 0,
+    "valid": 19,
+    "detected": 10,
+    "percent": 52.6
+  },
+  "mutants": [
+    {
+      "label": "=== to !==",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 266,
+      "column": 15,
+      "before": "    if (state === undefined) throw new Error('tool registry scheduler invariant violated: missing cancellation state')",
+      "after": "    if (state !== undefined) throw new Error('tool registry scheduler invariant violated: missing cancellation state')",
+      "patch": false,
+      "status": "killed",
+      "detail": "832 mismatches",
+      "example": {
+        "tool": "echo",
+        "pre": "next",
+        "approval": null,
+        "hasAgent": true,
+        "guards": [],
+        "abort": "none",
+        "wrapper": "next"
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "statement deleted",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 272,
+      "column": 7,
+      "before": "      fused.dispose()",
+      "after": "      ;",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": null,
+        "detail": "unknown: a crash cannot be inserted at this line (e.g. a declaration)"
+      }
+    },
+    {
+      "label": "statement deleted",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 275,
+      "column": 5,
+      "before": "    exec.signal = signal",
+      "after": "    ;",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": null,
+        "detail": "unknown: a crash cannot be inserted at this line (e.g. a declaration)"
+      }
+    },
+    {
+      "label": "!== to ===",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 277,
+      "column": 77,
+      "before": "      const tool = this.resolveExecution(exec.name, exec.agent, exec.parent !== undefined, exec.toolSet)",
+      "after": "      const tool = this.resolveExecution(exec.name, exec.agent, exec.parent === undefined, exec.toolSet)",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": null,
+        "detail": "unknown: a crash cannot be inserted at this line (e.g. a declaration)"
+      }
+    },
+    {
+      "label": "! dropped",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 278,
+      "column": 11,
+      "before": "      if (!tool) throw new ToolNotFoundError(exec.name)",
+      "after": "      if (tool) throw new ToolNotFoundError(exec.name)",
+      "patch": false,
+      "status": "killed",
+      "detail": "664 mismatches",
+      "example": {
+        "tool": "echo",
+        "pre": "next",
+        "approval": null,
+        "hasAgent": true,
+        "guards": [],
+        "abort": "none",
+        "wrapper": "next"
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "statement deleted",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 279,
+      "column": 7,
+      "before": "      state.bodyInvoked = true",
+      "after": "      ;",
+      "patch": false,
+      "status": "killed",
+      "detail": "84 mismatches",
+      "example": {
+        "tool": "echo",
+        "pre": "next",
+        "approval": null,
+        "hasAgent": true,
+        "guards": [],
+        "abort": "after",
+        "wrapper": "next"
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "true to false",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 279,
+      "column": 27,
+      "before": "      state.bodyInvoked = true",
+      "after": "      state.bodyInvoked = false",
+      "patch": false,
+      "status": "killed",
+      "detail": "84 mismatches",
+      "example": {
+        "tool": "echo",
+        "pre": "next",
+        "approval": null,
+        "hasAgent": true,
+        "guards": [],
+        "abort": "after",
+        "wrapper": "next"
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "&& to ||",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 286,
+      "column": 32,
+      "before": "      return isAborted(signal) && isUnclassifiedCancellation(error, signal)",
+      "after": "      return isAborted(signal) || isUnclassifiedCancellation(error, signal)",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": null,
+        "detail": "unknown: a crash cannot be inserted at this line (e.g. a declaration)"
+      }
+    },
+    {
+      "label": "statement deleted",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 290,
+      "column": 7,
+      "before": "      fused.dispose()",
+      "after": "      ;",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": null,
+        "detail": "unknown: a crash cannot be inserted at this line (e.g. a declaration)"
+      }
+    },
+    {
+      "label": "statement deleted",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 291,
+      "column": 7,
+      "before": "      exec.signal = wrapperSignal",
+      "after": "      ;",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": null,
+        "detail": "unknown: a crash cannot be inserted at this line (e.g. a declaration)"
+      }
+    },
+    {
+      "label": "=== to !==",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 317,
+      "column": 28,
+      "before": "      if (deferredContexts === undefined) throw new Error('tool registry scheduler invariant violated: unprepared execution')",
+      "after": "      if (deferredContexts !== undefined) throw new Error('tool registry scheduler invariant violated: unprepared execution')",
+      "patch": false,
+      "status": "killed",
+      "detail": "1248 mismatches",
+      "example": {
+        "tool": "echo",
+        "pre": "next",
+        "approval": null,
+        "hasAgent": true,
+        "guards": [],
+        "abort": "none",
+        "wrapper": "next"
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "=== to !==",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 318,
+      "column": 87,
+      "before": "      const resultWithDeferredContexts: ToolExecutionResult = deferredContexts.length === 0",
+      "after": "      const resultWithDeferredContexts: ToolExecutionResult = deferredContexts.length !== 0",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": null,
+        "detail": "unknown: a crash cannot be inserted at this line (e.g. a declaration)"
+      }
+    },
+    {
+      "label": "constant + 1",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 318,
+      "column": 91,
+      "before": "      const resultWithDeferredContexts: ToolExecutionResult = deferredContexts.length === 0",
+      "after": "      const resultWithDeferredContexts: ToolExecutionResult = deferredContexts.length === 1",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": null,
+        "detail": "unknown: a crash cannot be inserted at this line (e.g. a declaration)"
+      }
+    },
+    {
+      "label": "&& to ||",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 329,
+      "column": 44,
+      "before": "        result: this.callerCancelled(exec) && !resultWithDeferredContexts.isError",
+      "after": "        result: this.callerCancelled(exec) || !resultWithDeferredContexts.isError",
+      "patch": false,
+      "status": "killed",
+      "detail": "496 mismatches",
+      "example": {
+        "tool": "echo",
+        "pre": "next",
+        "approval": null,
+        "hasAgent": true,
+        "guards": [],
+        "abort": "none",
+        "wrapper": "next"
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "! dropped",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 329,
+      "column": 47,
+      "before": "        result: this.callerCancelled(exec) && !resultWithDeferredContexts.isError",
+      "after": "        result: this.callerCancelled(exec) && resultWithDeferredContexts.isError",
+      "patch": false,
+      "status": "killed",
+      "detail": "84 mismatches",
+      "example": {
+        "tool": "ghost",
+        "pre": "next",
+        "approval": null,
+        "hasAgent": true,
+        "guards": [],
+        "abort": "after",
+        "wrapper": "next"
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "=== to !==",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 342,
+      "column": 15,
+      "before": "    if (state === undefined) throw new Error('tool registry scheduler invariant violated: missing cancellation state')",
+      "after": "    if (state !== undefined) throw new Error('tool registry scheduler invariant violated: missing cancellation state')",
+      "patch": false,
+      "status": "killed",
+      "detail": "416 mismatches",
+      "example": {
+        "tool": "ghost",
+        "pre": "next",
+        "approval": null,
+        "hasAgent": true,
+        "guards": [],
+        "abort": "none",
+        "wrapper": "short"
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "! dropped",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 343,
+      "column": 9,
+      "before": "    if (!isAborted(state.callerSignal) || !isUnclassifiedCancellation(error, state.callerSignal)) return toolErrorResult(error)",
+      "after": "    if (isAborted(state.callerSignal) || !isUnclassifiedCancellation(error, state.callerSignal)) return toolErrorResult(error)",
+      "patch": false,
+      "status": "survived",
+      "detail": "",
+      "reach": {
+        "reached": null,
+        "detail": "unknown: a crash cannot be inserted at this line (e.g. a declaration)"
+      }
+    },
+    {
+      "label": "|| to &&",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 343,
+      "column": 40,
+      "before": "    if (!isAborted(state.callerSignal) || !isUnclassifiedCancellation(error, state.callerSignal)) return toolErrorResult(error)",
+      "after": "    if (!isAborted(state.callerSignal) && !isUnclassifiedCancellation(error, state.callerSignal)) return toolErrorResult(error)",
+      "patch": false,
+      "status": "killed",
+      "detail": "168 mismatches",
+      "example": {
+        "tool": "ghost",
+        "pre": "next",
+        "approval": null,
+        "hasAgent": true,
+        "guards": [],
+        "abort": "after",
+        "wrapper": "short"
+      },
+      "exampleShrunk": false
+    },
+    {
+      "label": "! dropped",
+      "path": "upstream/packages/core/tools/src/pipeline.ts",
+      "line": 343,
+      "column": 43,
+      "before": "    if (!isAborted(state.callerSignal) || !isUnclassifiedCancellation(error, state.callerSignal)) return toolErrorResult(error)",
+      "after": "    if (!isAborted(state.callerSignal) || isUnclassifiedCancellation(error, state.callerSignal)) return toolErrorResult(error)",
+      "patch": false,
+      "status": "killed",
+      "detail": "168 mismatches",
+      "example": {
+        "tool": "ghost",
+        "pre": "next",
+        "approval": null,
+        "hasAgent": true,
+        "guards": [],
+        "abort": "after",
+        "wrapper": "short"
+      },
+      "exampleShrunk": false
+    }
+  ]
+}

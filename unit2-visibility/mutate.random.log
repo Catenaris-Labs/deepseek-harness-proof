@@ -1,0 +1,12 @@
+note: trying mutants one at a time: /Users/zenan.li/Documents/Projects/deepseek-harness-proof has more than 20000 files or 500 MB to copy
+SURVIVED  2 reached: cases run these lines, but none shows the change: the domain may lack the input that would (other values, longer lists), observe may miss the field, the judge may be too lenient, or they are equivalent
+  upstream/packages/core/tools/src/index.ts:212:7  statement deleted
+    e.g. {"steps": [{"op": "reg", "scope": "A", "name": "y"}]}
+    - knownNames.add(name)
+    + ;
+  upstream/packages/core/tools/src/index.ts:221:9  statement deleted
+    e.g. {"steps": [{"op": "reg", "scope": "A", "name": "y"}]}
+    - knownNames.add(name)
+    + ;
+mutants   dsh-2e39e70: the check kills 12 of 14 valid mutants (86%) on 3000 random valid cases (seed 3)
+          killed 12, crashed 0, timed out 0, survived 2 (reached 2, not reached 0, reach unknown 0); invalid 0, equivalent 0

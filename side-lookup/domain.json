@@ -1,0 +1,7 @@
+{
+  "fields": {
+    "withToolSet": {"bool": true},
+    "change": {"enum": ["none", "replace", "shadow", "remove"]},
+    "when": {"enum": ["pre", "guard", "wrapper", "body"]}
+  }
+}

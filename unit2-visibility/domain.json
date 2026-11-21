@@ -1,0 +1,79 @@
+{
+    "fields": {
+        "steps": {
+            "list": {
+                "maxLen": 3,
+                "of": {
+                    "union": {
+                        "tag": "op",
+                        "cases": {
+                            "reg": {
+                                "scope": {
+                                    "enum": [
+                                        "G",
+                                        "A",
+                                        "B"
+                                    ]
+                                },
+                                "name": {
+                                    "enum": [
+                                        "x",
+                                        "y"
+                                    ]
+                                }
+                            },
+                            "restrict": {
+                                "scope": {
+                                    "enum": [
+                                        "G",
+                                        "A",
+                                        "B"
+                                    ]
+                                },
+                                "allow": {
+                                    "optional": {
+                                        "enum": [
+                                            "none",
+                                            "x",
+                                            "y"
+                                        ]
+                                    }
+                                },
+                                "deny": {
+                                    "optional": {
+                                        "enum": [
+                                            "x",
+                                            "y"
+                                        ]
+                                    }
+                                }
+                            },
+                            "undo": {
+                                "step": {
+                                    "int": [
+                                        0,
+                                        1
+                                    ]
+                                }
+                            },
+                            "snap": {},
+                            "rereg": {
+                                "step": {
+                                    "int": [
+                                        0,
+                                        1
+                                    ]
+                                }
+                            },
+                            "close": {}
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "steps": "steps",
+    "observe": [
+        "steps"
+    ]
+}

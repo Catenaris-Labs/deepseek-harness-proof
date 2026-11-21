@@ -1,0 +1,22 @@
+note: trying mutants one at a time: /Users/zenan.li/Documents/Projects/deepseek-harness-proof has more than 20000 files or 500 MB to copy
+KILLED    bug-allow-hides-deny.diff
+          e.g. {"steps": [{"op": "reg", "scope": "G", "name": "x"}, {"op": "restrict", "scope": "A", "allow": "x", "deny": "x"}]}
+KILLED    bug-own-not-exempt.diff
+          e.g. {"steps": [{"op": "reg", "scope": "A", "name": "x"}, {"op": "restrict", "scope": "A", "allow": "none", "deny": null}]}
+KILLED    bug-own-restrictions-only.diff
+          e.g. {"steps": [{"op": "reg", "scope": "G", "name": "x"}, {"op": "restrict", "scope": "A", "allow": "x", "deny": "x"}]}
+KILLED    bug-restrict-own-names.diff
+          e.g. {"steps": [{"op": "reg", "scope": "A", "name": "x"}, {"op": "restrict", "scope": "A", "allow": "x", "deny": "x"}]}
+KILLED    bug-snapshot-by-name.diff
+          e.g. {"steps": [{"op": "reg", "scope": "G", "name": "x"}, {"op": "snap"}, {"op": "reg", "scope": "A", "name": "x"}]}
+KILLED    bug-union-of-restrictions.diff
+          e.g. {"steps": [{"op": "reg", "scope": "G", "name": "x"}, {"op": "restrict", "scope": "A", "allow": "x", "deny": null}, {"op": "restrict", "scope": "A", "allow": "x", "deny": "x"}]}
+KILLED    bug-unknown-not-checked.diff
+          e.g. {"steps": [{"op": "restrict", "scope": "A", "allow": "x", "deny": "x"}]}
+SURVIVED  1 reached: cases run these lines, but none shows the change: the domain may lack the input that would (other values, longer lists), observe may miss the field, the judge may be too lenient, or they are equivalent
+  upstream/packages/core/tools/src/index.ts:203:1  bug-farther-shadows-nearer.diff
+    e.g. {"steps": [{"op": "reg", "scope": "G", "name": "x"}]}
+    - for (const layer of layers) {
+    + for (const layer of [...layers].reverse()) {
+mutants   dsh-2e39e70: the check kills 7 of 8 valid mutants (88%) on all 89063 valid cases (of 112945)
+          killed 7, crashed 0, timed out 0, survived 1 (reached 1, not reached 0, reach unknown 0); invalid 0, equivalent 0

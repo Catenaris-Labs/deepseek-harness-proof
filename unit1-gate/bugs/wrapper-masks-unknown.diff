@@ -1,0 +1,13 @@
+A wrapper result for an unknown tool is accepted without looking the tool up.
+
+--- upstream/packages/core/tools/src/pipeline.ts
++++ upstream/packages/core/tools/src/pipeline.ts
+@@ -600,7 +600,7 @@
+       })
+     }
+     const tool = this.resolveExecution(exec.name, exec.agent, exec.parent !== undefined, exec.toolSet)
+-    if (tool === undefined) throw new ToolNotFoundError(exec.name)
++    if (tool === undefined) return this.markCanonical(exec, { isError: false, value: result.value, content: result.content })
+     const normalized = this.createSuccessResult(exec, tool, result.value)
+     return this.markCanonical(exec, {
+       ...normalized,

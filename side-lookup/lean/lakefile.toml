@@ -1,0 +1,13 @@
+name = "side"
+defaultTargets = ["side-judge"]
+
+[[require]]
+name = "smh"
+path = "../../smh-lean"
+
+[[lean_lib]]
+name = "Side"
+
+[[lean_exe]]
+name = "side-judge"
+root = "Main"

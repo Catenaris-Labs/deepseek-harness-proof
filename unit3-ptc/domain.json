@@ -1,0 +1,67 @@
+{
+  "fields": {
+    "direct": {
+      "enum": [
+        "run_code",
+        "echo",
+        "ghost"
+      ]
+    },
+    "program": {
+      "list": {
+        "of": {
+          "enum": [
+            "echo",
+            "secret",
+            "ghost"
+          ]
+        },
+        "maxLen": 2
+      }
+    },
+    "secretHidden": {
+      "bool": true
+    },
+    "preEcho": {
+      "enum": [
+        "next",
+        "deny",
+        "ask"
+      ]
+    },
+    "preRunCode": {
+      "enum": [
+        "next",
+        "deny"
+      ]
+    },
+    "approval": {
+      "enum": [
+        "allowed-once",
+        "rejected"
+      ]
+    },
+    "guardEcho": {
+      "bool": true
+    },
+    "midway": {
+      "enum": [
+        "none",
+        "hideEcho",
+        "shadowEcho",
+        "abort"
+      ]
+    }
+  },
+  "observe": [
+    "isError",
+    "code",
+    "programRan",
+    "subs",
+    "policySaw",
+    "guardSaw",
+    "asked",
+    "starts",
+    "settles"
+  ]
+}

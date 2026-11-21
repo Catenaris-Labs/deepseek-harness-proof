@@ -1,0 +1,4 @@
+KILLED    bug-snapshot-by-name.diff
+          e.g. {"withToolSet": true, "change": "shadow", "when": "pre"}
+mutants   dsh-2e39e70: the check kills 1 of 1 valid mutants (100%) on all 32 cases
+          killed 1, crashed 0, timed out 0, survived 0 (reached 0, not reached 0, reach unknown 0); invalid 0, equivalent 0

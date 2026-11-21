@@ -1,0 +1,8 @@
+{
+  "fields": {
+    "pre": {"enum": ["keep", "replaceArgs", "mutateArgs", "replaceName"]},
+    "guard": {"enum": ["keep", "replaceArgs", "mutateArgs", "replaceName"]},
+    "wrapper": {"enum": ["keep", "replaceArgs", "mutateArgs", "replaceName"]},
+    "post": {"enum": ["keep", "replaceArgs", "mutateArgs", "replaceName"]}
+  }
+}

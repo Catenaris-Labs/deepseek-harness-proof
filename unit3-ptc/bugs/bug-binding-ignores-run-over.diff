@@ -1,0 +1,11 @@
+--- upstream/packages/core/tool-executor-ptc/src/ptc.ts
++++ upstream/packages/core/tool-executor-ptc/src/ptc.ts
+@@ -464,7 +464,7 @@
+           const { name } = schema
+           // FIXME: Let image-producing tools declare their program result adaptation.
+           const usesProgramImage = name === 'read_image' || name === 'cua'
+-          if (runOver()) {
++          if (false && runOver()) {
+             throw new Error(`${toolName} run is over (${String(runController.signal.reason)}); ${name} not dispatched`)
+           }
+           // Count before validation and queuing so repeated failed calls also exhaust the allowance.

@@ -1,0 +1,11 @@
+--- upstream/packages/core/tool-executor-ptc/src/ptc.ts
++++ upstream/packages/core/tool-executor-ptc/src/ptc.ts
+@@ -643,7 +643,7 @@
+         const functions: Record<string, PtcBindingFunction> = Object.create(null) as Record<string, PtcBindingFunction>
+         // PTC uses step-admitted registry tools; a registered program tool uses
+         // only its private definitions, resolved by its own pipeline on each call.
+-        const schemas = options === undefined ? tools.schemas(exec.agent, exec.toolSet)
++        const schemas = options === undefined ? tools.schemas(undefined)
+           : options.tools.map(definition => projectToolSchema(definition, true))
+         for (const schema of schemas) {
+           Object.defineProperty(functions, schema.name, { enumerable: true, value: binding(deepFreeze(schema)) })

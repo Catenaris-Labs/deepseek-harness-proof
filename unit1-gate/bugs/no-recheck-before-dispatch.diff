@@ -1,0 +1,14 @@
+Cancellation is not rechecked after the guards, before dispatch.
+
+--- upstream/packages/core/tools/src/pipeline.ts
++++ upstream/packages/core/tools/src/pipeline.ts
+@@ -223,9 +223,6 @@
+             error: { message: denialReason, ...denialInfo === undefined ? {} : { info: denialInfo } },
+           }),
+         }
+-      }
+-      if (this.callerCancelled(exec)) {
+-        return { kind: 'post-result', exec, result: toolAbortedBeforeDispatchResult() }
+       }
+       return { kind: 'dispatch', exec }
+     } catch (error: unknown) {

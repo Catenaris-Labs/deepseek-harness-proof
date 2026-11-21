@@ -1,0 +1,13 @@
+BUG: the arguments are snapshotted but not frozen.
+
+--- upstream/packages/core/tools/src/pipeline.ts
++++ upstream/packages/core/tools/src/pipeline.ts
+@@ -155,7 +155,7 @@
+       if (detached === undefined) {
+         throw new TypeError('tool execution arguments must be losslessly JSON-serializable')
+       }
+-      const execution: MutableToolRunContext = { ...base, arguments: deepFreeze(detached) }
++      const execution: MutableToolRunContext = { ...base, arguments: detached as typeof detached }
+       this.deferredContexts.set(execution, deferredContexts)
+       this.contentFinalizers.set(execution, finalizerFor())
+       if (!rejected) this.contentProjectors.set(execution, capturedProjector)

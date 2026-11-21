@@ -1,0 +1,11 @@
+--- upstream/packages/core/tools/src/index.ts
++++ upstream/packages/core/tools/src/index.ts
+@@ -211,7 +211,7 @@
+     for (const [name, registration] of inherited) {
+       knownNames.add(name)
+       restrictableNames.add(name)
+-      if (layers.every(layer => layer.admits(name))) {
++      if (own === undefined || own.admits(name)) {
+         visible.set(name, registration.definition)
+         registrations.set(name, registration)
+       }

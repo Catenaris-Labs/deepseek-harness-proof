@@ -1,0 +1,13 @@
+FIX (expected fixes-known): make name and arguments non-writable on the live execution, as the docs claim.
+
+--- upstream/packages/core/tools/src/pipeline.ts
++++ upstream/packages/core/tools/src/pipeline.ts
+@@ -156,6 +156,8 @@
+         throw new TypeError('tool execution arguments must be losslessly JSON-serializable')
+       }
+       const execution: MutableToolRunContext = { ...base, arguments: deepFreeze(detached) }
++      Object.defineProperty(execution, 'arguments', { writable: false })
++      Object.defineProperty(execution, 'name', { writable: false })
+       this.deferredContexts.set(execution, deferredContexts)
+       this.contentFinalizers.set(execution, finalizerFor())
+       if (!rejected) this.contentProjectors.set(execution, capturedProjector)

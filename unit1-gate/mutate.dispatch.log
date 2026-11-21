@@ -1,0 +1,40 @@
+note: trying mutants one at a time: /Users/zenan.li/Documents/Projects/deepseek-harness-proof has more than 20000 files or 500 MB to copy
+SURVIVED  9 reach unknown: lines run when the code loads (definitions, class attributes, module constants), or the probe could not be inserted: decide by reading them
+  upstream/packages/core/tools/src/pipeline.ts:272:7  statement deleted
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - fused.dispose()
+    + ;
+  upstream/packages/core/tools/src/pipeline.ts:275:5  statement deleted
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - exec.signal = signal
+    + ;
+  upstream/packages/core/tools/src/pipeline.ts:277:77  !== to ===
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - const tool = this.resolveExecution(exec.name, exec.agent, exec.parent !== undefined, exec.toolSet)
+    + const tool = this.resolveExecution(exec.name, exec.agent, exec.parent === undefined, exec.toolSet)
+  upstream/packages/core/tools/src/pipeline.ts:286:32  && to ||
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - return isAborted(signal) && isUnclassifiedCancellation(error, signal)
+    + return isAborted(signal) || isUnclassifiedCancellation(error, signal)
+  upstream/packages/core/tools/src/pipeline.ts:290:7  statement deleted
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - fused.dispose()
+    + ;
+  upstream/packages/core/tools/src/pipeline.ts:291:7  statement deleted
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - exec.signal = wrapperSignal
+    + ;
+  upstream/packages/core/tools/src/pipeline.ts:318:87  === to !==
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - const resultWithDeferredContexts: ToolExecutionResult = deferredContexts.length === 0
+    + const resultWithDeferredContexts: ToolExecutionResult = deferredContexts.length !== 0
+  upstream/packages/core/tools/src/pipeline.ts:318:91  constant + 1
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - const resultWithDeferredContexts: ToolExecutionResult = deferredContexts.length === 0
+    + const resultWithDeferredContexts: ToolExecutionResult = deferredContexts.length === 1
+  upstream/packages/core/tools/src/pipeline.ts:343:9  ! dropped
+    reach unknown: a crash cannot be inserted at this line (e.g. a declaration)
+    - if (!isAborted(state.callerSignal) || !isUnclassifiedCancellation(error, state.callerSignal)) return toolErrorResult(error)
+    + if (isAborted(state.callerSignal) || !isUnclassifiedCancellation(error, state.callerSignal)) return toolErrorResult(error)
+mutants   dsh-2e39e70: the check kills 10 of 19 valid mutants (53%) on all 21000 cases
+          killed 10, crashed 0, timed out 0, survived 9 (reached 0, not reached 0, reach unknown 9); invalid 0, equivalent 0

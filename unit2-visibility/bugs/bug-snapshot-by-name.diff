@@ -1,0 +1,12 @@
+--- upstream/packages/core/tools/src/index.ts
++++ upstream/packages/core/tools/src/index.ts
+@@ -286,8 +286,7 @@
+         if (closed || scope !== agent) return visible
+         const current = this.view(agent)
+         for (const [name, definition] of admitted) {
+-          if (current.visible.get(name) === definition
+-            && current.registrations.get(name) === view.registrations.get(name)) {
++          if (current.visible.has(name)) {
+             visible.set(name, definition)
+           }
+         }

@@ -1,0 +1,10 @@
+--- upstream/packages/core/tools/src/pipeline.ts
++++ upstream/packages/core/tools/src/pipeline.ts
+@@ -195,6 +195,7 @@
+     if (this.callerCancelled(exec)) {
+       return { kind: 'final-result', exec, result: toolAbortedBeforeDispatchResult() }
+     }
++    if (exec.parent !== undefined) return { kind: 'dispatch', exec }
+     try {
+       const carrier = scopeTarget(this.tools, exec.agent)
+       const gate = await this.ctx.waterfall(

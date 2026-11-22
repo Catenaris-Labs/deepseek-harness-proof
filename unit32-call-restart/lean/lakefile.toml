@@ -1,0 +1,13 @@
+name = "unit32"
+defaultTargets = ["unit32-judge"]
+
+[[require]]
+name = "unit31"
+path = "../../unit31-same-turn-calls/lean"
+
+[[lean_lib]]
+name = "Unit32"
+
+[[lean_exe]]
+name = "unit32-judge"
+root = "Main"

@@ -1,0 +1,117 @@
+import Unit31
+
+open Lean Unit31
+namespace Unit32
+
+/-- Projection of a physically settled native-tool turn in one session. -/
+structure Turn where
+  number : Nat
+  terminal : String
+  attempts : List (List String)
+  calls : List Call
+  results : List Result
+  deriving FromJson, DecidableEq
+
+structure View where
+  nextTurn : Nat
+  cards : List Card
+  deriving DecidableEq
+
+def applyTurn (v : View) (t : Turn) : Option View :=
+  if t.number ≠ v.nextTurn then none
+  else if t.terminal = "INVALID_RESPONSE" then
+    match t.attempts with
+    | [ids] => if ¬ids.Nodup ∧ t.calls.isEmpty ∧ t.results.isEmpty then some ⟨v.nextTurn + 1, v.cards⟩ else none
+    | _ => none
+  else
+    let linked := (t.calls.zip t.results).all fun (c,r) =>
+      c.turn == t.number && r.turn == c.turn && r.step == c.step && r.payload.id == c.id &&
+      r.seq > c.seq && owner t.calls r.sources == some c
+    let cards := chatCards t.calls t.results
+    if t.terminal = "completed" ∧ t.calls.length = t.results.length ∧ linked ∧
+        cards = cardsFor t.calls t.results ∧ cards.length = t.calls.length then
+      some ⟨v.nextTurn + 1, v.cards ++ cards⟩
+    else none
+
+def recover (ts : List Turn) : Option View :=
+  ts.foldlM applyTurn ⟨1, []⟩
+
+theorem rejection_leaves_next_turn_available (v : View) (ids : List String) (h : ¬ids.Nodup) :
+    applyTurn v ⟨v.nextTurn, "INVALID_RESPONSE", [ids], [], []⟩ =
+      some ⟨v.nextTurn + 1, v.cards⟩ := by simp [applyTurn, h]
+
+theorem cold_resume_then_append (ts : List Turn) (v : View) (t : Turn)
+    (h : recover ts = some v) : recover (ts ++ [t]) = applyTurn v t := by
+  simp [recover] at h ⊢
+  simp [h]
+
+theorem rejected_history_accepts_valid_followup (ts : List Turn) (v : View) (ids : List String)
+    (bad : ¬ids.Nodup) (previous : recover ts = some v) (fresh : Turn) (after : View)
+    (accepted : applyTurn ⟨v.nextTurn + 1,v.cards⟩ fresh = some after) :
+    recover ((ts ++ [⟨v.nextTurn,"INVALID_RESPONSE",[ids],[],[]⟩]) ++ [fresh]) = some after := by
+  have rejected := (cold_resume_then_append ts v ⟨v.nextTurn,"INVALID_RESPONSE",[ids],[],[]⟩ previous).trans
+    (rejection_leaves_next_turn_available v ids bad)
+  exact (cold_resume_then_append _ _ fresh rejected).trans accepted
+
+/-- The following turn may use the exact ID that was duplicated in a rejected batch. -/
+theorem completed_followup_reuses_rejected_id (ts : List Turn) (v : View) (previous : recover ts = some v)
+    (id name arg value : String) (seq step : Nat) :
+    let n := v.nextTurn + 1
+    let c : Call := ⟨seq,n,step,id,name,arg⟩
+    let r : Result := ⟨seq + 1,n,step,[seq],⟨id,false,[value]⟩⟩
+    recover ((ts ++ [⟨v.nextTurn,"INVALID_RESPONSE",[[id,id]],[],[]⟩]) ++
+      [⟨n,"completed",[],[c],[r]⟩]) = some ⟨n + 1,v.cards ++ [card c r.payload]⟩ := by
+  dsimp only
+  apply rejected_history_accepts_valid_followup _ _ _ (by simp) previous
+  simp [applyTurn, owner, chatCards, cardsFor, writeResult, stepKey]
+
+theorem recovered_steps_keep_two_cards (v : View) (a b : Call) (r s : Result)
+    (n : Nat) (attempts : List (List String)) (w : View)
+    (steps : a.step ≠ b.step)
+    (hr : (r.turn,r.step,r.payload.id) = (a.turn,a.step,a.id))
+    (hs : (s.turn,s.step,s.payload.id) = (b.turn,b.step,b.id))
+    (ok : applyTurn v ⟨n,"completed",attempts,[a,b],[r,s]⟩ = some w) :
+    w.cards = v.cards ++ [card a r.payload, card b s.payload] := by
+  have pair := step_reuse_renders_own_results a b r s steps hr hs
+  unfold applyTurn at ok
+  split at ok <;> try contradiction
+  simp at ok
+  obtain ⟨_, rfl⟩ := ok
+  simp [pair]
+
+inductive Scenario | rejected | split deriving FromJson, DecidableEq
+structure Trace where
+  before : List Turn
+  cold : List Turn
+  after : List Turn
+  warmCards : List Card
+  coldCards : List Card
+  refreshed : List Card
+  finalCards : List Card
+  deriving FromJson
+
+def judge (s : Scenario) (o : Trace) : Option String := Id.run do
+  if o.before != o.cold then return some "cold history changed"
+  let [t] := o.cold | return some "expected one pre-crash turn"
+  let some v := recover o.cold | return some "unrecoverable history"
+  if o.warmCards != v.cards || o.coldCards != v.cards || o.refreshed != v.cards then
+    return some "restored cards differ from audit"
+  let id := "u32-reused"
+  match s with
+  | .rejected =>
+    if t.terminal != "INVALID_RESPONSE" || t.attempts != [[id,id]] then return some "missing rejected batch"
+    let [prior, fresh] := o.after | return some "followup did not complete"
+    let [c] := fresh.calls | return some "expected one fresh call"
+    if prior != t || fresh.terminal != "completed" || c.id != id || c.arg != "ARG_FRESH" then
+      return some "wrong continuation"
+  | .split =>
+    let [a,b] := t.calls | return some "expected two calls"
+    if t.terminal != "completed" || a.id != id || b.id != id || a.step >= b.step ||
+        a.arg != "ARG_ALPHA" || b.arg != "ARG_BETA" || o.after != o.cold then return some "wrong split history"
+  let some final := recover o.after | return some "unrecoverable final history"
+  let expected : List Card := match s with
+    | .rejected => [⟨2,"unit32_probe","ok",id,["RESULT_FRESH"]⟩]
+    | .split => [⟨1,"unit32_probe","ok",id,["RESULT_ALPHA"]⟩,⟨1,"unit32_probe","error",id,["RESULT_BETA"]⟩]
+  if final.cards != expected || o.finalCards != expected then return some "wrong final results"
+  return none
+end Unit32

@@ -1,0 +1,240 @@
+diff --git a/docs/subsystems/persistence.md b/docs/subsystems/persistence.md
+index 9affc8b2c2..6f40b68800 100644
+--- a/docs/subsystems/persistence.md
++++ b/docs/subsystems/persistence.md
+@@ -109,6 +109,8 @@ A created session is observable in this process from the moment `create` resolve
+ 
+ A log crashed mid-turn ends with an open `turn/start` and no `turn/end`. Persistence does **not** truncate or repair it — a single turn can be huge in a long-horizon task (many steps, large tool output), and those events were durably appended before the crash. It returns the physically valid contiguous log; only the incomplete fragment of a torn physical tail, belonging to an append that never resolved, is discarded — complete records recovered from it (the JSONL backend partially decodes a torn Zstandard frame) are durably rewritten by the write path before the handle's first new append. Repair is the reader's job: resume (agent-loop) reads the stored log through its write handle, computes `interruptedTurnClosers` — missing tool errors, any open `step/end`, and a synthetic `turn/end { reason: { kind: 'interrupted' } }` — and appends them through the same handle as an ordinary batch before publishing the Session. `interrupted` is the one `TurnEndReason` no loop emits (see [session.md](session.md#why-a-turn-ended-turnendreasonmap)).
+ 
++An open turn's durable approval requests receive a matching `approval/decided` with outcome `cancelled` when their logs lack a decision. Each cancellation uses the original approval ID and precedes the synthesized turn end. Existing decisions are preserved, including cancellations already stored by a partially appended repair.
++
+ Repair therefore writes only under write ownership: a live session's write handle is held by its lifecycle owner, so a concurrent `open(id, 'write')` rejects with `SessionAlreadyOwnedError` instead of racing repair against a live turn. Read-only observers (session-query) balance an interrupted cold log with the same closers in memory only, writing nothing back.
+ 
+ Read-only observation is `open(id, 'read')`: the handle serves validated contiguous prefix slices, never a torn tail, and repeated reads on one handle never observe an older state than a prior read. There is no persistence-side prepared-Session cache: session-query owns its cold-read cache, keying one balanced cold Session per id on the `stat().revision` change token and re-reading only when the token changes. The [handle-based persistence Agent Note](../../.agents/notes/implemented/architecture/2026-08-27-handle-based-session-persistence.md) owns this lifecycle; the archived [Session preparation record](../../.agents/notes/archived/architecture/2026-08-05-session-preparation.md) documents the original publication-boundary `SessionPreparation` decision.
+diff --git a/docs/subsystems/persistence.zh.md b/docs/subsystems/persistence.zh.md
+index f2a78a97d9..e2803464b0 100644
+--- a/docs/subsystems/persistence.zh.md
++++ b/docs/subsystems/persistence.zh.md
+@@ -109,6 +109,8 @@ interface SessionHandle extends AsyncDisposable {
+ 
+ 一个在轮次中途崩溃的日志以打开的 `turn/start` 而无 `turn/end` 结束。持久化**不会**截断或修复它：在长周期任务中，单个轮次可能非常庞大（许多步骤、大量工具输出），而这些事件在崩溃前已被持久追加。它返回物理上有效的连续日志；只有撕裂物理尾部——属于一次从未完成的 append——中不完整的碎片会被丢弃：从中恢复的完整记录（JSONL 后端会部分解码撕裂的 Zstandard 帧）由写路径在句柄的第一次新 append 之前持久重写。修复是读方的职责：resume（agent-loop）通过其写句柄读取已存储的日志，计算 `interruptedTurnClosers`——缺失的工具错误、任何未闭合的 `step/end`，以及一个合成的 `turn/end { reason: { kind: 'interrupted' } }`——并在发布 Session 之前把它们作为普通批次通过同一句柄追加。`interrupted` 是唯一一个不由循环发出的 `TurnEndReason`（见 [session.md](session.zh.md#why-a-turn-ended-turnendreasonmap)）。
+ 
++在未结束的轮次中，若已落盘的审批请求缺少决定，崩溃修复会在补记轮次结束事件前，以原审批 ID 追加结果为 `cancelled` 的 `approval/decided`。已有决定原样保留，包括修复只写入一部分时已经落盘的取消决定。
++
+ 因此修复只在写所有权之下写入：活跃会话的写句柄由其生命周期所有者持有，故并发的 `open(id, 'write')` 会以 `SessionAlreadyOwnedError` 拒绝，而不是让修复与活跃轮次竞速。只读观察方（session-query）仅在内存中用同样的闭合事件配平被中断的冷日志，不回写任何内容。
+ 
+ 只读观察即 `open(id, 'read')`：句柄提供经过验证的连续前缀切片，绝不返回撕裂尾部，且同一句柄上的重复读取绝不会观察到比先前读取更旧的状态。持久化侧不存在已准备 Session 缓存：session-query 拥有自己的冷读缓存，按 `stat().revision` 变更令牌为每个 id 缓存一个已配平的冷 Session，仅在令牌变化时重新读取。该生命周期由[基于句柄的持久化 Agent Note](../../.agents/notes/implemented/architecture/2026-08-27-handle-based-session-persistence.zh.md)定义；已归档的 [Session 准备阶段记录](../../.agents/notes/archived/architecture/2026-08-05-session-preparation.md)记载了发布边界 `SessionPreparation` 最初的决策。
+diff --git a/packages/core/session/src/repair.ts b/packages/core/session/src/repair.ts
+index bb32f01ca0..2298749258 100644
+--- a/packages/core/session/src/repair.ts
++++ b/packages/core/session/src/repair.ts
+@@ -9,7 +9,7 @@ import { brandString } from '@deepseek-ai/dsh-brand'
+ import type { MessageId, ToolCallId, ToolResultMessage } from '@deepseek-ai/dsh-llm'
+ import { deepFreeze } from '@deepseek-ai/dsh-util-values'
+ import { SessionSeq } from './types.ts'
+-import type { SessionEvent, SessionSeq as SessionSeqType } from './types.ts'
++import type { ApprovalRequestId, SessionEvent, SessionSeq as SessionSeqType } from './types.ts'
+ 
+ /** Recovery code for an assistant tool request that never reached a recorded call start. */
+ export const TOOL_NOT_STARTED = 'TOOL_NOT_STARTED'
+@@ -42,9 +42,9 @@ const CLOSER_TEXT = {
+ 
+ /**
+  * Return deterministic synthetic events that close an open tail turn. Unmatched
+- * calls receive error results first, followed by an open `step/end` and a
+- * cause-specific `turn/end`; sequences continue the log and timestamps reuse the
+- * last real event. A balanced or empty log returns no events.
++ * calls receive error results. Crash recovery also cancels pending approvals
++ * before the step and turn close. Events extend
++ * the log in order and reuse its last timestamp. A balanced log returns no events.
+  *
+  * @param events - the loaded durable log to scan (a valid committed prefix, possibly with a crash tail).
+  * @param cause - the owning close operation: selects result wording and the turn-ending reason.
+@@ -54,14 +54,17 @@ export function openTurnClosers(events: readonly SessionEvent[], cause: OpenTurn
+   let openTurn: number | null = null
+   let openStep: number | null = null
+   const recovery = new ToolCallRecovery(cause)
++  const pendingApprovals = new Set<ApprovalRequestId>()
+   for (const event of events) {
+     recovery.observe(event)
+     switch (event.type) {
+       case 'turn/start':
++        pendingApprovals.clear()
+         openTurn = event.data.turn
+         openStep = null
+         break
+       case 'turn/end':
++        pendingApprovals.clear()
+         openTurn = null
+         openStep = null
+         break
+@@ -71,6 +74,12 @@ export function openTurnClosers(events: readonly SessionEvent[], cause: OpenTurn
+       case 'step/end':
+         openStep = null
+         break
++      case 'approval/asked':
++        if (openTurn !== null) pendingApprovals.add(event.data.id)
++        break
++      case 'approval/decided':
++        pendingApprovals.delete(event.data.id)
++        break
+       // Other event types do not move the turn/step boundary cursor.
+       default:
+         break
+@@ -89,6 +98,12 @@ export function openTurnClosers(events: readonly SessionEvent[], cause: OpenTurn
+   let seq = last.seq + closers.length + 1
+   const time = last.time
+ 
++  if (cause.kind === 'interrupted') {
++    for (const id of pendingApprovals) {
++      closers.push({ type: 'approval/decided', seq: SessionSeq(seq++), time, data: { id, outcome: 'cancelled' } })
++    }
++  }
++
+   // Close an open step before its turn.
+   if (openStep !== null) {
+     closers.push({ type: 'step/end', seq: SessionSeq(seq++), time, data: { turn: openTurn, step: openStep } })
+diff --git a/packages/core/session/src/types.ts b/packages/core/session/src/types.ts
+index eddd8855f7..c5199eb10e 100644
+--- a/packages/core/session/src/types.ts
++++ b/packages/core/session/src/types.ts
+@@ -282,6 +282,12 @@ export interface RequestContext {
+  */
+ export type RequestHeaderReason = 'initial' | 'resume' | 'change' | 'series'
+ 
++/** Identifies the two audit events for a single approval request. */
++export type ApprovalRequestId = Branded<'ApprovalRequestId'>
++
++/** Terminal approval outcomes. Only a one-shot grant authorizes execution. */
++export type ApprovalOutcome = 'allowed-once' | 'rejected' | 'cancelled' | 'unavailable'
++
+ /**
+  * The merge-extensible, append-only source of truth for an agent interaction.
+  * Message history is derived from this log. Every event is lossless JSON and
+@@ -289,6 +295,18 @@ export type RequestHeaderReason = 'initial' | 'resume' | 'change' | 'series'
+  * compact raw streams so persistence stores one durable settlement per attempt.
+  */
+ export interface SessionEventMap {
++  /** Log-only approval request. The matching decision uses the same id. */
++  'approval/asked': {
++    id: ApprovalRequestId
++    toolName: string
++    callId?: ToolCallId
++    reason?: string
++  }
++  /** Exactly one terminal audit outcome for the earlier request with this id. */
++  'approval/decided': {
++    id: ApprovalRequestId
++    outcome: ApprovalOutcome
++  }
+   /**
+    * Opens turn `turn` before the loop claims queued input or runs pre-step.
+    * Rejection, empty input, cancellation, or failure may close it with no
+diff --git a/packages/core/session/tests/repair.spec.ts b/packages/core/session/tests/repair.spec.ts
+index a0bf48af75..a59523ccc5 100644
+--- a/packages/core/session/tests/repair.spec.ts
++++ b/packages/core/session/tests/repair.spec.ts
+@@ -35,6 +35,37 @@ function openTurnClosers(events: readonly SessionEvent[], cause: OpenTurnCloseCa
+ const userTurnStart = (turn: number, seq: number): SessionEvent =>
+   ({ type: 'turn/start', seq, time: seq, data: { turn } })
+ 
++it('cancels pending approval ids once and preserves durable decisions and closed turns', () => {
++  const log: SessionEvent[] = []
++  const append = (type: string, data: unknown) => { log.push({ type, seq: log.length, time: log.length, data }) }
++  const ask = (id: string) => append('approval/asked', { id, toolName: 'bash' })
++  ask('outside-turn')
++  append('turn/start', { turn: 1 })
++  ask('already-closed-turn')
++  append('turn/end', { turn: 1, reason: { kind: 'interrupted' } })
++  append('turn/start', { turn: 2 })
++  append('step/start', { turn: 2, step: 1 })
++  for (const outcome of ['allowed-once', 'rejected', 'cancelled', 'unavailable']) {
++    ask(outcome)
++    append('approval/decided', { id: outcome, outcome })
++  }
++  ask('pending-1')
++  ask('pending-2')
++
++  const recovery = interruptedTurnClosers(log)
++  const [first, second] = recovery
++  expect(recovery).toEqual([
++    { type: 'approval/decided', seq: log.length, time: log.length - 1, data: { id: 'pending-1', outcome: 'cancelled' } },
++    { type: 'approval/decided', seq: log.length + 1, time: log.length - 1, data: { id: 'pending-2', outcome: 'cancelled' } },
++    { type: 'step/end', seq: log.length + 2, time: log.length - 1, data: { turn: 2, step: 1 } },
++    { type: 'turn/end', seq: log.length + 3, time: log.length - 1, data: { turn: 2, reason: { kind: 'interrupted' } } },
++  ])
++  expect(interruptedTurnClosers([...log, first!])).toEqual(recovery.slice(1))
++  expect(interruptedTurnClosers([...log, first!, second!])).toEqual(recovery.slice(2))
++  expect(interruptedTurnClosers([...log, ...recovery])).toEqual([])
++  expect(openTurnClosers(log, { kind: 'forked' }).map(event => event.type)).toEqual(['step/end', 'turn/end'])
++})
++
+ function liveToolRequests(): LogicalSessionEvent<'assistant/message'> {
+   return {
+     type: 'assistant/message', seq: SessionSeq(21), time: 110, surfaceOp: 'append',
+diff --git a/packages/interaction/user-approval/src/types.ts b/packages/interaction/user-approval/src/types.ts
+index ba01acfdc6..aa7aa16697 100644
+--- a/packages/interaction/user-approval/src/types.ts
++++ b/packages/interaction/user-approval/src/types.ts
+@@ -5,16 +5,18 @@
+  * @module @deepseek-ai/dsh-user-approval/types
+  */
+ 
+-import type { Branded } from '@deepseek-ai/dsh-brand'
+ import type { Scoped } from '@deepseek-ai/dsh-scope'
+ import type { Agent } from '@deepseek-ai/dsh-agent/types'
+ import type { ToolCallId } from '@deepseek-ai/dsh-llm/types'
++import type { ApprovalOutcome, ApprovalRequestId as SessionApprovalRequestId } from '@deepseek-ai/dsh-session/types'
++
++export type { ApprovalOutcome } from '@deepseek-ai/dsh-session/types'
+ 
+ /**
+  * Pairs one `approval/asked` audit event with its `approval/decided`.
+  * Service-issued (one fresh id per {@link ApprovalService.request} call).
+  */
+-export type ApprovalRequestId = Branded<'ApprovalRequestId'>
++export type ApprovalRequestId = SessionApprovalRequestId
+ 
+ /**
+  * Brand a string as an {@link ApprovalRequestId}.
+@@ -25,40 +27,6 @@ export function ApprovalRequestId(id: string): ApprovalRequestId {
+   return id as ApprovalRequestId
+ }
+ 
+-/**
+- * Closed approval outcomes: a one-shot grant, explicit rejection, withdrawn
+- * request, or unavailable answerer. Callers fail closed on `unavailable`.
+- */
+-export type ApprovalOutcome = 'allowed-once' | 'rejected' | 'cancelled' | 'unavailable'
+-
+-declare module '@deepseek-ai/dsh-session/types' {
+-  interface SessionEventMap {
+-    /**
+-     * An approval question was put to the answerer chain — log-only audit
+-     * (like `hook/*`; NOT a surface event, carries no `surfaceOp`). `id` pairs
+-     * it with the `approval/decided` that always follows; `toolName` is the
+-     * tool the question is about, `callId` the exact tool call when the asker
+-     * had one, `reason` the asker's human-readable explanation (e.g. a hook's
+-     * permission-decision reason).
+-     */
+-    'approval/asked': {
+-      id: ApprovalRequestId
+-      toolName: string
+-      callId?: ToolCallId
+-      reason?: string
+-    }
+-    /**
+-     * The outcome of a prior `approval/asked` (same `id`) — log-only audit.
+-     * Exactly one per ask, appended when the outcome is known: a decision, a
+-     * cancellation, or the fail-closed `'unavailable'`.
+-     */
+-    'approval/decided': {
+-      id: ApprovalRequestId
+-      outcome: ApprovalOutcome
+-    }
+-  }
+-}
+-
+ /** Client-safe payload declared for the approval answerer waterfall. */
+ export interface ApprovalRequestEvent {
+   /** Agent identity projected to the corresponding Client Context in transit. */

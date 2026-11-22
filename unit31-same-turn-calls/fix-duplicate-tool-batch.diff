@@ -1,0 +1,154 @@
+diff --git a/packages/core/agent-loop/README.i18n.yaml b/packages/core/agent-loop/README.i18n.yaml
+--- a/packages/core/agent-loop/README.i18n.yaml
++++ b/packages/core/agent-loop/README.i18n.yaml
+@@ -24,8 +24,8 @@
+   en: 82ec792637e8e57f
+   zh: e32f8ec5ee17afcf
+ /deepseek-ai-dsh-agent-loop/use-this-package/what-a-step-does:
+-  en: b789acbbfd6a3094
+-  zh: 85b4d093ae23ce7d
++  en: b18ddd35e853e039
++  zh: 65b759b6fa0baebb
+ /deepseek-ai-dsh-agent-loop/understand-the-implementation:
+   en: ce7e776e9d516bdb
+   zh: 59d2751743db7795
+diff --git a/packages/core/agent-loop/README.md b/packages/core/agent-loop/README.md
+--- a/packages/core/agent-loop/README.md
++++ b/packages/core/agent-loop/README.md
+@@ -74,6 +74,8 @@
+ 
+ Each step sends the session's derived history — with the latest non-empty `system/message` node as the effective prompt, or no system messages when the rendered prompt is empty — and its visible tool schemas; the model's tool calls run through the guarded tool pipeline and every accepted fact is appended to the session log before the next step derives from it. The loop passes the complete raw call batch to `ctx.tools.execute()`; built-in executors preserve model-order results and exclusive barriers. Cancellation is cooperative: `agent.cancel()` aborts the current activity and, unless `keepInbox` is set, clears pending work; a cancelled stream finalizes the text already delivered to the user.
+ 
++Tool call IDs must be distinct within one assistant batch. If an ID repeats, the loop records the stream as an `assistant/attempt` and ends the turn with `INVALID_RESPONSE` before dispatching any tool. A later step may reuse a settled ID.
++
+ -----
+ 
+ <a id="understand-the-implementation"></a>
+diff --git a/packages/core/agent-loop/README.zh.md b/packages/core/agent-loop/README.zh.md
+--- a/packages/core/agent-loop/README.zh.md
++++ b/packages/core/agent-loop/README.zh.md
+@@ -74,6 +74,8 @@
+ 
+ 每个步骤都会发送会话的派生历史——最新的非空 `system/message` 节点是有效提示词，渲染提示词为空时则没有系统消息——及其可见工具 schema；模型的工具调用经过受守卫的工具流水线，每个被接纳的事实都会在下一步据此派生之前追加到会话日志。循环把完整的原始调用批次传给 `ctx.tools.execute()`；内置执行器保留模型顺序的结果和独占屏障。取消是协作式的：`agent.cancel()` 中止当前活动，并在未设置 `keepInbox` 时清除待处理工作；被取消的流会终结已送达用户的文本。
+ 
++同一批次内的工具调用 ID 必须唯一。出现重复 ID 时，循环把模型流记为 `assistant/attempt`，在工具分派前以 `INVALID_RESPONSE` 结束本轮。后续步骤可以复用已结算的 ID。
++
+ -----
+ 
+ <a id="understand-the-implementation"></a>
+diff --git a/packages/core/agent-loop/src/agent.ts b/packages/core/agent-loop/src/agent.ts
+--- a/packages/core/agent-loop/src/agent.ts
++++ b/packages/core/agent-loop/src/agent.ts
+@@ -34,7 +34,7 @@
+ import { canonicalHeader, headerEquals, ToolCallRecovery } from '@deepseek-ai/dsh-session'
+ import { renderContextSections, renderPrompt } from '@deepseek-ai/dsh-system-prompt'
+ import type { PromptAssembly } from '@deepseek-ai/dsh-system-prompt'
+-import { ToolActivationError, ToolBatchExecutionError } from '@deepseek-ai/dsh-tools'
++import { duplicateToolCallError, ToolActivationError, ToolBatchExecutionError } from '@deepseek-ai/dsh-tools'
+ import type { ResolvedToolSet } from '@deepseek-ai/dsh-tools'
+ import type { Context } from '@deepseek-ai/cordis'
+ import { ReactLoopInbox } from './inbox.ts'
+@@ -577,6 +577,15 @@
+             ...live.replayState !== undefined ? { replayState: live.replayState } : {},
+           },
+         })
++        const toolCalls = message.content.filter(block => block.type === 'tool-call')
++        const invalidBatch = duplicateToolCallError(toolCalls)
++        if (invalidBatch !== undefined) {
++          live.settle(
++            'assistant/attempt',
++            () => this.session.append('assistant/attempt', { turn, step, stream: live.stream }).seq,
++          )
++          throw invalidBatch
++        }
+         live.settle(
+           'assistant/message',
+           () => this.session.append('assistant/message', {
+@@ -589,7 +598,6 @@
+         )
+         if (finish.kind === 'max-tokens') return { kind: 'max-tokens' }
+ 
+-        const toolCalls = message.content.filter(block => block.type === 'tool-call')
+         if (toolCalls.length === 0) return { kind: 'completed' }
+         const maxParallelToolCalls = this.loopCtx.agentLoop.config.maxParallelToolCalls.get()
+         try {
+diff --git a/packages/core/tools/src/executor.ts b/packages/core/tools/src/executor.ts
+--- a/packages/core/tools/src/executor.ts
++++ b/packages/core/tools/src/executor.ts
+@@ -1,5 +1,5 @@
+ /** Model tool descriptions and complete batch execution owned by plugins. @module */
+-import { HarnessError } from '@deepseek-ai/dsh-llm'
++import { HarnessError, LlmError } from '@deepseek-ai/dsh-llm'
+ import type { ToolCallBlock, ToolCallId } from '@deepseek-ai/dsh-llm'
+ import type { Agent } from '@deepseek-ai/dsh-agent'
+ import type { UserMessage } from '@deepseek-ai/dsh-session'
+@@ -45,6 +45,17 @@
+     readonly turn: number
+     readonly step: number
+   }
++}
++
++/** Return the admission error for a model batch with ambiguous result ownership. */
++export function duplicateToolCallError(calls: readonly ToolCallBlock[]): LlmError | undefined {
++  if (calls.length < 2) return undefined
++  const seen = new Set<ToolCallId>()
++  for (const { id } of calls) {
++    if (seen.has(id)) return new LlmError(`Duplicate tool call ID in one batch: ${id}`, 'INVALID_RESPONSE')
++    seen.add(id)
++  }
++  return undefined
+ }
+ 
+ /** One settled result correlated with its original model call. */
+diff --git a/packages/core/tools/src/index.ts b/packages/core/tools/src/index.ts
+--- a/packages/core/tools/src/index.ts
++++ b/packages/core/tools/src/index.ts
+@@ -3,7 +3,7 @@
+ import z from '@deepseek-ai/schemastery'
+ import { AnonymousEntries, NamedEntries, ScopedLayers, scopeOf, scopeChainOf } from '@deepseek-ai/dsh-scope'
+ import type { ScopeKey, ScopeLayer } from '@deepseek-ai/dsh-scope'
+-import { ToolExecutorUnavailableError } from './executor.ts'
++import { duplicateToolCallError, ToolExecutorUnavailableError } from './executor.ts'
+ import type { ToolExecutor, ToolBatchInput, ToolBatchResult } from './executor.ts'
+ import './events.ts'
+ import type { ToolSchema } from '@deepseek-ai/dsh-llm'
+@@ -370,9 +370,12 @@
+    * Delegate a raw call batch to its Agent's provider or the deployment default.
+    * Select at dispatch; accepted batches settle through that provider even if it unloads.
+    * @param input - original calls, optional owning Agent, and optional logging step.
++   * @throws {LlmError} Duplicate call IDs reject the whole batch before executor selection.
+    * @returns the selected executor's settled batch; unavailable selections reject.
+    */
+   async execute(input: ToolBatchInput): Promise<ToolBatchResult> {
++    const invalidBatch = duplicateToolCallError(input.calls)
++    if (invalidBatch !== undefined) throw invalidBatch
+     return this.selectExecutor(input.agent).execute(input)
+   }
+ 
+diff --git a/packages/core/tools/tests/tools.spec.ts b/packages/core/tools/tests/tools.spec.ts
+--- a/packages/core/tools/tests/tools.spec.ts
++++ b/packages/core/tools/tests/tools.spec.ts
+@@ -60,6 +60,23 @@
+       // @ts-expect-error Removed fields can still arrive from untyped configuration files.
+       await expect(ctx.plugin(ToolRuntime, config).await()).rejects.toThrow('invalid config')
+     } finally { await ctx.fiber.dispose() }
++  })
++
++  it('rejects the whole batch before preparing a call when an ID repeats', async () => {
++    const ctx = await setup()
++    try {
++      ctx.tools.register(echoTool)
++      const prepared: string[] = []
++      ctx.on('tools/pre-execute', async (exec, next) => { prepared.push(exec.callId); return next() })
++      const calls = ['prefix', 'duplicate', 'duplicate'].map(id => ({
++        type: 'tool-call' as const, id: brandString<ToolCallId>(id), name: 'echo', arguments: '{"text":"ok"}',
++      }))
++      await expect(ctx.tools.execute({ calls, signal: new AbortController().signal }))
++        .rejects.toThrow('Duplicate tool call ID in one batch: duplicate')
++      expect(prepared).toEqual([])
++    } finally {
++      await ctx.fiber.dispose()
++    }
+   })
+ 
+   it('settles accepted calls after the actual native executor fiber unloads', async () => {

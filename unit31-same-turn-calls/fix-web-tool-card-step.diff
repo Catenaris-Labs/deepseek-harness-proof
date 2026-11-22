@@ -1,0 +1,248 @@
+diff --git a/apps/web/tests/chat-long-interactions.e2e.ts b/apps/web/tests/chat-long-interactions.e2e.ts
+--- a/apps/web/tests/chat-long-interactions.e2e.ts
++++ b/apps/web/tests/chat-long-interactions.e2e.ts
+@@ -268,8 +268,8 @@
+ 
+     const expectedOrder = [
+       toolUserKey,
+-      conversationContextKey('tool-call', `${TOOL_TURN}:${TARGET_CALL_1}`),
+-      conversationContextKey('tool-call', `${TOOL_TURN}:${TARGET_CALL_2}`),
++      conversationContextKey('tool-call', `${TOOL_TURN}:1:${TARGET_CALL_1}`),
++      conversationContextKey('tool-call', `${TOOL_TURN}:1:${TARGET_CALL_2}`),
+       toolAssistantKey,
+     ]
+     const actualOrder = await page.locator('[data-chat-anchor-key]').evaluateAll((rows, keys) => (
+diff --git a/packages/client/ui-chat/README.i18n.yaml b/packages/client/ui-chat/README.i18n.yaml
+--- a/packages/client/ui-chat/README.i18n.yaml
++++ b/packages/client/ui-chat/README.i18n.yaml
+@@ -36,8 +36,8 @@
+   en: 7cc6692b879aa500
+   zh: e924733c88b526c9
+ /deepseek-ai-dsh-client-ui-chat/grouped-rendering:
+-  en: 535345a2de07109e
+-  zh: 39580c340f5ae558
++  en: bb8c11c2830fdf91
++  zh: 7018274234b2385e
+ /deepseek-ai-dsh-client-ui-chat/scroll-ownership:
+   en: dd0f7df1af16d9a6
+   zh: 5ff892b8c57edabf
+diff --git a/packages/client/ui-chat/README.md b/packages/client/ui-chat/README.md
+--- a/packages/client/ui-chat/README.md
++++ b/packages/client/ui-chat/README.md
+@@ -127,7 +127,7 @@
+ 
+ Chat registers its process Group Definition through `uiConversation.groups`. React renders the mixed `node`/`group` root sequence through stable Group and Node seats; group headers subscribe to data separately from member arrays. Settled group titles remain independent of the live-detail preference; only running titles update when that preference changes. [Process-group business rules](src/client/conversation-nodes/README.md#process-grouping) define segmentation and activity summaries.
+ 
+-`groupPart` selects reasoning or response in the Assistant renderer without copying Node payloads. A Tool node owns its preparing, dispatched, and result stages under one callId. Each part has a distinct DOM anchor for reading-position restoration; Turn navigation addresses the original Node key and lands on its first visible part. Group sources, member parents, and keys survive display-mode changes and newly loaded prefixes that extend an intact group. The source Node Store remains the only Node-data owner, and a replaced Builder rebinds keyed subscriptions without remounting seats. Mode changes retain size observers and reuse the Turn-state selector.
++`groupPart` selects reasoning or response in the Assistant renderer without copying Node payloads. A Tool node groups preparation, dispatch and result by turn, step and call ID within its session. Reusing a settled ID in a later step produces a separate card. Each part has a distinct DOM anchor for reading-position restoration; Turn navigation addresses the original Node key and lands on its first visible part. Group sources, member parents, and keys survive display-mode changes and newly loaded prefixes that extend an intact group. The source Node Store remains the only Node-data owner, and a replaced Builder rebinds keyed subscriptions without remounting seats. Mode changes retain size observers and reuse the Turn-state selector.
+ 
+ The Chat Builder publishes `bottomSource` per Node: true for visible Nodes belonging to the latest loaded exchange, not just the final row. Nodes declare their group-tree position through `groupTree`; a Turn holding an `exchange` Node opens an exchange, and the exchange lasts until the next opening Turn. The positions, from outermost inward `exchange`, `input`, `turn`, and `process`, are defined in [group-tree.ts](src/client/contract/group-tree.ts); process grouping, whole-Turn folding, and Turn-input detection read them, so an external Definition places its Chat rows by declaring one. Moving the exchange start notifies only Nodes in Turns that entered or left it. Groups read their first member's position. Pending-input deduplication and collapse decisions remain in the Chat view, outside the Builder.
+ 
+diff --git a/packages/client/ui-chat/README.zh.md b/packages/client/ui-chat/README.zh.md
+--- a/packages/client/ui-chat/README.zh.md
++++ b/packages/client/ui-chat/README.zh.md
+@@ -127,7 +127,7 @@
+ 
+ Chat 通过 `uiConversation.groups` 注册过程 Group Definition。React 通过稳定的 Group 与 Node 容器渲染混合 `node`/`group` 根序列，组头数据与成员数组分别订阅。已结束组的标题独立于实时详情偏好，只有运行中的标题在该偏好变化时更新。[过程分组业务规则](src/client/conversation-nodes/README.zh.md#process-grouping) 定义切分方式与活动摘要。
+ 
+-`groupPart` 在 Assistant 渲染器中选择推理或回复，不复制 Node 载荷。同一个 callId 的准备、派发与结果阶段由 Tool 节点自己拥有。每个部分有独立的 DOM 锚点用于恢复阅读位置；轮次导航使用原 Node key，落到它的第一个可见部分。展示模式切换以及为完整旧组补入更早成员时，保留组来源、成员父级及 key。原 Node Store 仍是唯一节点数据所有者，替换 Builder 时重新绑定按键订阅，不重挂载容器。模式变化保留尺寸观察器，并复用整轮状态选择器。
++`groupPart` 在 Assistant 渲染器中选择推理或回复，不复制 Node 载荷。Tool 节点在会话内按轮号、步骤号和调用 ID 归集准备、派发和结果。后续步骤复用已结算的 ID 时会生成独立卡片。每个部分有独立的 DOM 锚点用于恢复阅读位置；轮次导航使用原 Node key，落到它的第一个可见部分。展示模式切换以及为完整旧组补入更早成员时，保留组来源、成员父级及 key。原 Node Store 仍是唯一节点数据所有者，替换 Builder 时重新绑定按键订阅，不重挂载容器。模式变化保留尺寸观察器，并复用整轮状态选择器。
+ 
+ Chat Builder 按节点发布 `bottomSource`：节点可见且属于已加载的最新交互段时为 true，而不只是列表最后一行。节点通过 `groupTree` 声明自己在分组树中的位置；含 `exchange` 节点的轮次开启一个交互段，交互段持续到下一个开启轮次。这些位置由外到内依次为 `exchange`、`input`、`turn`、`process`，定义在 [group-tree.ts](src/client/contract/group-tree.ts)；过程分组、整轮折叠和轮次输入判断都读取它们，外部 Definition 声明位置即可放置自己的 Chat 行。交互段起点移动时，只有进入或离开该交互段的轮次中的节点收到通知。Group 读取其首个成员的位置。待发送消息去重与收起判断仍由 Chat 视图处理，不进入 Builder。
+ 
+diff --git a/packages/client/ui-chat/src/client/conversation-nodes/tool.ts b/packages/client/ui-chat/src/client/conversation-nodes/tool.ts
+--- a/packages/client/ui-chat/src/client/conversation-nodes/tool.ts
++++ b/packages/client/ui-chat/src/client/conversation-nodes/tool.ts
+@@ -291,7 +291,7 @@
+ /** Root Tool preparation, dispatch, result, and nested PTC calls. */
+ export const toolDefinition: ConversationNodeDefinition<ToolState> = {
+   kind: 'tool-call',
+-  scopeByTurn: true,
++  scopeByStep: true,
+   target: 'chat',
+   match: (event) => {
+     if (event.type === 'assistant/live-chunk') {
+diff --git a/packages/client/ui-chat/tests/conversation-node-definitions.client.spec.ts b/packages/client/ui-chat/tests/conversation-node-definitions.client.spec.ts
+--- a/packages/client/ui-chat/tests/conversation-node-definitions.client.spec.ts
++++ b/packages/client/ui-chat/tests/conversation-node-definitions.client.spec.ts
+@@ -1792,16 +1792,18 @@
+     expect((withSecondChild?.data as ToolChatData).root.subCalls[0]).toBe(firstChild)
+   })
+ 
+-  it('keeps reused root and nested tool IDs in their own turns across live and paged history', () => {
+-    const events = [1, 2].flatMap(turn => {
+-      const seq = turn * 10
++  it.each(['turn', 'step'])('keeps reused root and nested tool IDs separate across a %s boundary', boundary => {
++    const events = [1, 2].flatMap(occurrence => {
++      const turn = boundary === 'turn' ? occurrence : 1
++      const step = boundary === 'step' ? occurrence : 1
++      const seq = occurrence * 10
+       const child = { rootCallId: 'root', parentCallId: 'root', subCallId: 'nested', name: 'read', arguments: {} }
+       return [
+-        at(seq, 'turn/start', { turn }),
+-        at(seq + 1, 'tool/call', { turn, step: 1, callId: 'root', name: 'run_code', arguments: '{}' }),
++        at(seq, 'step/start', { turn, step }),
++        at(seq + 1, 'tool/call', { turn, step, callId: 'root', name: 'run_code', arguments: '{}' }),
+         at(seq + 2, 'tool/ptc-dispatch-start', child),
+-        at(seq + 3, 'tool/ptc-dispatch', { ...child, isError: false, content: [{ type: 'text', text: `child ${turn}` }] }),
+-        at(seq + 4, 'tool/result', { turn, step: 1, message: toolResult('root', `result ${turn}`, turn === 1) }, { surfaceOp: 'append' }),
++        at(seq + 3, 'tool/ptc-dispatch', { ...child, isError: false, content: [{ type: 'text', text: `child ${occurrence}` }] }),
++        at(seq + 4, 'tool/result', { turn, step, message: toolResult('root', `result ${occurrence}`, occurrence === 1) }, { surfaceOp: 'append' }),
+       ]
+     })
+     const live = assembler()
+diff --git a/packages/client/ui-conversation/src/client/contract/conversation.ts b/packages/client/ui-conversation/src/client/contract/conversation.ts
+--- a/packages/client/ui-conversation/src/client/contract/conversation.ts
++++ b/packages/client/ui-conversation/src/client/contract/conversation.ts
+@@ -212,8 +212,8 @@
+ /** One independently registered business Event-to-Node state machine. */
+ export interface ConversationNodeDefinition<State = unknown> {
+   readonly kind: string
+-  /** Correlate the business ID within the enclosing turn of each matched event. */
+-  readonly scopeByTurn?: true
++  /** Correlate the business ID within the enclosing turn and step of each matched event. */
++  readonly scopeByStep?: true
+   /** Sole view target owned by this Definition; omitted for state-only Contexts. */
+   readonly target?: string
+   /**
+diff --git a/packages/client/ui-conversation/src/client/conversation/assembler.ts b/packages/client/ui-conversation/src/client/conversation/assembler.ts
+--- a/packages/client/ui-conversation/src/client/conversation/assembler.ts
++++ b/packages/client/ui-conversation/src/client/conversation/assembler.ts
+@@ -201,7 +201,7 @@
+   private readonly contextsBySeq = new Map<number, InternalContext[]>()
+   private readonly contextsByTarget = new Map<string, Set<InternalContext>>()
+   private readonly inputs = new Map<number, SessionEventLikeEntry>()
+-  private unresolvedTurnSeq: number | undefined
++  private unresolvedStepSeq: number | undefined
+   private readonly locationIndex = new ConversationLocationIndex()
+   private readonly dirty = new Set<InternalContext>()
+   private readonly dirtyByTarget = new Map<string, Set<InternalContext>>()
+@@ -250,7 +250,7 @@
+    * @returns immediate publication request.
+    */
+   replaceWindow(entries: readonly SessionEventLikeEntry[], hasMore: boolean): ConversationPublication {
+-    this.unresolvedTurnSeq = undefined
++    this.unresolvedStepSeq = undefined
+     this.contexts.clear()
+     this.contextsByKind.clear()
+     this.contextsBySeq.clear()
+@@ -296,7 +296,7 @@
+     } else {
+       this.locationIndex.appendNonBoundary(event)
+     }
+-    if (this.unresolvedTurnSeq !== undefined && this.locationIndex.enclosingTurn(this.unresolvedTurnSeq) !== undefined) {
++    if (this.unresolvedStepSeq !== undefined && this.locationIndex.enclosingStep(this.unresolvedStepSeq) !== undefined) {
+       return this.replaceWindow(this.sortedInputs(), this.hasMore)
+     }
+     publication = maximumPublication(publication, this.matchInput(record))
+@@ -366,7 +366,7 @@
+     const previousTimeline = this.locationIndex.snapshot()
+     const changedLocations = this.locationIndex.rebuild(this.sortedInputs())
+     if (this.locationIndex.snapshot() !== previousTimeline) this.timelineDirty = true
+-    if (this.unresolvedTurnSeq !== undefined) return this.replaceWindow(this.sortedInputs(), hasMore)
++    if (this.unresolvedStepSeq !== undefined) return this.replaceWindow(this.sortedInputs(), hasMore)
+     const affected = this.refreshMatchLocations(changedLocations)
+     const pending = new Map<string, PendingMatch[]>()
+     for (const entry of fresh) {
+@@ -661,13 +661,13 @@
+   }
+ 
+   private matchKey(definition: ConversationNodeDefinition, id: string, match: ConversationMatch): string | undefined {
+-    if (definition.scopeByTurn) {
+-      const turn = this.locationIndex.enclosingTurn(match.event.seq)
+-      if (turn === undefined) {
+-        this.unresolvedTurnSeq ??= match.event.seq
++    if (definition.scopeByStep) {
++      const step = this.locationIndex.enclosingStep(match.event.seq)
++      if (step === undefined) {
++        this.unresolvedStepSeq ??= match.event.seq
+         return undefined
+       }
+-      return conversationContextKey(definition.kind, `${turn}:${id}`)
++      return conversationContextKey(definition.kind, `${step}:${id}`)
+     }
+     const latest = this.contextsByKind.get(definition.kind)?.at(-1)
+     return latest?.id === id ? latest.key : conversationContextKey(definition.kind, id)
+diff --git a/packages/client/ui-conversation/src/client/conversation/location-index.ts b/packages/client/ui-conversation/src/client/conversation/location-index.ts
+--- a/packages/client/ui-conversation/src/client/conversation/location-index.ts
++++ b/packages/client/ui-conversation/src/client/conversation/location-index.ts
+@@ -190,8 +190,8 @@
+   private readonly stepDataStores = new Map<string, MutableLocationDataStore>()
+   private readonly dirtyDataStores = new Set<MutableLocationDataStore>()
+   private readonly changedTurns = new Set<number>()
+-  // A contiguous window may begin inside a turn, before its first numbered event.
+-  private firstTurnEvent: { seq: number; continuation: number | undefined } | undefined
++  // A contiguous window may begin inside a step, before its first numbered event.
++  private firstStepBoundary: { seq: number; continuation: string | undefined } | undefined
+   private currentTurn: number | undefined
+   private currentStep: number | undefined
+ 
+@@ -279,16 +279,22 @@
+     return this.coordinates.get(event.seq)?.location ?? SESSION_LOCATION
+   }
+ 
+-  /** Turn of an event known by its definition to occur inside a turn. */
+-  enclosingTurn(seq: number): number | undefined {
+-    return this.coordinates.get(seq)?.turn
+-      ?? (this.firstTurnEvent !== undefined && seq < this.firstTurnEvent.seq
+-        ? this.firstTurnEvent.continuation : undefined)
+-  }
+-
+-  private noteFirstTurn(event: SessionEventLike, turn: number | undefined): void {
+-    if (this.firstTurnEvent === undefined && turn !== undefined) {
+-      this.firstTurnEvent = { seq: event.seq, continuation: event.type === 'turn/start' ? undefined : turn }
++  /** Turn and step of an event known to belong to one model step. */
++  enclosingStep(seq: number): string | undefined {
++    const coords = this.coordinates.get(seq)
++    if (coords?.turn !== undefined && coords.step !== undefined) return `${coords.turn}:${coords.step}`
++    if (this.firstStepBoundary !== undefined && seq < this.firstStepBoundary.seq) return this.firstStepBoundary.continuation
++    return undefined
++  }
++
++  private noteFirstStep(event: SessionEventLike, coords: Coordinates): void {
++    if (this.firstStepBoundary !== undefined || coords.turn === undefined) return
++    // Only infer backwards within the same step. An opening boundary belongs
++    // to the new step and cannot identify a subcall on the preceding page.
++    if (event.type === 'turn/start' || event.type === 'turn/end' || event.type === 'step/start') {
++      this.firstStepBoundary = { seq: event.seq, continuation: undefined }
++    } else if (coords.step !== undefined) {
++      this.firstStepBoundary = { seq: event.seq, continuation: `${coords.turn}:${coords.step}` }
+     }
+   }
+ 
+@@ -298,7 +304,7 @@
+    * @returns seqs whose resolved Location changed.
+    */
+   rebuild(entries: readonly SessionEventLikeEntry[]): ReadonlySet<number> {
+-    this.firstTurnEvent = undefined
++    this.firstStepBoundary = undefined
+     const previousCoordinates = this.coordinates
+     const turns = new Map<number, TurnDraft>()
+     const coordinates = new Map<number, Coordinates>()
+@@ -329,7 +335,7 @@
+ 
+     for (const { event } of entries) {
+       const explicit = payloadCoordinates(event)
+-      this.noteFirstTurn(event, explicit.turn)
++      this.noteFirstStep(event, explicit)
+       if (event.type === 'turn/start') {
+         currentTurn = event.data.turn
+         currentStep = undefined
+@@ -465,7 +471,7 @@
+     }
+ 
+     const explicit = payloadCoordinates(event)
+-    this.noteFirstTurn(event, explicit.turn)
++    this.noteFirstStep(event, explicit)
+     if (event.type === 'turn/start') {
+       this.currentTurn = event.data.turn
+       this.currentStep = undefined
+@@ -556,7 +562,7 @@
+    */
+   appendNonBoundary(event: SessionEventLike): void {
+     const explicit = payloadCoordinates(event)
+-    this.noteFirstTurn(event, explicit.turn)
++    this.noteFirstStep(event, explicit)
+     if (explicit.session === true) {
+       this.coordinates.set(event.seq, { location: SESSION_LOCATION })
+       return

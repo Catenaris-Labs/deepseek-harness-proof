@@ -65,10 +65,10 @@ export class RealHost {
   }
 }
 
-export function launchWebHost(world: string, modelURL: string, overlay: string, env: NodeJS.ProcessEnv = {}): RealHost {
+export function launchWebHost(world: string, modelURL: string, overlay: string, env: NodeJS.ProcessEnv = {}, port = 0): RealHost {
   const child = spawn(process.execPath, [
     join(REPO_ROOT, 'apps/cli/lib/bin.js'), '--profile', 'web',
-    '--patch', overlay, '--no-open', '--port', '0',
+    '--patch', overlay, '--no-open', '--port', String(port),
   ], {
     cwd: world,
     env: { ...process.env, NODE_OPTIONS: '', DSH_HOME: join(world, 'home'), DSH_AGENTS_HOME: join(world, 'agents'),

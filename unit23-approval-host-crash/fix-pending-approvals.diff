@@ -1,0 +1,235 @@
+diff --git a/docs/subsystems/persistence.md b/docs/subsystems/persistence.md
+--- a/docs/subsystems/persistence.md
++++ b/docs/subsystems/persistence.md
+@@ -108,6 +108,8 @@
+ ## Crash recovery preserves an interrupted turn
+
+ A log crashed mid-turn ends with an open `turn/start` and no `turn/end`. Persistence does **not** truncate or repair it — a single turn can be huge in a long-horizon task (many steps, large tool output), and those events were durably appended before the crash. It returns the physically valid contiguous log; only the incomplete fragment of a torn physical tail, belonging to an append that never resolved, is discarded — complete records recovered from it (the JSONL backend partially decodes a torn Zstandard frame) are durably rewritten by the write path before the handle's first new append. Repair is the reader's job: resume (agent-loop) reads the stored log through its write handle, computes `interruptedTurnClosers` — missing tool errors, any open `step/end`, and a synthetic `turn/end { reason: { kind: 'interrupted' } }` — and appends them through the same handle as an ordinary batch before publishing the Session. `interrupted` is the one `TurnEndReason` no loop emits (see [session.md](session.md#why-a-turn-ended-turnendreasonmap)).
++
++An open turn's durable approval requests receive a matching `approval/decided` with outcome `cancelled` when their logs lack a decision. Each cancellation uses the original approval ID and precedes the synthesized turn end. Existing decisions are preserved, including cancellations already stored by a partially appended repair.
+
+ Crash repair also returns input from the unfinished step to the front of its original inbox when a claim removed it before its `user/message` was committed. The restored message keeps its identity and original request metadata. Explicitly canceled input and input already admitted to the conversation are excluded. This is a queue repair. It does not start a turn or rerun a tool.
+
+diff --git a/docs/subsystems/persistence.zh.md b/docs/subsystems/persistence.zh.md
+--- a/docs/subsystems/persistence.zh.md
++++ b/docs/subsystems/persistence.zh.md
+@@ -108,6 +108,8 @@
+ ## 崩溃恢复保留被中断的轮次
+
+ 一个在轮次中途崩溃的日志以打开的 `turn/start` 而无 `turn/end` 结束。持久化**不会**截断或修复它：在长周期任务中，单个轮次可能非常庞大（许多步骤、大量工具输出），而这些事件在崩溃前已被持久追加。它返回物理上有效的连续日志；只有撕裂物理尾部——属于一次从未完成的 append——中不完整的碎片会被丢弃：从中恢复的完整记录（JSONL 后端会部分解码撕裂的 Zstandard 帧）由写路径在句柄的第一次新 append 之前持久重写。修复是读方的职责：resume（agent-loop）通过其写句柄读取已存储的日志，计算 `interruptedTurnClosers`——缺失的工具错误、任何未闭合的 `step/end`，以及一个合成的 `turn/end { reason: { kind: 'interrupted' } }`——并在发布 Session 之前把它们作为普通批次通过同一句柄追加。`interrupted` 是唯一一个不由循环发出的 `TurnEndReason`（见 [session.md](session.zh.md#why-a-turn-ended-turnendreasonmap)）。
++
++在未结束的轮次中，若已落盘的审批请求缺少决定，崩溃修复会在补记轮次结束事件前，以原审批 ID 追加结果为 `cancelled` 的 `approval/decided`。已有决定原样保留，包括修复只写入一部分时已经落盘的取消决定。
+
+ 崩溃修复也会把未完成步骤已领取、但尚未持久化为 `user/message` 的输入放回原收件队列的开头。恢复的消息保留原身份和请求元数据。显式取消的输入和已经录入会话的输入均不会恢复到队列。这一步只修复队列，不启动轮次或重跑工具。
+
+diff --git a/packages/core/session/src/repair.ts b/packages/core/session/src/repair.ts
+--- a/packages/core/session/src/repair.ts
++++ b/packages/core/session/src/repair.ts
+@@ -9,7 +9,7 @@
+ import type { MessageId, ToolCallId, ToolResultMessage, UserMessage } from '@deepseek-ai/dsh-llm'
+ import { deepFreeze } from '@deepseek-ai/dsh-util-values'
+ import { SessionSeq } from './types.ts'
+-import type { SessionEvent, SessionEventMap, SessionSeq as SessionSeqType } from './types.ts'
++import type { ApprovalRequestId, SessionEvent, SessionEventMap, SessionSeq as SessionSeqType } from './types.ts'
+
+ /** Recovery code for an assistant tool request that never reached a recorded call start. */
+ export const TOOL_NOT_STARTED = 'TOOL_NOT_STARTED'
+@@ -79,9 +79,9 @@
+
+ /**
+  * Return deterministic synthetic events that close an open tail turn. Unmatched
+- * calls receive error results first, followed by an open `step/end` and a
+- * cause-specific `turn/end`; sequences continue the log and timestamps reuse the
+- * last real event. A balanced or empty log returns no events.
++ * calls receive error results. Crash recovery also cancels pending approvals
++ * and restores unadmitted input before the step and turn close. Events extend
++ * the log in order and reuse its last timestamp. A balanced log returns no events.
+  *
+  * @param events - the loaded durable log to scan (a valid committed prefix, possibly with a crash tail).
+  * @param cause - the owning close operation: selects result wording and the turn-ending reason.
+@@ -91,14 +91,17 @@
+   let openTurn: number | null = null
+   let openStep: number | null = null
+   const recovery = new ToolCallRecovery(cause)
++  const pendingApprovals = new Set<ApprovalRequestId>()
+   for (const event of events) {
+     recovery.observe(event)
+     switch (event.type) {
+       case 'turn/start':
++        pendingApprovals.clear()
+         openTurn = event.data.turn
+         openStep = null
+         break
+       case 'turn/end':
++        pendingApprovals.clear()
+         openTurn = null
+         openStep = null
+         break
+@@ -107,6 +110,12 @@
+         break
+       case 'step/end':
+         openStep = null
++        break
++      case 'approval/asked':
++        if (openTurn !== null) pendingApprovals.add(event.data.id)
++        break
++      case 'approval/decided':
++        pendingApprovals.delete(event.data.id)
+         break
+       // Other event types do not move the turn/step boundary cursor.
+       default:
+@@ -126,9 +135,11 @@
+   let seq = last.seq + closers.length + 1
+   const time = last.time
+
+-  // Requeue unadmitted claims before closing the step. If a crash interrupts
+-  // this append, replaying the inserted IDs removes them from the outstanding claims.
+   if (cause.kind === 'interrupted') {
++    for (const id of pendingApprovals) {
++      closers.push({ type: 'approval/decided', seq: SessionSeq(seq++), time, data: { id, outcome: 'cancelled' } })
++    }
++    // Replaying inserts from a partial repair removes them from outstanding claims.
+     for (const splice of interruptedInboxRestores(events)) {
+       closers.push({ type: 'agent/inbox/spliced', seq: SessionSeq(seq++), time, data: splice })
+     }
+diff --git a/packages/core/session/src/types.ts b/packages/core/session/src/types.ts
+--- a/packages/core/session/src/types.ts
++++ b/packages/core/session/src/types.ts
+@@ -282,6 +282,12 @@
+  */
+ export type RequestHeaderReason = 'initial' | 'resume' | 'change' | 'series'
+
++/** Identifies the two audit events for a single approval request. */
++export type ApprovalRequestId = Branded<'ApprovalRequestId'>
++
++/** Terminal approval outcomes. Only a one-shot grant authorizes execution. */
++export type ApprovalOutcome = 'allowed-once' | 'rejected' | 'cancelled' | 'unavailable'
++
+ /**
+  * The merge-extensible, append-only source of truth for an agent interaction.
+  * Message history is derived from this log. Every event is lossless JSON and
+@@ -296,6 +302,18 @@
+     removedCount?: number
+     inserted: UserMessage[]
+     outcome?: 'canceled'
++  }
++  /** Log-only approval request. The matching decision uses the same id. */
++  'approval/asked': {
++    id: ApprovalRequestId
++    toolName: string
++    callId?: ToolCallId
++    reason?: string
++  }
++  /** Exactly one terminal audit outcome for the earlier request with this id. */
++  'approval/decided': {
++    id: ApprovalRequestId
++    outcome: ApprovalOutcome
+   }
+   /**
+    * Opens turn `turn` before the loop claims queued input or runs pre-step.
+diff --git a/packages/core/session/tests/repair.spec.ts b/packages/core/session/tests/repair.spec.ts
+--- a/packages/core/session/tests/repair.spec.ts
++++ b/packages/core/session/tests/repair.spec.ts
+@@ -68,6 +68,37 @@
+   expect(openTurnClosers(prefix, { kind: 'forked' }).map(event => event.type)).toEqual(['step/end', 'turn/end'])
+ })
+
++it('cancels pending approval ids once and preserves durable decisions and closed turns', () => {
++  const log: SessionEvent[] = []
++  const append = (type: string, data: unknown) => { log.push({ type, seq: log.length, time: log.length, data }) }
++  const ask = (id: string) => append('approval/asked', { id, toolName: 'bash' })
++  ask('outside-turn')
++  append('turn/start', { turn: 1 })
++  ask('already-closed-turn')
++  append('turn/end', { turn: 1, reason: { kind: 'interrupted' } })
++  append('turn/start', { turn: 2 })
++  append('step/start', { turn: 2, step: 1 })
++  for (const outcome of ['allowed-once', 'rejected', 'cancelled', 'unavailable']) {
++    ask(outcome)
++    append('approval/decided', { id: outcome, outcome })
++  }
++  ask('pending-1')
++  ask('pending-2')
++
++  const recovery = interruptedTurnClosers(log)
++  const [first, second] = recovery
++  expect(recovery).toEqual([
++    { type: 'approval/decided', seq: log.length, time: log.length - 1, data: { id: 'pending-1', outcome: 'cancelled' } },
++    { type: 'approval/decided', seq: log.length + 1, time: log.length - 1, data: { id: 'pending-2', outcome: 'cancelled' } },
++    { type: 'step/end', seq: log.length + 2, time: log.length - 1, data: { turn: 2, step: 1 } },
++    { type: 'turn/end', seq: log.length + 3, time: log.length - 1, data: { turn: 2, reason: { kind: 'interrupted' } } },
++  ])
++  expect(interruptedTurnClosers([...log, first!])).toEqual(recovery.slice(1))
++  expect(interruptedTurnClosers([...log, first!, second!])).toEqual(recovery.slice(2))
++  expect(interruptedTurnClosers([...log, ...recovery])).toEqual([])
++  expect(openTurnClosers(log, { kind: 'forked' }).map(event => event.type)).toEqual(['step/end', 'turn/end'])
++})
++
+ function liveToolRequests(): LogicalSessionEvent<'assistant/message'> {
+   return {
+     type: 'assistant/message', seq: SessionSeq(21), time: 110, surfaceOp: 'append',
+diff --git a/packages/interaction/user-approval/src/types.ts b/packages/interaction/user-approval/src/types.ts
+--- a/packages/interaction/user-approval/src/types.ts
++++ b/packages/interaction/user-approval/src/types.ts
+@@ -5,16 +5,18 @@
+  * @module @deepseek-ai/dsh-user-approval/types
+  */
+
+-import type { Branded } from '@deepseek-ai/dsh-brand'
+ import type { Scoped } from '@deepseek-ai/dsh-scope'
+ import type { Agent } from '@deepseek-ai/dsh-agent/types'
+ import type { ToolCallId } from '@deepseek-ai/dsh-llm/types'
++import type { ApprovalOutcome, ApprovalRequestId as SessionApprovalRequestId } from '@deepseek-ai/dsh-session/types'
++
++export type { ApprovalOutcome } from '@deepseek-ai/dsh-session/types'
+
+ /**
+  * Pairs one `approval/asked` audit event with its `approval/decided`.
+  * Service-issued (one fresh id per {@link ApprovalService.request} call).
+  */
+-export type ApprovalRequestId = Branded<'ApprovalRequestId'>
++export type ApprovalRequestId = SessionApprovalRequestId
+
+ /**
+  * Brand a string as an {@link ApprovalRequestId}.
+@@ -23,40 +25,6 @@
+  */
+ export function ApprovalRequestId(id: string): ApprovalRequestId {
+   return id as ApprovalRequestId
+-}
+-
+-/**
+- * Closed approval outcomes: a one-shot grant, explicit rejection, withdrawn
+- * request, or unavailable answerer. Callers fail closed on `unavailable`.
+- */
+-export type ApprovalOutcome = 'allowed-once' | 'rejected' | 'cancelled' | 'unavailable'
+-
+-declare module '@deepseek-ai/dsh-session/types' {
+-  interface SessionEventMap {
+-    /**
+-     * An approval question was put to the answerer chain — log-only audit
+-     * (like `hook/*`; NOT a surface event, carries no `surfaceOp`). `id` pairs
+-     * it with the `approval/decided` that always follows; `toolName` is the
+-     * tool the question is about, `callId` the exact tool call when the asker
+-     * had one, `reason` the asker's human-readable explanation (e.g. a hook's
+-     * permission-decision reason).
+-     */
+-    'approval/asked': {
+-      id: ApprovalRequestId
+-      toolName: string
+-      callId?: ToolCallId
+-      reason?: string
+-    }
+-    /**
+-     * The outcome of a prior `approval/asked` (same `id`) — log-only audit.
+-     * Exactly one per ask, appended when the outcome is known: a decision, a
+-     * cancellation, or the fail-closed `'unavailable'`.
+-     */
+-    'approval/decided': {
+-      id: ApprovalRequestId
+-      outcome: ApprovalOutcome
+-    }
+-  }
+ }
+
+ /** Client-safe payload declared for the approval answerer waterfall. */

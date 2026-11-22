@@ -158,6 +158,7 @@ Whether any particular policy plugin is written correctly is also out of scope; 
 | [unit20-result-stream-recovery/](unit20-result-stream-recovery/REPORT.md) | End-to-end: reply and tool-result recovery across reconnect, reload, and session changes |
 | [unit21-host-crash-recovery/](unit21-host-crash-recovery/REPORT.md) | End-to-end: Host crash recovery, durable prompt loss after claim, and unknown tool outcomes |
 | [unit22-file-delivery/](unit22-file-delivery/REPORT.md) | End-to-end: file delivery ownership, preview and download, failures, and cold restart |
+| [unit23-approval-host-crash/](unit23-approval-host-crash/REPORT.md) | End-to-end: stale approval replies and approval audit after a Host crash |
 | [side-lookup/](side-lookup/REPORT.md) | Side check: registry changes between preparation and execution |
 | [smh-lean/](smh-lean/) | smh's Lean protocol library, shared by all units |
 | [docs/PLAN.md](docs/PLAN.md) | Project plan, environment notes, open questions for the team |

@@ -2,7 +2,7 @@
 
 对象：DeepSeek Harness，提交 `2e39e70496aa02986ca6a820c5d497e816b69d7e`（`0.2.2-rc.5`）。下文的代码链接都指向这个提交。
 
-原来的 10 项候选逐条复核后，**7 项是真问题**（其中两项根因相同，合并成一条，共 6 条），**2 项不算独立问题**。复核方法和边界见文末。
+原来的 10 项候选中，8 项有真实实现偏离规格的运行记录。单元 30 和 31② 合并报告，得到下表的 **7 个实现问题**。余下 2 项保留为分页回归用例。这 7 个问题由**以 Lean 规格作判据的真实实现测试**发现或确认。复核方法和边界见文末。
 
 ## 一览
 
@@ -20,9 +20,31 @@
 
 严重度看两点：后果多重，触发是否需要罕见条件。#1 排在 #2 前面，是因为 #1 的后果不可逆（会话打不开），而 #2 需要进程崩溃。
 
+按影响分三类：会造成真实损失的是 #1（会话打不开）和 #2（用户消息丢失）；只是界面显示错误的是 #3、#4（日志本身是对的）；违反文档承诺但没有实际危害的是 #5、#6、#7。
+
+## 编号对照
+
+本文编号与旧版「10 项候选」的顺位不同。下表给出每条对应的旧顺位、单元目录、Lean 文件里发现它的检查，以及修复补丁。
+
+| 本文 | 旧顺位 | 单元目录 | 发现它的 Lean 检查 | 修复补丁 |
+| --- | --- | --- | --- | --- |
+| #1 同批重复 ID | 第 2 项（31①） | [unit31-same-turn-calls](unit31-same-turn-calls/REPORT.md) | `Unit31.lean`：`replayable`，`judge` 的 `readback` 检查 | [fix-duplicate-tool-batch.diff](unit31-same-turn-calls/fix-duplicate-tool-batch.diff) |
+| #2 崩溃丢消息 | 第 1 项（21） | [unit21-host-crash-recovery](unit21-host-crash-recovery/REPORT.md) | `Unit21.lean`：`restoreAdmission`，`judge` 的最后一项检查 | [fix-claimed-prompt.diff](unit21-host-crash-recovery/fix-claimed-prompt.diff) |
+| #3 未启动卡缺字段 | 第 8 项（34） | [unit34-unstarted-step](unit34-unstarted-step/REPORT.md) | `Unit34.lean`：`webCards`，`judge` 的 "wrong restored cards" 检查 | [fix-unstarted-card-head.diff](unit34-unstarted-step/fix-unstarted-card-head.diff) |
+| #4 卡片合并 | 第 5 项（30，跨轮）、第 4 项（31②，同轮） | [unit30-child-rewake](unit30-child-rewake/REPORT.md)、[unit31-same-turn-calls](unit31-same-turn-calls/REPORT.md) | `Unit30.lean`：`render`；`Unit31.lean`：`chatCards` | [fix-web-tool-card-turn.diff](unit30-child-rewake/fix-web-tool-card-turn.diff)、[fix-web-tool-card-step-standalone.diff](unit31-same-turn-calls/fix-web-tool-card-step-standalone.diff) |
+| #5 插件改写身份 | 第 7 项（4） | [unit4-args](unit4-args/REPORT.md) | `Unit4.lean`：`clauses`（smh 穷举 256 组，拒绝 170 组） | [fix-freeze-identity.diff](unit4-args/bugs/fix-freeze-identity.diff) |
+| #6 审批缺终态 | 第 6 项（23） | [unit23-approval-host-crash](unit23-approval-host-crash/REPORT.md) | `Unit23.lean`：`closeAudit`，`judge` 的 `missingTerminalReason` | [fix-pending-approvals-standalone.diff](unit23-approval-host-crash/fix-pending-approvals-standalone.diff) |
+| #7 旧版本链接 | 第 3 项（25） | [unit25-revocation](unit25-revocation/REPORT.md) | `Unit25.lean`：`checkVersion` | [fix-media-content-version.diff](unit25-revocation/fix-media-content-version.diff) |
+| 不再列为问题 | 第 9 项（35） | [unit35-paged-card](unit35-paged-card/REPORT.md) | — | 作为 #3 的分页回归用例 |
+| 不再列为问题 | 第 10 项（36） | [unit36-paged-unknown](unit36-paged-unknown/REPORT.md) | — | 作为回归用例 |
+
+**背景。** 下文的「通俗地说」都基于同一个前提：DeepSeek Harness 是 AI 和真实世界之间的中间人。AI 提出「我要运行某个工具」，Harness 负责检查、征求用户同意、真正执行，并把每一步记进会话日志；网页界面根据日志显示给用户看。
+
 ---
 
 ## 1. 同一批工具调用里 ID 重复，会话日志读不回来
+
+**通俗地说。** 服务员一次接了两道菜，两张单子都写成了「3 号桌」。厨房照做了两道菜，账本也记了两笔。第二天会计翻账本，看到同一个编号出现两次，认定账本被篡改，整本拒绝打开。Harness 写日志时不查编号重复，读日志时却把重复当成损坏，结果写出了一份连它自己都读不回来的日志。
 
 **现象。** 模型一次返回两个工具调用，二者的调用 ID 相同。Harness 照常执行两个工具，也把两条结果写进日志。之后读取这个会话时，读取器抛出 `SessionPersistenceCorruptionError`，会话无法打开。
 
@@ -46,6 +68,8 @@ DSH_UNIT31_BASELINE=1 ./unit31-same-turn-calls/run.sh --reporter verbose   # 修
 **复核意见：确认。** 写入端无检查、读取端拒绝，两处代码都已核对。
 
 ## 2. Host 崩溃弄丢已取走、未写入历史的用户消息
+
+**通俗地说。** 你把一封信交给前台。前台把信从收件筐里拿出来、正准备登记进册子时，突然停电了。来电后，收件筐里没有这封信，登记册里也没有。你打电话问「我的信收到了吗」，前台查到当初的接收记录，回答「收到了」，但这封信再也没人处理。
 
 **现象。** 用户发了一条消息。Agent 开始新一轮时把它从待办队列取走（claim），但还没写进会话历史（`user/message`）时，Host 崩溃了。重启后：
 - 旧一轮被标成 `interrupted`，待办队列是空的，历史里也没有这条消息；
@@ -74,6 +98,8 @@ DSH_UNIT21_EXPECT_CLAIM_LOSS=1 ./unit21-host-crash-recovery/run.sh -t 'recover a
 
 ## 3. 冷加载时，「未启动」工具卡没有工具名和参数
 
+**通俗地说。** 待办清单上写着「打电话给张三」，还没打就被打断了。事后翻记录，只剩一条「未完成」，看不出是给谁打电话、要说什么。其实这些信息就写在当初的计划里，界面只是没去读。
+
 **现象。** 模型声明了一个工具调用，但工具还没开始执行时，Host 崩溃。恢复时 Harness 给它补一条 `TOOL_NOT_STARTED` 结果。之后打开或刷新页面，这张卡的工具名为空，也看不到参数。
 
 **原因。** 工具卡的标题信息（名字、参数）只从 `tool/call` 事件读取，不读 `assistant/message` 里的声明。未启动的调用没有 `tool/call`，所以只剩下结果，名字是 `''`，参数为空。[tool.ts#L100-L110](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/client/ui-chat/src/client/conversation-nodes/tool.ts#L100-L110) · [tool.ts#L282](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/client/ui-chat/src/client/conversation-nodes/tool.ts#L282)
@@ -87,6 +113,8 @@ DSH_UNIT21_EXPECT_CLAIM_LOSS=1 ./unit21-host-crash-recovery/run.sh -t 'recover a
 **复核意见：确认。**
 
 ## 4. 调用 ID 被复用时，两张工具卡合成一张
+
+**通俗地说。** 快递柜按取件码存包裹。昨天一个包裹用了取件码 1234，今天另一个包裹又分到 1234。柜子系统只认取件码，于是把今天的包裹放进了昨天的格子，昨天那个包裹的记录被覆盖了。日志里两次调用记得清清楚楚，只是界面只按编号找卡片。
 
 **现象。** 两种场景，根因相同：
 - **跨轮复用**（单元 30）：子 agent 第一轮的调用被取消，第二轮用同一个 ID 调用并成功。页面只显示一张卡，位置在第一轮，内容却是第二轮的结果。
@@ -111,6 +139,8 @@ DSH_UNIT30_EXPECT_CARD_MERGE=1 ./unit30-child-rewake/run.sh --reporter verbose  
 
 ## 5. 插件能改写工具名和参数，执行与日志不一致
 
+**通俗地说。** 你签了一张写着「转账给张三」的单子，银行存档的也是「转账给张三」。但单子在柜台之间传递时，有人把收款人改成了李四，银行就照着改过的单子转给了李四。存档里永远是张三，钱却到了李四那里。这里改单子的是插件，相当于银行的内部员工，所以这不是外人能利用的漏洞，而是文档承诺的规矩代码没有真正执行。
+
 **现象。** 一个 `tools/execute` 包装插件把 `exec.name` 从 `echo` 改成 `other`。日志里记的是 `echo`，实际执行的是 `other`，`tools/result` 观察者看到的也是 `other`。改写 `exec.arguments` 同理：日志是 `hi`，执行的是 `evil`。在 `tools/pre-execute` 里改名同样生效。
 
 **原因。** 执行对象是普通 JS 对象，TypeScript 的 `readonly` 在运行时不起作用。参数内容被冻结了，但 `arguments` 和 `name` 这两个属性本身可以整体替换。[pipeline.ts#L158](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/core/tools/src/pipeline.ts#L158) 真正执行时又按 `exec.name` 重新查找工具。[pipeline.ts#L277](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/core/tools/src/pipeline.ts#L277)
@@ -132,6 +162,8 @@ echo '{"id":1,"input":{"pre":"keep","guard":"keep","wrapper":"replaceName","post
 
 ## 6. 崩溃时待批的审批，日志里永远缺「决定」
 
+**通俗地说。** 请假单递上去，领导还没批，公司就停电了。来电后这张单子作废了，不会被批准，也不会被执行，这是对的。但档案里只有「已提交」，永远没有「已批准」「已驳回」或「已作废」，查账的人会觉得流程没走完。
+
 **现象。** 工具在等用户审批时 Host 崩溃。重启后，旧的批准答复被正确拒绝，工具也没执行；但日志里那条 `approval/asked` 再也没有配对的 `approval/decided`。
 
 **违反的文档。** 事件定义写着每个 `approval/asked` 后面「总会」跟一条 `approval/decided`，「每个请求恰好一条」。[persistence-catalog.md 中的 approval/decided](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/docs/persistence-catalog.md#approvaldecided--log-only)
@@ -151,6 +183,8 @@ DSH_UNIT23_EXPECT_APPROVAL_GAP=1 ./unit23-approval-host-crash/run.sh --reporter 
 
 ## 7. 文件被替换时，旧版本链接返回新内容
 
+**通俗地说。** 图书馆的书带版本号。你借「第 1 版」，管理员先查目录确认是第 1 版，转身去书架拿书时，书已经被换成了第 2 版，他就把第 2 版给了你，封皮上还贴着「第 1 版」。不过书一旦换了版，借第 1 版本来就会被引导去拿第 2 版，所以你最终拿到的内容没有区别，只是标签贴错了。
+
 **现象。** 文件链接带版本号 `v`，响应头是「一年内不变」（`immutable`）。如果在 Host 检查完版本号、读取文件之前，文件被替换，旧版本链接会返回新文件的内容，浏览器还会把这个结果当作旧版本永久缓存。
 
 **原因。** 先 `stat` 拿版本号，再单独 `readBytes` 读内容，两步之间没有保证是同一份文件。[media-references.ts#L35](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/api/session-controller/src/media-references.ts#L35) · [#L52](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/api/session-controller/src/media-references.ts#L52)
@@ -167,7 +201,7 @@ DSH_UNIT23_EXPECT_APPROVAL_GAP=1 ./unit23-approval-host-crash/run.sh --reporter 
 
 **单元 35 · 分页只补入声明时，未启动卡不刷新。** 在干净原版上，不管怎么分页，未启动卡本来就缺字段（就是 #3）；单打 35 的补丁没有任何变化。只有先打了 #3 的补丁，这个刷新时机问题才看得见，而且触发它的「结果先到、声明后补」分页是测试夹具截出来的。真实 Host 的一页里，声明和结果是一起的。结论：不是原版上的独立缺陷，作为 #3 的分页回归用例保留。
 
-**单元 36 · 分页只补入声明时，结果未知卡缺字段。** 结果未知的调用有真实的 `tool/call` 事件，正常加载（含真实分页）时字段都正确。只有测试把首包里的启动事件换成别的事件、再单独补声明，才会缺字段。单独移植 36 的补丁也不能通过回归。结论：原版上不可达，不算问题，保留为回归用例。
+**单元 36 · 分页只补入声明时，结果未知卡缺字段。** 结果未知的调用有真实的 `tool/call` 事件，实测的正常加载（含真实分页）都显示了正确字段。测试把首包里的启动事件换成别的事件、再单独补声明时，观察到字段缺失。单独移植 36 的补丁也不能通过回归。目前只在这个受控对照中复现，保留为回归用例。
 
 ---
 
@@ -188,6 +222,10 @@ DSH_UNIT23_EXPECT_APPROVAL_GAP=1 ./unit23-approval-host-crash/run.sh --reporter 
 ---
 
 ## 复核方法与边界
+
+**模型定理与有限输入比对。** 单元 1 的 Lean 定理对模型中的任意守卫列表成立。任一守卫拒绝，工具体就不会运行；增加守卫只能收紧放行条件；重排同一组守卫不改变工具体是否运行。实现侧另外枚举了 21,000 个输入并比较模型和 TypeScript 的输出。单元 2–5 也枚举了各自定义的有限输入域，其中单元 4 的 256 种插件动作组合直接用于核对执行和审计。单元 6–8 在模型中证明性质，再与指定环境和场景的真实运行比较，分别覆盖 21 个沙箱用例、24 组文件权限回放和 80 组 Seatbelt 网络用例。[守卫定理](unit1-gate/lean/Unit1.lean) · [单元 4](unit4-args/REPORT.md) · [单元 6](unit6-sandbox-failure/REPORT.md) · [单元 7](unit7-session-isolation/REPORT.md) · [单元 8](unit8-network-isolation/REPORT.md)
+
+**系统测试中的 Lean 判定器。** 从单元 9 起，许多单元把可执行的 Lean 规格用作测试预言机（oracle）。测试驱动真实 Host、浏览器或文件系统，采集日志、界面和副作用，再用判定器及测试断言核对这条实际轨迹。例如，单元 31① 在原版上观察到两个工具体均已执行，正式读取器随后拒绝打开该会话；修复后，同一场景在执行前拒绝了重复 ID，日志仍可读。模型定理证明的是所定义规则的性质，运行结果给出实现偏离规格的具体反例，补丁回归说明已测场景恢复了预期行为。七项实现结论的证据来自这些运行记录；本项目没有建立 Lean 模型与完整 TypeScript 实现之间的等价性证明。[单元 9](unit9-web-approval/REPORT.md) · [单元 31](unit31-same-turn-calls/REPORT.md)
 
 这次复核（2026-11-22）在一份干净的 `2e39e70` 检出上逐条阅读相关源码，确认每个现象都有对应的代码原因，并核对了文档原文。#5 重新运行了探针，结果与原记录一致。其余各项的 Chrome / 真实 Host 结果沿用各单元原有的实测记录，这次没有重跑。#3 中「分叉也会触发」的结论只来自读代码。
 

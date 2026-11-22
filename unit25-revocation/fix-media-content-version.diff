@@ -1,0 +1,139 @@
+diff --git a/packages/api/session-controller/README.i18n.yaml b/packages/api/session-controller/README.i18n.yaml
+index a0a541daae..363eb8d1a2 100644
+--- a/packages/api/session-controller/README.i18n.yaml
++++ b/packages/api/session-controller/README.i18n.yaml
+@@ -21,8 +21,8 @@
+   en: 8c9fb80b590c47ff
+   zh: db2902daf76e46f8
+ /session-controller/session-media-references:
+-  en: 954923654eebe2dc
+-  zh: 6bd9a7d2ea965aed
++  en: d961db2b21923a56
++  zh: 57deb5b04ba35eb0
+ /session-controller/configuration:
+   en: 8f62f7183c67fc02
+   zh: 0e2db400b376629f
+diff --git a/packages/api/session-controller/README.md b/packages/api/session-controller/README.md
+index a510935e0b..5830009c63 100644
+--- a/packages/api/session-controller/README.md
++++ b/packages/api/session-controller/README.md
+@@ -94,7 +94,7 @@ References keep local Session data, scoped Contexts, and history streams alive,
+ <a id="session-media-references"></a>
+ ## Session media references
+ 
+-`SessionMediaReferences` mounts `GET|HEAD /api/file?path=<absolute path>` on the authenticated `connection.fetch` channel when `connection`, `fs`, and `attachments` are composed. It reads ordinary files through `ctx.fs`, including temporary paths outside registered workspaces and files in remote providers. Neither directory containment nor MIME categories restrict access; `mime-types` supplies the response type, with `application/octet-stream` for unknown extensions. GET reuses `readBytes` for preflight and ongoing byte limits; HEAD reads metadata only. All files use `ctx.attachments.imageLimits.maxImageBytes` (normally 50 MiB); exceeding this limit returns 413. A request whose `v` parameter differs from the file's current `ctx.fs` version, including a request without one, receives a `private, no-store` 302 to the same route with only `path` and the current `v`; the versioned response is `private, max-age=31536000, immutable`, so browsers reuse cached bytes until the file changes, and private file contents may enter the browser disk cache. Responses contain the complete file, ignore Range, and carry `nosniff`, and a sandbox CSP so directly opened HTML/SVG cannot execute with the API origin. The Client rewrite lives in `ui-chat` (`AssistantMarkdown`); audio/video responses are available, while Markdown audio/video player nodes remain separate work.
++`SessionMediaReferences` mounts `GET|HEAD /api/file?path=<absolute path>` on the authenticated `connection.fetch` channel when `connection`, `fs`, and `attachments` are composed. It reads ordinary files through `ctx.fs`, including temporary paths outside registered workspaces and files in remote providers. Neither directory containment nor MIME categories restrict access; `mime-types` supplies the response type, with `application/octet-stream` for unknown extensions. GET and HEAD read a bounded byte snapshot and use its SHA-256 digest as the version. HEAD omits the response body. All files use `ctx.attachments.imageLimits.maxImageBytes` (normally 50 MiB); exceeding this limit returns 413. A request whose `v` parameter differs from the snapshot’s content version, including a request without one, receives a `private, no-store` 302 to the same route with only `path` and the current `v`; the versioned response is `private, max-age=31536000, immutable`, so browsers reuse cached bytes until the file changes, and private file contents may enter the browser disk cache. Responses contain the complete file, ignore Range, and carry `nosniff`, and a sandbox CSP so directly opened HTML/SVG cannot execute with the API origin. The Client rewrite lives in `ui-chat` (`AssistantMarkdown`); audio/video responses are available, while Markdown audio/video player nodes remain separate work.
+ 
+ GUI model selection requires the exact provider/model pair in the available catalog; unavailable choices reject with `session/model-unavailable`. Prompt admission retains the saved route without a catalog availability gate, so request execution reports missing credentials or unavailable models. `initializeDefaultModel()` saves the first available account model after login when no other provider has a configured API key; credential checks use configured references independently of model availability. A provider with no available models rejects initialization with `session/provider-models-unavailable`. Availability never substitutes another model or rewrites a Session selection.
+ 
+diff --git a/packages/api/session-controller/README.zh.md b/packages/api/session-controller/README.zh.md
+index 8b2fdea121..a1968647d4 100644
+--- a/packages/api/session-controller/README.zh.md
++++ b/packages/api/session-controller/README.zh.md
+@@ -94,7 +94,7 @@ Client 的首次 `follow`、重连首屏与 `loadOlder()` 至少请求 50 条以
+ <a id="session-media-references"></a>
+ ## 会话媒体引用
+ 
+-当 `connection`、`fs` 与 `attachments` 均被组合时，`SessionMediaReferences` 在鉴权 `connection.fetch` 通道上挂载 `GET|HEAD /api/file?path=<绝对路径>`。它通过 `ctx.fs` 读取普通文件，包括已注册工作区之外的临时路径与远程提供方中的文件。目录包含关系与 MIME 类别均不限制访问；`mime-types` 提供响应类型，未知扩展名使用 `application/octet-stream`。GET 复用 `readBytes` 执行读取前及读取中的字节限制；HEAD 只读取元数据。所有文件均使用 `ctx.attachments.imageLimits.maxImageBytes`（通常为 50 MiB）；超过此上限返回 413。`v` 参数与文件当前 `ctx.fs` 版本不同（包括没有该参数）的请求，会收到 `private, no-store` 的 302，跳转到只含 `path` 与当前 `v` 的同一路由；版本化响应为 `private, max-age=31536000, immutable`，因此浏览器在文件变化前复用缓存内容，私有文件内容可能进入浏览器磁盘缓存。响应包含完整文件，忽略 Range，并携带 `nosniff` 与沙箱 CSP，使直接打开的 HTML/SVG 无法以 API 源身份执行脚本。客户端重写位于 `ui-chat`（`AssistantMarkdown`）；音视频文件响应已可用，Markdown 音视频播放器节点仍是独立工作。
++当 `connection`、`fs` 与 `attachments` 均被组合时，`SessionMediaReferences` 在鉴权 `connection.fetch` 通道上挂载 `GET|HEAD /api/file?path=<绝对路径>`。它通过 `ctx.fs` 读取普通文件，包括已注册工作区之外的临时路径与远程提供方中的文件。目录包含关系与 MIME 类别均不限制访问；`mime-types` 提供响应类型，未知扩展名使用 `application/octet-stream`。GET 和 HEAD 都读取有大小上限的字节快照，并用快照的 SHA-256 摘要生成版本号。HEAD 仅返回响应头。所有文件均使用 `ctx.attachments.imageLimits.maxImageBytes`（通常为 50 MiB）；超过此上限返回 413。`v` 参数与快照的内容版本不同（包括没有该参数）的请求，会收到 `private, no-store` 的 302，跳转到只含 `path` 与当前 `v` 的同一路由；版本化响应为 `private, max-age=31536000, immutable`，因此浏览器在文件变化前复用缓存内容，私有文件内容可能进入浏览器磁盘缓存。响应包含完整文件，忽略 Range，并携带 `nosniff` 与沙箱 CSP，使直接打开的 HTML/SVG 无法以 API 源身份执行脚本。客户端重写位于 `ui-chat`（`AssistantMarkdown`）；音视频文件响应已可用，Markdown 音视频播放器节点仍是独立工作。
+ 
+ GUI 模型选择要求确切提供方／模型对出现在可用目录中；不可用的选择以 `session/model-unavailable` 拒绝。提示词准入保留已保存的路由，不按目录可用性阻断发送，由请求执行报告凭据缺失或模型不可用。`initializeDefaultModel()` 在账号登录后、其他提供方均未配置 API key 时，将第一个可用账号模型保存为默认模型；凭据检查使用已配置的引用，不依赖模型是否可用。提供方没有可用模型时，初始化以 `session/provider-models-unavailable` 拒绝。可用性变化不会替换模型或改写会话选择。
+ 
+diff --git a/packages/api/session-controller/src/media-references.ts b/packages/api/session-controller/src/media-references.ts
+index 7effd7a18e..d0d657a812 100644
+--- a/packages/api/session-controller/src/media-references.ts
++++ b/packages/api/session-controller/src/media-references.ts
+@@ -7,6 +7,7 @@
+  * @module @deepseek-ai/dsh-api-session-controller/media-references
+  */
+ 
++import { createHash } from 'node:crypto'
+ import { isAbsolute } from 'node:path'
+ import type { Context } from '@deepseek-ai/cordis'
+ import type {} from '@deepseek-ai/dsh-client-connection'
+@@ -36,22 +37,21 @@ async function serveFile(request: Request, fs: FileSystem, maxBytes: number): Pr
+     if (info === undefined) return fail(404, 'not found')
+     if (info.type !== 'file') return fail(403, 'not a regular file')
+     if (info.size !== undefined && info.size > maxBytes) return fail(413, 'file exceeds byte limit')
+-    if (params.get('v') !== info.version) {
++    // Label the exact snapshot used for this response. A path stat can describe
++    // a different file even when the provider successfully reads the same path.
++    const bytes = Uint8Array.from(await fs.readBytes(target, request.signal, maxBytes))
++    const version = 'sha256-' + createHash('sha256').update(bytes).digest('hex')
++    if (params.get('v') !== version) {
+       // Relative to the request URL, so deployment prefixes and the Desktop scheme are kept.
+-      const location = `?${new URLSearchParams({ path, v: info.version }).toString()}`
++      const location = `?${new URLSearchParams({ path, v: version }).toString()}`
+       return new Response(null, { status: 302, headers: { ...NO_STORE, Location: location } })
+     }
+     const headers: Record<string, string> = {
+       ...VERSIONED,
++      'Content-Length': String(bytes.byteLength),
+       'Content-Type': mime.lookup(target.displayPath) || 'application/octet-stream',
+     }
+-    if (request.method === 'HEAD') {
+-      if (info.size !== undefined) headers['Content-Length'] = String(info.size)
+-      return new Response(null, { headers })
+-    }
+-    const bytes = await fs.readBytes(target, request.signal, maxBytes)
+-    headers['Content-Length'] = String(bytes.byteLength)
+-    return new Response(bytes.slice(), { headers })
++    return new Response(request.method === 'HEAD' ? null : bytes, { headers })
+   } catch (error: unknown) {
+     if (!(error instanceof FsError)) throw error
+     const statuses: Partial<Record<FsError['code'], number>> = {
+diff --git a/packages/api/session-controller/tests/media-references.host.spec.ts b/packages/api/session-controller/tests/media-references.host.spec.ts
+index 64e28f3d23..b242acfd9d 100644
+--- a/packages/api/session-controller/tests/media-references.host.spec.ts
++++ b/packages/api/session-controller/tests/media-references.host.spec.ts
+@@ -152,6 +152,24 @@ describe('SessionMediaReferences /api/file', () => {
+     expect((await responseBytes(await route.raw(next.href))).at(-1)).toBe(9)
+   })
+ 
++  it('redirects without publishing a body when equal-length bytes change under stable provider metadata', async () => {
++    const route = await mount()
++    const path = join(root, 'delivery.txt')
++    await writeFile(path, 'first')
++    vi.spyOn(route.fs, 'stat').mockResolvedValue({ type: 'file', size: 5, version: brandString<FsVersion>('fixed') })
++    const first = await route.raw(route.url(path))
++    const oldUrl = new URL(first.headers.get('location')!, route.url(path))
++    expect(await (await route.raw(oldUrl.href)).text()).toBe('first')
++    await writeFile(path, 'later')
++    const stale = await route.raw(oldUrl.href)
++    expect(stale.status).toBe(302)
++    expect(stale.body).toBeNull()
++    expect(stale.headers.get('cache-control')).toBe('private, no-store')
++    const next = new URL(stale.headers.get('location')!, oldUrl)
++    expect(next.searchParams.get('v')).not.toBe(oldUrl.searchParams.get('v'))
++    expect(await (await route.raw(next.href)).text()).toBe('later')
++  })
++
+   it('ignores Range headers and returns complete bodies without advertising ranges', async () => {
+     const route = await mount()
+     const path = join(root, 'clip.mp4')
+@@ -165,20 +183,21 @@ describe('SessionMediaReferences /api/file', () => {
+     }
+   })
+ 
+-  it('answers HEAD without reading content and reports missing and non-regular files', async () => {
++  it('uses the content version and exact byte length for HEAD and reports missing and non-regular files', async () => {
+     const route = await mount()
+     const path = join(root, 'image.png')
+     await writeFile(path, PNG_BYTES)
+-    const read = vi.spyOn(route.fs, 'readBytes')
+     const response = await route.call(path, { method: 'HEAD', headers: { range: 'bytes=0-3' } })
+     expect(response.status).toBe(200)
+     expect(response.headers.get('content-length')).toBe(String(PNG_BYTES.length))
+     expect(response.body).toBeNull()
+-    expect(read).not.toHaveBeenCalled()
++    const head = await route.raw(route.url(path), { method: 'HEAD' })
++    const get = await route.raw(route.url(path))
++    expect(head.headers.get('location')).toBe(get.headers.get('location'))
+     expect((await route.call(join(root, 'missing'), { method: 'HEAD' })).status).toBe(404)
+     expect((await route.call(root, { method: 'HEAD' })).status).toBe(403)
+     vi.spyOn(route.fs, 'stat').mockResolvedValue({ type: 'file', version: brandString<FsVersion>('v1') })
+-    expect((await route.call(path, { method: 'HEAD' })).headers.get('content-length')).toBeNull()
++    expect((await route.call(path, { method: 'HEAD' })).headers.get('content-length')).toBe(String(PNG_BYTES.length))
+   })
+ 
+   it('rejects malformed paths, absent files, and directories', async () => {

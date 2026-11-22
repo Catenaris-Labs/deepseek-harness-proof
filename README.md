@@ -160,6 +160,7 @@ Whether any particular policy plugin is written correctly is also out of scope; 
 | [unit22-file-delivery/](unit22-file-delivery/REPORT.md) | End-to-end: file delivery ownership, preview and download, failures, and cold restart |
 | [unit23-approval-host-crash/](unit23-approval-host-crash/REPORT.md) | End-to-end: stale approval replies and approval audit after a Host crash |
 | [unit24-web-identity/](unit24-web-identity/REPORT.md) | End-to-end: owner and viewer boundaries for approvals and file downloads |
+| [unit25-revocation/](unit25-revocation/REPORT.md) | Session revocation, downloads in progress, running jobs, and content-version consistency |
 | [side-lookup/](side-lookup/REPORT.md) | Side check: registry changes between preparation and execution |
 | [smh-lean/](smh-lean/) | smh's Lean protocol library, shared by all units |
 | [docs/PLAN.md](docs/PLAN.md) | Project plan, environment notes, open questions for the team |

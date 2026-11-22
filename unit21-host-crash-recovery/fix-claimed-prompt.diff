@@ -1,0 +1,206 @@
+diff --git a/docs/subsystems/persistence.md b/docs/subsystems/persistence.md
+index 9affc8b2c2..8b8bed8209 100644
+--- a/docs/subsystems/persistence.md
++++ b/docs/subsystems/persistence.md
+@@ -109,6 +109,8 @@ A created session is observable in this process from the moment `create` resolve
+
+ A log crashed mid-turn ends with an open `turn/start` and no `turn/end`. Persistence does **not** truncate or repair it — a single turn can be huge in a long-horizon task (many steps, large tool output), and those events were durably appended before the crash. It returns the physically valid contiguous log; only the incomplete fragment of a torn physical tail, belonging to an append that never resolved, is discarded — complete records recovered from it (the JSONL backend partially decodes a torn Zstandard frame) are durably rewritten by the write path before the handle's first new append. Repair is the reader's job: resume (agent-loop) reads the stored log through its write handle, computes `interruptedTurnClosers` — missing tool errors, any open `step/end`, and a synthetic `turn/end { reason: { kind: 'interrupted' } }` — and appends them through the same handle as an ordinary batch before publishing the Session. `interrupted` is the one `TurnEndReason` no loop emits (see [session.md](session.md#why-a-turn-ended-turnendreasonmap)).
+
++Crash repair also returns input from the unfinished step to the front of its original inbox when a claim removed it before its `user/message` was committed. The restored message keeps its identity and original request metadata. Explicitly canceled input and input already admitted to the conversation are excluded. This is a queue repair. It does not start a turn or rerun a tool.
++
+ Repair therefore writes only under write ownership: a live session's write handle is held by its lifecycle owner, so a concurrent `open(id, 'write')` rejects with `SessionAlreadyOwnedError` instead of racing repair against a live turn. Read-only observers (session-query) balance an interrupted cold log with the same closers in memory only, writing nothing back.
+
+ Read-only observation is `open(id, 'read')`: the handle serves validated contiguous prefix slices, never a torn tail, and repeated reads on one handle never observe an older state than a prior read. There is no persistence-side prepared-Session cache: session-query owns its cold-read cache, keying one balanced cold Session per id on the `stat().revision` change token and re-reading only when the token changes. The [handle-based persistence Agent Note](../../.agents/notes/implemented/architecture/2026-08-27-handle-based-session-persistence.md) owns this lifecycle; the archived [Session preparation record](../../.agents/notes/archived/architecture/2026-08-05-session-preparation.md) documents the original publication-boundary `SessionPreparation` decision.
+diff --git a/docs/subsystems/persistence.zh.md b/docs/subsystems/persistence.zh.md
+index f2a78a97d9..9565c5988f 100644
+--- a/docs/subsystems/persistence.zh.md
++++ b/docs/subsystems/persistence.zh.md
+@@ -109,6 +109,8 @@ interface SessionHandle extends AsyncDisposable {
+
+ 一个在轮次中途崩溃的日志以打开的 `turn/start` 而无 `turn/end` 结束。持久化**不会**截断或修复它：在长周期任务中，单个轮次可能非常庞大（许多步骤、大量工具输出），而这些事件在崩溃前已被持久追加。它返回物理上有效的连续日志；只有撕裂物理尾部——属于一次从未完成的 append——中不完整的碎片会被丢弃：从中恢复的完整记录（JSONL 后端会部分解码撕裂的 Zstandard 帧）由写路径在句柄的第一次新 append 之前持久重写。修复是读方的职责：resume（agent-loop）通过其写句柄读取已存储的日志，计算 `interruptedTurnClosers`——缺失的工具错误、任何未闭合的 `step/end`，以及一个合成的 `turn/end { reason: { kind: 'interrupted' } }`——并在发布 Session 之前把它们作为普通批次通过同一句柄追加。`interrupted` 是唯一一个不由循环发出的 `TurnEndReason`（见 [session.md](session.zh.md#why-a-turn-ended-turnendreasonmap)）。
+
++崩溃修复也会把未完成步骤已领取、但尚未持久化为 `user/message` 的输入放回原收件队列的开头。恢复的消息保留原身份和请求元数据。显式取消的输入和已经录入会话的输入均不会恢复到队列。这一步只修复队列，不启动轮次或重跑工具。
++
+ 因此修复只在写所有权之下写入：活跃会话的写句柄由其生命周期所有者持有，故并发的 `open(id, 'write')` 会以 `SessionAlreadyOwnedError` 拒绝，而不是让修复与活跃轮次竞速。只读观察方（session-query）仅在内存中用同样的闭合事件配平被中断的冷日志，不回写任何内容。
+
+ 只读观察即 `open(id, 'read')`：句柄提供经过验证的连续前缀切片，绝不返回撕裂尾部，且同一句柄上的重复读取绝不会观察到比先前读取更旧的状态。持久化侧不存在已准备 Session 缓存：session-query 拥有自己的冷读缓存，按 `stat().revision` 变更令牌为每个 id 缓存一个已配平的冷 Session，仅在令牌变化时重新读取。该生命周期由[基于句柄的持久化 Agent Note](../../.agents/notes/implemented/architecture/2026-08-27-handle-based-session-persistence.zh.md)定义；已归档的 [Session 准备阶段记录](../../.agents/notes/archived/architecture/2026-08-05-session-preparation.md)记载了发布边界 `SessionPreparation` 最初的决策。
+diff --git a/packages/core/agent/src/types.ts b/packages/core/agent/src/types.ts
+index 703b843c7f..3e2ab46bad 100644
+--- a/packages/core/agent/src/types.ts
++++ b/packages/core/agent/src/types.ts
+@@ -8,7 +8,7 @@ import type { ReasoningEffortId } from '@deepseek-ai/dsh-llm/types'
+ import type { UserMessage } from '@deepseek-ai/dsh-llm/types'
+ // Type-only: the Workspace registry's archive-admission family map this registry merges `turn` into.
+ import type {} from '@deepseek-ai/dsh-workspace/types'
+-import type { OptionalSessionSeq, SessionId, SessionSeq } from '@deepseek-ai/dsh-session/types'
++import type { OptionalSessionSeq, SessionEventMap, SessionId, SessionSeq } from '@deepseek-ai/dsh-session/types'
+ import type { TypertContext, TypertLookup } from '@deepseek-ai/dsh-typert-protocol'
+ import type { JsonValue } from '@deepseek-ai/dsh-util-values'
+
+@@ -37,7 +37,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
+ }
+
+ /** One of the two ordered pending-message lists owned by an agent. */
+-export type InboxTarget = 'next-turn' | 'next-step'
++export type InboxTarget = SessionEventMap['agent/inbox/spliced']['target']
+
+ /** Complete pending Inbox value reconstructed from durable splices. */
+ export interface InboxState {
+@@ -102,18 +102,6 @@ declare module '@deepseek-ai/dsh-session-projection/types' {
+
+ declare module '@deepseek-ai/dsh-session/types' {
+   interface SessionEventMap {
+-    /**
+-     * One normalized mutation of an agent's durable pending-message lists.
+-     * The session-projection registry applies the committed event before
+-     * `Session.append()` returns; Inbox live notifications follow that commit.
+-     */
+-    'agent/inbox/spliced': {
+-      target: InboxTarget
+-      start: number
+-      removedCount?: number
+-      inserted: UserMessage[]
+-      outcome?: 'canceled'
+-    }
+     /**
+      * Complete model selection that applies from the next model step until a
+      * later selection. Log-only: it never enters derived model history.
+diff --git a/packages/core/session/src/repair.ts b/packages/core/session/src/repair.ts
+index bb32f01ca0..246cde9f49 100644
+--- a/packages/core/session/src/repair.ts
++++ b/packages/core/session/src/repair.ts
+@@ -6,10 +6,10 @@
+  */
+
+ import { brandString } from '@deepseek-ai/dsh-brand'
+-import type { MessageId, ToolCallId, ToolResultMessage } from '@deepseek-ai/dsh-llm'
++import type { MessageId, ToolCallId, ToolResultMessage, UserMessage } from '@deepseek-ai/dsh-llm'
+ import { deepFreeze } from '@deepseek-ai/dsh-util-values'
+ import { SessionSeq } from './types.ts'
+-import type { SessionEvent, SessionSeq as SessionSeqType } from './types.ts'
++import type { SessionEvent, SessionEventMap, SessionSeq as SessionSeqType } from './types.ts'
+
+ /** Recovery code for an assistant tool request that never reached a recorded call start. */
+ export const TOOL_NOT_STARTED = 'TOOL_NOT_STARTED'
+@@ -40,6 +40,43 @@ const CLOSER_TEXT = {
+   },
+ } as const
+
++/** Find input claimed by the unfinished step and still absent from the conversation. */
++function interruptedInboxRestores(events: readonly SessionEvent[]): SessionEventMap['agent/inbox/spliced'][] {
++  type Splice = SessionEventMap['agent/inbox/spliced']
++  const targets = ['next-step', 'next-turn'] as const
++  const pending: Record<Splice['target'], UserMessage[]> = { 'next-step': [], 'next-turn': [] }
++  const claimed = new Map<MessageId, { message: UserMessage; target: Splice['target'] }>()
++  for (const event of events) {
++    switch (event.type) {
++      case 'agent/inbox/spliced': {
++        const { target, start, removedCount = 0, inserted, outcome } = event.data
++        const removed = pending[target].splice(start, removedCount, ...inserted)
++        if (outcome === undefined && inserted.length === 0) {
++          for (const message of removed) claimed.set(message.id, { message, target })
++        }
++        for (const message of inserted) claimed.delete(message.id)
++        break
++      }
++      case 'user/message':
++        claimed.delete(event.data.id)
++        break
++      case 'turn/start':
++      case 'step/end':
++      case 'turn/end':
++        claimed.clear()
++        break
++      default:
++        break
++    }
++  }
++  const restores: Splice[] = []
++  for (const target of targets) {
++    const inserted = [...claimed.values()].filter(claim => claim.target === target).map(claim => claim.message)
++    if (inserted.length !== 0) restores.push({ target, start: 0, inserted })
++  }
++  return restores
++}
++
+ /**
+  * Return deterministic synthetic events that close an open tail turn. Unmatched
+  * calls receive error results first, followed by an open `step/end` and a
+@@ -89,6 +126,14 @@ export function openTurnClosers(events: readonly SessionEvent[], cause: OpenTurn
+   let seq = last.seq + closers.length + 1
+   const time = last.time
+
++  // Requeue unadmitted claims before closing the step. If a crash interrupts
++  // this append, replaying the inserted IDs removes them from the outstanding claims.
++  if (cause.kind === 'interrupted') {
++    for (const splice of interruptedInboxRestores(events)) {
++      closers.push({ type: 'agent/inbox/spliced', seq: SessionSeq(seq++), time, data: splice })
++    }
++  }
++
+   // Close an open step before its turn.
+   if (openStep !== null) {
+     closers.push({ type: 'step/end', seq: SessionSeq(seq++), time, data: { turn: openTurn, step: openStep } })
+diff --git a/packages/core/session/src/types.ts b/packages/core/session/src/types.ts
+index eddd8855f7..31b7023c57 100644
+--- a/packages/core/session/src/types.ts
++++ b/packages/core/session/src/types.ts
+@@ -289,6 +289,14 @@ export type RequestHeaderReason = 'initial' | 'resume' | 'change' | 'series'
+  * compact raw streams so persistence stores one durable settlement per attempt.
+  */
+ export interface SessionEventMap {
++  /** One normalized inbox mutation. A deletion without an outcome claims input. */
++  'agent/inbox/spliced': {
++    target: 'next-turn' | 'next-step'
++    start: number
++    removedCount?: number
++    inserted: UserMessage[]
++    outcome?: 'canceled'
++  }
+   /**
+    * Opens turn `turn` before the loop claims queued input or runs pre-step.
+    * Rejection, empty input, cancellation, or failure may close it with no
+diff --git a/packages/core/session/tests/repair.spec.ts b/packages/core/session/tests/repair.spec.ts
+index a0bf48af75..28905e0565 100644
+--- a/packages/core/session/tests/repair.spec.ts
++++ b/packages/core/session/tests/repair.spec.ts
+@@ -35,6 +35,39 @@ function openTurnClosers(events: readonly SessionEvent[], cause: OpenTurnCloseCa
+ const userTurnStart = (turn: number, seq: number): SessionEvent =>
+   ({ type: 'turn/start', seq, time: seq, data: { turn } })
+
++it('requeues only unadmitted claims and tolerates a partial recovery append', () => {
++  const input = (text: string) => createMessage({
++    role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text }],
++  })
++  const admitted = input('admitted')
++  const interruptedSteer = input('interrupted steer')
++  const interruptedPrompt = input('interrupted prompt')
++  const canceled = input('canceled')
++  const pending = input('still pending')
++  const splice = (seq: number, target: 'next-step' | 'next-turn', data: object): SessionEvent =>
++    ({ type: 'agent/inbox/spliced', seq, time: seq, data: { target, start: 0, inserted: [], ...data } })
++  const prefix = [
++    splice(0, 'next-step', { inserted: [admitted, interruptedSteer] }),
++    splice(1, 'next-turn', { inserted: [interruptedPrompt, canceled, pending] }),
++    userTurnStart(1, 2),
++    splice(3, 'next-step', { removedCount: 2 }),
++    splice(4, 'next-turn', { removedCount: 1 }),
++    splice(5, 'next-turn', { removedCount: 1, outcome: 'canceled' }),
++    { type: 'step/start', seq: 6, time: 6, data: { turn: 1, step: 1 } },
++    { type: 'user/message', seq: 7, time: 7, surfaceOp: 'append', data: admitted },
++  ]
++  const restored = [
++    { ...splice(8, 'next-step', { inserted: [interruptedSteer] }), time: 7 },
++    { ...splice(9, 'next-turn', { inserted: [interruptedPrompt] }), time: 7 },
++  ]
++  const recovery = interruptedTurnClosers(prefix)
++  expect(recovery.slice(0, 2)).toEqual(restored)
++  expect(recovery.slice(2).map(event => event.type)).toEqual(['step/end', 'turn/end'])
++  expect(interruptedTurnClosers([...prefix, ...recovery.slice(0, 1)])).toEqual(recovery.slice(1))
++  expect(interruptedTurnClosers([...prefix, ...recovery])).toEqual([])
++  expect(openTurnClosers(prefix, { kind: 'forked' }).map(event => event.type)).toEqual(['step/end', 'turn/end'])
++})
++
+ function liveToolRequests(): LogicalSessionEvent<'assistant/message'> {
+   return {
+     type: 'assistant/message', seq: SessionSeq(21), time: 110, surfaceOp: 'append',

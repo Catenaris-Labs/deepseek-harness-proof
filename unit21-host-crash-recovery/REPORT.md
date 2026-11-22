@@ -1,5 +1,7 @@
 # 单元 21 · Host 崩溃与冷恢复
 
+这里记录原始上游基线。应用修复后的结果见[回归报告](FIX.md)。
+
 在上游 `2e39e70`（`0.2.2-rc.5`）上确认了一处请求丢失。请求已入队，Host 在取走它之后、写入 `user/message` 之前崩溃。重启后用原 `requestId` 重试仍返回 `accepted: true`，但队列为空。再发送一条新消息唤醒会话，模型只收到新消息，原请求没有执行。Lean 编译通过 13 条定理。五个真实 Host 用例中，四个符合规格，一个稳定复现此偏差。[规格](RULES.md) · [Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1)
 
 | 强制终止 Host 的位置 | 冷恢复观测 |
@@ -22,7 +24,7 @@ Lean 证明恢复保留已有用户消息、工具调用、持久结果和外部
 
 ```sh
 (cd upstream && pnpm run build:artifacts)
-./unit21-host-crash-recovery/run.sh --reporter verbose
+DSH_UNIT21_EXPECT_CLAIM_LOSS=1 ./unit21-host-crash-recovery/run.sh --reporter verbose
 ```
 
 每例通过真实 `dsh web` CLI 启动三个独立进程，沿用同一个临时持久化目录，对前两个进程送出 `SIGKILL` 并检查退出信号。用例调用生产 Web HTTP API，独立读取物理 JSONL 和工作区文件。本地 SSE 服务只提供确定的模型输出，检查点插件只在生产钩子定点等待并要求刷盘。覆盖范围为 macOS 上进程被强制终止时已经刷盘的未压缩 JSONL、普通会话和 Native Bash 文件副作用。系统断电、日志尾部撕裂、后台任务跨重启和模型收到未知结果后自主选择下一步均未纳入本次验证。[检查点插件](crash-barrier.mjs)

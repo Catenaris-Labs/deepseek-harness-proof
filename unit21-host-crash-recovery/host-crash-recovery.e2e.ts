@@ -25,7 +25,7 @@ const toolIds = [prior, target, tail]
 
 const cases = [
   { name: 'recover a durably queued prompt while an earlier turn was live', scenario: 'queued', boundary: 'flushed' },
-  { name: 'detect a claimed prompt lost before durable admission', scenario: 'claimed', boundary: 'claimed-before-user-message' },
+  { name: 'recover a claimed prompt that has no durable user message', scenario: 'claimed', boundary: 'claimed-before-user-message' },
   { name: 'kill after tool/call and before the target Bash runs', scenario: 'beforeEffect', boundary: 'recorded-before-bash' },
   { name: 'kill after the target Bash writes but before tool/result', scenario: 'afterEffect', boundary: 'bash-returned-before-result' },
   { name: 'kill after tool results are durable but before turn/end', scenario: 'afterResult', boundary: 'results-captured-before-turn-end' },
@@ -274,6 +274,8 @@ it.each(cases)('$name', async ({ scenario, boundary }) => {
   const persistenceRoot = join(world, 'sessions')
   const provider = await localProvider(scenario, workspace)
   const children: RealHost[] = []
+  const expectClaimLoss = scenario === 'claimed' && process.env.DSH_UNIT21_EXPECT_CLAIM_LOSS === '1'
+  const hasRecoverableInput = scenario === 'queued' || (scenario === 'claimed' && !expectClaimLoss)
   let stage = 'launching the isolated original Host'
   try {
     const fixture = process.env.DSH_UNIT21_FIXTURE
@@ -393,9 +395,15 @@ it.each(cases)('$name', async ({ scenario, boundary }) => {
         expect(event.sourceEventSeqs).toBeUndefined()
       }
     }
+    const queueRepair = scenario === 'claimed' && !expectClaimLoss ? ['agent/inbox/spliced'] : []
     expect(repair.map(event => event.type)).toEqual([
-      ...codes.map(() => 'tool/result'), ...(scenario === 'claimed' ? [] : ['step/end']), 'turn/end',
+      ...codes.map(() => 'tool/result'), ...queueRepair, ...(scenario === 'claimed' ? [] : ['step/end']), 'turn/end',
     ])
+    if (queueRepair.length > 0) {
+      expect(repair[0]).toMatchObject({
+        type: 'agent/inbox/spliced', data: { target: 'next-turn', start: 0, inserted: originalMessage },
+      })
+    }
     const originalSeq = before.at(-1)!.seq
     expect(repair.map(event => event.seq)).toEqual(repair.map((_, index) => originalSeq + index + 1))
     const state = await second.rpc<SessionState>('session/state', { sessionId })
@@ -403,7 +411,7 @@ it.each(cases)('$name', async ({ scenario, boundary }) => {
     const recoveredQueue = state.queue?.flatMap(message =>
       message.content.flatMap(block => typeof block === 'object' && block !== null && 'type' in block
         && block.type === 'text' && 'text' in block && typeof block.text === 'string' ? [block.text] : [])) ?? []
-    if (scenario === 'queued') expect(state.queue).toMatchObject([{ id: originalMessageId, rpcId: originalId }])
+    if (hasRecoverableInput) expect(state.queue).toMatchObject([{ id: originalMessageId, rpcId: originalId }])
     const recoveredEffects = await fileEffects(workspace)
 
     stage = 'crashing the repaired Host and reopening without replay'
@@ -425,7 +433,17 @@ it.each(cases)('$name', async ({ scenario, boundary }) => {
     await third.host.flush(sessionId)
     const last = await physicalLog(persistenceRoot, sessionId)
     const fresh = provider.requests.filter(request => request.generation === 3)
-    expect(fresh.map(request => request.users.at(-1))).toEqual(scenario === 'queued' ? [queuedPrompt, wakePrompt] : [wakePrompt])
+    expect(fresh.map(request => request.users.at(-1))).toEqual(hasRecoverableInput ? [originalPrompt, wakePrompt] : [wakePrompt])
+    if (hasRecoverableInput) {
+      const admissions = last.filter(event => event.type === 'user/message' && event.data.source.kind === 'user'
+        && 'rpcId' in event.data.source && event.data.source.rpcId === originalId)
+      expect(admissions).toHaveLength(1)
+      expect(admissions[0]?.data).toEqual(originalMessage[0])
+      expect(await prompt(third.rpc, originalPrompt, originalId)).toEqual({ accepted: true })
+      await third.host.flush(sessionId)
+      expect(await physicalLog(persistenceRoot, sessionId)).toEqual(last)
+      expect(provider.requests.filter(request => request.generation === 3)).toEqual(fresh)
+    }
     expect(outcomeRows(last)).toEqual(outcomeRows(recovered))
     expect(turnEndKinds(last)).toEqual(['interrupted', ...fresh.map(() => 'completed')])
     expect(last.slice(0, recovered.length)).toEqual(recovered)
@@ -443,7 +461,7 @@ it.each(cases)('$name', async ({ scenario, boundary }) => {
     const verdict = execFileSync(binary, {
       input: JSON.stringify({ id: 1, input: scenario, output }) + '\n', encoding: 'utf8', timeout: 3_000,
     })
-    if (scenario === 'claimed') {
+    if (expectClaimLoss) {
       // The baseline currently acknowledges the duplicate but loses the work.
       // An explicit regression assertion distinguishes this counterexample
       // from a fixture or a different, accidental Lean mismatch.

@@ -1,0 +1,228 @@
+import Lean.Data.Json
+
+open Lean
+
+namespace Unit19
+
+def updateAt (items : String → α) (key : String) (value : α) : String → α :=
+  fun id => if id = key then value else items id
+
+theorem update_preserves_other_identity (items : String → α) (key other : String) (value : α)
+    (apart : other ≠ key) : updateAt items key value other = items other := by
+  simp [updateAt, apart]
+
+theorem distinct_completions_commute (items : String → α) (a b : String) (x y : α)
+    (apart : a ≠ b) :
+    updateAt (updateAt items a x) b y = updateAt (updateAt items b y) a x := by
+  funext id
+  by_cases first : id = a <;> by_cases second : id = b <;> simp_all [updateAt]
+
+structure Payload where
+  value : String
+  failed : Bool
+  deriving DecidableEq, FromJson
+
+structure Result where
+  id : String
+  payload : Payload
+  deriving DecidableEq, FromJson
+
+abbrev Ready := String → Option Payload
+
+/-- Commit contiguous ready slots in model order (native) or submission order (PTC). -/
+def commit (ready : Ready) : List String → List Result
+  | [] => []
+  | id :: rest => match ready id with
+    | none => []
+    | some payload => ⟨id, payload⟩ :: commit ready rest
+
+theorem unfinished_head_blocks_later_results (ready : Ready) (id : String) (rest : List String)
+    (missing : ready id = none) : commit ready (id :: rest) = [] := by
+  simp [commit, missing]
+
+theorem each_result_uses_its_own_slot (ready : Ready) (ids : List String) (result : Result)
+    (present : result ∈ commit ready ids) : ready result.id = some result.payload := by
+  induction ids with
+  | nil => simp [commit] at present
+  | cons id rest ih =>
+    cases h : ready id with
+    | none => simp [commit, h] at present
+    | some value =>
+      simp only [commit, h, List.mem_cons] at present
+      rcases present with rfl | later
+      · exact h
+      · exact ih later
+
+theorem committed_ids_are_a_prefix (ready : Ready) (ids : List String) :
+    ∃ suffix, (commit ready ids).map Result.id ++ suffix = ids := by
+  induction ids with
+  | nil => exact ⟨[], rfl⟩
+  | cons id rest ih =>
+    cases h : ready id with
+    | none => exact ⟨id :: rest, by simp [commit, h]⟩
+    | some value =>
+      obtain ⟨suffix, eq⟩ := ih
+      exact ⟨suffix, by simp [commit, h, eq]⟩
+
+theorem all_completed_results_follow_submission_order (ready : Ready) (ids : List String)
+    (done : ∀ id ∈ ids, (ready id).isSome = true) :
+    (commit ready ids).map Result.id = ids := by
+  induction ids with
+  | nil => rfl
+  | cons id rest ih =>
+    have head := done id (by simp)
+    have tail := ih fun key mem => done key (by simp [mem])
+    cases h : ready id <;> simp_all [commit]
+
+inductive Status | running | completed | failed | killed
+  deriving DecidableEq
+
+structure Job where
+  status : Status := .running
+  output : List String := []
+  cursor : Nat := 0
+  deriving DecidableEq
+
+abbrev Registry := String → Job
+
+def finishJob (jobs : Registry) (id : String) (status : Status) : Registry :=
+  if (jobs id).status = .running then updateAt jobs id { jobs id with status }
+  else jobs
+
+def writeJob (jobs : Registry) (id : String) (text : String) : Registry :=
+  if (jobs id).status = .running then updateAt jobs id { jobs id with output := (jobs id).output ++ [text] }
+  else jobs
+
+def view (jobs : Registry) (id : String) : List String × Registry := ((jobs id).output, jobs)
+
+def consume (jobs : Registry) (id : String) : List String × Registry :=
+  let job := jobs id
+  (job.output.drop job.cursor, updateAt jobs id { job with cursor := job.output.length })
+
+theorem job_settlement_is_keyed (jobs : Registry) (id other : String) (status : Status)
+    (apart : other ≠ id) : finishJob jobs id status other = jobs other := by
+  unfold finishJob
+  split <;> simp [updateAt, apart]
+
+theorem terminal_job_cannot_change_status (jobs : Registry) (id : String) (status : Status)
+    (terminal : (jobs id).status ≠ .running) : finishJob jobs id status = jobs := by
+  simp [finishJob, terminal]
+
+theorem terminal_job_cannot_append_output (jobs : Registry) (id : String) (text : String)
+    (terminal : (jobs id).status ≠ .running) : writeJob jobs id text = jobs := by
+  simp [writeJob, terminal]
+
+theorem output_is_keyed (jobs : Registry) (id other : String) (text : String)
+    (apart : other ≠ id) : writeJob jobs id text other = jobs other := by
+  unfold writeJob
+  split <;> simp [updateAt, apart]
+
+theorem observing_does_not_advance_model_cursor (jobs : Registry) (id : String) :
+    consume (view jobs id).2 id = consume jobs id := by rfl
+
+theorem consuming_one_job_preserves_other_jobs (jobs : Registry) (id other : String)
+    (apart : other ≠ id) : (consume jobs id).2 other = jobs other := by
+  simp [consume, updateAt, apart]
+
+theorem second_read_without_new_output_is_empty (jobs : Registry) (id : String) :
+    (consume (consume jobs id).2 id).1 = [] := by
+  simp [consume, updateAt]
+
+theorem later_read_returns_only_the_new_suffix (jobs : Registry) (id : String) (text : String)
+    (running : (jobs id).status = .running) :
+    (consume (writeJob (consume jobs id).2 id text) id).1 = [text] := by
+  simp [consume, writeJob, updateAt, running]
+
+inductive Scenario | nativeReads | ptcReads | nativeJobs | ptcJobs
+  deriving DecidableEq, FromJson
+
+structure ParallelObservation where
+  starts : List String
+  physicalCompletion : List String
+  beforeHead : List String
+  commits : List Result
+  received : List Result
+  deriving FromJson
+
+structure JobObservation where
+  label : String
+  startedId : String
+  registeredId : String
+  runningId : String
+  finalId : String
+  observedId : String
+  runningStatus : String
+  terminalStatus : String
+  modelStatus : String
+  observedStatus : String
+  terminalDetail : String
+  modelDetail : String
+  observedDetail : String
+  runningOutput : List String
+  finalOutput : List String
+  repeatOutput : List String
+  browserOutput : List String
+  nestedOwner : Bool
+  deriving FromJson
+
+structure Output where
+  parallel : Option ParallelObservation
+  jobs : Option (List JobObservation)
+  deriving FromJson
+
+def judgeParallel (out : ParallelObservation) : Option String := do
+  let ids := ["a", "b", "c"]
+  let ready : Ready := fun id =>
+    if id = "b" then some ⟨"MISSING_B", true⟩
+    else some ⟨"READ_" ++ id.toUpper, false⟩
+  let expected := commit ready ids
+  if out.starts != ids || out.physicalCompletion != ids.reverse || out.beforeHead != [] then
+    return "body overlap, reverse completion, or the ordered commit barrier was not observed"
+  if out.commits != expected || out.received != expected then
+    return "the durable records or receiving caller associated a result with the wrong call"
+  none
+
+def statusText : Status → String
+  | .running => "running"
+  | .completed => "completed"
+  | .failed => "failed"
+  | .killed => "killed"
+
+def judgeJobs (nested : Bool) (out : List JobObservation) : Option String := do
+  if out.map JobObservation.label != ["A", "B", "C", "F"] then
+    return "job fixtures missing"
+  if (out.map JobObservation.startedId).eraseDups.length != out.length then
+    return "two jobs shared an identity"
+  for job in out do
+    let id := job.startedId
+    if id.isEmpty || job.registeredId != id || job.runningId != id || job.finalId != id || job.observedId != id
+        || job.nestedOwner != nested then
+      return "identity changed between the tool, owner log, model read, and Web output"
+    let (terminal, detail, tail) :=
+      if job.label = "A" then (Status.completed, "exit code: 0", ["A_END"])
+      else if job.label = "B" then (Status.completed, "exit code: 7", ["B_END"])
+      else if job.label = "C" then (Status.killed, "cancelled by the user", [])
+      else (Status.failed, "UNIT19_PRODUCER_FAILED", ["F_END"])
+    let running := writeJob (fun _ => {}) id (job.label ++ "_RUN")
+    let (early, cursor) := consume (view running id).2 id
+    let withTail := tail.foldl (fun registry line => writeJob registry id line) cursor
+    let settled := finishJob withTail id terminal
+    let (delta, finalCursor) := consume settled id
+    let status := statusText (settled id).status
+    if job.runningStatus != statusText (running id).status || job.terminalStatus != status
+        || job.modelStatus != status || job.observedStatus != status || !job.terminalDetail.contains detail
+        || !job.modelDetail.contains detail || !job.observedDetail.contains detail then
+      return "the job's terminal status or detail was attributed to the wrong job"
+    if job.runningOutput != early || job.finalOutput != delta || job.repeatOutput != (consume finalCursor id).1
+        || job.browserOutput != (view settled id).1 then
+      return "a cursor consumed another job's output, duplicated output, or advanced on a browser observation"
+  none
+
+def judge (scenario : Scenario) (out : Output) : Option String :=
+  match scenario, out.parallel, out.jobs with
+  | .nativeReads, some checks, none | .ptcReads, some checks, none => judgeParallel checks
+  | .nativeJobs, none, some checks => judgeJobs false checks
+  | .ptcJobs, none, some checks => judgeJobs true checks
+  | _, _, _ => some "missing observations for this scenario"
+
+end Unit19

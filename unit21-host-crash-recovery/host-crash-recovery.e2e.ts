@@ -1,13 +1,14 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createServer, type ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
 import type { SessionState } from '@deepseek-ai/dsh-api-session-controller/types'
-import { REPO_ROOT } from './support.ts'
+import type { WorkspaceCreateValue } from '@deepseek-ai/dsh-api-workspace-controller/types'
+import { authenticate, launchWebHost, physicalLog, type RealHost } from './web-host.ts'
 
 const limit = 17_000
 const effectFile = 'u21-effects.txt'
@@ -34,7 +35,6 @@ type Scenario = typeof cases[number]['scenario']
 type Pair = [string, string]
 type RequestHistory = { users: string[]; results: Pair[]; generation: number }
 type ModelMessage = { role: string; content: { type: string; text?: string; tool_use_id?: string; content?: unknown }[] }
-type Ipc = { type: string; boundary?: string; sessionId?: string; error?: string }
 
 function textBlocks(content: unknown): string {
   if (typeof content === 'string') return content
@@ -144,107 +144,6 @@ async function localProvider(scenario: Scenario, workspace: string) {
   }
 }
 
-class RealHost {
-  readonly pid: number
-  readonly messages: Ipc[] = []
-  readonly ready: Promise<string>
-  private readonly exited: Promise<{ code: number | null; signal: NodeJS.Signals | null }>
-  private output = ''
-
-  constructor(private readonly child: ChildProcess) {
-    if (child.pid === undefined) throw new Error('The test Host did not start')
-    this.pid = child.pid
-    const readiness = Promise.withResolvers<string>()
-    const receive = (chunk: Buffer) => {
-      this.output += String(chunk)
-      const match = /dsh web: (http:\/\/[^\s]+)/u.exec(this.output)?.[1]
-      if (match !== undefined) readiness.resolve(match)
-    }
-    child.stdout?.on('data', receive)
-    child.stderr?.on('data', receive)
-    child.on('message', message => { this.messages.push(message as Ipc) })
-    child.once('error', error => readiness.reject(error))
-    this.exited = new Promise(resolve => {
-      child.once('exit', (code, signal) => {
-        readiness.reject(new Error(`The Host exited before readiness (${code}, ${signal})\n${this.log()}`))
-        resolve({ code, signal })
-      })
-    })
-    const timer = setTimeout(() => readiness.reject(new Error(`Timed out launching test Host\n${this.log()}`)), 30_000)
-    this.ready = readiness.promise.finally(() => clearTimeout(timer))
-  }
-
-  log(): string { return this.output.replace(/([?&]token=)[^\s&]+/gu, '$1<redacted>') }
-
-  async flush(sessionId: string) {
-    const from = this.messages.length
-    this.child.send({ type: 'flush', sessionId })
-    await expect.poll(() => this.messages.slice(from).find(message => message.sessionId === sessionId
-      && (message.type === 'flushed' || message.type === 'flush-error')), { timeout: limit }).toMatchObject({ type: 'flushed' })
-  }
-
-  async crash() {
-    if (!this.child.kill('SIGKILL')) throw new Error(`Did not signal the test child ${this.pid}`)
-    expect(await this.exited).toEqual({ code: null, signal: 'SIGKILL' })
-  }
-
-  async close() {
-    if (this.child.exitCode !== null || this.child.signalCode !== null) return
-    const timer = setTimeout(() => this.child.kill('SIGKILL'), 6_000)
-    try {
-      this.child.kill('SIGTERM')
-      await this.exited
-    } finally {
-      clearTimeout(timer)
-    }
-  }
-}
-
-function launch(world: string, modelURL: string, checkpoint: Scenario | 'none'): RealHost {
-  const child = spawn(process.execPath, [
-    join(REPO_ROOT, 'apps/cli/lib/bin.js'), '--profile', 'web',
-    '--patch', join(world, 'crash.overlay.yml'), '--no-open', '--port', '0',
-  ], {
-    cwd: world,
-    env: { ...process.env, NODE_OPTIONS: '', DSH_HOME: join(world, 'home'), DSH_AGENTS_HOME: join(world, 'agents'),
-      DSH_TELEMETRY_DISABLED: '1', DEEPSEEK_API_KEY: 'unit21-local-test', DEEPSEEK_BASE_URL: modelURL,
-      DSH_UNIT21_CHECKPOINT: checkpoint },
-    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
-  })
-  return new RealHost(child)
-}
-
-async function authenticate(url: string) {
-  const login = await fetch(url, { redirect: 'manual' })
-  const cookie = login.headers.get('set-cookie')?.split(';', 1)[0]
-  if (login.status !== 303 || cookie === undefined) throw new Error('The test Web Host did not issue an authentication cookie')
-  return async <T>(endpoint: string, request: object): Promise<T> => {
-    const response = await fetch(new URL(`/api/${endpoint}`, url), {
-      method: 'POST', headers: { 'content-type': 'application/json', cookie },
-      body: JSON.stringify({ type: 'client-request', rpcId: randomUUID(), method: endpoint, payload: { args: { request } } }),
-      signal: AbortSignal.timeout(limit),
-    })
-    const result = await response.json() as { result: { ok: true; value: T } | { ok: false; error: { code: string; message: string } } }
-    if (!result.result.ok) throw new Error(`${endpoint}: ${result.result.error.code} ${result.result.error.message}`)
-    return result.result.value
-  }
-}
-
-async function physicalLog(root: string, id: string): Promise<SessionEvent[]> {
-  const entries = await readdir(root, { recursive: true, withFileTypes: true })
-  const candidates = []
-  for (const entry of entries) {
-    if (!entry.isFile() || !entry.name.endsWith('.jsonl')) continue
-    const text = await readFile(join(entry.parentPath, entry.name), 'utf8')
-    const [first, ...rows] = text.trimEnd().split('\n')
-    if (first === undefined) continue
-    const header = JSON.parse(first) as { type: string; id?: string }
-    if (header.type === 'session' && header.id === id) candidates.push(rows)
-  }
-  if (candidates.length !== 1) throw new Error(`Expected one active physical log for session ${id}, found ${candidates.length}`)
-  return candidates[0]!.map(row => JSON.parse(row) as SessionEvent)
-}
-
 async function fileEffects(workspace: string): Promise<string[]> {
   try {
     return (await readFile(join(workspace, effectFile), 'utf8')).trimEnd().split('\n')
@@ -297,14 +196,15 @@ it.each(cases)('$name', async ({ scenario, boundary }) => {
 `)
     async function startHost(generation: number, checkpoint: Scenario | 'none') {
       provider.useGeneration(generation)
-      const host = launch(world, provider.baseURL, checkpoint)
+      const host = launchWebHost(world, provider.baseURL, join(world, 'crash.overlay.yml'), { DSH_UNIT21_CHECKPOINT: checkpoint })
       children.push(host)
       return { host, rpc: await authenticate(await host.ready) }
     }
 
     const first = await startHost(1, scenario)
-    const { workspace: created } = await first.rpc<{ workspace: { id: string } }>('workspace/create', { path: workspace })
-    const { sessionId } = await first.rpc<{ sessionId: string }>('session/create', { workspaceId: created.id })
+    const { workspace: created } = await first.rpc<WorkspaceCreateValue>('workspace/create', { path: workspace })
+    expect(created.path).toBe(workspace)
+    const { sessionId } = await first.rpc<{ sessionId: string }>('session/create', { workspaceId: created.workspaceId })
     const address = { kind: 'session', sessionId }
     type Rpc = typeof first.rpc
     async function prompt(rpc: Rpc, content: string, requestId: string) {

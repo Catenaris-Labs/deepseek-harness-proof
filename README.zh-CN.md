@@ -156,6 +156,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 | [unit18-model-stream-retry/](unit18-model-stream-retry/REPORT.md) | 端到端：模型流失败、重试、输出截断和用户停止 |
 | [unit19-tool-job-results/](unit19-tool-job-results/REPORT.md) | 端到端：Native 与 Node PTC 并行调用及后台任务的结果归属 |
 | [unit20-result-stream-recovery/](unit20-result-stream-recovery/REPORT.md) | 端到端：回复与工具结果在断线、刷新及切换会话后的恢复 |
+| [unit21-host-crash-recovery/](unit21-host-crash-recovery/REPORT.md) | 端到端：Host 崩溃冷恢复、领取后丢失请求与工具结果未知 |
 | [side-lookup/](side-lookup/REPORT.md) | 附带检查：注册表在调用准备和执行之间发生变化 |
 | [smh-lean/](smh-lean/) | 各单元共享的 smh Lean 协议库 |
 | [docs/PLAN.md](docs/PLAN.md) | 项目计划、环境记录、待团队确认的问题 |

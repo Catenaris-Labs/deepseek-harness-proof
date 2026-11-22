@@ -1,0 +1,230 @@
+diff --git a/apps/web/tests/chat-long-interactions.e2e.ts b/apps/web/tests/chat-long-interactions.e2e.ts
+index f84f285269..4af8824f60 100644
+--- a/apps/web/tests/chat-long-interactions.e2e.ts
++++ b/apps/web/tests/chat-long-interactions.e2e.ts
+@@ -268,8 +268,8 @@ describe('web e2e: long Chat interaction contract', () => {
+ 
+     const expectedOrder = [
+       toolUserKey,
+-      conversationContextKey('tool-call', TARGET_CALL_1),
+-      conversationContextKey('tool-call', TARGET_CALL_2),
++      conversationContextKey('tool-call', `${TOOL_TURN}:${TARGET_CALL_1}`),
++      conversationContextKey('tool-call', `${TOOL_TURN}:${TARGET_CALL_2}`),
+       toolAssistantKey,
+     ]
+     const actualOrder = await page.locator('[data-chat-anchor-key]').evaluateAll((rows, keys) => (
+diff --git a/packages/client/ui-chat/src/client/conversation-nodes/tool.ts b/packages/client/ui-chat/src/client/conversation-nodes/tool.ts
+index 3ed7b86d13..2fd3cf6fb6 100644
+--- a/packages/client/ui-chat/src/client/conversation-nodes/tool.ts
++++ b/packages/client/ui-chat/src/client/conversation-nodes/tool.ts
+@@ -291,6 +291,7 @@ function fallbackState(context: ConversationNodeContext<ToolState>): ToolState |
+ /** Root Tool preparation, dispatch, result, and nested PTC calls. */
+ export const toolDefinition: ConversationNodeDefinition<ToolState> = {
+   kind: 'tool-call',
++  scopeByTurn: true,
+   target: 'chat',
+   match: (event) => {
+     if (event.type === 'assistant/live-chunk') {
+diff --git a/packages/client/ui-chat/tests/conversation-node-definitions.client.spec.ts b/packages/client/ui-chat/tests/conversation-node-definitions.client.spec.ts
+index 37623877bb..f4da73249e 100644
+--- a/packages/client/ui-chat/tests/conversation-node-definitions.client.spec.ts
++++ b/packages/client/ui-chat/tests/conversation-node-definitions.client.spec.ts
+@@ -1792,6 +1792,44 @@ describe('built-in conversation node Definitions', () => {
+     expect((withSecondChild?.data as ToolChatData).root.subCalls[0]).toBe(firstChild)
+   })
+ 
++  it('keeps reused root and nested tool IDs in their own turns across live and paged history', () => {
++    const events = [1, 2].flatMap(turn => {
++      const seq = turn * 10
++      const child = { rootCallId: 'root', parentCallId: 'root', subCallId: 'nested', name: 'read', arguments: {} }
++      return [
++        at(seq, 'turn/start', { turn }),
++        at(seq + 1, 'tool/call', { turn, step: 1, callId: 'root', name: 'run_code', arguments: '{}' }),
++        at(seq + 2, 'tool/ptc-dispatch-start', child),
++        at(seq + 3, 'tool/ptc-dispatch', { ...child, isError: false, content: [{ type: 'text', text: `child ${turn}` }] }),
++        at(seq + 4, 'tool/result', { turn, step: 1, message: toolResult('root', `result ${turn}`, turn === 1) }, { surfaceOp: 'append' }),
++      ]
++    })
++    const live = assembler()
++    for (const entry of events) live.append(entry)
++    // Start inside the second invocation, with only its unnumbered nested events.
++    const paged = assembler(events.slice(7, 9), true)
++    paged.append(events[9]!)
++    paged.flush()
++    expect((node(snapshot(paged), 'tool-call')?.data as ToolChatData).root.subCalls).toHaveLength(1)
++    paged.prepend(events.slice(0, 7), false)
++    for (const value of [live, paged, assembler(events)]) {
++      value.flush()
++      const view = snapshot(value)
++      const cards = view.order.flatMap(key => {
++        const item = view.nodes.get(key)
++        return item?.kind === 'tool-call' ? [(item.data as ToolChatData).root] : []
++      })
++      expect(cards).toHaveLength(2)
++      for (const [index, card] of cards.entries()) {
++        const turn = index + 1
++        expect(card).toMatchObject({
++          callId: 'root', isError: turn === 1, content: [{ text: `result ${turn}` }],
++          subCalls: [{ callId: 'nested', content: [{ text: `child ${turn}` }] }],
++        })
++      }
++    }
++  })
++
+   it('joins mixed historical and current subcall IDs by explicit fields through replay', () => {
+     const historicalId = 'other-root:code:1'
+     const currentId = 'other-root:ptc:2'
+diff --git a/packages/client/ui-conversation/src/client/contract/conversation.ts b/packages/client/ui-conversation/src/client/contract/conversation.ts
+index 2d871871fc..c68ab23143 100644
+--- a/packages/client/ui-conversation/src/client/contract/conversation.ts
++++ b/packages/client/ui-conversation/src/client/contract/conversation.ts
+@@ -212,6 +212,8 @@ export type ConversationMatchHandler = (event: SessionEventLike) => Conversation
+ /** One independently registered business Event-to-Node state machine. */
+ export interface ConversationNodeDefinition<State = unknown> {
+   readonly kind: string
++  /** Correlate the business ID within the enclosing turn of each matched event. */
++  readonly scopeByTurn?: true
+   /** Sole view target owned by this Definition; omitted for state-only Contexts. */
+   readonly target?: string
+   /**
+diff --git a/packages/client/ui-conversation/src/client/conversation/assembler.ts b/packages/client/ui-conversation/src/client/conversation/assembler.ts
+index 5398debee0..ddc208f32a 100644
+--- a/packages/client/ui-conversation/src/client/conversation/assembler.ts
++++ b/packages/client/ui-conversation/src/client/conversation/assembler.ts
+@@ -201,6 +201,7 @@ export class ConversationNodeAssembler implements ConversationViewSnapshotStore
+   private readonly contextsBySeq = new Map<number, InternalContext[]>()
+   private readonly contextsByTarget = new Map<string, Set<InternalContext>>()
+   private readonly inputs = new Map<number, SessionEventLikeEntry>()
++  private unresolvedTurnSeq: number | undefined
+   private readonly locationIndex = new ConversationLocationIndex()
+   private readonly dirty = new Set<InternalContext>()
+   private readonly dirtyByTarget = new Map<string, Set<InternalContext>>()
+@@ -249,6 +250,7 @@ export class ConversationNodeAssembler implements ConversationViewSnapshotStore
+    * @returns immediate publication request.
+    */
+   replaceWindow(entries: readonly SessionEventLikeEntry[], hasMore: boolean): ConversationPublication {
++    this.unresolvedTurnSeq = undefined
+     this.contexts.clear()
+     this.contextsByKind.clear()
+     this.contextsBySeq.clear()
+@@ -294,6 +296,9 @@ export class ConversationNodeAssembler implements ConversationViewSnapshotStore
+     } else {
+       this.locationIndex.appendNonBoundary(event)
+     }
++    if (this.unresolvedTurnSeq !== undefined && this.locationIndex.enclosingTurn(this.unresolvedTurnSeq) !== undefined) {
++      return this.replaceWindow(this.sortedInputs(), this.hasMore)
++    }
+     publication = maximumPublication(publication, this.matchInput(record))
+     if (this.replayRevisedDependents()) publication = 'immediate'
+     if (this.revised.size > 0) this.revised.clear()
+@@ -361,6 +366,7 @@ export class ConversationNodeAssembler implements ConversationViewSnapshotStore
+     const previousTimeline = this.locationIndex.snapshot()
+     const changedLocations = this.locationIndex.rebuild(this.sortedInputs())
+     if (this.locationIndex.snapshot() !== previousTimeline) this.timelineDirty = true
++    if (this.unresolvedTurnSeq !== undefined) return this.replaceWindow(this.sortedInputs(), hasMore)
+     const affected = this.refreshMatchLocations(changedLocations)
+     const pending = new Map<string, PendingMatch[]>()
+     for (const entry of fresh) {
+@@ -538,7 +544,8 @@ export class ConversationNodeAssembler implements ConversationViewSnapshotStore
+     pending: Map<string, PendingMatch[]>,
+   ): ConversationPublication {
+     return this.dispatchInput(input, (definition, id, match) => {
+-      const key = conversationContextKey(definition.kind, id)
++      const key = this.matchKey(definition, id, match)
++      if (key === undefined) return 'none'
+       const matches = pending.get(key) ?? []
+       matches.push({ definition, id, match })
+       pending.set(key, matches)
+@@ -653,13 +660,26 @@ export class ConversationNodeAssembler implements ConversationViewSnapshotStore
+     return context
+   }
+ 
++  private matchKey(definition: ConversationNodeDefinition, id: string, match: ConversationMatch): string | undefined {
++    if (definition.scopeByTurn) {
++      const turn = this.locationIndex.enclosingTurn(match.event.seq)
++      if (turn === undefined) {
++        this.unresolvedTurnSeq ??= match.event.seq
++        return undefined
++      }
++      return conversationContextKey(definition.kind, `${turn}:${id}`)
++    }
++    const latest = this.contextsByKind.get(definition.kind)?.at(-1)
++    return latest?.id === id ? latest.key : conversationContextKey(definition.kind, id)
++  }
++
+   private acceptMatch(
+     definition: ConversationNodeDefinition,
+     id: string,
+     match: ConversationMatch,
+   ): ConversationPublication {
+-    const latest = this.contextsByKind.get(definition.kind)?.at(-1)
+-    const key = latest?.id === id ? latest.key : conversationContextKey(definition.kind, id)
++    const key = this.matchKey(definition, id, match)
++    if (key === undefined) return 'none'
+     let context = this.contexts.get(key)
+     context ??= this.createContext(definition, id, key)
+     const starting = match.role === 'start' && context.start === undefined
+diff --git a/packages/client/ui-conversation/src/client/conversation/location-index.ts b/packages/client/ui-conversation/src/client/conversation/location-index.ts
+index 1a4e9b3092..a50a0c2975 100644
+--- a/packages/client/ui-conversation/src/client/conversation/location-index.ts
++++ b/packages/client/ui-conversation/src/client/conversation/location-index.ts
+@@ -190,6 +190,8 @@ export class ConversationLocationIndex {
+   private readonly stepDataStores = new Map<string, MutableLocationDataStore>()
+   private readonly dirtyDataStores = new Set<MutableLocationDataStore>()
+   private readonly changedTurns = new Set<number>()
++  // A contiguous window may begin inside a turn, before its first numbered event.
++  private firstTurnEvent: { seq: number; continuation: number | undefined } | undefined
+   private currentTurn: number | undefined
+   private currentStep: number | undefined
+ 
+@@ -277,12 +279,26 @@ export class ConversationLocationIndex {
+     return this.coordinates.get(event.seq)?.location ?? SESSION_LOCATION
+   }
+ 
++  /** Turn of an event known by its definition to occur inside a turn. */
++  enclosingTurn(seq: number): number | undefined {
++    return this.coordinates.get(seq)?.turn
++      ?? (this.firstTurnEvent !== undefined && seq < this.firstTurnEvent.seq
++        ? this.firstTurnEvent.continuation : undefined)
++  }
++
++  private noteFirstTurn(event: SessionEventLike, turn: number | undefined): void {
++    if (this.firstTurnEvent === undefined && turn !== undefined) {
++      this.firstTurnEvent = { seq: event.seq, continuation: event.type === 'turn/start' ? undefined : turn }
++    }
++  }
++
+   /**
+    * Rebuild timeline facts after replace/prepend or a boundary append.
+    * @param entries - complete current window in ascending seq order.
+    * @returns seqs whose resolved Location changed.
+    */
+   rebuild(entries: readonly SessionEventLikeEntry[]): ReadonlySet<number> {
++    this.firstTurnEvent = undefined
+     const previousCoordinates = this.coordinates
+     const turns = new Map<number, TurnDraft>()
+     const coordinates = new Map<number, Coordinates>()
+@@ -313,6 +329,7 @@ export class ConversationLocationIndex {
+ 
+     for (const { event } of entries) {
+       const explicit = payloadCoordinates(event)
++      this.noteFirstTurn(event, explicit.turn)
+       if (event.type === 'turn/start') {
+         currentTurn = event.data.turn
+         currentStep = undefined
+@@ -448,6 +465,7 @@ export class ConversationLocationIndex {
+     }
+ 
+     const explicit = payloadCoordinates(event)
++    this.noteFirstTurn(event, explicit.turn)
+     if (event.type === 'turn/start') {
+       this.currentTurn = event.data.turn
+       this.currentStep = undefined
+@@ -538,6 +556,7 @@ export class ConversationLocationIndex {
+    */
+   appendNonBoundary(event: SessionEventLike): void {
+     const explicit = payloadCoordinates(event)
++    this.noteFirstTurn(event, explicit.turn)
+     if (explicit.session === true) {
+       this.coordinates.set(event.seq, { location: SESSION_LOCATION })
+       return

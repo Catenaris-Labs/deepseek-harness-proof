@@ -5,6 +5,6 @@ upstream_dir=$(CDPATH='' cd -- "${DSH_UNIT35_UPSTREAM:-$unit_dir/../upstream}" &
 (cd "$unit_dir/lean" && lake build)
 stage=$(mktemp -d "$upstream_dir/apps/web/tests/paged-card-proof.XXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
-cp -- "$unit_dir/paged-card.e2e.ts" "$unit_dir/../test-support/web-host.ts" "$unit_dir/../test-support/step-crash.ts" "$stage/"
+cp -- "$unit_dir/paged-card.e2e.ts" "$unit_dir/../test-support/paged-cards.ts" "$unit_dir/../test-support/web-host.ts" "$unit_dir/../test-support/step-crash.ts" "$stage/"
 cd -- "$upstream_dir"
 DSH_NATIVE_EXECUTOR="$upstream_dir/packages/core/tool-executor-native/lib/index.js" DSH_SNAPSHOT=replay DSH_UNIT35_DIR="$unit_dir" ./node_modules/.bin/vitest run --config vitest.web.config.ts "$(basename -- "$stage")/paged-card.e2e.ts" "$@"

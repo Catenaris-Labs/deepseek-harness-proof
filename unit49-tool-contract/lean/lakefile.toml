@@ -1,0 +1,17 @@
+name = "unit49"
+defaultTargets = ["Unit49"]
+
+[[require]]
+name = "unit1"
+path = "../../unit1-gate/lean"
+
+[[require]]
+name = "unit2"
+path = "../../unit2-visibility/lean"
+
+[[require]]
+name = "unit37"
+path = "../../unit37-hook-identity/lean"
+
+[[lean_lib]]
+name = "Unit49"

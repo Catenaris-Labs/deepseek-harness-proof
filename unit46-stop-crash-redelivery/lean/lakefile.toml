@@ -1,0 +1,13 @@
+name = "unit46"
+defaultTargets = ["unit46-judge"]
+
+[[require]]
+name = "smh"
+path = "../../smh-lean"
+
+[[lean_lib]]
+name = "Unit46"
+
+[[lean_exe]]
+name = "unit46-judge"
+root = "Main"

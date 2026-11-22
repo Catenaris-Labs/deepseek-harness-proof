@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+unit=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+upstream=$(CDPATH='' cd -- "$unit/../upstream" && pwd)
+(cd "$unit/lean" && lake build)
+stage=$(mktemp -d "$upstream/packages/core/agent-loop/tests/ext-stop-proof.XXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+cp "$unit/external-stop.spec.ts" "$stage/"
+cd "$upstream"
+DSH_U43_DIR="$unit" ./node_modules/.bin/vitest run "$stage/external-stop.spec.ts" "$@"

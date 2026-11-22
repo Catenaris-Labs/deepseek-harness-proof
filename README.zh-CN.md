@@ -159,6 +159,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 | [unit21-host-crash-recovery/](unit21-host-crash-recovery/REPORT.md) | 端到端：Host 崩溃冷恢复、领取后丢失请求与工具结果未知 |
 | [unit22-file-delivery/](unit22-file-delivery/REPORT.md) | 端到端：文件交付归属、预览下载、失败状态与冷启动恢复 |
 | [unit23-approval-host-crash/](unit23-approval-host-crash/REPORT.md) | 端到端：Host 崩溃后的旧审批答复与审批审计终态 |
+| [unit24-web-identity/](unit24-web-identity/REPORT.md) | 端到端：owner 与查看者的审批和文件下载授权边界 |
 | [side-lookup/](side-lookup/REPORT.md) | 附带检查：注册表在调用准备和执行之间发生变化 |
 | [smh-lean/](smh-lean/) | 各单元共享的 smh Lean 协议库 |
 | [docs/PLAN.md](docs/PLAN.md) | 项目计划、环境记录、待团队确认的问题 |

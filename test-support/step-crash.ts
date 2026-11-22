@@ -14,7 +14,7 @@ import { authenticate, launchWebHost, physicalLog, type RealHost } from './web-h
 const probe = 'unit32_probe'
 const wait = 18000
 
-async function model(id: string, prompt: string) {
+async function model(id: string, prompt: string, firstTool = probe) {
   const requests: string[][] = []
   const errors: string[] = []
   const server = createServer(async (req, res) => {
@@ -31,7 +31,7 @@ async function model(id: string, prompt: string) {
       const label = results.length ? 'ARG_FRESH' : 'ARG_ALPHA'
       const frames = [
         { type: 'message_start', message: { id: randomUUID(), usage: { input_tokens: 10, output_tokens: 0 } } },
-        { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id, name: probe, input: {} } },
+        { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id, name: results.length ? probe : firstTool, input: {} } },
         { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: JSON.stringify({ label }) } },
         { type: 'content_block_stop', index: 0 },
         { type: 'message_delta', delta: { stop_reason: 'tool_use' }, usage: { output_tokens: 8 } },
@@ -60,7 +60,7 @@ function values(text: string) {
   }))]
 }
 
-function inspect(events: SessionEvent[]) {
+export function inspect(events: SessionEvent[]) {
   const declarations = events.flatMap(e => e.type === 'assistant/message' ? e.data.message.content.flatMap(block =>
     block.type === 'tool-call' ? [{ seq: e.seq, turn: e.data.turn, step: e.data.step, id: block.id,
       name: block.name, arg: JSON.parse(block.arguments).label }] : []) : [])
@@ -94,10 +94,12 @@ async function openTranscript(page: Page, url: string, workspaceId: string, sess
   await row.click()
 }
 
-async function cards(page: Page) {
-  await expandTurnProcesses(page)
+export async function cards(page: Page, count = 2) {
+  const groups = page.locator('[data-turn-process]:visible, [data-process-activity]:visible')
+  await page.locator('[data-chat-call-id]:visible, [data-turn-process]:visible, [data-process-activity]:visible').first().waitFor()
+  if (await groups.count()) await expandTurnProcesses(page)
   const rows = page.locator('[data-chat-flow]:visible [data-chat-call-id]:visible')
-  await expect.poll(() => rows.count(), { timeout: wait }).toBe(2)
+  await expect.poll(() => rows.count(), { timeout: wait }).toBe(count)
   const observed = []
   for (const row of await rows.all()) {
     const toggle = row.locator('[aria-expanded]').first()
@@ -125,6 +127,8 @@ interface Scenario {
   unit: string
   boundary: string
   executed: string[]
+  firstTool?: string
+  visitPagedTranscript?(page: Page, sessionId: string, open: () => Promise<void>, journal: SessionEvent[]): Promise<void>
   checkPrefix(before: ReturnType<typeof inspect>): void
   checkRepair(before: ReturnType<typeof inspect>, tail: SessionEvent[]): void
 }
@@ -137,7 +141,7 @@ export async function runStepCrash(scenario: Scenario) {
   const workspace = join(world, 'workspace')
   const sessions = join(world, 'sessions')
   const effects = join(world, 'effects')
-  const provider = await model(id, prompt)
+  const provider = await model(id, prompt, scenario.firstTool)
   const hosts: RealHost[] = []
   let browser: Browser | undefined
   try {
@@ -170,6 +174,7 @@ export async function runStepCrash(scenario: Scenario) {
     async function boot(park: boolean) {
       const host = launchWebHost(world, provider.url, overlay, {
         [`DSH_UNIT${number}_PARK`]: park ? '1' : '0', DSH_UNIT32_EFFECTS: effects, DSH_UNIT21_CHECKPOINT: 'none',
+        DSH_STEP_FIRST_TOOL: scenario.firstTool ?? '',
       })
       hosts.push(host)
       const url = await host.ready
@@ -215,7 +220,9 @@ export async function runStepCrash(scenario: Scenario) {
     browser = await chromium.launch({ executablePath: process.env[`DSH_UNIT${number}_CHROMIUM`] ?? (existsSync(chrome) ? chrome : undefined) })
     const page = await newEnglishPage(browser)
     page.setDefaultTimeout(wait)
-    await openTranscript(page, second.url, workspaceId, sessionId)
+    const open = () => openTranscript(page, second.url, workspaceId, sessionId)
+    if (scenario.visitPagedTranscript) await scenario.visitPagedTranscript(page, sessionId, open, passive)
+    else await open()
     const coldCards = await cards(page)
     // Reusing the original request adopts the session for writing without scheduling new work.
     expect(await second.rpc('session/prompt', request)).toEqual({ accepted: true })

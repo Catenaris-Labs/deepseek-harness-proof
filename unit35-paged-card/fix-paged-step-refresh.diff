@@ -1,0 +1,89 @@
+diff --git a/packages/client/ui-chat/src/client/conversation-nodes/README.i18n.yaml b/packages/client/ui-chat/src/client/conversation-nodes/README.i18n.yaml
+--- a/packages/client/ui-chat/src/client/conversation-nodes/README.i18n.yaml
++++ b/packages/client/ui-chat/src/client/conversation-nodes/README.i18n.yaml
+@@ -60,5 +60,5 @@
+   en: da0c896564c0d78e
+   zh: 6ff7b8a3b2f2de8c
+ /chat-conversation-node-rules/activity-summaries/live-activity-and-detail:
+-  en: 3026d2f00f06b60b
+-  zh: 7cddac72cb70d672
++  en: 1dfab5afb70a4af4
++  zh: 378d7faae38a1a0a
+diff --git a/packages/client/ui-chat/src/client/conversation-nodes/README.md b/packages/client/ui-chat/src/client/conversation-nodes/README.md
+--- a/packages/client/ui-chat/src/client/conversation-nodes/README.md
++++ b/packages/client/ui-chat/src/client/conversation-nodes/README.md
+@@ -298,7 +298,7 @@
+ 
+ Preparing calls use their first named delta time; dispatched calls use their tool/call time. Both read detail from the block's lazy `args` view.
+ 
+-The Tool Definition alone retains streamed argument fragments. Assistant blocks keep tool identity and timing without accumulating argument deltas; `block-end` and the durable message supply their complete text. A Tool reader compares its fragments directly against `block-end` and `tool/call` arguments, retaining its indexed fields only for an exact match. Final text replaces missing or conflicting deltas. A recovered `TOOL_NOT_STARTED` result with no start in view takes its name and raw arguments from the finalized declaration for that call ID in the same step. Its start time stays absent.
++The Tool Definition alone retains streamed argument fragments. Assistant blocks keep tool identity and timing without accumulating argument deltas; `block-end` and the durable message supply their complete text. A Tool reader compares its fragments directly against `block-end` and `tool/call` arguments, retaining its indexed fields only for an exact match. Final text replaces missing or conflicting deltas. A recovered `TOOL_NOT_STARTED` result with no start in view takes its name and raw arguments from the finalized declaration for that call ID in the same step. The card updates as soon as an earlier page supplies that declaration, even while older pages are pending. Its start time stays absent.
+ 
+ TurnProcess and TurnTail retain tool-argument Matches as Location evidence when the Turn start is outside the loaded window, even when those fragments do not change their State.
+ 
+diff --git a/packages/client/ui-chat/src/client/conversation-nodes/README.zh.md b/packages/client/ui-chat/src/client/conversation-nodes/README.zh.md
+--- a/packages/client/ui-chat/src/client/conversation-nodes/README.zh.md
++++ b/packages/client/ui-chat/src/client/conversation-nodes/README.zh.md
+@@ -298,7 +298,7 @@
+ 
+ 准备中的调用使用首个具名 delta 的时间，已派发调用使用 tool/call 的时间。两者都从块的懒计算 `args` 视图读取详情。
+ 
+-仅 Tool Definition 保留流式参数分片。Assistant 块保留工具身份和时间，不累加参数 delta；完整文本由 `block-end` 和持久消息提供。Tool 读器将分片直接与 `block-end` 和 `tool/call` 的参数比较，仅在完全一致时保留字段索引。最终文本替换缺失或冲突的分片。恢复出的 `TOOL_NOT_STARTED` 结果在窗口内没有启动记录时，从同一步已落盘的同 ID 声明读取工具名和原始参数。启动时间保持为空。
++仅 Tool Definition 保留流式参数分片。Assistant 块保留工具身份和时间，不累加参数 delta；完整文本由 `block-end` 和持久消息提供。Tool 读器将分片直接与 `block-end` 和 `tool/call` 的参数比较，仅在完全一致时保留字段索引。最终文本替换缺失或冲突的分片。恢复出的 `TOOL_NOT_STARTED` 结果在窗口内没有启动记录时，从同一步已落盘的同 ID 声明读取工具名和原始参数。补载含有该声明的一页后，卡片立即显示工具名和参数，更早的页面可以继续等待加载。启动时间保持为空。
+ 
+ TurnProcess 和 TurnTail 保留工具参数 Match，作为 Turn 起始事件在已加载窗口之外时的 Location 证据，即使这些片段不改变其 State。
+ 
+diff --git a/packages/client/ui-chat/tests/conversation-node-definitions.client.spec.ts b/packages/client/ui-chat/tests/conversation-node-definitions.client.spec.ts
+--- a/packages/client/ui-chat/tests/conversation-node-definitions.client.spec.ts
++++ b/packages/client/ui-chat/tests/conversation-node-definitions.client.spec.ts
+@@ -1806,22 +1806,29 @@
+       turn: 1, step: 2, message: toolResult('reused', 'did not start', true),
+       error: { name: 'ToolNotStartedError', code: 'TOOL_NOT_STARTED' },
+     }, { surfaceOp: 'append' })
+-    const value = assembler([end], true)
++    const value = assembler([
++      end,
++      at(8, 'step/end', { turn: 1, step: 2 }),
++      at(9, 'turn/end', { turn: 1, reason: { kind: 'interrupted' } }),
++    ], true)
+     const root = () => (node(snapshot(value), 'tool-call')?.data as ToolChatData).root
+     expect(root()).toMatchObject({ name: '', call: null, callTime: null })
++    value.prepend([declaration(6, 2, 'second')], true)
++    value.flush()
++    const recovered = {
++      name: 'second', call: { name: 'second', argsRaw: '{"step":2}' }, callTime: null,
++      isError: true, error: { code: 'TOOL_NOT_STARTED' },
++    }
++    expect(root()).toMatchObject(recovered)
+     value.prepend([
+       at(1, 'turn/start', { turn: 1 }),
+       at(2, 'step/start', { turn: 1, step: 1 }),
+       declaration(3, 1, 'first'),
+       at(4, 'step/end', { turn: 1, step: 1 }),
+       at(5, 'step/start', { turn: 1, step: 2 }),
+-      declaration(6, 2, 'second'),
+     ], false)
+     value.flush()
+-    expect(root()).toMatchObject({
+-      name: 'second', call: { name: 'second', argsRaw: '{"step":2}' }, callTime: null,
+-      isError: true, error: { code: 'TOOL_NOT_STARTED' },
+-    })
++    expect(root()).toMatchObject(recovered)
+   })
+ 
+   it.each(['turn', 'step'])('keeps reused root and nested tool IDs separate across a %s boundary', boundary => {
+diff --git a/packages/client/ui-conversation/src/client/conversation/location-index.ts b/packages/client/ui-conversation/src/client/conversation/location-index.ts
+--- a/packages/client/ui-conversation/src/client/conversation/location-index.ts
++++ b/packages/client/ui-conversation/src/client/conversation/location-index.ts
+@@ -400,7 +400,10 @@
+             data: this.stepData(candidate.turn, candidate.step),
+           }
+           const previous = previousSteps.get(candidate.step)
+-          return sameStep(previous, value) ? previous as StepLocation : value
++          // An older page can supply Step data to existing nodes without moving either boundary.
++          // Reuse the location only if the beginning of this Step's loaded history was already present.
++          return previousCoordinates.has(candidate.firstSeq) && sameStep(previous, value)
++            ? previous as StepLocation : value
+         })
+       const value: TurnLocation = {
+         turn: draft.turn,

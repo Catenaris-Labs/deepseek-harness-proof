@@ -3,7 +3,7 @@ import { appendFile } from 'node:fs/promises'
 export const name = 'unit32-probe'
 export const inject = ['tools']
 export function apply(ctx) {
-  ctx.tools.register({
+  const probe = {
     name: 'unit32_probe',
     description: 'Run a deterministic local recovery probe.',
     parameters: { type: 'object', properties: { label: { type: 'string' } }, required: ['label'] },
@@ -17,5 +17,8 @@ export function apply(ctx) {
         default: throw new Error('Unexpected fixture argument')
       }
     },
-  })
+  }
+  ctx.tools.register(probe)
+  const firstName = process.env.DSH_STEP_FIRST_TOOL
+  if (firstName) ctx.tools.register({ ...probe, name: firstName })
 }

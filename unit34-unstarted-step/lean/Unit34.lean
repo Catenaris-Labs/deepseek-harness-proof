@@ -42,22 +42,38 @@ theorem recovery_never_dispatches (starts : List Call) (rs : List Result) (ds : 
   | nil => simp [repair]
   | cons d rest ih => simp only [repair]; split <;> simp [ih]
 
-/-- The Web projection fills the tool name from the matching start. A result can have no start. -/
-def withHead (starts : List Call) (d : Call) : Call :=
-  { d with name := ((starts.find? (fun c => key c == key d)).map Call.name).getD "" }
+/-- Input d is a loaded, finalized declaration. A matching start takes precedence. -/
+def headFor (starts : List Call) (d : Call) : Call :=
+  (starts.find? (fun c => key c == key d)).getD d
 
-def webCards (decls starts : List Call) (results : List Result) :=
-  chatCards (decls.map (withHead starts)) results
+theorem head_for_started (start d : Call) (h : key start = key d) :
+    headFor [start] d = start := by simp [headFor, h]
+
+theorem head_for_unstarted (start d : Call) (h : key start ≠ key d) :
+    headFor [start] d = d := by simp [headFor, h]
+
+structure Rendered extends Card where
+  args : List String
+  deriving FromJson, DecidableEq
+
+/-- Join each occurrence to its own result and include the observed argument marker in its row. -/
+def webCards (decls starts : List Call) (results : List Result) : List Rendered :=
+  let index := results.foldl writeResult (fun _ => none)
+  decls.filterMap fun d =>
+    let head := headFor starts d
+    (index (key d)).map fun p => ⟨card head p, [head.arg]⟩
 
 theorem cards_after_recovery (a b start : Call) (r : Result) (next : Nat)
-    (steps : a.step ≠ b.step) (distinct : key a ≠ key b)
-    (started : key start = key a) (settled : resultKey r = key a) :
+    (distinct : key a ≠ key b) (started : key start = key a) (settled : resultKey r = key a) :
     webCards [a,b] [start] [r, missing next b none] =
-      [card {a with name := start.name} r.payload, ⟨b.turn,"","error",b.id,["notStarted"]⟩] := by
-  have ha : withHead [start] a = {a with name := start.name} := by simp [withHead, started]
-  have hb : withHead [start] b = {b with name := ""} := by simp [withHead, started, distinct]
-  simp only [webCards, List.map_cons, List.map_nil, ha, hb]
-  exact step_reuse_renders_own_results _ _ r (missing next b none) steps settled rfl
+      [⟨card start r.payload, [start.arg]⟩, ⟨⟨b.turn,b.name,"error",b.id,["notStarted"]⟩,[b.arg]⟩] := by
+  have other : key start ≠ key b := started ▸ distinct
+  have hr : stepKey r.turn r.step r.payload.id = key a := settled
+  have hb : stepKey (missing next b none).turn (missing next b none).step
+      (missing next b none).payload.id = key b := rfl
+  simp [webCards, List.filterMap, writeResult, hr, hb, distinct, head_for_started _ _ started,
+    head_for_unstarted _ _ other]
+  rfl
 
 structure Trace where
   declarations : List Call
@@ -66,8 +82,8 @@ structure Trace where
   lastSeq : Nat
   cold : List Result
   errorCodes : List String
-  cards : List Card
-  refreshed : List Card
+  cards : List Rendered
+  refreshed : List Rendered
   terminal : List String
   oldEffects : List String
   newEffects : List String

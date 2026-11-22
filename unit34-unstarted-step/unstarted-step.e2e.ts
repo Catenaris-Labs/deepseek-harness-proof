@@ -21,10 +21,6 @@ it('recovers a second declaration with no start event and no tool execution', as
       expect(tail[0].sourceEventSeqs).toBeUndefined()
     },
   })
-  // Chrome has no tool/call head to supply a name or arguments for the second row.
-  for (const rows of [out.cards,out.refreshed]) {
-    expect(rows.map(row => [row.name,row.args])).toEqual([['unit32_probe',['ARG_ALPHA']],['',[]]])
-  }
   const check = (output: object, reason?: string) => judge(unit, 34, id, output, reason)
   check(out)
   check({ ...out, declarations: out.declarations.slice(0,1) }, 'expected two declarations')
@@ -34,5 +30,7 @@ it('recovers a second declaration with no start event and no tool execution', as
   check({ ...out, errorCodes: ['', 'TOOL_OUTCOME_UNKNOWN'] }, 'wrong repaired history')
   check({ ...out, cards: [{ ...out.cards[0], values: ['notStarted'] },out.cards[1]] }, 'wrong restored cards')
   check({ ...out, refreshed: out.refreshed.toReversed() }, 'wrong restored cards')
+  check({ ...out, cards: [out.cards[0], { ...out.cards[1], name: '' }] }, 'wrong restored cards')
+  check({ ...out, refreshed: [out.refreshed[0], { ...out.refreshed[1], args: ['ARG_ALPHA'] }] }, 'wrong restored cards')
   check({ ...out, newEffects: ['ARG_FRESH'] }, 'unexpected tool execution')
 }, 120000)

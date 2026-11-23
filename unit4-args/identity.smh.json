@@ -1,0 +1,7 @@
+{
+  "domain": "identity-domain.json",
+  "semantics": "lean/.lake/build/bin/unit4-judge --identity",
+  "implementations": {
+    "ordinary": "env TSX_TSCONFIG_PATH=../upstream/tsconfig.json node --import ../upstream/node_modules/tsx/dist/loader.mjs identity-probe.ts"
+  }
+}

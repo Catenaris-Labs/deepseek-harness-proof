@@ -101,4 +101,121 @@ theorem observed_as_logged (i : Input) (o : Output) (h : Spec i o) :
   obtain ⟨_, _, h3, _⟩ := h
   simpa using h3
 
+/-- Ordinary Native and PTC child calls. Opaque reference fields encode
+    equality to the submitted agent, tool set, and transport token. -/
+structure IdentityCase where
+  nested : Bool
+  callId : String
+  argument : Json
+  deriving FromJson
+
+structure AuditCall where
+  id : String
+  name : String
+  text : Json
+  deriving ToJson
+
+structure IdentityVisit where
+  stage : String
+  callId : String
+  root : String
+  name : String
+  text : Json
+  schemaName : Option String
+  agent : Bool
+  toolSet : Bool
+  parentMatches : Bool
+  deriving ToJson
+
+/-- Project Native selection and the selected definition's input check to the
+    entry of the user-provided body. A lookup may find no definition. -/
+def checkedBody {δ : Type} (lookup : String → Option δ) (accepts : δ → Json → Bool)
+    (name : String) (arg : Json) : Option δ :=
+  (lookup name).filter fun d => accepts d arg
+
+/-- When can all body entries agree with the definition expected from the log?
+    This allows the dispatch lookup to be independent of that expectation.
+    An invisible tool or a schema admitting no inputs produces no body evidence. -/
+theorem all_entries_match_iff (lookup : String → Option δ) (accepts : δ → Json → Bool)
+    (name : String) (expected : δ) :
+    (∀ arg actual, checkedBody lookup accepts name arg = some actual → actual = expected) ↔
+      ∀ d, lookup name = some d → d = expected ∨ ∀ arg, accepts d arg = false := by
+  constructor
+  · intro agrees d found
+    by_cases same : d = expected
+    · exact Or.inl same
+    · refine Or.inr fun arg => ?_
+      cases valid : accepts d arg with
+      | false => rfl
+      | true => exact False.elim (same (agrees arg d (by simp [checkedBody, found, valid])))
+  · intro contract arg actual entered
+    cases found : lookup name with
+    | none => simp [checkedBody, found] at entered
+    | some d =>
+      obtain ⟨rfl, valid⟩ : d = actual ∧ accepts actual arg = true := by
+        simpa [checkedBody, found] using entered
+      rcases contract d found with same | never
+      · exact same
+      · simp [never arg] at valid
+
+/-- The ordinary fixture registers one echo definition with a required string. -/
+def echoEntry (i : IdentityCase) : Option String :=
+  checkedBody (fun n => if n = sentTool then some sentTool else none)
+    (fun _ arg => arg.getStr?.isOk) sentTool i.argument
+
+def acceptsArgs (i : IdentityCase) : Bool := (echoEntry i).isSome
+
+def auditCall (i : IdentityCase) : AuditCall :=
+  ⟨if i.nested then i.callId ++ ":ptc:1" else i.callId, "echo", i.argument⟩
+
+def identityVisits (i : IdentityCase) : List IdentityVisit :=
+  let a := auditCall i
+  let visit := fun stage name => IdentityVisit.mk stage a.id i.callId name a.text
+    (if i.nested then some a.name else none) true true true
+  [visit "policy" a.name] ++ (echoEntry i).toList.map (visit "body") ++ [visit "result" a.name]
+
+/-- The audit carries the public ID/name/arguments. Reference equality is
+    measured separately against the scheduling input at each visit. -/
+def VisitBound (i : IdentityCase) (v : IdentityVisit) : Prop :=
+  AuditCall.mk v.callId v.name v.text = auditCall i ∧ v.root = i.callId ∧
+    v.agent = true ∧ v.toolSet = true ∧ v.parentMatches = true
+
+theorem identity_visit_matches_audit (i : IdentityCase) (v : IdentityVisit)
+    (visited : v ∈ identityVisits i) : VisitBound i v := by
+  have agrees := (all_entries_match_iff (fun n => if n = sentTool then some sentTool else none)
+    (fun _ (arg : Json) => arg.getStr?.isOk) sentTool sentTool).2 (by simp)
+  cases found : echoEntry i with
+  | none => simp [identityVisits, found] at visited; rcases visited with rfl | rfl <;> exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+  | some d =>
+    have same : d = sentTool := agrees i.argument d found
+    subst d
+    simp [identityVisits, found] at visited
+    rcases visited with rfl | rfl | rfl <;> exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+
+theorem differing_identity_breaks_binding (i : IdentityCase) (v : IdentityVisit)
+    (changed : v.callId ≠ (auditCall i).id ∨ v.root ≠ i.callId ∨
+      v.agent = false ∨ v.toolSet = false ∨ v.parentMatches = false) : ¬ VisitBound i v := by
+  intro ⟨audit, root, agent, toolSet, parent⟩
+  have id := congrArg AuditCall.id audit
+  rcases changed with h | h | h | h | h
+  · exact h id
+  · exact h root
+  all_goals simp_all
+
+theorem invalid_args_exclude_body (i : IdentityCase) (invalid : acceptsArgs i = false)
+    (v : IdentityVisit) (visited : v ∈ identityVisits i) : v.stage ≠ "body" := by
+  have missing : echoEntry i = none := by simpa [acceptsArgs] using invalid
+  simp [identityVisits, missing] at visited
+  rcases visited with h | h <;> subst v
+  · exact (by decide : "policy" ≠ "body")
+  · exact (by decide : "result" ≠ "body")
+
+def identityPlan (i : IdentityCase) : Json :=
+  let a := auditCall i
+  let errorCode : Option String := if acceptsArgs i then none else some "INVALID_ARGS"
+  let lineage := [i.callId, i.callId, a.id]
+  Json.mkObj [("visits", toJson (identityVisits i)), ("success", toJson (acceptsArgs i)),
+    ("errorCode", toJson errorCode), ("audit", toJson (if i.nested then [a,a] else [a])),
+    ("auditLineage", toJson (if i.nested then [lineage, lineage] else []))]
+
 end Unit4

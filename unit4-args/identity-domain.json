@@ -1,0 +1,31 @@
+{
+  "observe": [
+    "visits",
+    "audit",
+    "success",
+    "errorCode",
+    "auditLineage"
+  ],
+  "fields": {
+    "nested": {
+      "enum": [
+        false,
+        true
+      ]
+    },
+    "callId": {
+      "enum": [
+        "first",
+        "second"
+      ]
+    },
+    "argument": {
+      "enum": [
+        "",
+        "不同参数",
+        17,
+        null
+      ]
+    }
+  }
+}

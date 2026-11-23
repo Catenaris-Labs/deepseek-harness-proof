@@ -1,4 +1,4 @@
-# Formal Verification of the DeepSeek Harness Tool-Call Gate
+# Formal Verification of the DeepSeek Harness Runtime
 
 English | [中文](README.zh-CN.md)
 
@@ -7,6 +7,8 @@ English | [中文](README.zh-CN.md)
 Version 2 covers runtime authorization and isolation. Each unit states and proves its properties in Lean and checks the implementation with differential or integration tests. [Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1) tracks the work.
 
 The [model coverage for units 9–52](docs/LEAN-MODEL-COVERAGE.md) maps each specification to Lean theorems, runtime evidence and tested input bounds (in Chinese).
+
+**Current status.** Units 1–8 check the tool-call gate and isolation. Units 9–52 follow requests end to end through approval, queues, crash recovery, file delivery and the Web UI. The internal review of all 52 units found seven implementation issues; [issue_summary.md](issue_summary.md) (in Chinese) explains each one and links its fix patch. These findings have not been reported upstream. Sections 1–3 below are the version 1 report and cover units 1–4 unless noted otherwise; section 3.2 also lists the seven issues.
 
 ## Abstract
 
@@ -86,9 +88,23 @@ The real code under test includes the tool registry, scopes, the native and PTC 
 - Unit 3: in PTC mode only `run_code` is directly callable; every sub-call goes through the full pipeline; restricted tools have no binding in the program; a restriction or same-name replacement during a program takes effect immediately.
 - Side check: model-initiated calls carry a step snapshot, so any registry change after preparation makes the call fail instead of running a different definition.
 
-These properties are proved on the Lean models (35 theorems across the units), and the models agree with the code on every case, under the reading described in Issue 2 below. Of 25 hand-written bug patches, the check caught 22. The 3 that survived, one each in units 1, 2 and 3, are all explained: each is either unreachable from the real entry point or equivalent to the original code in the production configuration. The unit 4 fix patch removes every difference.
+These properties are proved on the Lean models (35 theorems across units 1–4; units 1–52 now hold over 400 explicit theorems), and the models agree with the code on every case, under the reading described in Issue 2 below. Of 25 hand-written bug patches, the check caught 22. The 3 that survived, one each in units 1, 2 and 3, are all explained: each is either unreachable from the real entry point or equivalent to the original code in the production configuration. The unit 4 fix patch removes every difference.
 
 ### 3.2 Issues found
+
+The end-to-end units found seven implementation issues. Details, triggers and fix patches are in [issue_summary.md](issue_summary.md).
+
+| # | Issue | Unit | Impact |
+|---|---|---|---|
+| 1 | Duplicate call IDs in one batch make the session log unreadable | 31 | Session can no longer be opened |
+| 2 | A Host crash loses a claimed prompt that was not yet in history | 21 | User input disappears; retry is deduplicated |
+| 3 | Cold-loaded "not started" tool cards lack tool name and arguments | 34 | UI only |
+| 4 | Reused call IDs merge two tool cards into one | 30, 31 | UI only |
+| 5 | Plugins can rewrite tool name and arguments (Issue 1 below) | 4 | Audit disagrees with execution |
+| 6 | Approvals pending at a crash never get a decision record | 23 | Audit only |
+| 7 | An old version URL can serve replaced file content | 25 | Minor |
+
+The rest of this section is the version 1 analysis of units 1–4.
 
 **Issue 1: arguments and tool name can be rewritten (confirmed, fix recommended).** In four places the documentation says execution arguments and call identity cannot be rewritten. But the execution object is a plain JS object, and `readonly` exists only in the TypeScript types. A plugin that assigns `exec.arguments` or `exec.name` while sidestepping the types can cause the following:
 
@@ -122,11 +138,13 @@ This report covers only what was actually checked. Not covered:
 - concurrency and interleaving: smh replays each case sequentially from a fresh state;
 - result handling after `tools/post-execute`;
 - conditional activation (`when`) and scope re-parenting when a preset is upgraded;
-- whether identity fields other than arguments and name (`callId`, `agent`, and so on) can be rewritten. For the same reason as Issue 1, they most likely can.
+- rewriting identity fields at runtime. A later differential in unit 4 checks `callId`, root ID, `agent`, tool set and parent references for ordinary Native calls and one level of PTC sub-calls, but not a plugin rewriting them after approval.
 
 Whether any particular policy plugin is written correctly is also out of scope; their answers are treated as external inputs in the models.
 
 ### 3.4 Recommendations
+
+Upstream reporting is on hold; the findings are tracked internally in [issue_summary.md](issue_summary.md). If they are reported later:
 
 1. Report Issue 1 upstream, with the two-line fix and the smh reproduction steps.
 2. Ask upstream whether Issue 2 is intended. If it is, document it; if not, make calls without an executable definition fail before policy.
@@ -163,9 +181,40 @@ Whether any particular policy plugin is written correctly is also out of scope; 
 | [unit23-approval-host-crash/](unit23-approval-host-crash/REPORT.md) | End-to-end: stale approval replies and approval audit after a Host crash |
 | [unit24-web-identity/](unit24-web-identity/REPORT.md) | End-to-end: owner and viewer boundaries for approvals and file downloads |
 | [unit25-revocation/](unit25-revocation/REPORT.md) | Session revocation, downloads in progress, running jobs, and content-version consistency |
+| [unit26-call-identity/](unit26-call-identity/REPORT.md) | Execution and audit identity of a tool call |
+| [unit27-concurrent-lineage/](unit27-concurrent-lineage/REPORT.md) | Concurrent agents and PTC call lineage |
+| [unit28-sibling-agents/](unit28-sibling-agents/REPORT.md) | Ownership of child calls under one parent agent |
+| [unit29-sibling-cancel/](unit29-sibling-cancel/REPORT.md) | Cancellation and late results when sibling sessions reuse a call ID |
+| [unit30-child-rewake/](unit30-child-rewake/REPORT.md) | Rewaking a cancelled child session that reuses a call ID |
+| [unit31-same-turn-calls/](unit31-same-turn-calls/REPORT.md) | Reusing a tool call ID within one turn |
+| [unit32-call-restart/](unit32-call-restart/REPORT.md) | Continuing a session and restoring tool cards after restart |
+| [unit33-interrupted-step/](unit33-interrupted-step/REPORT.md) | Recovering an unwritten second result when a turn reuses a callId |
+| [unit34-unstarted-step/](unit34-unstarted-step/REPORT.md) | A declared but unstarted second step reusing a callId |
+| [unit35-paged-card/](unit35-paged-card/REPORT.md) | Paged recovery of an unstarted tool card |
+| [unit36-paged-unknown/](unit36-paged-unknown/REPORT.md) | Paged recovery of an unknown result for an executed tool |
+| [unit37-hook-identity/](unit37-hook-identity/REPORT.md) | Call identity and approval binding for trusted plugins |
+| [unit38-job-host-crash/](unit38-job-host-crash/REPORT.md) | Background jobs across a Host crash |
+| [unit39-torn-result/](unit39-torn-result/REPORT.md) | Torn logs and re-proposal after an unknown result |
+| [unit40-job-follow/](unit40-job-follow/REPORT.md) | Resuming background output after disconnect |
+| [unit41-live-pagination/](unit41-live-pagination/REPORT.md) | Long-history pagination with live messages |
+| [unit42-manual-retry/](unit42-manual-retry/REPORT.md) | Provider failure, stop and manual retry |
+| [unit43-external-stop/](unit43-external-stop/REPORT.md) | Stopping an external tool that ignores cancellation |
+| [unit44-ptc-budgets/](unit44-ptc-budgets/REPORT.md) | Node PTC output budgets and run deadlines |
+| [unit45-large-delivery/](unit45-large-delivery/REPORT.md) | Whole-file read limits for large deliveries |
+| [unit46-stop-crash-redelivery/](unit46-stop-crash-redelivery/REPORT.md) | Disconnect, same-request redelivery, stop and crash combined |
+| [unit47-helper-delivery/](unit47-helper-delivery/REPORT.md) | Delivery through the local controlled file service |
+| [unit48-desktop-handoff/](unit48-desktop-handoff/REPORT.md) | Handoff of deliveries to the macOS desktop app |
+| [unit49-tool-contract/](unit49-tool-contract/REPORT.md) | Tool contract selection at a pinned version |
+| [unit50-ptc-network/](unit50-ptc-network/REPORT.md) | Node PTC, the pinned resource proxy and non-loopback destinations |
+| [unit51-ptc-admission/](unit51-ptc-admission/REPORT.md) | Node PTC startup and host callback limits |
+| [unit52-ptc-child-consent/](unit52-ptc-child-consent/REPORT.md) | Independent approval of a PTC parent program and its child tools |
 | [side-lookup/](side-lookup/REPORT.md) | Side check: registry changes between preparation and execution |
 | [smh-lean/](smh-lean/) | smh's Lean protocol library, shared by all units |
 | [docs/PLAN.md](docs/PLAN.md) | Project plan, environment notes, open questions for the team |
+| [docs/LEAN-MODEL-COVERAGE.md](docs/LEAN-MODEL-COVERAGE.md) | Units 9–52: theorems, differential evidence and input bounds per specification |
+| [issue_summary.md](issue_summary.md) | Internal triage of the seven implementation issues |
+| [test-support/](test-support/) | Shared drivers, the fix series and check scripts |
+| [check.sh](check.sh) | Runs the baseline, build, axiom and component-diff checks in one go |
 
 The Lean and smh units use these files:
 
@@ -210,3 +259,12 @@ cd unit1-gate
 ```
 
 The commands and expected results for the other units are in each unit's `REPORT.md`. Mutation testing uses isolated workspace copies when possible and restores any files it has to edit in place. Keep `upstream/` unchanged while it runs.
+
+Units 9–52 run against 2e39e70 plus the fix patches listed in [test-support/fixes.series](test-support/fixes.series). Apply them to the fresh checkout, then run every check from the repository root:
+
+```sh
+sh test-support/apply-fixes.sh
+./check.sh
+```
+
+`check.sh` confirms that `upstream/` equals 2e39e70 plus the series, builds every Lean unit, audits the axioms of all theorems in units 9–52, and runs the Lean-vs-TypeScript component diffs. The smh checks for units 1–8 and the browser regressions are run per unit as described in each `REPORT.md`.

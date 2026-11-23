@@ -1,4 +1,4 @@
-# DeepSeek Harness 工具调用关卡的形式化验证
+# DeepSeek Harness 运行时的形式化验证
 
 [English](README.md) | 中文
 
@@ -7,6 +7,8 @@
 第二版验证运行时授权与隔离。每个单元都用 Lean 陈述并证明性质，再用差分检查或集成测试比对真实实现。[Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1) 跟踪这项工作。
 
 单元 9–52 的逐项结论、真实用例和有限域差分范围见[模型与实现证据](docs/LEAN-MODEL-COVERAGE.md)。
+
+**当前进展。** 单元 1–8 检查工具调用关卡与隔离；单元 9–52 沿审批、队列、崩溃恢复、文件交付和 Web 界面端到端跟踪请求。对全部 52 个单元的内部复核发现 7 个实现问题，逐条说明和修复补丁见 [issue_summary.md](issue_summary.md)。这些问题尚未报告给上游。下文第 1–3 节是第一版报告，除特别说明外只涉及单元 1–4；3.2 节同时列出这 7 个问题。
 
 ## 摘要
 
@@ -86,9 +88,23 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 - 单元 3：PTC 模式下只有 `run_code` 能直接调用；每个子调用都走完整管线；被限制的工具在程序里没有绑定；程序运行中途的限制或同名替换立即生效。
 - 附带检查：模型发起的调用带步骤快照，准备之后注册表的任何变化都会让调用失败，不会执行别的定义。
 
-这些性质在 Lean 模型上被证明（各单元合计 35 条定理），并且模型和代码在全部用例上一致（按下面 3.2 中问题 2 的读法）。注入的 25 个手写 bug 补丁抓住了 22 个。没抓住的 3 个分别来自单元 1、2、3，各一个，都已查明原因：要么从真实入口不可达，要么在生产配置下和原代码等价。单元 4 的修复补丁消除了全部差异。
+这些性质在 Lean 模型上被证明（单元 1–4 合计 35 条定理；单元 1–52 现有 400 多条显式定理），并且模型和代码在全部用例上一致（按下面 3.2 中问题 2 的读法）。注入的 25 个手写 bug 补丁抓住了 22 个。没抓住的 3 个分别来自单元 1、2、3，各一个，都已查明原因：要么从真实入口不可达，要么在生产配置下和原代码等价。单元 4 的修复补丁消除了全部差异。
 
 ### 3.2 发现的问题
+
+端到端单元发现了 7 个实现问题，现象、触发条件和修复补丁见 [issue_summary.md](issue_summary.md)。
+
+| # | 问题 | 单元 | 影响 |
+|---|---|---|---|
+| 1 | 同一批工具调用 ID 重复，会话日志读不回来 | 31 | 会话无法再打开 |
+| 2 | Host 崩溃弄丢已取走、未写入历史的用户消息 | 21 | 用户输入消失，重发被去重 |
+| 3 | 冷加载时「未启动」工具卡没有工具名和参数 | 34 | 仅界面 |
+| 4 | 调用 ID 复用时两张工具卡合成一张 | 30、31 | 仅界面 |
+| 5 | 插件能改写工具名和参数（即下文问题 1） | 4 | 审计与执行不一致 |
+| 6 | 崩溃时待批的审批永远缺「决定」记录 | 23 | 仅审计 |
+| 7 | 文件被替换后旧版本链接可能返回新内容 | 25 | 很小 |
+
+本节以下是第一版对单元 1–4 的分析。
 
 **问题 1：参数和工具名可被改写（已确认，建议修复）。** 文档在四处声明执行参数和调用身份不可改写。但执行对象是普通的 JS 对象，`readonly` 只存在于 TypeScript 类型里。一个插件只要绕过类型给 `exec.arguments` 或 `exec.name` 赋值：
 
@@ -122,11 +138,13 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 - 并发和交错执行：smh 每次从全新状态顺序回放；
 - `tools/post-execute` 之后的结果处理；
 - 条件激活（`when`）和预设升级时的作用域换父；
-- 除参数和名字以外的其他身份字段（`callId`、`agent` 等）能否被改写：按同样的原因，大概率可以。
+- 运行中改写身份字段。单元 4 后来补充的差分核对了普通 Native 调用和一层 PTC 子调用的 `callId`、根 ID、`agent`、工具集与父引用，但没有测插件在批准后改写这些字段。
 
 具体策略插件的写法是否正确也不在范围内：它们的答复在模型里都被当作外部输入。
 
 ### 3.4 建议
+
+目前暂不向上游报告，问题在 [issue_summary.md](issue_summary.md) 内部跟踪。若以后报告：
 
 1. 把问题 1 报给上游，附上两行修复和 smh 复现步骤。
 2. 请上游确认问题 2 是否为期望的设计：是的话写进文档；不是的话，让查不到定义的调用在策略之前失败。
@@ -163,9 +181,40 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 | [unit23-approval-host-crash/](unit23-approval-host-crash/REPORT.md) | 端到端：Host 崩溃后的旧审批答复与审批审计终态 |
 | [unit24-web-identity/](unit24-web-identity/REPORT.md) | 端到端：owner 与查看者的审批和文件下载授权边界 |
 | [unit25-revocation/](unit25-revocation/REPORT.md) | 会话授权撤销、下载快照、运行中任务与文件版本一致性 |
+| [unit26-call-identity/](unit26-call-identity/REPORT.md) | 工具调用的执行与审计归属 |
+| [unit27-concurrent-lineage/](unit27-concurrent-lineage/REPORT.md) | 多 agent 并发与 PTC 调用层级 |
+| [unit28-sibling-agents/](unit28-sibling-agents/REPORT.md) | 同一父 agent 下的子调用归属 |
+| [unit29-sibling-cancel/](unit29-sibling-cancel/REPORT.md) | 兄弟子会话复用调用 ID 时的取消与迟到结果 |
+| [unit30-child-rewake/](unit30-child-rewake/REPORT.md) | 取消后唤醒同一子会话并复用调用 ID |
+| [unit31-same-turn-calls/](unit31-same-turn-calls/REPORT.md) | 同一轮内复用工具调用 ID |
+| [unit32-call-restart/](unit32-call-restart/REPORT.md) | 重启后继续会话与恢复工具卡片 |
+| [unit33-interrupted-step/](unit33-interrupted-step/REPORT.md) | 同轮复用 callId 时恢复尚未落盘的第二个结果 |
+| [unit34-unstarted-step/](unit34-unstarted-step/REPORT.md) | 同轮复用 callId，第二步已声明但尚未启动 |
+| [unit35-paged-card/](unit35-paged-card/REPORT.md) | 未启动工具卡的分页恢复 |
+| [unit36-paged-unknown/](unit36-paged-unknown/REPORT.md) | 已执行工具的未知结果如何分页恢复 |
+| [unit37-hook-identity/](unit37-hook-identity/REPORT.md) | 可信插件的调用身份与审批绑定 |
+| [unit38-job-host-crash/](unit38-job-host-crash/REPORT.md) | 后台 Job 跨 Host 崩溃 |
+| [unit39-torn-result/](unit39-torn-result/REPORT.md) | 日志撕裂与结果未知后的再次提议 |
+| [unit40-job-follow/](unit40-job-follow/REPORT.md) | 后台输出断线续读 |
+| [unit41-live-pagination/](unit41-live-pagination/REPORT.md) | 长历史分页与实时消息 |
+| [unit42-manual-retry/](unit42-manual-retry/REPORT.md) | 供应商故障、停止与手动重试 |
+| [unit43-external-stop/](unit43-external-stop/REPORT.md) | 停止一个不响应取消的外部工具 |
+| [unit44-ptc-budgets/](unit44-ptc-budgets/REPORT.md) | Node PTC 输出预算与运行期限 |
+| [unit45-large-delivery/](unit45-large-delivery/REPORT.md) | 大文件交付的整文件读取边界 |
+| [unit46-stop-crash-redelivery/](unit46-stop-crash-redelivery/REPORT.md) | 断线、同请求重投、停止与崩溃的组合 |
+| [unit47-helper-delivery/](unit47-helper-delivery/REPORT.md) | 本机受控文件服务的交付 |
+| [unit48-desktop-handoff/](unit48-desktop-handoff/REPORT.md) | macOS 桌面应用接手交付 |
+| [unit49-tool-contract/](unit49-tool-contract/REPORT.md) | 固定版本的工具契约选择 |
+| [unit50-ptc-network/](unit50-ptc-network/REPORT.md) | Node PTC、固定资源代理与非回环目的端 |
+| [unit51-ptc-admission/](unit51-ptc-admission/REPORT.md) | Node PTC 启动与宿主回调上限 |
+| [unit52-ptc-child-consent/](unit52-ptc-child-consent/REPORT.md) | PTC 父程序与子工具的独立审批 |
 | [side-lookup/](side-lookup/REPORT.md) | 附带检查：注册表在调用准备和执行之间发生变化 |
 | [smh-lean/](smh-lean/) | 各单元共享的 smh Lean 协议库 |
 | [docs/PLAN.md](docs/PLAN.md) | 项目计划、环境记录、待团队确认的问题 |
+| [docs/LEAN-MODEL-COVERAGE.md](docs/LEAN-MODEL-COVERAGE.md) | 单元 9–52：逐项规格的定理、差分证据与输入范围 |
+| [issue_summary.md](issue_summary.md) | 7 个实现问题的内部分诊 |
+| [test-support/](test-support/) | 共用驱动、修复补丁序列和检查脚本 |
+| [check.sh](check.sh) | 一次运行基线、构建、公理和组件差分检查 |
 
 使用 Lean 和 smh 的单元包含以下文件：
 
@@ -210,3 +259,12 @@ cd unit1-gate
 ```
 
 其余单元的命令和预期结果见各自的 `REPORT.md`。变异测试尽可能使用隔离的工作区副本，若原地修改文件则会在结束时恢复。运行期间请保持 `upstream/` 不变。
+
+单元 9–52 的被测实现是 2e39e70 加 [test-support/fixes.series](test-support/fixes.series) 列出的修复补丁。在新克隆的上游上打补丁，然后在仓库根目录运行全部检查：
+
+```sh
+sh test-support/apply-fixes.sh
+./check.sh
+```
+
+`check.sh` 会确认 `upstream/` 等于 2e39e70 加补丁序列，构建所有 Lean 单元，检查单元 9–52 全部定理依赖的公理，并运行 Lean 与 TypeScript 的组件差分。单元 1–8 的 smh 检查和浏览器回归按各单元 `REPORT.md` 单独运行。

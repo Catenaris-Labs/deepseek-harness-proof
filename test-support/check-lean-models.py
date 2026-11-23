@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def check_unit(number, lake):
     module = f"Unit{number}"
-    (project,) = ROOT.glob(f"unit{number}-*/lean")
+    (project,) = ROOT.glob(f"*/unit{number}-*/lean")
     subprocess.run([lake, "build"], cwd=project, check=True)
     # Ask Lean about compiled declarations, including generated equation lemmas
     # and nested namespaces. A textual search for "sorry" misses dependencies.

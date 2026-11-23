@@ -171,8 +171,8 @@ export async function runStepCrash(scenario: Scenario) {
   try {
     await mkdir(workspace)
     await writeFile(effects, '')
-    await copyFile(join(unit, '../unit32-call-restart/probe.mjs'), join(world, 'probe.mjs'))
-    await copyFile(join(unit, '../unit21-host-crash-recovery/crash-barrier.mjs'), join(world, 'flush.mjs'))
+    await copyFile(join(unit, '../../recovery/unit32-call-restart/probe.mjs'), join(world, 'probe.mjs'))
+    await copyFile(join(unit, '../../recovery/unit21-host-crash-recovery/crash-barrier.mjs'), join(world, 'flush.mjs'))
     await copyFile(join(unit, 'barrier.mjs'), join(world, 'barrier.mjs'))
     const overlay = join(world, 'local.yml')
     await writeFile(overlay, `- id: session-persistence-jsonl

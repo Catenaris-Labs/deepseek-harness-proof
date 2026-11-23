@@ -48,9 +48,9 @@ async function exercise(id, session, grant, atPolicy) {
   } finally { await ctx.fiber.dispose() }
 }
 const inputs = ['first', 'second'].flatMap(id => ['A', 'B'].flatMap(label => [true, false].map(allow => ({ id, label, allow }))))
-await compareInputs(new URL('../unit26-call-identity/lean/.lake/build/bin/unit26-judge', import.meta.url), '--visits',
+await compareInputs(new URL('../gate/unit26-call-identity/lean/.lake/build/bin/unit26-judge', import.meta.url), '--visits',
   inputs, async ({ id, label, allow }) => (await exercise(id, label, allow, false)).filter(v => v.stage !== 'post'))
-await compareInputs(new URL('../unit37-hook-identity/lean/.lake/build/bin/unit37-judge', import.meta.url), '--ordinary',
+await compareInputs(new URL('../gate/unit37-hook-identity/lean/.lake/build/bin/unit37-judge', import.meta.url), '--ordinary',
   inputs.map(({ id, label, allow }) => ({ id, session: label, granted: allow })), async ({ id, session, granted }) =>
   (await exercise(id, session, granted, true)).map(({ stage, identity: i }) => {
     if (!(i.agent && i.toolSet && i.token)) throw Error('identity changed at ' + stage)

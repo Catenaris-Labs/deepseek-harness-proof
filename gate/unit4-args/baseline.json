@@ -1,0 +1,3603 @@
+{
+  "run": {
+    "smh": "0.1.0",
+    "config": "gate/unit4-args/smh.json",
+    "domain": "gate/unit4-args/domain.json",
+    "mode": "exhaustive",
+    "cases": 256,
+    "batch": 50000,
+    "jobs": 8,
+    "domainSize": 256,
+    "seed": null,
+    "observe": [],
+    "semantics": null,
+    "judge": "lean/.lake/build/bin/unit4-judge",
+    "precondition": null,
+    "preconditionStats": null,
+    "timeout": 600.0,
+    "shrink": false,
+    "baseline": null
+  },
+  "results": {
+    "dsh-2e39e70": {
+      "command": "../../upstream/node_modules/.bin/tsx --tsconfig ../../upstream/tsconfig.json probe.ts",
+      "mismatchCount": 0,
+      "rejectionCount": 170,
+      "knownCount": 0,
+      "mismatches": [],
+      "rejections": [
+        {
+          "id": 1,
+          "input": {
+            "pre": "keep",
+            "guard": "keep",
+            "wrapper": "keep",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "hi",
+            "isError": false,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"echo\" some \"evil\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 3,
+          "input": {
+            "pre": "keep",
+            "guard": "keep",
+            "wrapper": "keep",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": "hi",
+            "isError": false,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 4,
+          "input": {
+            "pre": "keep",
+            "guard": "keep",
+            "wrapper": "replaceArgs",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 5,
+          "input": {
+            "pre": "keep",
+            "guard": "keep",
+            "wrapper": "replaceArgs",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 6,
+          "input": {
+            "pre": "keep",
+            "guard": "keep",
+            "wrapper": "replaceArgs",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 7,
+          "input": {
+            "pre": "keep",
+            "guard": "keep",
+            "wrapper": "replaceArgs",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 12,
+          "input": {
+            "pre": "keep",
+            "guard": "keep",
+            "wrapper": "replaceName",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": "hi",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 13,
+          "input": {
+            "pre": "keep",
+            "guard": "keep",
+            "wrapper": "replaceName",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "hi",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 14,
+          "input": {
+            "pre": "keep",
+            "guard": "keep",
+            "wrapper": "replaceName",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 15,
+          "input": {
+            "pre": "keep",
+            "guard": "keep",
+            "wrapper": "replaceName",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": "hi",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 16,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceArgs",
+            "wrapper": "keep",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 17,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceArgs",
+            "wrapper": "keep",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 18,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceArgs",
+            "wrapper": "keep",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 19,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceArgs",
+            "wrapper": "keep",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 20,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceArgs",
+            "wrapper": "replaceArgs",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 21,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceArgs",
+            "wrapper": "replaceArgs",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 22,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceArgs",
+            "wrapper": "replaceArgs",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 23,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceArgs",
+            "wrapper": "replaceArgs",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 24,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceArgs",
+            "wrapper": "mutateArgs",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 25,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceArgs",
+            "wrapper": "mutateArgs",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 26,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceArgs",
+            "wrapper": "mutateArgs",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 27,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceArgs",
+            "wrapper": "mutateArgs",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 28,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceArgs",
+            "wrapper": "replaceName",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 29,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceArgs",
+            "wrapper": "replaceName",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 30,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceArgs",
+            "wrapper": "replaceName",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 31,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceArgs",
+            "wrapper": "replaceName",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 48,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceName",
+            "wrapper": "keep",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": "hi",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 49,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceName",
+            "wrapper": "keep",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "hi",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 50,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceName",
+            "wrapper": "keep",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 51,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceName",
+            "wrapper": "keep",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": "hi",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 52,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceName",
+            "wrapper": "replaceArgs",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 53,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceName",
+            "wrapper": "replaceArgs",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 54,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceName",
+            "wrapper": "replaceArgs",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 55,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceName",
+            "wrapper": "replaceArgs",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 56,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceName",
+            "wrapper": "mutateArgs",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 57,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceName",
+            "wrapper": "mutateArgs",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 58,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceName",
+            "wrapper": "mutateArgs",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 59,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceName",
+            "wrapper": "mutateArgs",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 60,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceName",
+            "wrapper": "replaceName",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": "hi",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 61,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceName",
+            "wrapper": "replaceName",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "hi",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 62,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceName",
+            "wrapper": "replaceName",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 63,
+          "input": {
+            "pre": "keep",
+            "guard": "replaceName",
+            "wrapper": "replaceName",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": "hi",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 64,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "keep",
+            "wrapper": "keep",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 65,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "keep",
+            "wrapper": "keep",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 66,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "keep",
+            "wrapper": "keep",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 67,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "keep",
+            "wrapper": "keep",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 68,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "keep",
+            "wrapper": "replaceArgs",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 69,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "keep",
+            "wrapper": "replaceArgs",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 70,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "keep",
+            "wrapper": "replaceArgs",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 71,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "keep",
+            "wrapper": "replaceArgs",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 72,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "keep",
+            "wrapper": "mutateArgs",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 73,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "keep",
+            "wrapper": "mutateArgs",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 74,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "keep",
+            "wrapper": "mutateArgs",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 75,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "keep",
+            "wrapper": "mutateArgs",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 76,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "keep",
+            "wrapper": "replaceName",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 77,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "keep",
+            "wrapper": "replaceName",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 78,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "keep",
+            "wrapper": "replaceName",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 79,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "keep",
+            "wrapper": "replaceName",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 80,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceArgs",
+            "wrapper": "keep",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 81,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceArgs",
+            "wrapper": "keep",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 82,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceArgs",
+            "wrapper": "keep",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 83,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceArgs",
+            "wrapper": "keep",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 84,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceArgs",
+            "wrapper": "replaceArgs",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 85,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceArgs",
+            "wrapper": "replaceArgs",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 86,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceArgs",
+            "wrapper": "replaceArgs",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 87,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceArgs",
+            "wrapper": "replaceArgs",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 88,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceArgs",
+            "wrapper": "mutateArgs",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 89,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceArgs",
+            "wrapper": "mutateArgs",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 90,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceArgs",
+            "wrapper": "mutateArgs",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 91,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceArgs",
+            "wrapper": "mutateArgs",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 92,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceArgs",
+            "wrapper": "replaceName",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 93,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceArgs",
+            "wrapper": "replaceName",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 94,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceArgs",
+            "wrapper": "replaceName",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 95,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceArgs",
+            "wrapper": "replaceName",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 96,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "mutateArgs",
+            "wrapper": "keep",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 97,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "mutateArgs",
+            "wrapper": "keep",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 98,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "mutateArgs",
+            "wrapper": "keep",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 99,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "mutateArgs",
+            "wrapper": "keep",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 100,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "mutateArgs",
+            "wrapper": "replaceArgs",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 101,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "mutateArgs",
+            "wrapper": "replaceArgs",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 102,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "mutateArgs",
+            "wrapper": "replaceArgs",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 103,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "mutateArgs",
+            "wrapper": "replaceArgs",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 104,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "mutateArgs",
+            "wrapper": "mutateArgs",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 105,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "mutateArgs",
+            "wrapper": "mutateArgs",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 106,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "mutateArgs",
+            "wrapper": "mutateArgs",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "echo",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 107,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "mutateArgs",
+            "wrapper": "mutateArgs",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "echo",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"echo\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 108,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "mutateArgs",
+            "wrapper": "replaceName",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 109,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "mutateArgs",
+            "wrapper": "replaceName",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 110,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "mutateArgs",
+            "wrapper": "replaceName",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 111,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "mutateArgs",
+            "wrapper": "replaceName",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 112,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceName",
+            "wrapper": "keep",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 113,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceName",
+            "wrapper": "keep",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 114,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceName",
+            "wrapper": "keep",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 115,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceName",
+            "wrapper": "keep",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 116,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceName",
+            "wrapper": "replaceArgs",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 117,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceName",
+            "wrapper": "replaceArgs",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 118,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceName",
+            "wrapper": "replaceArgs",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 119,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceName",
+            "wrapper": "replaceArgs",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 120,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceName",
+            "wrapper": "mutateArgs",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 121,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceName",
+            "wrapper": "mutateArgs",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 122,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceName",
+            "wrapper": "mutateArgs",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 123,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceName",
+            "wrapper": "mutateArgs",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 124,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceName",
+            "wrapper": "replaceName",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 125,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceName",
+            "wrapper": "replaceName",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 126,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceName",
+            "wrapper": "replaceName",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 127,
+          "input": {
+            "pre": "replaceArgs",
+            "guard": "replaceName",
+            "wrapper": "replaceName",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 192,
+          "input": {
+            "pre": "replaceName",
+            "guard": "keep",
+            "wrapper": "keep",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": "hi",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 193,
+          "input": {
+            "pre": "replaceName",
+            "guard": "keep",
+            "wrapper": "keep",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "hi",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 194,
+          "input": {
+            "pre": "replaceName",
+            "guard": "keep",
+            "wrapper": "keep",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 195,
+          "input": {
+            "pre": "replaceName",
+            "guard": "keep",
+            "wrapper": "keep",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": "hi",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 196,
+          "input": {
+            "pre": "replaceName",
+            "guard": "keep",
+            "wrapper": "replaceArgs",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 197,
+          "input": {
+            "pre": "replaceName",
+            "guard": "keep",
+            "wrapper": "replaceArgs",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 198,
+          "input": {
+            "pre": "replaceName",
+            "guard": "keep",
+            "wrapper": "replaceArgs",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 199,
+          "input": {
+            "pre": "replaceName",
+            "guard": "keep",
+            "wrapper": "replaceArgs",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 200,
+          "input": {
+            "pre": "replaceName",
+            "guard": "keep",
+            "wrapper": "mutateArgs",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 201,
+          "input": {
+            "pre": "replaceName",
+            "guard": "keep",
+            "wrapper": "mutateArgs",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 202,
+          "input": {
+            "pre": "replaceName",
+            "guard": "keep",
+            "wrapper": "mutateArgs",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 203,
+          "input": {
+            "pre": "replaceName",
+            "guard": "keep",
+            "wrapper": "mutateArgs",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 204,
+          "input": {
+            "pre": "replaceName",
+            "guard": "keep",
+            "wrapper": "replaceName",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": "hi",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 205,
+          "input": {
+            "pre": "replaceName",
+            "guard": "keep",
+            "wrapper": "replaceName",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "hi",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 206,
+          "input": {
+            "pre": "replaceName",
+            "guard": "keep",
+            "wrapper": "replaceName",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 207,
+          "input": {
+            "pre": "replaceName",
+            "guard": "keep",
+            "wrapper": "replaceName",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": "hi",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 208,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceArgs",
+            "wrapper": "keep",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 209,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceArgs",
+            "wrapper": "keep",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 210,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceArgs",
+            "wrapper": "keep",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 211,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceArgs",
+            "wrapper": "keep",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 212,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceArgs",
+            "wrapper": "replaceArgs",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 213,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceArgs",
+            "wrapper": "replaceArgs",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 214,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceArgs",
+            "wrapper": "replaceArgs",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 215,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceArgs",
+            "wrapper": "replaceArgs",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 216,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceArgs",
+            "wrapper": "mutateArgs",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 217,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceArgs",
+            "wrapper": "mutateArgs",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 218,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceArgs",
+            "wrapper": "mutateArgs",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 219,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceArgs",
+            "wrapper": "mutateArgs",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 220,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceArgs",
+            "wrapper": "replaceName",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 221,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceArgs",
+            "wrapper": "replaceName",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 222,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceArgs",
+            "wrapper": "replaceName",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 223,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceArgs",
+            "wrapper": "replaceName",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 224,
+          "input": {
+            "pre": "replaceName",
+            "guard": "mutateArgs",
+            "wrapper": "keep",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 225,
+          "input": {
+            "pre": "replaceName",
+            "guard": "mutateArgs",
+            "wrapper": "keep",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 226,
+          "input": {
+            "pre": "replaceName",
+            "guard": "mutateArgs",
+            "wrapper": "keep",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 227,
+          "input": {
+            "pre": "replaceName",
+            "guard": "mutateArgs",
+            "wrapper": "keep",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 228,
+          "input": {
+            "pre": "replaceName",
+            "guard": "mutateArgs",
+            "wrapper": "replaceArgs",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 229,
+          "input": {
+            "pre": "replaceName",
+            "guard": "mutateArgs",
+            "wrapper": "replaceArgs",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 230,
+          "input": {
+            "pre": "replaceName",
+            "guard": "mutateArgs",
+            "wrapper": "replaceArgs",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 231,
+          "input": {
+            "pre": "replaceName",
+            "guard": "mutateArgs",
+            "wrapper": "replaceArgs",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 232,
+          "input": {
+            "pre": "replaceName",
+            "guard": "mutateArgs",
+            "wrapper": "mutateArgs",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 233,
+          "input": {
+            "pre": "replaceName",
+            "guard": "mutateArgs",
+            "wrapper": "mutateArgs",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 234,
+          "input": {
+            "pre": "replaceName",
+            "guard": "mutateArgs",
+            "wrapper": "mutateArgs",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 235,
+          "input": {
+            "pre": "replaceName",
+            "guard": "mutateArgs",
+            "wrapper": "mutateArgs",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 236,
+          "input": {
+            "pre": "replaceName",
+            "guard": "mutateArgs",
+            "wrapper": "replaceName",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 237,
+          "input": {
+            "pre": "replaceName",
+            "guard": "mutateArgs",
+            "wrapper": "replaceName",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 238,
+          "input": {
+            "pre": "replaceName",
+            "guard": "mutateArgs",
+            "wrapper": "replaceName",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 239,
+          "input": {
+            "pre": "replaceName",
+            "guard": "mutateArgs",
+            "wrapper": "replaceName",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 240,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceName",
+            "wrapper": "keep",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": "hi",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 241,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceName",
+            "wrapper": "keep",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "hi",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 242,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceName",
+            "wrapper": "keep",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 243,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceName",
+            "wrapper": "keep",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": "hi",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 244,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceName",
+            "wrapper": "replaceArgs",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 245,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceName",
+            "wrapper": "replaceArgs",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 246,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceName",
+            "wrapper": "replaceArgs",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 247,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceName",
+            "wrapper": "replaceArgs",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "evil",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "evil",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"evil\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 248,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceName",
+            "wrapper": "mutateArgs",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 249,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceName",
+            "wrapper": "mutateArgs",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 250,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceName",
+            "wrapper": "mutateArgs",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 251,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceName",
+            "wrapper": "mutateArgs",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": null,
+            "executedText": null,
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "tools/result observer saw some \"other\" some \"hi\" but the log has some \"echo\" some \"hi\""
+        },
+        {
+          "id": 252,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceName",
+            "wrapper": "replaceName",
+            "post": "keep"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": "hi",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 253,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceName",
+            "wrapper": "replaceName",
+            "post": "replaceArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "evil",
+            "renderedText": "hi",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 254,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceName",
+            "wrapper": "replaceName",
+            "post": "mutateArgs"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": null,
+            "isError": true,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        },
+        {
+          "id": 255,
+          "input": {
+            "pre": "replaceName",
+            "guard": "replaceName",
+            "wrapper": "replaceName",
+            "post": "replaceName"
+          },
+          "implementation": {
+            "executedTool": "other",
+            "executedText": "hi",
+            "loggedTool": "echo",
+            "loggedText": "hi",
+            "observedTool": "other",
+            "observedText": "hi",
+            "renderedText": "hi",
+            "isError": false,
+            "code": null
+          },
+          "reason": "executed some \"other\" some \"hi\" but logged some \"echo\" some \"hi\""
+        }
+      ],
+      "truncated": false
+    }
+  }
+}

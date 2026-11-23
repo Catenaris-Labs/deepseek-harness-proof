@@ -3,11 +3,9 @@
 import assert from 'node:assert/strict'
 import { ReactLoopInbox, inboxProjectionDefinition as inboxProjection } from '../upstream/packages/core/agent-loop/src/inbox.ts'
 import { openTurnClosers } from '../upstream/packages/core/session/src/repair.ts'
-import { compareInputs } from './compare-predictions.mjs'
+import { compareInputs, judgeBinary } from './compare-predictions.mjs'
 
-function unit(name, number) {
-  return new URL(`../unit${number}-${name}/lean/.lake/build/bin/unit${number}-judge`, import.meta.url)
-}
+const unit = (name, number) => judgeBinary(number, name)
 const cause = { kind: 'interrupted' }
 const turn = { type: 'turn/start', seq: 0, time: 0, data: { turn: 1 } }
 function close(rows) {

@@ -1,0 +1,13 @@
+name = "unit34"
+defaultTargets = ["unit34-judge"]
+
+[[require]]
+name = "unit31"
+path = "../../../agents/unit31-same-turn-calls/lean"
+
+[[lean_lib]]
+name = "Unit34"
+
+[[lean_exe]]
+name = "unit34-judge"
+root = "Main"

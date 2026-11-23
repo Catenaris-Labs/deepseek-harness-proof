@@ -1,7 +1,17 @@
 // Compute expectations before invoking the production subject. Batch only the Lean IPC.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import { globSync } from 'node:fs'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+const root = fileURLToPath(new URL('..', import.meta.url))
+
+/** Lean judge of unit `number`, wherever its category folder places it. */
+export function judgeBinary(number, name) {
+  const [dir] = globSync(`*/unit${number}-${name}`, { cwd: root })
+  if (!dir) throw new Error(`no directory for unit ${number}-${name}`)
+  return pathToFileURL(`${root}/${dir}/lean/.lake/build/bin/unit${number}-judge`)
+}
 
 export async function compareInputs(binary, flag, inputs, observe) {
   for (let start = 0; start < inputs.length; start += 128) {

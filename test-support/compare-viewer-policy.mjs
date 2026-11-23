@@ -33,7 +33,7 @@ try {
     return response.kind === 'allow'
   }
   const inputs = [true, false].flatMap(owner => [true, false].map(shared => ({ owner, shared })))
-  await compareInputs(new URL('../unit24-web-identity/lean/.lake/build/bin/unit24-judge', import.meta.url),
+  await compareInputs(new URL('../isolation/unit24-web-identity/lean/.lake/build/bin/unit24-judge', import.meta.url),
     '--policy', inputs, i => {
       shared = i.shared
       const who = i.owner ? owner : viewer
@@ -64,7 +64,7 @@ try {
   })
   const route = connection.createSharedFetchHandler('/api')
   const operations = ['share','unshare','inspectOwner','inspectViewer']
-  await compareInputs(new URL('../unit24-web-identity/lean/.lake/build/bin/unit24-judge', import.meta.url),
+  await compareInputs(new URL('../isolation/unit24-web-identity/lean/.lake/build/bin/unit24-judge', import.meta.url),
     '--routeSteps',words(operations,3),async ops => {
       shared = false
       visits = 0
@@ -84,7 +84,7 @@ try {
       }
       return rows
     })
-  await compareInputs(new URL('../unit25-revocation/lean/.lake/build/bin/unit25-judge', import.meta.url),
+  await compareInputs(new URL('../isolation/unit25-revocation/lean/.lake/build/bin/unit25-judge', import.meta.url),
     '--job-visibility', words([true, false], 4), events => events.map(withdrawn => {
       shared = !withdrawn
       return [allowed(owner, 'job/follow'), allowed(viewer, 'job/follow')]

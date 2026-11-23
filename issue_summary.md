@@ -28,15 +28,15 @@
 
 | 本文 | 旧顺位 | 单元目录 | 发现它的 Lean 检查 | 修复补丁 |
 | --- | --- | --- | --- | --- |
-| #1 同批重复 ID | 第 2 项（31①） | [unit31-same-turn-calls](unit31-same-turn-calls/REPORT.md) | `Unit31.lean`：`replayable`，`judge` 的 `readback` 检查 | [fix-duplicate-tool-batch.diff](unit31-same-turn-calls/fix-duplicate-tool-batch.diff) |
-| #2 崩溃丢消息 | 第 1 项（21） | [unit21-host-crash-recovery](unit21-host-crash-recovery/REPORT.md) | `Unit21.lean`：`restoreAdmission`，`judge` 的最后一项检查 | [fix-claimed-prompt.diff](unit21-host-crash-recovery/fix-claimed-prompt.diff) |
-| #3 未启动卡缺字段 | 第 8 项（34） | [unit34-unstarted-step](unit34-unstarted-step/REPORT.md) | `Unit34.lean`：`webCards`，`judge` 的 "wrong restored cards" 检查 | [fix-unstarted-card-head.diff](unit34-unstarted-step/fix-unstarted-card-head.diff) |
-| #4 卡片合并 | 第 5 项（30，跨轮）、第 4 项（31②，同轮） | [unit30-child-rewake](unit30-child-rewake/REPORT.md)、[unit31-same-turn-calls](unit31-same-turn-calls/REPORT.md) | `Unit30.lean`：`render`；`Unit31.lean`：`chatCards` | [fix-web-tool-card-turn.diff](unit30-child-rewake/fix-web-tool-card-turn.diff)、[fix-web-tool-card-step-standalone.diff](unit31-same-turn-calls/fix-web-tool-card-step-standalone.diff) |
-| #5 插件改写身份 | 第 7 项（4） | [unit4-args](unit4-args/REPORT.md) | `Unit4.lean`：`clauses`（smh 穷举 256 组，拒绝 170 组） | [fix-freeze-identity.diff](unit4-args/bugs/fix-freeze-identity.diff) |
-| #6 审批缺终态 | 第 6 项（23） | [unit23-approval-host-crash](unit23-approval-host-crash/REPORT.md) | `Unit23.lean`：`closeAudit`，`judge` 的 `missingTerminalReason` | [fix-pending-approvals-standalone.diff](unit23-approval-host-crash/fix-pending-approvals-standalone.diff) |
-| #7 旧版本链接 | 第 3 项（25） | [unit25-revocation](unit25-revocation/REPORT.md) | `Unit25.lean`：`checkVersion` | [fix-media-content-version.diff](unit25-revocation/fix-media-content-version.diff) |
-| 不再列为问题 | 第 9 项（35） | [unit35-paged-card](unit35-paged-card/REPORT.md) | — | 作为 #3 的分页回归用例 |
-| 不再列为问题 | 第 10 项（36） | [unit36-paged-unknown](unit36-paged-unknown/REPORT.md) | — | 作为回归用例 |
+| #1 同批重复 ID | 第 2 项（31①） | [agents/unit31-same-turn-calls](agents/unit31-same-turn-calls/REPORT.md) | `Unit31.lean`：`replayable`，`judge` 的 `readback` 检查 | [fix-duplicate-tool-batch.diff](agents/unit31-same-turn-calls/fix-duplicate-tool-batch.diff) |
+| #2 崩溃丢消息 | 第 1 项（21） | [recovery/unit21-host-crash-recovery](recovery/unit21-host-crash-recovery/REPORT.md) | `Unit21.lean`：`restoreAdmission`，`judge` 的最后一项检查 | [fix-claimed-prompt.diff](recovery/unit21-host-crash-recovery/fix-claimed-prompt.diff) |
+| #3 未启动卡缺字段 | 第 8 项（34） | [recovery/unit34-unstarted-step](recovery/unit34-unstarted-step/REPORT.md) | `Unit34.lean`：`webCards`，`judge` 的 "wrong restored cards" 检查 | [fix-unstarted-card-head.diff](recovery/unit34-unstarted-step/fix-unstarted-card-head.diff) |
+| #4 卡片合并 | 第 5 项（30，跨轮）、第 4 项（31②，同轮） | [agents/unit30-child-rewake](agents/unit30-child-rewake/REPORT.md)、[agents/unit31-same-turn-calls](agents/unit31-same-turn-calls/REPORT.md) | `Unit30.lean`：`render`；`Unit31.lean`：`chatCards` | [fix-web-tool-card-turn.diff](agents/unit30-child-rewake/fix-web-tool-card-turn.diff)、[fix-web-tool-card-step-standalone.diff](agents/unit31-same-turn-calls/fix-web-tool-card-step-standalone.diff) |
+| #5 插件改写身份 | 第 7 项（4） | [gate/unit4-args](gate/unit4-args/REPORT.md) | `Unit4.lean`：`clauses`（smh 穷举 256 组，拒绝 170 组） | [fix-freeze-identity.diff](gate/unit4-args/bugs/fix-freeze-identity.diff) |
+| #6 审批缺终态 | 第 6 项（23） | [approval/unit23-approval-host-crash](approval/unit23-approval-host-crash/REPORT.md) | `Unit23.lean`：`closeAudit`，`judge` 的 `missingTerminalReason` | [fix-pending-approvals-standalone.diff](approval/unit23-approval-host-crash/fix-pending-approvals-standalone.diff) |
+| #7 旧版本链接 | 第 3 项（25） | [isolation/unit25-revocation](isolation/unit25-revocation/REPORT.md) | `Unit25.lean`：`checkVersion` | [fix-media-content-version.diff](isolation/unit25-revocation/fix-media-content-version.diff) |
+| 不再列为问题 | 第 9 项（35） | [ui/unit35-paged-card](ui/unit35-paged-card/REPORT.md) | — | 作为 #3 的分页回归用例 |
+| 不再列为问题 | 第 10 项（36） | [ui/unit36-paged-unknown](ui/unit36-paged-unknown/REPORT.md) | — | 作为回归用例 |
 
 **背景。** 下文的「通俗地说」都基于同一个前提：DeepSeek Harness 是 AI 和真实世界之间的中间人。AI 提出「我要运行某个工具」，Harness 负责检查、征求用户同意、真正执行，并把每一步记进会话日志；网页界面根据日志显示给用户看。
 
@@ -56,13 +56,13 @@
 
 **触发条件。** 模型（或模型服务）在同一批里返回重复 ID。这取决于供应商，但 Harness 不应假设模型输出一定合法。
 
-**修复。** 在执行之前检查整批 ID。有重复就不执行任何工具，把这次输出记为失败尝试，以 `INVALID_RESPONSE` 结束本轮。[fix-duplicate-tool-batch.diff](unit31-same-turn-calls/fix-duplicate-tool-batch.diff)
+**修复。** 在执行之前检查整批 ID。有重复就不执行任何工具，把这次输出记为失败尝试，以 `INVALID_RESPONSE` 结束本轮。[fix-duplicate-tool-batch.diff](agents/unit31-same-turn-calls/fix-duplicate-tool-batch.diff)
 
 **实测。** 修复前：`A,A` 正序、反序完成，两个工具都执行，会话读不回。修复后：`A,A`、`A,B,A`、`B,A,A` 都在执行前被拒绝，日志可读；两个合法对照正常。Chrome 5/5。
 
 ```sh
-DSH_UNIT31_BASELINE=1 ./unit31-same-turn-calls/run.sh --reporter verbose   # 修复前，通过即表示复现
-./unit31-same-turn-calls/run.sh --reporter verbose                         # 修复后
+DSH_UNIT31_BASELINE=1 ./agents/unit31-same-turn-calls/run.sh --reporter verbose   # 修复前，通过即表示复现
+./agents/unit31-same-turn-calls/run.sh --reporter verbose                         # 修复后
 ```
 
 **复核意见：确认。** 写入端无检查、读取端拒绝，两处代码都已核对。
@@ -84,14 +84,14 @@ DSH_UNIT31_BASELINE=1 ./unit31-same-turn-calls/run.sh --reporter verbose   # 修
 
 **上游可能的反驳。** session-controller 的 README 写着「受理只代表已插入队列，不代表执行或完成」。所以上报时的重点不是「accepted 却没执行」，而是**用户输入在崩溃后无声消失**，而且没有任何途径恢复。恢复逻辑已经为工具调用补「结果未知」，对用户消息却什么也不做，这一点不一致。
 
-**修复。** 崩溃恢复在关闭中断的轮次之前，把「已取走但没有写成 `user/message`」的消息按原 ID 放回队列。已写入或已被显式取消的消息不动。如果恢复只写了一半，下次恢复能识别，不会重复插入。[fix-claimed-prompt.diff](unit21-host-crash-recovery/fix-claimed-prompt.diff)
+**修复。** 崩溃恢复在关闭中断的轮次之前，把「已取走但没有写成 `user/message`」的消息按原 ID 放回队列。已写入或已被显式取消的消息不动。如果恢复只写了一半，下次恢复能识别，不会重复插入。[fix-claimed-prompt.diff](recovery/unit21-host-crash-recovery/fix-claimed-prompt.diff)
 
 **实测。** 用屏障让 Host 停在「已取走、未写入」处，刷盘后 `SIGKILL`，再用同一目录启动。修复后原消息恰好执行一次，只有一条 `user/message`；真实 Host 5/5。
 
 ```sh
 (cd upstream && pnpm run build:artifacts)
-DSH_UNIT21_EXPECT_CLAIM_LOSS=1 ./unit21-host-crash-recovery/run.sh -t 'recover a claimed prompt'   # 修复前
-./unit21-host-crash-recovery/run.sh --reporter verbose                                             # 修复后
+DSH_UNIT21_EXPECT_CLAIM_LOSS=1 ./recovery/unit21-host-crash-recovery/run.sh -t 'recover a claimed prompt'   # 修复前
+./recovery/unit21-host-crash-recovery/run.sh --reporter verbose                                             # 修复后
 ```
 
 **复核意见：确认。** 窗口真实存在，长度取决于异步准备阶段是否超过 200 ms 的批量间隔；需要进程崩溃（正常退出会先刷盘）。
@@ -106,7 +106,7 @@ DSH_UNIT21_EXPECT_CLAIM_LOSS=1 ./unit21-host-crash-recovery/run.sh -t 'recover a
 
 **范围比原记录更大。** 原记录只说「同轮两步」的场景。按代码，任何冷加载的 `TOOL_NOT_STARTED` 卡都会缺字段。会话分叉（fork）时，如果切点处有已声明、未启动的调用，也会补同样的结果（[fork.ts#L29](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/core/session/src/fork.ts#L29)），所以分叉出的会话也会出现这种卡。分叉这条路径是按代码推出的，没有实测。
 
-**修复。** 对没有 `tool/call` 的 `TOOL_NOT_STARTED` 结果，从同一步的助手消息里按调用 ID 找到声明，读出工具名和参数。[fix-unstarted-card-head.diff](unit34-unstarted-step/fix-unstarted-card-head.diff)（只需其中 `tool.ts` 部分）
+**修复。** 对没有 `tool/call` 的 `TOOL_NOT_STARTED` 结果，从同一步的助手消息里按调用 ID 找到声明，读出工具名和参数。[fix-unstarted-card-head.diff](recovery/unit34-unstarted-step/fix-unstarted-card-head.diff)（只需其中 `tool.ts` 部分）
 
 **实测。** 用两个不同 ID 的两步场景，在干净的原版上能单独复现缺字段；只打这个补丁后，第二张卡显示 `unit32_probe / ARG_FRESH` 和「未启动」，刷新后一致。若两步复用同一 ID，还会叠加 #4 的合卡问题，单打此补丁不够。
 
@@ -127,12 +127,12 @@ DSH_UNIT21_EXPECT_CLAIM_LOSS=1 ./unit21-host-crash-recovery/run.sh -t 'recover a
 **触发条件。** 模型复用调用 ID。有些供应商的 ID 是按批内序号生成的（如 `call_0`），容易复用。
 
 **修复。** 工具卡按「轮号 + 步骤号 + 调用 ID」配对。
-- 跨轮：[fix-web-tool-card-turn.diff](unit30-child-rewake/fix-web-tool-card-turn.diff)，可直接应用于原版，Chrome 5/5。
-- 同轮分步：[fix-web-tool-card-step-standalone.diff](unit31-same-turn-calls/fix-web-tool-card-step-standalone.diff)，可直接应用于原版，已包含跨轮所需的公共部分，Chrome 2/2。
+- 跨轮：[fix-web-tool-card-turn.diff](agents/unit30-child-rewake/fix-web-tool-card-turn.diff)，可直接应用于原版，Chrome 5/5。
+- 同轮分步：[fix-web-tool-card-step-standalone.diff](agents/unit31-same-turn-calls/fix-web-tool-card-step-standalone.diff)，可直接应用于原版，已包含跨轮所需的公共部分，Chrome 2/2。
 
 ```sh
-DSH_UNIT30_EXPECT_CARD_MERGE=1 ./unit30-child-rewake/run.sh --reporter verbose   # 跨轮，修复前
-./unit30-child-rewake/run.sh --reporter verbose                                  # 跨轮，修复后
+DSH_UNIT30_EXPECT_CARD_MERGE=1 ./agents/unit30-child-rewake/run.sh --reporter verbose   # 跨轮，修复前
+./agents/unit30-child-rewake/run.sh --reporter verbose                                  # 跨轮，修复后
 ```
 
 **复核意见：确认。** 两个场景是一个根因，建议合成一个 issue，各附最小复现。
@@ -149,10 +149,10 @@ DSH_UNIT30_EXPECT_CARD_MERGE=1 ./unit30-child-rewake/run.sh --reporter verbose  
 
 **为什么严重度低。** 需要已加载的进程内插件，而插件本来就是被信任的代码，这不是一个安全边界。问题在于文档承诺的不变量在运行时不成立。
 
-**修复。** 创建执行对象时把 `name` 和 `arguments` 设成不可写。[fix-freeze-identity.diff](unit4-args/bugs/fix-freeze-identity.diff) smh 穷举的 256 组输入里，原版有 170 组与规格不符，打补丁后全部消失。只覆盖这两个字段；`callId`、`agent`、`toolSet` 同样可写（见单元 37），但还没证明改它们会造成错误分派。
+**修复。** 创建执行对象时把 `name` 和 `arguments` 设成不可写。[fix-freeze-identity.diff](gate/unit4-args/bugs/fix-freeze-identity.diff) smh 穷举的 256 组输入里，原版有 170 组与规格不符，打补丁后全部消失。只覆盖这两个字段；`callId`、`agent`、`toolSet` 同样可写（见单元 37），但还没证明改它们会造成错误分派。
 
 ```sh
-cd unit4-args
+cd gate/unit4-args
 echo '{"id":1,"input":{"pre":"keep","guard":"keep","wrapper":"replaceName","post":"keep"}}' \
   | ../upstream/node_modules/.bin/tsx --tsconfig ../upstream/tsconfig.json probe.ts
 # 输出里 executedTool 为 other，loggedTool 为 echo
@@ -172,11 +172,11 @@ echo '{"id":1,"input":{"pre":"keep","guard":"keep","wrapper":"replaceName","post
 
 **为什么严重度低。** 只是审计记录不完整。安全行为是对的：旧批准不能放行任何调用。
 
-**修复。** 恢复时为没有配对的 `approval/asked` 按原 ID 补一条 `approval/decided: cancelled`；已有的决定不动，重复恢复不会重复补。[fix-pending-approvals-standalone.diff](unit23-approval-host-crash/fix-pending-approvals-standalone.diff)（这份补丁可直接用于原版；仓库里另一份 `fix-pending-approvals.diff` 依赖 #2 的补丁）。Chrome 2/2，Session 恢复测试 33/33。
+**修复。** 恢复时为没有配对的 `approval/asked` 按原 ID 补一条 `approval/decided: cancelled`；已有的决定不动，重复恢复不会重复补。[fix-pending-approvals-standalone.diff](approval/unit23-approval-host-crash/fix-pending-approvals-standalone.diff)（这份补丁可直接用于原版；仓库里另一份 `fix-pending-approvals.diff` 依赖 #2 的补丁）。Chrome 2/2，Session 恢复测试 33/33。
 
 ```sh
-DSH_UNIT23_EXPECT_APPROVAL_GAP=1 ./unit23-approval-host-crash/run.sh --reporter verbose   # 修复前
-./unit23-approval-host-crash/run.sh --reporter verbose                                    # 修复后
+DSH_UNIT23_EXPECT_APPROVAL_GAP=1 ./approval/unit23-approval-host-crash/run.sh --reporter verbose   # 修复前
+./approval/unit23-approval-host-crash/run.sh --reporter verbose                                    # 修复后
 ```
 
 **复核意见：确认，严重度低。**
@@ -191,7 +191,7 @@ DSH_UNIT23_EXPECT_APPROVAL_GAP=1 ./unit23-approval-host-crash/run.sh --reporter 
 
 **为什么危害很小。** 文件一旦被替换，旧版本链接本来就会被 302 重定向到新版本（版本号对不上）。所以无论有没有这个竞争，打开旧链接最终看到的都是新内容。区别只在于「旧版本号」这个缓存条目里装的是新内容。除非有功能依赖「版本号等于内容身份」，否则用户感受不到。
 
-**修复。** 先读出字节，用字节的 SHA-256 作为版本号，只有请求的版本与它相符才返回 200，否则 302 到新版本。[fix-media-content-version.diff](unit25-revocation/fix-media-content-version.diff) 代价是 HEAD 请求也要读文件。Chrome 1/1，媒体路由测试 24/24。
+**修复。** 先读出字节，用字节的 SHA-256 作为版本号，只有请求的版本与它相符才返回 200，否则 302 到新版本。[fix-media-content-version.diff](isolation/unit25-revocation/fix-media-content-version.diff) 代价是 HEAD 请求也要读文件。Chrome 1/1，媒体路由测试 24/24。
 
 **复核意见：机制确认，但实际影响很小。建议降级，不必单独上报。**
 
@@ -208,14 +208,14 @@ DSH_UNIT23_EXPECT_APPROVAL_GAP=1 ./unit23-approval-host-crash/run.sh --reporter 
 ## 其他发现（不是缺陷，供参考）
 
 **文档自相矛盾，需要维护者决定。**
-- **工具作用域是否继承**（Q4）：Glossary 说是两层扁平结构；工具文档和代码是「预设 → agent」的链式继承。按 Glossary 建模有 12,320 个用例与实现不符。[单元 2](unit2-visibility/REPORT.md)
-- **预设的 `allow` 能否挡住自己注册的工具被子级继承**（Q5）：文档措辞有歧义，代码按整条链过滤。生产代码目前只在 agent 上设限制，所以暂无实际影响。[单元 2](unit2-visibility/REPORT.md)
-- **钩子能改调用的哪些部分**（Q3）：流水线概览说三个 waterfall 都能改写调用，工具文档说名字和参数不能改。这正是 #5 的文档根源。[单元 4](unit4-args/REPORT.md)
-- **不可执行的工具是否还要审批**（Q1）：未知工具会先经过策略和审批，最后才返回 `UNKNOWN_TOOL`。用户可能会被问一个最终根本跑不了的调用。[单元 1](unit1-gate/REPORT.md) · [单元 3](unit3-ptc/REPORT.md)
+- **工具作用域是否继承**（Q4）：Glossary 说是两层扁平结构；工具文档和代码是「预设 → agent」的链式继承。按 Glossary 建模有 12,320 个用例与实现不符。[单元 2](gate/unit2-visibility/REPORT.md)
+- **预设的 `allow` 能否挡住自己注册的工具被子级继承**（Q5）：文档措辞有歧义，代码按整条链过滤。生产代码目前只在 agent 上设限制，所以暂无实际影响。[单元 2](gate/unit2-visibility/REPORT.md)
+- **钩子能改调用的哪些部分**（Q3）：流水线概览说三个 waterfall 都能改写调用，工具文档说名字和参数不能改。这正是 #5 的文档根源。[单元 4](gate/unit4-args/REPORT.md)
+- **不可执行的工具是否还要审批**（Q1）：未知工具会先经过策略和审批，最后才返回 `UNKNOWN_TOOL`。用户可能会被问一个最终根本跑不了的调用。[单元 1](gate/unit1-gate/REPORT.md) · [单元 3](gate/unit3-ptc/REPORT.md)
 
 **上游讨论帖复查。**
-- [#453](https://github.com/deepseek-ai/deepseek-harness/discussions/453)（并发审批串单）、[#5885](https://github.com/deepseek-ai/deepseek-harness/discussions/5885)（后端待批但界面无卡片）：在 `2e39e70` 上均未复现。[单元 9](unit9-web-approval/REPORT.md) · [单元 15](unit15-approval-recovery/REPORT.md)
-- [#10041](https://github.com/deepseek-ai/deepseek-harness/discussions/10041)（切到 Auto review 后调用被误取消）：当前版本未复现。在原帖对应的旧版 `0.2.1-rc.2` 上找到一条能造成持续误取消的路径：Auto review 卸载时，第一次读权限碰到已失效的上下文而抛错，后续清理被跳过，会话留在 Auto 状态，旧监听器已关闭，之后的调用都在审核前被取消。上游提交 `08e48f34b5` 已改掉这处读取。这条路径是否就是原帖的成因，需要原帖的 Windows 配置和日志才能确定。[单元 10](unit10-auto-review-switch/REPORT.md) · [单元 11](unit11-auto-review-reload/REPORT.md) · [单元 12](unit12-tool-removal/REPORT.md)
+- [#453](https://github.com/deepseek-ai/deepseek-harness/discussions/453)（并发审批串单）、[#5885](https://github.com/deepseek-ai/deepseek-harness/discussions/5885)（后端待批但界面无卡片）：在 `2e39e70` 上均未复现。[单元 9](approval/unit9-web-approval/REPORT.md) · [单元 15](approval/unit15-approval-recovery/REPORT.md)
+- [#10041](https://github.com/deepseek-ai/deepseek-harness/discussions/10041)（切到 Auto review 后调用被误取消）：当前版本未复现。在原帖对应的旧版 `0.2.1-rc.2` 上找到一条能造成持续误取消的路径：Auto review 卸载时，第一次读权限碰到已失效的上下文而抛错，后续清理被跳过，会话留在 Auto 状态，旧监听器已关闭，之后的调用都在审核前被取消。上游提交 `08e48f34b5` 已改掉这处读取。这条路径是否就是原帖的成因，需要原帖的 Windows 配置和日志才能确定。[单元 10](approval/unit10-auto-review-switch/REPORT.md) · [单元 11](approval/unit11-auto-review-reload/REPORT.md) · [单元 12](gate/unit12-tool-removal/REPORT.md)
 
 单元 32–52 的其他验证（冷恢复、后台任务、PTC 预算与网络、文件投递等）没有发现新缺陷，结果见各单元的 `REPORT.md`。
 
@@ -223,9 +223,9 @@ DSH_UNIT23_EXPECT_APPROVAL_GAP=1 ./unit23-approval-host-crash/run.sh --reporter 
 
 ## 复核方法与边界
 
-**模型定理与有限输入比对。** 单元 1 的 Lean 定理对模型中的任意守卫列表成立。任一守卫拒绝，工具体就不会运行；增加守卫只能收紧放行条件；重排同一组守卫不改变工具体是否运行。实现侧另外枚举了 21,000 个输入并比较模型和 TypeScript 的输出。单元 2–5 也枚举了各自定义的有限输入域，其中单元 4 的 256 种插件动作组合直接用于核对执行和审计。单元 6–8 在模型中证明性质，再与指定环境和场景的真实运行比较，分别覆盖 21 个沙箱用例、24 组文件权限回放和 80 组 Seatbelt 网络用例。[守卫定理](unit1-gate/lean/Unit1.lean) · [单元 4](unit4-args/REPORT.md) · [单元 6](unit6-sandbox-failure/REPORT.md) · [单元 7](unit7-session-isolation/REPORT.md) · [单元 8](unit8-network-isolation/REPORT.md)
+**模型定理与有限输入比对。** 单元 1 的 Lean 定理对模型中的任意守卫列表成立。任一守卫拒绝，工具体就不会运行；增加守卫只能收紧放行条件；重排同一组守卫不改变工具体是否运行。实现侧另外枚举了 21,000 个输入并比较模型和 TypeScript 的输出。单元 2–5 也枚举了各自定义的有限输入域，其中单元 4 的 256 种插件动作组合直接用于核对执行和审计。单元 6–8 在模型中证明性质，再与指定环境和场景的真实运行比较，分别覆盖 21 个沙箱用例、24 组文件权限回放和 80 组 Seatbelt 网络用例。[守卫定理](gate/unit1-gate/lean/Unit1.lean) · [单元 4](gate/unit4-args/REPORT.md) · [单元 6](isolation/unit6-sandbox-failure/REPORT.md) · [单元 7](isolation/unit7-session-isolation/REPORT.md) · [单元 8](isolation/unit8-network-isolation/REPORT.md)
 
-**系统测试中的 Lean 判定器。** 从单元 9 起，许多单元把可执行的 Lean 规格用作测试预言机（oracle）。测试驱动真实 Host、浏览器或文件系统，采集日志、界面和副作用，再用判定器及测试断言核对这条实际轨迹。例如，单元 31① 在原版上观察到两个工具体均已执行，正式读取器随后拒绝打开该会话；修复后，同一场景在执行前拒绝了重复 ID，日志仍可读。模型定理证明的是所定义规则的性质，运行结果给出实现偏离规格的具体反例，补丁回归说明已测场景恢复了预期行为。七项实现结论的证据来自这些运行记录；本项目没有建立 Lean 模型与完整 TypeScript 实现之间的等价性证明。[单元 9](unit9-web-approval/REPORT.md) · [单元 31](unit31-same-turn-calls/REPORT.md)
+**系统测试中的 Lean 判定器。** 从单元 9 起，许多单元把可执行的 Lean 规格用作测试预言机（oracle）。测试驱动真实 Host、浏览器或文件系统，采集日志、界面和副作用，再用判定器及测试断言核对这条实际轨迹。例如，单元 31① 在原版上观察到两个工具体均已执行，正式读取器随后拒绝打开该会话；修复后，同一场景在执行前拒绝了重复 ID，日志仍可读。模型定理证明的是所定义规则的性质，运行结果给出实现偏离规格的具体反例，补丁回归说明已测场景恢复了预期行为。七项实现结论的证据来自这些运行记录；本项目没有建立 Lean 模型与完整 TypeScript 实现之间的等价性证明。[单元 9](approval/unit9-web-approval/REPORT.md) · [单元 31](agents/unit31-same-turn-calls/REPORT.md)
 
 这次复核（2026-11-22）在一份干净的 `2e39e70` 检出上逐条阅读相关源码，确认每个现象都有对应的代码原因，并核对了文档原文。#5 重新运行了探针，结果与原记录一致。其余各项的 Chrome / 真实 Host 结果沿用各单元原有的实测记录，这次没有重跑。#3 中「分叉也会触发」的结论只来自读代码。
 

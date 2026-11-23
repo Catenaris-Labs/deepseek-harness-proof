@@ -270,7 +270,7 @@ async function exercise(unit: Unit, ops: readonly Op[], check: (op: Op, state: o
   }
 }
 
-const directories = { 10: 'unit10-auto-review-switch', 11: 'unit11-auto-review-reload', 12: 'unit12-tool-removal', 16: 'unit16-auto-review-failure' }
+const directories = { 10: 'approval/unit10-auto-review-switch', 11: 'approval/unit11-auto-review-reload', 12: 'gate/unit12-tool-removal', 16: 'approval/unit16-auto-review-failure' }
 for (const unit of [10, 11, 12, 16] as const) {
   const binary = pathToFileURL(join(process.env.DSH_PROOF_ROOT!, directories[unit], 'lean/.lake/build/bin', `unit${unit}-judge`))
   for (const ops of plans[unit]) {

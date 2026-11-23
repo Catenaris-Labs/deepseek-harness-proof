@@ -8,9 +8,9 @@ import { openWorkspace, signal } from '../upstream/packages/api/workspace-files/
 import { remoteErrorOf } from '../upstream/packages/typert/protocol/src/index.ts'
 import { SessionMediaReferences } from '../upstream/packages/api/session-controller/src/media-references.ts'
 import { registerPresentOpen } from '../upstream/packages/client/ui-deliverables/src/present-open.ts'
-import { compareInputs } from './compare-predictions.mjs'
+import { compareInputs, judgeBinary } from './compare-predictions.mjs'
 
-const binary = (dir, n) => new URL(`../unit${n}-${dir}/lean/.lake/build/bin/unit${n}-judge`, import.meta.url)
+const binary = (dir, n) => judgeBinary(n, dir)
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 const a = await openWorkspace('delivery-owner-a-')
 try {

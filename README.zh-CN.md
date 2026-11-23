@@ -112,7 +112,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 - 包装层在审批和守卫之后运行，它改写的调用从来没被审查过；
 - 结果观察者和会话日志，两份审计记录互相矛盾。
 
-256 种组合里有 170 种出现这种不一致。在创建执行对象时把这两个字段设为不可写，两行代码就能消除全部差异，已经验证（[unit4-args/bugs/fix-freeze-identity.diff](unit4-args/bugs/fix-freeze-identity.diff)）。上游把插件视为可信代码，目前也没有插件这样做，所以这不是外部可利用的漏洞，而是“文档声明了、运行时没有强制”的差距。
+256 种组合里有 170 种出现这种不一致。在创建执行对象时把这两个字段设为不可写，两行代码就能消除全部差异，已经验证（[gate/unit4-args/bugs/fix-freeze-identity.diff](gate/unit4-args/bugs/fix-freeze-identity.diff)）。上游把插件视为可信代码，目前也没有插件这样做，所以这不是外部可利用的漏洞，而是“文档声明了、运行时没有强制”的差距。
 
 **问题 2：注定失败的调用先走策略和审批（待确认）。** 查不到可执行定义的调用，不会被立即拒绝，而是先经过策略、审批、守卫，最后才报 `UNKNOWN_TOOL`。因此用户可能被要求批准一个根本不存在、或者已经被限制掉的工具，批准了也不会执行。这出现在三个地方：
 
@@ -154,61 +154,105 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 
 ## 仓库结构
 
+单元按主题分组，目录名保留各报告中使用的单元编号。
+
+**[gate/](gate/)** · 工具调用关卡、可见性与调用身份
+
 | 目录 | 内容 |
 |---|---|
-| [unit1-gate/](unit1-gate/REPORT.md) | 单元 1：单次调用的策略、审批、守卫与取消 |
-| [unit2-visibility/](unit2-visibility/REPORT.md) | 单元 2：工具作用域、继承、限制与步骤快照 |
-| [unit3-ptc/](unit3-ptc/REPORT.md) | 单元 3：代码模式下的直接调用与工具子调用 |
-| [unit4-args/](unit4-args/REPORT.md) | 单元 4：实际执行、会话日志与结果观察者的一致性 |
-| [unit5-approval-binding/](unit5-approval-binding/REPORT.md) | 单元 5：单次审批绑定和取消后的迟到答复 |
-| [unit6-sandbox-failure/](unit6-sandbox-failure/REPORT.md) | 单元 6：Bash 沙箱不可用时拒绝执行的 Lean 模型与进程集成测试 |
-| [unit7-session-isolation/](unit7-session-isolation/REPORT.md) | 单元 7：会话额外写权限隔离、撤销与逐调用策略快照 |
-| [unit8-network-isolation/](unit8-network-isolation/REPORT.md) | 单元 8：macOS Seatbelt 下 Bash 的回环端口允许列表 |
-| [unit9-web-approval/](unit9-web-approval/REPORT.md) | 后续复查：真实 Web 审批的并发请求与断线恢复 |
-| [unit10-auto-review-switch/](unit10-auto-review-switch/REPORT.md) | 后续复查：同一轮切换 Auto review 与派发前取消 |
-| [unit11-auto-review-reload/](unit11-auto-review-reload/REPORT.md) | 后续复查：同一轮重载 Auto review 插件后的工具执行 |
-| [unit12-tool-removal/](unit12-tool-removal/REPORT.md) | 后续复查：运行中移除工具和停用会话投影服务 |
-| [unit13-prompt-dedup/](unit13-prompt-dedup/REPORT.md) | 端到端：并发提交和受理回执丢失时的任务去重 |
-| [unit14-queue-claim/](unit14-queue-claim/REPORT.md) | 端到端：队列编辑、移除和插话与领取的并发验证 |
-| [unit15-approval-recovery/](unit15-approval-recovery/REPORT.md) | 端到端：Web 审批刷新恢复、多窗口抢答和迟到答复 |
-| [unit16-auto-review-failure/](unit16-auto-review-failure/REPORT.md) | 端到端：Auto review 技术失败、人工接续和同轮后续审核 |
-| [unit17-stop-boundary/](unit17-stop-boundary/REPORT.md) | 端到端：分派前停止、取消运行中的 Bash 和迟到模型输出 |
-| [unit18-model-stream-retry/](unit18-model-stream-retry/REPORT.md) | 端到端：模型流失败、重试、输出截断和用户停止 |
-| [unit19-tool-job-results/](unit19-tool-job-results/REPORT.md) | 端到端：Native 与 Node PTC 并行调用及后台任务的结果归属 |
-| [unit20-result-stream-recovery/](unit20-result-stream-recovery/REPORT.md) | 端到端：回复与工具结果在断线、刷新及切换会话后的恢复 |
-| [unit21-host-crash-recovery/](unit21-host-crash-recovery/REPORT.md) | 端到端：Host 崩溃冷恢复、领取后丢失请求与工具结果未知 |
-| [unit22-file-delivery/](unit22-file-delivery/REPORT.md) | 端到端：文件交付归属、预览下载、失败状态与冷启动恢复 |
-| [unit23-approval-host-crash/](unit23-approval-host-crash/REPORT.md) | 端到端：Host 崩溃后的旧审批答复与审批审计终态 |
-| [unit24-web-identity/](unit24-web-identity/REPORT.md) | 端到端：owner 与查看者的审批和文件下载授权边界 |
-| [unit25-revocation/](unit25-revocation/REPORT.md) | 会话授权撤销、下载快照、运行中任务与文件版本一致性 |
-| [unit26-call-identity/](unit26-call-identity/REPORT.md) | 工具调用的执行与审计归属 |
-| [unit27-concurrent-lineage/](unit27-concurrent-lineage/REPORT.md) | 多 agent 并发与 PTC 调用层级 |
-| [unit28-sibling-agents/](unit28-sibling-agents/REPORT.md) | 同一父 agent 下的子调用归属 |
-| [unit29-sibling-cancel/](unit29-sibling-cancel/REPORT.md) | 兄弟子会话复用调用 ID 时的取消与迟到结果 |
-| [unit30-child-rewake/](unit30-child-rewake/REPORT.md) | 取消后唤醒同一子会话并复用调用 ID |
-| [unit31-same-turn-calls/](unit31-same-turn-calls/REPORT.md) | 同一轮内复用工具调用 ID |
-| [unit32-call-restart/](unit32-call-restart/REPORT.md) | 重启后继续会话与恢复工具卡片 |
-| [unit33-interrupted-step/](unit33-interrupted-step/REPORT.md) | 同轮复用 callId 时恢复尚未落盘的第二个结果 |
-| [unit34-unstarted-step/](unit34-unstarted-step/REPORT.md) | 同轮复用 callId，第二步已声明但尚未启动 |
-| [unit35-paged-card/](unit35-paged-card/REPORT.md) | 未启动工具卡的分页恢复 |
-| [unit36-paged-unknown/](unit36-paged-unknown/REPORT.md) | 已执行工具的未知结果如何分页恢复 |
-| [unit37-hook-identity/](unit37-hook-identity/REPORT.md) | 可信插件的调用身份与审批绑定 |
-| [unit38-job-host-crash/](unit38-job-host-crash/REPORT.md) | 后台 Job 跨 Host 崩溃 |
-| [unit39-torn-result/](unit39-torn-result/REPORT.md) | 日志撕裂与结果未知后的再次提议 |
-| [unit40-job-follow/](unit40-job-follow/REPORT.md) | 后台输出断线续读 |
-| [unit41-live-pagination/](unit41-live-pagination/REPORT.md) | 长历史分页与实时消息 |
-| [unit42-manual-retry/](unit42-manual-retry/REPORT.md) | 供应商故障、停止与手动重试 |
-| [unit43-external-stop/](unit43-external-stop/REPORT.md) | 停止一个不响应取消的外部工具 |
-| [unit44-ptc-budgets/](unit44-ptc-budgets/REPORT.md) | Node PTC 输出预算与运行期限 |
-| [unit45-large-delivery/](unit45-large-delivery/REPORT.md) | 大文件交付的整文件读取边界 |
-| [unit46-stop-crash-redelivery/](unit46-stop-crash-redelivery/REPORT.md) | 断线、同请求重投、停止与崩溃的组合 |
-| [unit47-helper-delivery/](unit47-helper-delivery/REPORT.md) | 本机受控文件服务的交付 |
-| [unit48-desktop-handoff/](unit48-desktop-handoff/REPORT.md) | macOS 桌面应用接手交付 |
-| [unit49-tool-contract/](unit49-tool-contract/REPORT.md) | 固定版本的工具契约选择 |
-| [unit50-ptc-network/](unit50-ptc-network/REPORT.md) | Node PTC、固定资源代理与非回环目的端 |
-| [unit51-ptc-admission/](unit51-ptc-admission/REPORT.md) | Node PTC 启动与宿主回调上限 |
-| [unit52-ptc-child-consent/](unit52-ptc-child-consent/REPORT.md) | PTC 父程序与子工具的独立审批 |
-| [side-lookup/](side-lookup/REPORT.md) | 附带检查：注册表在调用准备和执行之间发生变化 |
+| [unit1-gate/](gate/unit1-gate/REPORT.md) | 单元 1：单次调用的策略、审批、守卫与取消 |
+| [unit2-visibility/](gate/unit2-visibility/REPORT.md) | 单元 2：工具作用域、继承、限制与步骤快照 |
+| [unit3-ptc/](gate/unit3-ptc/REPORT.md) | 单元 3：代码模式下的直接调用与工具子调用 |
+| [unit4-args/](gate/unit4-args/REPORT.md) | 单元 4：实际执行、会话日志与结果观察者的一致性 |
+| [unit12-tool-removal/](gate/unit12-tool-removal/REPORT.md) | 后续复查：运行中移除工具和停用会话投影服务 |
+| [unit26-call-identity/](gate/unit26-call-identity/REPORT.md) | 工具调用的执行与审计归属 |
+| [unit37-hook-identity/](gate/unit37-hook-identity/REPORT.md) | 可信插件的调用身份与审批绑定 |
+| [unit49-tool-contract/](gate/unit49-tool-contract/REPORT.md) | 固定版本的工具契约选择 |
+| [side-lookup/](gate/side-lookup/REPORT.md) | 附带检查：注册表在调用准备和执行之间发生变化 |
+
+**[isolation/](isolation/)** · 沙箱、网络、会话授权与 PTC 限制
+
+| 目录 | 内容 |
+|---|---|
+| [unit6-sandbox-failure/](isolation/unit6-sandbox-failure/REPORT.md) | 单元 6：Bash 沙箱不可用时拒绝执行的 Lean 模型与进程集成测试 |
+| [unit7-session-isolation/](isolation/unit7-session-isolation/REPORT.md) | 单元 7：会话额外写权限隔离、撤销与逐调用策略快照 |
+| [unit8-network-isolation/](isolation/unit8-network-isolation/REPORT.md) | 单元 8：macOS Seatbelt 下 Bash 的回环端口允许列表 |
+| [unit24-web-identity/](isolation/unit24-web-identity/REPORT.md) | 端到端：owner 与查看者的审批和文件下载授权边界 |
+| [unit25-revocation/](isolation/unit25-revocation/REPORT.md) | 会话授权撤销、下载快照、运行中任务与文件版本一致性 |
+| [unit44-ptc-budgets/](isolation/unit44-ptc-budgets/REPORT.md) | Node PTC 输出预算与运行期限 |
+| [unit50-ptc-network/](isolation/unit50-ptc-network/REPORT.md) | Node PTC、固定资源代理与非回环目的端 |
+| [unit51-ptc-admission/](isolation/unit51-ptc-admission/REPORT.md) | Node PTC 启动与宿主回调上限 |
+
+**[approval/](approval/)** · 用户审批与自动审核
+
+| 目录 | 内容 |
+|---|---|
+| [unit5-approval-binding/](approval/unit5-approval-binding/REPORT.md) | 单元 5：单次审批绑定和取消后的迟到答复 |
+| [unit9-web-approval/](approval/unit9-web-approval/REPORT.md) | 后续复查：真实 Web 审批的并发请求与断线恢复 |
+| [unit10-auto-review-switch/](approval/unit10-auto-review-switch/REPORT.md) | 后续复查：同一轮切换 Auto review 与派发前取消 |
+| [unit11-auto-review-reload/](approval/unit11-auto-review-reload/REPORT.md) | 后续复查：同一轮重载 Auto review 插件后的工具执行 |
+| [unit15-approval-recovery/](approval/unit15-approval-recovery/REPORT.md) | 端到端：Web 审批刷新恢复、多窗口抢答和迟到答复 |
+| [unit16-auto-review-failure/](approval/unit16-auto-review-failure/REPORT.md) | 端到端：Auto review 技术失败、人工接续和同轮后续审核 |
+| [unit23-approval-host-crash/](approval/unit23-approval-host-crash/REPORT.md) | 端到端：Host 崩溃后的旧审批答复与审批审计终态 |
+| [unit52-ptc-child-consent/](approval/unit52-ptc-child-consent/REPORT.md) | PTC 父程序与子工具的独立审批 |
+
+**[turns/](turns/)** · 提交、队列、停止与模型重试
+
+| 目录 | 内容 |
+|---|---|
+| [unit13-prompt-dedup/](turns/unit13-prompt-dedup/REPORT.md) | 端到端：并发提交和受理回执丢失时的任务去重 |
+| [unit14-queue-claim/](turns/unit14-queue-claim/REPORT.md) | 端到端：队列编辑、移除和插话与领取的并发验证 |
+| [unit17-stop-boundary/](turns/unit17-stop-boundary/REPORT.md) | 端到端：分派前停止、取消运行中的 Bash 和迟到模型输出 |
+| [unit18-model-stream-retry/](turns/unit18-model-stream-retry/REPORT.md) | 端到端：模型流失败、重试、输出截断和用户停止 |
+| [unit42-manual-retry/](turns/unit42-manual-retry/REPORT.md) | 供应商故障、停止与手动重试 |
+| [unit43-external-stop/](turns/unit43-external-stop/REPORT.md) | 停止一个不响应取消的外部工具 |
+| [unit46-stop-crash-redelivery/](turns/unit46-stop-crash-redelivery/REPORT.md) | 断线、同请求重投、停止与崩溃的组合 |
+
+**[recovery/](recovery/)** · 崩溃恢复、工具结果与后台任务
+
+| 目录 | 内容 |
+|---|---|
+| [unit19-tool-job-results/](recovery/unit19-tool-job-results/REPORT.md) | 端到端：Native 与 Node PTC 并行调用及后台任务的结果归属 |
+| [unit20-result-stream-recovery/](recovery/unit20-result-stream-recovery/REPORT.md) | 端到端：回复与工具结果在断线、刷新及切换会话后的恢复 |
+| [unit21-host-crash-recovery/](recovery/unit21-host-crash-recovery/REPORT.md) | 端到端：Host 崩溃冷恢复、领取后丢失请求与工具结果未知 |
+| [unit32-call-restart/](recovery/unit32-call-restart/REPORT.md) | 重启后继续会话与恢复工具卡片 |
+| [unit33-interrupted-step/](recovery/unit33-interrupted-step/REPORT.md) | 同轮复用 callId 时恢复尚未落盘的第二个结果 |
+| [unit34-unstarted-step/](recovery/unit34-unstarted-step/REPORT.md) | 同轮复用 callId，第二步已声明但尚未启动 |
+| [unit38-job-host-crash/](recovery/unit38-job-host-crash/REPORT.md) | 后台 Job 跨 Host 崩溃 |
+| [unit39-torn-result/](recovery/unit39-torn-result/REPORT.md) | 日志撕裂与结果未知后的再次提议 |
+| [unit40-job-follow/](recovery/unit40-job-follow/REPORT.md) | 后台输出断线续读 |
+
+**[agents/](agents/)** · 子 agent 与调用 ID 复用
+
+| 目录 | 内容 |
+|---|---|
+| [unit27-concurrent-lineage/](agents/unit27-concurrent-lineage/REPORT.md) | 多 agent 并发与 PTC 调用层级 |
+| [unit28-sibling-agents/](agents/unit28-sibling-agents/REPORT.md) | 同一父 agent 下的子调用归属 |
+| [unit29-sibling-cancel/](agents/unit29-sibling-cancel/REPORT.md) | 兄弟子会话复用调用 ID 时的取消与迟到结果 |
+| [unit30-child-rewake/](agents/unit30-child-rewake/REPORT.md) | 取消后唤醒同一子会话并复用调用 ID |
+| [unit31-same-turn-calls/](agents/unit31-same-turn-calls/REPORT.md) | 同一轮内复用工具调用 ID |
+
+**[ui/](ui/)** · 工具卡与历史记录的 Web 分页
+
+| 目录 | 内容 |
+|---|---|
+| [unit35-paged-card/](ui/unit35-paged-card/REPORT.md) | 未启动工具卡的分页恢复 |
+| [unit36-paged-unknown/](ui/unit36-paged-unknown/REPORT.md) | 已执行工具的未知结果如何分页恢复 |
+| [unit41-live-pagination/](ui/unit41-live-pagination/REPORT.md) | 长历史分页与实时消息 |
+
+**[delivery/](delivery/)** · 文件交付
+
+| 目录 | 内容 |
+|---|---|
+| [unit22-file-delivery/](delivery/unit22-file-delivery/REPORT.md) | 端到端：文件交付归属、预览下载、失败状态与冷启动恢复 |
+| [unit45-large-delivery/](delivery/unit45-large-delivery/REPORT.md) | 大文件交付的整文件读取边界 |
+| [unit47-helper-delivery/](delivery/unit47-helper-delivery/REPORT.md) | 本机受控文件服务的交付 |
+| [unit48-desktop-handoff/](delivery/unit48-desktop-handoff/REPORT.md) | macOS 桌面应用接手交付 |
+
+**共用文件**
+
+| 目录 | 内容 |
+|---|---|
 | [smh-lean/](smh-lean/) | 各单元共享的 smh Lean 协议库 |
 | [docs/PLAN.md](docs/PLAN.md) | 项目计划、环境记录、待团队确认的问题 |
 | [docs/LEAN-MODEL-COVERAGE.md](docs/LEAN-MODEL-COVERAGE.md) | 单元 9–52：逐项规格的定理、差分证据与输入范围 |
@@ -251,9 +295,9 @@ git -C ../semantic-modeling-harness checkout --detach 67df033adb1a0fbe0acb2c1c46
 然后进入某个单元目录，先构建 Lean 模型，再运行检查。以单元 1 为例：
 
 ```sh
-cd unit1-gate
+cd gate/unit1-gate
 (cd lean && lake build)
-../../semantic-modeling-harness/bin/smh check smh.json \
+../../../semantic-modeling-harness/bin/smh check smh.json \
   --semantics 'lean/.lake/build/bin/unit1-semantics late' \
   --report report.late.json
 ```

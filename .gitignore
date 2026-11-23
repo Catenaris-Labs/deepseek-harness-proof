@@ -4,14 +4,14 @@
 .DS_Store
 
 # Local smh output. Reviewed baselines are tracked separately.
-/unit*/report.json
-/unit*/report.*.json
-/unit*/mutate.*.json
-/unit*/mutate.*.log
-/unit7-session-isolation/.fixtures-*/
-/side-lookup/report.json
-/side-lookup/report.*.json
-/side-lookup/mutate.json
-/side-lookup/mutate.log
-/side-lookup/mutate.*.json
-/side-lookup/mutate.*.log
+/*/unit*/report.json
+/*/unit*/report.*.json
+/*/unit*/mutate.*.json
+/*/unit*/mutate.*.log
+/isolation/unit7-session-isolation/.fixtures-*/
+/gate/side-lookup/report.json
+/gate/side-lookup/report.*.json
+/gate/side-lookup/mutate.json
+/gate/side-lookup/mutate.log
+/gate/side-lookup/mutate.*.json
+/gate/side-lookup/mutate.*.log

@@ -112,7 +112,7 @@ The rest of this section is the version 1 analysis of units 1–4.
 - wrappers run after approval and guards, so a call they rewrite is never reviewed;
 - the result observer and the session log, two audit records, contradict each other.
 
-170 of 256 combinations show such a mismatch. Making the two fields non-writable when the execution object is created removes every difference; this two-line change is verified ([unit4-args/bugs/fix-freeze-identity.diff](unit4-args/bugs/fix-freeze-identity.diff)). Upstream treats plugins as trusted code, and no current plugin does this. So this is not an externally exploitable vulnerability; it is a gap between what the documentation states and what the runtime enforces.
+170 of 256 combinations show such a mismatch. Making the two fields non-writable when the execution object is created removes every difference; this two-line change is verified ([gate/unit4-args/bugs/fix-freeze-identity.diff](gate/unit4-args/bugs/fix-freeze-identity.diff)). Upstream treats plugins as trusted code, and no current plugin does this. So this is not an externally exploitable vulnerability; it is a gap between what the documentation states and what the runtime enforces.
 
 **Issue 2: calls that are bound to fail still go through policy and approval (needs confirmation).** A call with no executable definition is not rejected up front. It goes through policy, approval and guards first, and only then fails with `UNKNOWN_TOOL`. A user can therefore be asked to approve a tool that does not exist or has been restricted away, and the call will not run even if approved. This happens in three places:
 
@@ -154,61 +154,105 @@ Upstream reporting is on hold; the findings are tracked internally in [issue_sum
 
 ## Repository layout
 
+Units are grouped by topic. Each folder name keeps the unit number used throughout the reports.
+
+**[gate/](gate/)** · Tool-call gate, visibility and call identity
+
 | Directory | Contents |
 |---|---|
-| [unit1-gate/](unit1-gate/REPORT.md) | Unit 1: policy, approval, guards and cancellation for one call |
-| [unit2-visibility/](unit2-visibility/REPORT.md) | Unit 2: scopes, inheritance, restrictions and step snapshots |
-| [unit3-ptc/](unit3-ptc/REPORT.md) | Unit 3: direct calls and sub-calls in code mode |
-| [unit4-args/](unit4-args/REPORT.md) | Unit 4: consistency of execution, session log and result observers |
-| [unit5-approval-binding/](unit5-approval-binding/REPORT.md) | Unit 5: per-call approval binding and late replies after cancellation |
-| [unit6-sandbox-failure/](unit6-sandbox-failure/REPORT.md) | Unit 6: fail-closed Bash sandbox startup, Lean model and process integration checks |
-| [unit7-session-isolation/](unit7-session-isolation/REPORT.md) | Unit 7: session-scoped write grants, revocation and retained policies |
-| [unit8-network-isolation/](unit8-network-isolation/REPORT.md) | Unit 8: loopback port allowlist for native Bash under macOS Seatbelt |
-| [unit9-web-approval/](unit9-web-approval/REPORT.md) | Follow-up: Web approvals under concurrent calls and connection recovery |
-| [unit10-auto-review-switch/](unit10-auto-review-switch/REPORT.md) | Follow-up: mid-turn Auto review selection and pre-dispatch cancellation |
-| [unit11-auto-review-reload/](unit11-auto-review-reload/REPORT.md) | Follow-up: same-turn execution through Auto review plugin reload |
-| [unit12-tool-removal/](unit12-tool-removal/REPORT.md) | Follow-up: active tool removal and projection service withdrawal |
-| [unit13-prompt-dedup/](unit13-prompt-dedup/REPORT.md) | End-to-end: prompt deduplication under concurrency and lost responses |
-| [unit14-queue-claim/](unit14-queue-claim/REPORT.md) | End-to-end: queue edits, removals and steering racing with claim |
-| [unit15-approval-recovery/](unit15-approval-recovery/REPORT.md) | End-to-end: Web approval recovery, competing windows, and late replies |
-| [unit16-auto-review-failure/](unit16-auto-review-failure/REPORT.md) | End-to-end: Auto review failures, manual approval, and independent review of subsequent calls |
-| [unit17-stop-boundary/](unit17-stop-boundary/REPORT.md) | End-to-end: stopping before dispatch, active Bash cancellation, and late model output |
-| [unit18-model-stream-retry/](unit18-model-stream-retry/REPORT.md) | End-to-end: model stream failure, retry, output limits, and cancellation |
-| [unit19-tool-job-results/](unit19-tool-job-results/REPORT.md) | End-to-end: parallel Native and Node PTC results and background job ownership |
-| [unit20-result-stream-recovery/](unit20-result-stream-recovery/REPORT.md) | End-to-end: reply and tool-result recovery across reconnect, reload, and session changes |
-| [unit21-host-crash-recovery/](unit21-host-crash-recovery/REPORT.md) | End-to-end: Host crash recovery, durable prompt loss after claim, and unknown tool outcomes |
-| [unit22-file-delivery/](unit22-file-delivery/REPORT.md) | End-to-end: file delivery ownership, preview and download, failures, and cold restart |
-| [unit23-approval-host-crash/](unit23-approval-host-crash/REPORT.md) | End-to-end: stale approval replies and approval audit after a Host crash |
-| [unit24-web-identity/](unit24-web-identity/REPORT.md) | End-to-end: owner and viewer boundaries for approvals and file downloads |
-| [unit25-revocation/](unit25-revocation/REPORT.md) | Session revocation, downloads in progress, running jobs, and content-version consistency |
-| [unit26-call-identity/](unit26-call-identity/REPORT.md) | Execution and audit identity of a tool call |
-| [unit27-concurrent-lineage/](unit27-concurrent-lineage/REPORT.md) | Concurrent agents and PTC call lineage |
-| [unit28-sibling-agents/](unit28-sibling-agents/REPORT.md) | Ownership of child calls under one parent agent |
-| [unit29-sibling-cancel/](unit29-sibling-cancel/REPORT.md) | Cancellation and late results when sibling sessions reuse a call ID |
-| [unit30-child-rewake/](unit30-child-rewake/REPORT.md) | Rewaking a cancelled child session that reuses a call ID |
-| [unit31-same-turn-calls/](unit31-same-turn-calls/REPORT.md) | Reusing a tool call ID within one turn |
-| [unit32-call-restart/](unit32-call-restart/REPORT.md) | Continuing a session and restoring tool cards after restart |
-| [unit33-interrupted-step/](unit33-interrupted-step/REPORT.md) | Recovering an unwritten second result when a turn reuses a callId |
-| [unit34-unstarted-step/](unit34-unstarted-step/REPORT.md) | A declared but unstarted second step reusing a callId |
-| [unit35-paged-card/](unit35-paged-card/REPORT.md) | Paged recovery of an unstarted tool card |
-| [unit36-paged-unknown/](unit36-paged-unknown/REPORT.md) | Paged recovery of an unknown result for an executed tool |
-| [unit37-hook-identity/](unit37-hook-identity/REPORT.md) | Call identity and approval binding for trusted plugins |
-| [unit38-job-host-crash/](unit38-job-host-crash/REPORT.md) | Background jobs across a Host crash |
-| [unit39-torn-result/](unit39-torn-result/REPORT.md) | Torn logs and re-proposal after an unknown result |
-| [unit40-job-follow/](unit40-job-follow/REPORT.md) | Resuming background output after disconnect |
-| [unit41-live-pagination/](unit41-live-pagination/REPORT.md) | Long-history pagination with live messages |
-| [unit42-manual-retry/](unit42-manual-retry/REPORT.md) | Provider failure, stop and manual retry |
-| [unit43-external-stop/](unit43-external-stop/REPORT.md) | Stopping an external tool that ignores cancellation |
-| [unit44-ptc-budgets/](unit44-ptc-budgets/REPORT.md) | Node PTC output budgets and run deadlines |
-| [unit45-large-delivery/](unit45-large-delivery/REPORT.md) | Whole-file read limits for large deliveries |
-| [unit46-stop-crash-redelivery/](unit46-stop-crash-redelivery/REPORT.md) | Disconnect, same-request redelivery, stop and crash combined |
-| [unit47-helper-delivery/](unit47-helper-delivery/REPORT.md) | Delivery through the local controlled file service |
-| [unit48-desktop-handoff/](unit48-desktop-handoff/REPORT.md) | Handoff of deliveries to the macOS desktop app |
-| [unit49-tool-contract/](unit49-tool-contract/REPORT.md) | Tool contract selection at a pinned version |
-| [unit50-ptc-network/](unit50-ptc-network/REPORT.md) | Node PTC, the pinned resource proxy and non-loopback destinations |
-| [unit51-ptc-admission/](unit51-ptc-admission/REPORT.md) | Node PTC startup and host callback limits |
-| [unit52-ptc-child-consent/](unit52-ptc-child-consent/REPORT.md) | Independent approval of a PTC parent program and its child tools |
-| [side-lookup/](side-lookup/REPORT.md) | Side check: registry changes between preparation and execution |
+| [unit1-gate/](gate/unit1-gate/REPORT.md) | Unit 1: policy, approval, guards and cancellation for one call |
+| [unit2-visibility/](gate/unit2-visibility/REPORT.md) | Unit 2: scopes, inheritance, restrictions and step snapshots |
+| [unit3-ptc/](gate/unit3-ptc/REPORT.md) | Unit 3: direct calls and sub-calls in code mode |
+| [unit4-args/](gate/unit4-args/REPORT.md) | Unit 4: consistency of execution, session log and result observers |
+| [unit12-tool-removal/](gate/unit12-tool-removal/REPORT.md) | Follow-up: active tool removal and projection service withdrawal |
+| [unit26-call-identity/](gate/unit26-call-identity/REPORT.md) | Execution and audit identity of a tool call |
+| [unit37-hook-identity/](gate/unit37-hook-identity/REPORT.md) | Call identity and approval binding for trusted plugins |
+| [unit49-tool-contract/](gate/unit49-tool-contract/REPORT.md) | Tool contract selection at a pinned version |
+| [side-lookup/](gate/side-lookup/REPORT.md) | Side check: registry changes between preparation and execution |
+
+**[isolation/](isolation/)** · Sandbox, network, session authorization and PTC limits
+
+| Directory | Contents |
+|---|---|
+| [unit6-sandbox-failure/](isolation/unit6-sandbox-failure/REPORT.md) | Unit 6: fail-closed Bash sandbox startup, Lean model and process integration checks |
+| [unit7-session-isolation/](isolation/unit7-session-isolation/REPORT.md) | Unit 7: session-scoped write grants, revocation and retained policies |
+| [unit8-network-isolation/](isolation/unit8-network-isolation/REPORT.md) | Unit 8: loopback port allowlist for native Bash under macOS Seatbelt |
+| [unit24-web-identity/](isolation/unit24-web-identity/REPORT.md) | End-to-end: owner and viewer boundaries for approvals and file downloads |
+| [unit25-revocation/](isolation/unit25-revocation/REPORT.md) | Session revocation, downloads in progress, running jobs, and content-version consistency |
+| [unit44-ptc-budgets/](isolation/unit44-ptc-budgets/REPORT.md) | Node PTC output budgets and run deadlines |
+| [unit50-ptc-network/](isolation/unit50-ptc-network/REPORT.md) | Node PTC, the pinned resource proxy and non-loopback destinations |
+| [unit51-ptc-admission/](isolation/unit51-ptc-admission/REPORT.md) | Node PTC startup and host callback limits |
+
+**[approval/](approval/)** · User approval and Auto review
+
+| Directory | Contents |
+|---|---|
+| [unit5-approval-binding/](approval/unit5-approval-binding/REPORT.md) | Unit 5: per-call approval binding and late replies after cancellation |
+| [unit9-web-approval/](approval/unit9-web-approval/REPORT.md) | Follow-up: Web approvals under concurrent calls and connection recovery |
+| [unit10-auto-review-switch/](approval/unit10-auto-review-switch/REPORT.md) | Follow-up: mid-turn Auto review selection and pre-dispatch cancellation |
+| [unit11-auto-review-reload/](approval/unit11-auto-review-reload/REPORT.md) | Follow-up: same-turn execution through Auto review plugin reload |
+| [unit15-approval-recovery/](approval/unit15-approval-recovery/REPORT.md) | End-to-end: Web approval recovery, competing windows, and late replies |
+| [unit16-auto-review-failure/](approval/unit16-auto-review-failure/REPORT.md) | End-to-end: Auto review failures, manual approval, and independent review of subsequent calls |
+| [unit23-approval-host-crash/](approval/unit23-approval-host-crash/REPORT.md) | End-to-end: stale approval replies and approval audit after a Host crash |
+| [unit52-ptc-child-consent/](approval/unit52-ptc-child-consent/REPORT.md) | Independent approval of a PTC parent program and its child tools |
+
+**[turns/](turns/)** · Prompts, queue, stopping and model retries
+
+| Directory | Contents |
+|---|---|
+| [unit13-prompt-dedup/](turns/unit13-prompt-dedup/REPORT.md) | End-to-end: prompt deduplication under concurrency and lost responses |
+| [unit14-queue-claim/](turns/unit14-queue-claim/REPORT.md) | End-to-end: queue edits, removals and steering racing with claim |
+| [unit17-stop-boundary/](turns/unit17-stop-boundary/REPORT.md) | End-to-end: stopping before dispatch, active Bash cancellation, and late model output |
+| [unit18-model-stream-retry/](turns/unit18-model-stream-retry/REPORT.md) | End-to-end: model stream failure, retry, output limits, and cancellation |
+| [unit42-manual-retry/](turns/unit42-manual-retry/REPORT.md) | Provider failure, stop and manual retry |
+| [unit43-external-stop/](turns/unit43-external-stop/REPORT.md) | Stopping an external tool that ignores cancellation |
+| [unit46-stop-crash-redelivery/](turns/unit46-stop-crash-redelivery/REPORT.md) | Disconnect, same-request redelivery, stop and crash combined |
+
+**[recovery/](recovery/)** · Crash recovery, tool results and background jobs
+
+| Directory | Contents |
+|---|---|
+| [unit19-tool-job-results/](recovery/unit19-tool-job-results/REPORT.md) | End-to-end: parallel Native and Node PTC results and background job ownership |
+| [unit20-result-stream-recovery/](recovery/unit20-result-stream-recovery/REPORT.md) | End-to-end: reply and tool-result recovery across reconnect, reload, and session changes |
+| [unit21-host-crash-recovery/](recovery/unit21-host-crash-recovery/REPORT.md) | End-to-end: Host crash recovery, durable prompt loss after claim, and unknown tool outcomes |
+| [unit32-call-restart/](recovery/unit32-call-restart/REPORT.md) | Continuing a session and restoring tool cards after restart |
+| [unit33-interrupted-step/](recovery/unit33-interrupted-step/REPORT.md) | Recovering an unwritten second result when a turn reuses a callId |
+| [unit34-unstarted-step/](recovery/unit34-unstarted-step/REPORT.md) | A declared but unstarted second step reusing a callId |
+| [unit38-job-host-crash/](recovery/unit38-job-host-crash/REPORT.md) | Background jobs across a Host crash |
+| [unit39-torn-result/](recovery/unit39-torn-result/REPORT.md) | Torn logs and re-proposal after an unknown result |
+| [unit40-job-follow/](recovery/unit40-job-follow/REPORT.md) | Resuming background output after disconnect |
+
+**[agents/](agents/)** · Child agents and call ID reuse
+
+| Directory | Contents |
+|---|---|
+| [unit27-concurrent-lineage/](agents/unit27-concurrent-lineage/REPORT.md) | Concurrent agents and PTC call lineage |
+| [unit28-sibling-agents/](agents/unit28-sibling-agents/REPORT.md) | Ownership of child calls under one parent agent |
+| [unit29-sibling-cancel/](agents/unit29-sibling-cancel/REPORT.md) | Cancellation and late results when sibling sessions reuse a call ID |
+| [unit30-child-rewake/](agents/unit30-child-rewake/REPORT.md) | Rewaking a cancelled child session that reuses a call ID |
+| [unit31-same-turn-calls/](agents/unit31-same-turn-calls/REPORT.md) | Reusing a tool call ID within one turn |
+
+**[ui/](ui/)** · Web pagination of tool cards and history
+
+| Directory | Contents |
+|---|---|
+| [unit35-paged-card/](ui/unit35-paged-card/REPORT.md) | Paged recovery of an unstarted tool card |
+| [unit36-paged-unknown/](ui/unit36-paged-unknown/REPORT.md) | Paged recovery of an unknown result for an executed tool |
+| [unit41-live-pagination/](ui/unit41-live-pagination/REPORT.md) | Long-history pagination with live messages |
+
+**[delivery/](delivery/)** · File delivery
+
+| Directory | Contents |
+|---|---|
+| [unit22-file-delivery/](delivery/unit22-file-delivery/REPORT.md) | End-to-end: file delivery ownership, preview and download, failures, and cold restart |
+| [unit45-large-delivery/](delivery/unit45-large-delivery/REPORT.md) | Whole-file read limits for large deliveries |
+| [unit47-helper-delivery/](delivery/unit47-helper-delivery/REPORT.md) | Delivery through the local controlled file service |
+| [unit48-desktop-handoff/](delivery/unit48-desktop-handoff/REPORT.md) | Handoff of deliveries to the macOS desktop app |
+
+**Shared files**
+
+| Directory | Contents |
+|---|---|
 | [smh-lean/](smh-lean/) | smh's Lean protocol library, shared by all units |
 | [docs/PLAN.md](docs/PLAN.md) | Project plan, environment notes, open questions for the team |
 | [docs/LEAN-MODEL-COVERAGE.md](docs/LEAN-MODEL-COVERAGE.md) | Units 9–52: theorems, differential evidence and input bounds per specification |
@@ -251,9 +295,9 @@ git -C ../semantic-modeling-harness checkout --detach 67df033adb1a0fbe0acb2c1c46
 Then go into a unit directory, build its Lean model, and run the check. For unit 1:
 
 ```sh
-cd unit1-gate
+cd gate/unit1-gate
 (cd lean && lake build)
-../../semantic-modeling-harness/bin/smh check smh.json \
+../../../semantic-modeling-harness/bin/smh check smh.json \
   --semantics 'lean/.lake/build/bin/unit1-semantics late' \
   --report report.late.json
 ```

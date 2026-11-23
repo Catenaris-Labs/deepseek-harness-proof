@@ -102,10 +102,10 @@ smh 一次只检查一个单元：一个函数、一个类，或者一个模块�
 | 阶段 | 内容 | 产出 |
 |---|---|---|
 | 0 | 环境准备（已完成） | `upstream/`、`smh-lean/` |
-| 1 | 单元 1（已完成，见 [unit1-gate/REPORT.md](../unit1-gate/REPORT.md)） | 第一套完整的模型、定理、check 和 mutate 结果 |
-| 2 | 单元 4（已完成，见 [unit4-args/REPORT.md](../unit4-args/REPORT.md)） | 已确认：参数和工具名都能被扩展点替换，执行和日志不一致；两行修复已验证 |
-| 3 | 单元 2（已完成，见 [unit2-visibility/REPORT.md](../unit2-visibility/REPORT.md)）、单元 3（已完成，见 [unit3-ptc/REPORT.md](../unit3-ptc/REPORT.md)） | 可见性：和 `tools.md` 完全一致，glossary 过时（Q4），祖先限制的范围有歧义（Q5）。代码模式：没有绕过；Q1 在 PTC 下多出两处，包括让用户审批一个注定失败的子调用 |
-| 4 | 附带检查和汇总报告（已完成，见 [side-lookup/REPORT.md](../side-lookup/REPORT.md) 和 [总报告](../README.zh-CN.md)） | 模型发起的调用在注册表变化时是安全的；不带快照的程序化调用会执行新定义（观察，不算违规） |
+| 1 | 单元 1（已完成，见 [gate/unit1-gate/REPORT.md](../gate/unit1-gate/REPORT.md)） | 第一套完整的模型、定理、check 和 mutate 结果 |
+| 2 | 单元 4（已完成，见 [gate/unit4-args/REPORT.md](../gate/unit4-args/REPORT.md)） | 已确认：参数和工具名都能被扩展点替换，执行和日志不一致；两行修复已验证 |
+| 3 | 单元 2（已完成，见 [gate/unit2-visibility/REPORT.md](../gate/unit2-visibility/REPORT.md)）、单元 3（已完成，见 [gate/unit3-ptc/REPORT.md](../gate/unit3-ptc/REPORT.md)） | 可见性：和 `tools.md` 完全一致，glossary 过时（Q4），祖先限制的范围有歧义（Q5）。代码模式：没有绕过；Q1 在 PTC 下多出两处，包括让用户审批一个注定失败的子调用 |
+| 4 | 附带检查和汇总报告（已完成，见 [gate/side-lookup/REPORT.md](../gate/side-lookup/REPORT.md) 和 [总报告](../README.zh-CN.md)） | 模型发起的调用在注册表变化时是安全的；不带快照的程序化调用会执行新定义（观察，不算违规） |
 
 单元 4 排在第二，因为它最可能产出实际发现，团队也在等这个结论。
 

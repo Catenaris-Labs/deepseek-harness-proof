@@ -1,0 +1,13 @@
+name = "unit8"
+defaultTargets = ["unit8-semantics"]
+
+[[require]]
+name = "smh"
+path = "../../../smh-lean"
+
+[[lean_lib]]
+name = "Unit8"
+
+[[lean_exe]]
+name = "unit8-semantics"
+root = "Main"

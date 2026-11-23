@@ -1,0 +1,24 @@
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { openWorkspace, signal } from '../../upstream/packages/api/workspace-files/tests/harness.ts'
+import { compareInputs, words } from '../../test-support/compare-predictions.mjs'
+import { remoteErrorOf } from '../../upstream/packages/typert/protocol/src/index.ts'
+
+for (const cap of [1, 2, 3, 4]) {
+  const files = await openWorkspace('dsh-unit45-diff-')
+  try {
+    const service = files.endpoint({ maxFileBytes: cap })
+    const inputs = words([0, 127, 255], 4).map(bytes => ({ cap, bytes }))
+    await compareInputs(new URL('./lean/.lake/build/bin/unit45-judge', import.meta.url), '--file', inputs,
+      async ({ bytes }) => {
+        await writeFile(join(files.workspace, 'sample.bin'), Buffer.from(bytes))
+        try {
+          const result = await service.readBytes(files.scope, 'sample.bin', {}, signal())
+          return Array.from(new Uint8Array(result.data))
+        } catch (err) {
+          if (remoteErrorOf(err)?.code !== 'workspace-file/too-large') throw err
+          return null
+        }
+      })
+  } finally { await files.dispose() }
+}

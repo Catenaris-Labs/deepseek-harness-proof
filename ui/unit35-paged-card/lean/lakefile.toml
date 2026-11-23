@@ -1,0 +1,13 @@
+name = "unit35"
+defaultTargets = ["unit35-judge"]
+
+[[require]]
+name = "unit34"
+path = "../../../recovery/unit34-unstarted-step/lean"
+
+[[lean_lib]]
+name = "Unit35"
+
+[[lean_exe]]
+name = "unit35-judge"
+root = "Main"

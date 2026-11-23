@@ -129,7 +129,7 @@ def wakeEvent (nextTurn : Nat) (reuse : Bool) (s : WakeState) : WakeEvent → Wa
       notices := if s.requested then s.notices else s.notices ++ publish s.slot
       audit := s.audit ++ [⟨s.slot.key,true,some "ABORTED",[]⟩] }
   | .newStart =>
-    match wake s.slot nextTurn (if reuse then s.slot.key.callId else "unit30-distinct") with
+    match wake s.slot nextTurn (if reuse then s.slot.key.callId else ⟨"unit30-distinct"⟩) with
     | some fresh => if s.requested then { s with slot := fresh, calls := s.calls ++ [fresh.key] } else s
     | none => s
   | .newReturn =>
@@ -152,7 +152,7 @@ private def replay (s : WakeSchedule) (old : TurnCallKey) (nextTurn : Nat) : Lis
   let initial : WakeState := { slot := ⟨old,.running⟩, calls := [old] }
   ((phases s.timing).scanl (fun state ops => ops.foldl (wakeEvent nextTurn s.reuse) state) initial).tail
 
-private def fixtureStates (s : WakeSchedule) := replay s ⟨"child",1,"unit30-reused"⟩ 2
+private def fixtureStates (s : WakeSchedule) := replay s ⟨⟨"child"⟩,1,⟨"unit30-reused"⟩⟩ 2
 
 def predict (s : WakeSchedule) : List Model.ChildNotice :=
   ((fixtureStates s).getLast?).toList.flatMap WakeState.notices
@@ -170,7 +170,7 @@ def judge (schedule : WakeSchedule) (o : ChildWakeObservation) : Option String :
   if final.calls ≠ [a,b] then return some "resumed call changed session, turn or call ID"
   let order := (phases schedule.timing).flatten.map fun e =>
     if e == .requestWake then "wake" else (toJson e).getStr?.toOption.getD ""
-  if a.callId ≠ "unit30-reused" || o.order ≠ order then
+  if a.callId ≠ ⟨"unit30-reused"⟩ || o.order ≠ order then
     return some "invocation did not exercise the requested schedule"
   if o.audit ≠ final.audit || o.ends ≠ final.ends || o.modelValues ≠ (publish final.slot).flatMap Model.ChildNotice.values then
     return some "the new model input or the persisted turn results are misattributed"
@@ -224,5 +224,53 @@ theorem shared_cross_turn_cards (session : Model.SessionId) (id : Model.ToolCall
   · exact oldPolicy
   · rw [fixedPolicy, reused_call_renders_cancel_then_success session id value t u later]
     rfl
+
+/-- Observe one turn/step across stops, finishes, and re-use of the public ID.
+    The old single-slot wake model is recovered when a fresh position is chosen. -/
+inductive RunEvent | stop (k : Model.CardOccurrence) | finish (k : Model.CardOccurrence) (v : String)
+def runOp : RunEvent → Model.SessionOp
+  | .stop k => .stop k
+  | .finish k v => .finish k v
+
+def slotMachine (start : Option Model.ChildPhase) : Smh.Machine (Option Model.ChildPhase) (Option String) where
+  init := start
+  step p e := p.map fun phase => match e with
+    | none => Model.stopChild phase
+    | some v => Model.finishChild v phase
+
+def occurrenceRefinement (s : Model.SessionState) (k : Model.CardOccurrence) : Smh.Refinement
+    (Model.sessionProtocol s runOp) (slotMachine ((s.runs k).map (·.phase))) where
+  state x := (x.runs k).map (·.phase)
+  event
+    | .stop key => if k = key then some none else none
+    | .finish key v => if k = key then some (some v) else none
+  init := rfl
+  step x e := by
+    cases e with
+    | stop key =>
+      by_cases same : k = key
+      · subst key; cases h : x.runs k with
+        | none => simp [Model.sessionProtocol, runOp, Model.sessionStep, Model.updateRun, Model.putAt, slotMachine, h]
+        | some r =>
+          cases phase : r.phase <;> simp [Model.sessionProtocol, runOp, Model.sessionStep, Model.updateRun,
+            Model.putAt, Model.RunSlot.stop, Model.stopChild, slotMachine, h, phase]
+      · simp [Model.sessionProtocol, runOp, Model.sessionStep, Model.updateRun, Model.putAt, same]
+    | finish key v =>
+      by_cases same : k = key <;> simp [Model.sessionProtocol, runOp, Model.sessionStep, Model.updateRun,
+        Model.putAt, slotMachine, same, Option.map_map, Function.comp_def]
+
+/-- The stale-event trace may be arbitrarily long. The public IDs may coincide;
+    replies still carry the old approval ID. This projection preserves the full
+    fresh row and its approval, including arguments, outcome and parent linkage. -/
+def staleRefinement (s : Model.SessionState) (old fresh : Model.CardOccurrence)
+    (a b : Model.ApprovalId) (apart : fresh ≠ old) (asks : b ≠ a) : Smh.Refinement
+    (Model.sessionProtocol s (Model.staleOp old a))
+    (Model.currentValue (s.runs fresh,s.asks b)) where
+  state state := (state.runs fresh,state.asks b)
+  event _ := none
+  init := rfl
+  step state msg := by
+    obtain ⟨run,ask⟩ := Model.stale_suffix_preserves_new_occurrence state old fresh a b apart asks [msg]
+    exact Prod.ext run ask
 
 end Unit30

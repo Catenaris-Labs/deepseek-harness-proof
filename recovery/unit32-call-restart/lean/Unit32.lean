@@ -59,8 +59,8 @@ theorem rejected_history_accepts_valid_followup (ts : List RestartedTurn) (v : V
 theorem completed_followup_reuses_rejected_id (ts : List RestartedTurn) (v : View) (previous : recover ts = some v)
     (id name arg value : String) (seq step : Nat) :
     let n := v.nextTurn + 1
-    let c : LoggedCall := ⟨seq,n,step,id,name,arg⟩
-    let r : LoggedResult := ⟨seq + 1,n,step,[seq],⟨id,false,[value]⟩⟩
+    let c : LoggedCall := ⟨seq,n,step,⟨id⟩,name,arg⟩
+    let r : LoggedResult := ⟨seq + 1,n,step,[seq],⟨⟨id⟩,false,[value]⟩⟩
     recover ((ts ++ [⟨v.nextTurn,"INVALID_RESPONSE",[[id,id]],[],[]⟩]) ++
       [⟨n,"completed",[],[c],[r]⟩]) = some ⟨n + 1,v.cards ++ [card c r.payload]⟩ := by
   dsimp only
@@ -104,24 +104,24 @@ def judge (s : CallRestartScenario) (o : CallRestartTrace) : Option String := Id
     if t.terminal != "INVALID_RESPONSE" || t.attempts != [[id,id]] then return some "missing rejected batch"
     let [prior, fresh] := o.after | return some "followup did not complete"
     let [c] := fresh.calls | return some "expected one fresh call"
-    if prior != t || fresh.terminal != "completed" || c.id != id || c.arg != "ARG_FRESH" then
+    if prior != t || fresh.terminal != "completed" || c.id != ⟨id⟩ || c.arg != "ARG_FRESH" then
       return some "wrong continuation"
   | .split =>
     let [a,b] := t.calls | return some "expected two calls"
-    if t.terminal != "completed" || a.id != id || b.id != id || a.step >= b.step ||
+    if t.terminal != "completed" || a.id != ⟨id⟩ || b.id != ⟨id⟩ || a.step >= b.step ||
         a.arg != "ARG_ALPHA" || b.arg != "ARG_BETA" || o.after != o.cold then return some "wrong split history"
   let some final := recover o.after | return some "unrecoverable final history"
   let expected : List Card := match s with
-    | .rejected => [⟨⟨2, id, "ok", ["RESULT_FRESH"]⟩, "unit32_probe"⟩]
-    | .split => [⟨⟨1, id, "ok", ["RESULT_ALPHA"]⟩, "unit32_probe"⟩,⟨⟨1, id, "error", ["RESULT_BETA"]⟩, "unit32_probe"⟩]
+    | .rejected => [⟨⟨2, ⟨id⟩, "ok", ["RESULT_FRESH"]⟩, "unit32_probe"⟩]
+    | .split => [⟨⟨1, ⟨id⟩, "ok", ["RESULT_ALPHA"]⟩, "unit32_probe"⟩,⟨⟨1, ⟨id⟩, "error", ["RESULT_BETA"]⟩, "unit32_probe"⟩]
   if final.cards != expected || o.finalCards != expected then return some "wrong final results"
   return none
 /-- The fixture numbers calls by their positions in its own journal. The browser
     comparison uses turn and call ownership, independently of Host sequence allocation. -/
 private def exampleJournals (scenario : CallRestartScenario) : List (List RestartedTurn) :=
   let id := "u32-reused"
-  let call := fun n step seq arg => LoggedCall.mk seq n step id "unit32_probe" arg
-  let result := fun (c : LoggedCall) failed value => LoggedResult.mk (c.seq+1) c.turn c.step [c.seq] ⟨id,failed,[value]⟩
+  let call := fun n step seq arg => LoggedCall.mk seq n step ⟨id⟩ "unit32_probe" arg
+  let result := fun (c : LoggedCall) failed value => LoggedResult.mk (c.seq+1) c.turn c.step [c.seq] ⟨⟨id⟩,failed,[value]⟩
   let single := fun n =>
     let c := call n 1 2 "ARG_FRESH"
     RestartedTurn.mk n "completed" [] [c] [result c false "RESULT_FRESH"]
@@ -151,5 +151,15 @@ def sharedRefinement : Smh.FnRefinement
   agrees := by
     intro x
     rfl
+
+/-- The complete journal reader and incremental checker agree even when the
+    first invalid record occurred in an earlier turn. -/
+def readbackRefinement : Smh.Refinement (Model.historyFeed (α := RestartedTurn) [])
+    (Model.checkedJournal (⟨1,[]⟩ : View) applyTurn) where
+  state := recover
+  event := some
+  init := rfl
+  step history t := by
+    simp [Model.historyFeed,Model.checkedJournal,recover,List.foldlM_append]
 
 end Unit32

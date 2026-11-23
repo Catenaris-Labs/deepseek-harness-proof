@@ -227,7 +227,7 @@ structure TargetSchedule where
   deriving FromJson
 
 def targetFrames (i : TargetSchedule) : List (List (Model.PromptRequestId × Model.MessageId)) := Id.run do
-  let message := fun (tag : String) => Model.PromptIdentity.mk ("rpc-" ++ tag) ("message-" ++ tag)
+  let message := fun (tag : String) => Model.PromptIdentity.mk (⟨"rpc-" ++ tag⟩) (⟨"message-" ++ tag⟩)
   let extras := fun (tag : String) (count : Nat) =>
     (List.range count).map fun n => message (tag ++ toString n)
   let steps := (message "s", i.admittedStep) :: (extras "s" (i.extraSteps.getD 0)).map (·, false)
@@ -276,15 +276,15 @@ private def cutEvent (s : DurableTurn) : CutEvent → DurableTurn
   | .result id v => { s with calls := s.calls.map fun c => if c.1 = id then (id,.result v) else c }
 
 private def cutState (scenario : InboxRecoveryScenario) : DurableTurn :=
-  let started : List CutEvent := [.user "U21_TOOL", .declare "u21-prior", .declare "u21-target",
-    .declare "u21-tail", .start "u21-prior", .write "prior", .result "u21-prior" "prior", .start "u21-target"]
+  let started : List CutEvent := [.user "U21_TOOL", .declare ⟨"u21-prior"⟩, .declare ⟨"u21-target"⟩,
+    .declare ⟨"u21-tail"⟩, .start ⟨"u21-prior"⟩, .write "prior", .result ⟨"u21-prior"⟩ "prior", .start ⟨"u21-target"⟩]
   let events : List CutEvent := match scenario with
     | .queued => [.user "U21_LEAD"]
     | .claimed => []
     | .beforeEffect => started
     | .afterEffect => started ++ [.write "target"]
-    | .afterResult => started ++ [.write "target", .result "u21-target" "target",
-        .start "u21-tail", .write "tail", .result "u21-tail" "tail"]
+    | .afterResult => started ++ [.write "target", .result ⟨"u21-target"⟩ "target",
+        .start ⟨"u21-tail"⟩, .write "tail", .result ⟨"u21-tail"⟩ "tail"]
   events.foldl cutEvent {}
 
 private def crashCut (scenario : InboxRecoveryScenario) :=
@@ -300,7 +300,7 @@ structure RecoveryInput where
   deriving FromJson
 
 def hostSteps (i : RecoveryInput) : List Json := Id.run do
-  let prompt : Prompt := ⟨"original", "original-message"⟩
+  let prompt : Prompt := ⟨⟨"original"⟩, ⟨"original-message"⟩⟩
   let mut state : InboxView := {}
   let mut journal : DurableTurn := {}
   let mut online := true
@@ -344,8 +344,8 @@ def judge (scenario : InboxRecoveryScenario) (out : InboxRecoveryObservation) : 
   if out.beforeUsers != users || out.recoveredResults != expected || out.nextModelResults != expected then
     return "durable user messages or tool outcomes were missing or misclassified"
   let inbox : List InboxEvent := match scenario with
-    | .queued => [.inserted ⟨"request", "U21_QUEUED"⟩]
-    | .claimed => [.inserted ⟨"request", "U21_CLAIMED"⟩, .claimed]
+    | .queued => [.inserted ⟨⟨"request"⟩, ⟨"U21_QUEUED"⟩⟩]
+    | .claimed => [.inserted ⟨⟨"request"⟩, ⟨"U21_CLAIMED"⟩⟩, .claimed]
     | _ => []
   let recovered := recoverInbox true (inbox.foldl inboxStep {})
   let pending := recovered.queued.toList.map (fun m => m.messageId.raw)
@@ -360,7 +360,7 @@ inductive PromptOp | insert | claim | admit | remove | closeStep
 /-- The original fixture message has two distinct identifiers. Only an unconsumed
     claim contributes a synthetic insertion at the crash boundary. -/
 def restoredPrompts (ops : List PromptOp) : List (Model.PromptRequestId × Model.MessageId) :=
-  let msg : Prompt := ⟨"rpc-A", "message-A"⟩
+  let msg : Prompt := ⟨⟨"rpc-A"⟩, ⟨"message-A"⟩⟩
   let events := ops.map fun
     | .insert => InboxEvent.inserted msg
     | .claim => .claimed

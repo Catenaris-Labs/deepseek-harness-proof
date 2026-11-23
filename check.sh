@@ -26,7 +26,7 @@ python3 test-support/check-lean-models.py
 echo "== shared model refinements"
 "$SMH" model status . --check
 
-echo "== recorded Host stops, SDK approvals, inbox claims, cold repair and chat cards"
+echo "== original and patched Host, approval, inbox, recovery and card recordings"
 python3 test-support/check-recorded-cases.py
 
 echo "== component diffs"

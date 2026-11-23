@@ -67,7 +67,7 @@ structure Child where
 inductive Case | bothSuccess | mixed deriving FromJson, DecidableEq
 def shared := "unit28-same"
 def expected (c : Child) (label : String) (failed : Bool) : ChildCallResult :=
-  ⟨⟨c.session, shared⟩, "VALUE_" ++ label ++ (if failed then "_ERROR" else "_OK"), failed⟩
+  ⟨⟨c.session, ⟨shared⟩⟩, "VALUE_" ++ label ++ (if failed then "_ERROR" else "_OK"), failed⟩
 
 def childOK (p : Model.SessionId) (c : Child) (r : ChildCallResult) : Prop :=
   c.session ≠ p ∧ c.parent = p ∧ c.guard = r.key ∧ c.auditCall = r.key ∧
@@ -95,7 +95,7 @@ def valid (s : Case) (o : SiblingCallObservation) : Bool :=
 
 theorem accepted_child_has_one_owner (p : Model.SessionId) (c : Child) (label : String) (failed : Bool)
     (h : childOK p c (expected c label failed)) :
-    c.parent = p ∧ c.guard = ⟨c.session, shared⟩ ∧ c.auditCall = c.guard ∧
+    c.parent = p ∧ c.guard = ⟨c.session, ⟨shared⟩⟩ ∧ c.auditCall = c.guard ∧
     c.auditResult = c.body ∧ c.modelResult = c.auditResult := by
   obtain ⟨_, hp, hg, hc, hb, ha, hm⟩ := h
   exact ⟨hp, hg, hc.trans hg.symm, ha.trans hb.symm, hm.trans ha.symm⟩
@@ -112,9 +112,9 @@ theorem accepted_siblings_route_shared_call (s : Case) (o : SiblingCallObservati
 def judge (s : Case) (o : SiblingCallObservation) : Option String :=
   if valid s o then none else some "sibling identity, result ownership, or parent delivery mismatch"
 def predict (s : Case) : List Notice :=
-  let a : ChildCallResult := ⟨⟨"ALPHA", shared⟩, "VALUE_ALPHA_OK", false⟩
+  let a : ChildCallResult := ⟨⟨⟨"ALPHA"⟩, ⟨shared⟩⟩, "VALUE_ALPHA_OK", false⟩
   let failed := s == .mixed
-  let b : ChildCallResult := ⟨⟨"BRAVO", shared⟩, if failed then "VALUE_BRAVO_ERROR" else "VALUE_BRAVO_OK", failed⟩
+  let b : ChildCallResult := ⟨⟨⟨"BRAVO"⟩, ⟨shared⟩⟩, if failed then "VALUE_BRAVO_ERROR" else "VALUE_BRAVO_OK", failed⟩
   let order := if failed then [a,b] else [b,a]
   (order.foldl receive {}).notices
 
@@ -140,7 +140,7 @@ def laneSteps (s : Case) : List Json :=
   ([(0,false),(1,false),(2,false)] : List (Nat × Bool)).map fun (n, _) =>
     let notified := order.take n
     let lane := fun (label : String) =>
-      let own := notified.filter (fun x => x.sender == (label : Model.SessionId))
+      let own := notified.filter (fun x => x.sender == ⟨label⟩)
       Json.mkObj [("starts",toJson ["unit28-same"]), ("results",toJson (own.map fun _ => "unit28-same")),
         ("values",toJson (own.map Notice.value))]
     Json.mkObj [("lanes",toJson (["ALPHA","BRAVO"].map lane)), ("notices",toJson notified),
@@ -154,5 +154,21 @@ def sharedRefinement (k : Model.InvocationKey) : Smh.FnRefinement
   agrees := by
     intro x
     rfl
+
+def siblingMailboxRefinement (k : Model.InvocationKey) : Smh.Refinement
+    (⟨{},receive⟩ : Smh.Machine Mailbox ChildCallResult) (Model.historyFeed (α := ChildCallResult) []) where
+  state m := matching k m.results
+  event r := if r.key = k then some r else none
+  init := rfl
+  step m r := by by_cases h : r.key = k <;> simp [receive, matching, List.filter_append, Model.historyFeed, h]
+
+/-- The parent's view includes every completion, projected to its actual sender.
+    Child-result filtering and parent notification are separate observations. -/
+def parentMailboxRefinement : Smh.Refinement
+    (⟨{},receive⟩ : Smh.Machine Mailbox ChildCallResult) (Model.historyFeed (α := Notice) []) where
+  state := Mailbox.notices
+  event r := some (notice r)
+  init := rfl
+  step _ _ := rfl
 
 end Unit28

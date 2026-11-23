@@ -238,4 +238,31 @@ def sharedRefinement (r : PendingRequest) : Smh.FnRefinement
     intro x
     cases r with | mk p a => cases p <;> rfl
 
+/-- Applies to replies already delivered by the active browser generation. -/
+def firstReplyRefinement : Smh.Refinement
+    (⟨{},close⟩ : Smh.Machine PendingRequest Choice) (Model.firstDecision (α := Choice) none) where
+  state r := match r.phase with | .pending => none | .settled c => some c
+  event := some
+  init := rfl
+  step r c := by obtain ⟨phase,audit⟩ := r; cases phase <;> rfl
+
+/-- Open/refresh/close changes the issuing connection generation; other windows
+    cannot replace this window's generation. Settling either request preserves it. -/
+inductive WindowTraffic | mount (w : BrowserWindow) (g : Option Nat)
+  | respond (slot : RequestSlot) (w : BrowserWindow) (g : Nat) (c : Choice)
+
+def trafficStep (h : Host) : WindowTraffic → Host
+  | .mount w g => setGeneration h w g | .respond slot w g c => answer h slot w g c
+
+def generationRefinement (watched : BrowserWindow) : Smh.Refinement
+    (⟨{},trafficStep⟩ : Smh.Machine Host WindowTraffic) (Model.currentValue (none : Option Nat)) where
+  state h := h.generation watched
+  event | .mount w g => if watched = w then some g else none | .respond .. => none
+  init := rfl
+  step h e := by
+    cases e with
+    | mount w g => by_cases hw : watched = w <;> simp [trafficStep,setGeneration,Model.currentValue,hw]
+    | respond slot w g c =>
+      by_cases ok : h.generation w = some g <;> cases slot <;> simp [trafficStep,answer,ok]
+
 end Unit15

@@ -204,4 +204,34 @@ def sharedRefinement (s : ApprovalPanel) : Smh.FnRefinement
     intro x
     simp [actionable, Model.consent]
 
+def gatePhase : WebCallPhase → Model.GatePhase
+  | .idle => .idle | .pending => .pending | .allowed => .allowed
+  | .rejected => .rejected | .executed => .executed
+
+def selectedEvent (k : Model.ApprovalSlot) : ApprovalPanelEvent → Option Model.PanelOp
+  | .offline => some (.connection false)
+  | .online => some (.connection true)
+  | .request id => if id = k then some .ask else none
+  | .reply id v => if id = k then some (.reply v) else none
+  | .run id => if id = k then some .dispatch else none
+
+/-- A window's connection affects all slots; sibling requests never settle this slot. -/
+def panelRefinement (k : Model.ApprovalSlot) : Smh.Refinement
+    (⟨{},step⟩ : Smh.Machine ApprovalPanel ApprovalPanelEvent) Model.approvalWindow where
+  state s := (s.online,gatePhase (s.status k))
+  event := selectedEvent k
+  init := rfl
+  step s e := by
+    cases e with
+    | offline | online => rfl
+    | request id | run id | reply id _ =>
+      by_cases h : id = k
+      · subst id
+        try rename_i allow; cases allow
+        all_goals cases phase : s.status k <;> cases live : s.online <;>
+          simp [step, selectedEvent, ask, dispatch, answer, actionable, ApprovalPanel.update,
+            gatePhase, Model.approvalWindow, phase, live] <;> split <;> rfl
+      · simp [step, selectedEvent, ask, dispatch, answer, actionable, h]
+        all_goals split <;> simp [ApprovalPanel.update, Ne.symm h]
+
 end Unit9

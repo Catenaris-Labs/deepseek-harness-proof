@@ -17,7 +17,13 @@ const limit = 16_000
 const shared = brandString<ToolCallId>('unit27-shared')
 const labels = ['ALPHA', 'BRAVO'] as const
 type Label = typeof labels[number]
-type Mode = 'native' | 'standardPtc' | 'composed'
+type Mode = 'native' | 'standardPtc' | 'composed' | 'deeper'
+
+// Innermost to outermost, as consumed by the production program factory.
+function bindings(mode: Mode): string[] {
+  if (mode === 'deeper') return ['inner_program', 'middle_program', 'outer_program']
+  return mode === 'composed' ? ['inner_program', 'outer_program'] : []
+}
 const prompt = (l: Label) => `Perform the identity check for ${l}.`
 const final = (l: Label) => `Received RESULT_${l}`
 type Content = readonly { type: string; text?: string }[]
@@ -32,11 +38,9 @@ function payload(content: Content) {
 function call(mode: Mode, label: Label) {
   if (mode === 'native') return { name: 'probe_leaf', args: { label } }
   let code = `inspect(await tools.probe_leaf(${JSON.stringify({ label })}))`
-  if (mode === 'composed') {
-    for (const name of ['inner_program', 'outer_program']) {
-      const args = JSON.stringify({ description: 'Run next program level', code })
-      code = `inspect((await tools.${name}(${args})).logs[0])`
-    }
+  for (const name of bindings(mode)) {
+    const args = JSON.stringify({ description: 'Run next program level', code })
+    code = `inspect((await tools.${name}(${args})).logs[0])`
   }
   // Direct self-recursion would require the reserved transport in this namespace.
   code = `if (typeof tools.run_code !== 'undefined') throw new Error('unexpected self binding');\n${code}`
@@ -129,7 +133,7 @@ function judge(mode: Mode, output: unknown, verdict = 'accept') {
   expect(JSON.parse(reply), JSON.stringify(output)).toMatchObject({ verdict })
 }
 
-it.each(['native', 'standardPtc', 'composed'] as const)('%s keeps overlapping agents and all reachable links distinct', async mode => {
+it.each(['native', 'standardPtc', 'composed', 'deeper'] as const)('%s keeps overlapping agents and all reachable links distinct', async mode => {
   const plan = JSON.parse(execFileSync(process.env.DSH_CONCURRENT_LINEAGE_LEAN!, ['--predict'], {
     input: JSON.stringify({id: 1, input: mode}) + '\n', encoding: 'utf8',
   })).output
@@ -167,14 +171,15 @@ it.each(['native', 'standardPtc', 'composed'] as const)('%s keeps overlapping ag
         return value
       },
     })
-    if (mode === 'composed') {
+    if (bindings(mode).length > 0) {
       // Use the Host loader so the program factory and the Node runtime share value classes.
       const { createRunCodeTool } = requireBuilt('@deepseek-ai/dsh-tool-executor-ptc/run-code') as
         typeof import('@deepseek-ai/dsh-tool-executor-ptc/run-code')
       const program = (name: string, child: ReturnType<typeof createRunCodeTool>) =>
         createRunCodeTool(h.ctx, { name, description: 'Run a private program binding.',
           runtime: h.ctx.ptcRuntime, tools: [child] })
-      h.ctx.tools.register(program('outer_program', program('inner_program', leaf)))
+      h.ctx.tools.register(bindings(mode).reduce<ReturnType<typeof createRunCodeTool>>(
+        (child, name) => program(name, child), leaf))
     } else h.ctx.tools.register(leaf)
     h.ctx.tools.guard(exec => { observed.push({ ...exec }); return undefined })
     const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -258,7 +263,7 @@ it.each(['native', 'standardPtc', 'composed'] as const)('%s keeps overlapping ag
     expect(new Set(observed.map(e => e.token)).size).toBe(observed.length)
     judge(mode, output)
     judge(mode, { ...output, a: { ...output.a, disk: output.b.disk } }, 'reject')
-    if (mode === 'composed') {
+    if (bindings(mode).length > 0) {
       for (const field of ['parent', 'root'] as const) {
         const altered = structuredClone(output)
         const deepest = altered.a.finishes[0]!

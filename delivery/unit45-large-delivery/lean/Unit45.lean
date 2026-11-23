@@ -63,4 +63,27 @@ def sharedRefinement (limit : Nat) (bytes : List UInt8) : Smh.FnRefinement
     intro x
     simp [deliver, Model.deliverWithin, Model.acceptedValue]
 
+/-- The size verdict is independent of the partition used to receive bytes. -/
+def sizeRefinement : Smh.Refinement
+    (⟨[],fun bytes chunk => bytes ++ chunk⟩ : Smh.Machine (List UInt8) (List UInt8)) Model.byteCursor where
+  state := List.length
+  event chunk := some chunk.length
+  init := rfl
+  step _ _ := List.length_append
+
+theorem chunked_download_admission (chunks : List (List UInt8)) (limit : Nat) :
+    (downloadBytes limit chunks.flatten).isSome =
+      decide (Model.byteCursor.run (chunks.map List.length) ≤ limit) := by
+  have h := sizeRefinement.run chunks
+  have flatten (xs : List (List UInt8)) (prior : List UInt8) :
+      xs.foldl List.append prior = prior ++ xs.flatten := by
+    induction xs generalizing prior with
+    | nil => simp
+    | cons _ _ ih => simp [ih, List.append_assoc]
+  simp [sizeRefinement] at h
+  change (chunks.foldl List.append []).length = Model.byteCursor.run (chunks.map List.length) at h
+  rw [flatten, List.nil_append] at h
+  rw [← h]
+  simp [downloadBytes,deliver]; split <;> simp_all
+
 end Unit45

@@ -135,4 +135,20 @@ def sharedRefinement (w : SequenceWindow α) (first : Nat) : Smh.FnRefinement
     intro x
     by_cases h : first = w.first + w.items.length <;> simp [livePage, Model.contiguousPage, h]
 
+def pageStep (w : SequenceWindow α) (e : Model.PageEdge × Nat × List α) :=
+  match e.1 with | .older => olderPage w e.2.1 e.2.2 | .live => livePage w e.2.1 e.2.2
+
+def boundsRefinement (w : SequenceWindow α) : Smh.Refinement
+    (⟨w,pageStep⟩ : Smh.Machine (SequenceWindow α) _) (Model.windowBounds (w.first,w.first + w.items.length)) where
+  state v := (v.first,v.first + v.items.length)
+  event e := some ⟨e.1,e.2.1,e.2.2.length⟩
+  init := rfl
+  step s e := by
+    obtain ⟨edge,first,xs⟩ := e
+    cases edge
+    · by_cases h : first + xs.length = s.first <;>
+        simp [pageStep, olderPage, Model.windowBounds, h, List.length_append, ← Nat.add_assoc]
+    · by_cases h : first = s.first + s.items.length <;>
+        simp [pageStep, livePage, Model.windowBounds, h, List.length_append, Nat.add_assoc]
+
 end Unit41

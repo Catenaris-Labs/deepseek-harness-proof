@@ -136,17 +136,17 @@ structure JobScript where
 
 def predict (s : JobScript) : Json :=
   let terminal := if s.mode == "running" then none else some s.mode
-  let before := beforeCrash "job" "session" terminal s.wide
+  let before := beforeCrash ⟨"job"⟩ ⟨"session"⟩ terminal s.wide
   let cold := step before .crash
   Json.mkObj [("live",toJson (markers before.ring)), ("saved",toJson (markers cold.history.saved)),
     ("notice",toJson (markers cold.history.noticeOutput)), ("listed",toJson cold.live),
-    ("missing",toJson (retained "job" cold).isNone)]
+    ("missing",toJson (retained ⟨"job"⟩ cold).isNone)]
 
 def historySteps (s : JobScript) : List Json :=
   let read := ([.append "U38_SAVED\n", .saveRead 1] : List JobRecoveryEvent).foldl step
-    ⟨⟨"job","session",none,[],[]⟩,true,[],1⟩
-  let tail := beforeCrash "job" "session" none s.wide
-  let warm := beforeCrash "job" "session" (if s.mode == "running" then none else some s.mode) s.wide
+    ⟨⟨⟨"job"⟩,⟨"session"⟩,none,[],[]⟩,true,[],1⟩
+  let tail := beforeCrash ⟨"job"⟩ ⟨"session"⟩ none s.wide
+  let warm := beforeCrash ⟨"job"⟩ ⟨"session"⟩ (if s.mode == "running" then none else some s.mode) s.wide
   let cold := step warm .crash
   [read,tail,warm,cold,cold,cold,cold].map fun state => Json.mkObj [
     ("saved",toJson (markers state.history.saved)), ("notice",toJson (markers state.history.noticeOutput)),
@@ -160,5 +160,17 @@ def sharedRefinement (s : JobRecoveryState) : Smh.FnRefinement
   agrees := by
     intro x
     rfl
+
+def bufferView (s : JobRecoveryState) : Option (Bool × List String) :=
+  if s.live then some (s.history.settlement.isNone,s.ring) else none
+
+def bufferRefinement (initial : JobRecoveryState) : Smh.Refinement
+    (⟨initial,step⟩ : Smh.Machine JobRecoveryState JobRecoveryEvent) (Model.followBuffer (bufferView initial)) where
+  state := bufferView
+  event | .append x => some (.append x) | .finish .. => some .finish | .crash => some .crash | .saveRead _ => none
+  init := rfl
+  step s e := by
+    cases e <;> cases live : s.live <;> cases settled : s.history.settlement <;>
+      simp [step, bufferView, Model.followBuffer, live, settled, restart]
 
 end Unit38

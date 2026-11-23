@@ -47,7 +47,7 @@ def boundTo {α : Type} [DecidableEq α] (grant : Bool) (expected actual : α) :
 
 def effectiveHead {α : Type} (started declared : Option α) := started.or declared
 
-def childId (parent : ToolCallId) (ordinal : Nat) : ToolCallId := parent.raw ++ ":ptc:" ++ toString ordinal
+def childId (parent : ToolCallId) (ordinal : Nat) : ToolCallId := ⟨parent.raw ++ ":ptc:" ++ toString ordinal⟩
 
 def rootId (callId : ToolCallId) (explicitRoot : Option ToolCallId) := explicitRoot.getD callId
 

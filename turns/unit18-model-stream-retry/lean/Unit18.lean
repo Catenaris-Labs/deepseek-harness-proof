@@ -113,17 +113,17 @@ def plan : StreamRetryScenario → List Response
   | .truncated => [.seed, .cap]
 
 def observeResponse (a : Attempt) : Response → Attempt
-  | .seed => [.buffer "seed" true, .finish, .runBatch].foldl step a
-  | .recover => [.buffer "recovered" true, .finish, .runBatch].foldl step a
+  | .seed => [.buffer ⟨"seed"⟩ true, .finish, .runBatch].foldl step a
+  | .recover => [.buffer ⟨"recovered"⟩ true, .finish, .runBatch].foldl step a
   | .final => [AttemptEvent.finish, .runBatch].foldl step a
   | .drop recovery =>
-    let buffered := [AttemptEvent.buffer "failed-complete" true, .buffer "failed-partial" false].foldl step a
+    let buffered := [AttemptEvent.buffer ⟨"failed-complete"⟩ true, .buffer ⟨"failed-partial"⟩ false].foldl step a
     match recovery with
     | .retry => step (step buffered (.streamError true)) .retry
     | .exhaust => step buffered (.streamError false)
     | .stop => step (step buffered (.streamError true)) .stop
-  | .hold => [.buffer "failed-complete" true, .buffer "failed-partial" false, .stop].foldl step a
-  | .cap => [.buffer "failed-complete" true, .buffer "failed-partial" false, .truncate].foldl step a
+  | .hold => [.buffer ⟨"failed-complete"⟩ true, .buffer ⟨"failed-partial"⟩ false, .stop].foldl step a
+  | .cap => [.buffer ⟨"failed-complete"⟩ true, .buffer ⟨"failed-partial"⟩ false, .truncate].foldl step a
 
 structure RequestObservation where
   userCopies : Nat
@@ -210,7 +210,7 @@ def traceSteps (ops : List RetryWireEvent) : List Json := Id.run do
     match op with
     | .open => histories := histories ++ [a.executed]
     | .seed | .recover | .recoverDouble =>
-      let name := match op with | .seed => "seed" | _ => "recovered"
+      let name := match op with | .seed => ⟨"seed"⟩ | _ => ⟨"recovered"⟩
       a := [AttemptEvent.buffer name true, .finish, .runBatch].foldl step a
       if let .recoverDouble := op then a := step a .runBatch
       a := { a with phase := .streaming, committed := [] }
@@ -218,7 +218,7 @@ def traceSteps (ops : List RetryWireEvent) : List Json := Id.run do
       histories := histories ++ [a.executed]
     | .tentative | .tentativeCapped =>
       let n := histories.length
-      a := step (step a (.buffer s!"unit18-uncommitted-{n}" true)) (.buffer s!"unit18-incomplete-{n}" false)
+      a := step (step a (.buffer ⟨s!"unit18-uncommitted-{n}"⟩ true)) (.buffer ⟨s!"unit18-incomplete-{n}"⟩ false)
     | .drop =>
       a := step a (.streamError (remaining > 0))
       failed := failed + 1
@@ -296,5 +296,28 @@ def sharedRefinement (a : Attempt) (streaming : a.phase = .streaming) : Smh.FnRe
   agrees := by
     intro x
     simp [step, streaming, Model.committedCalls]
+
+/-- Discard partial proposals immediately in the projected buffer, and fold all
+    terminal phases together. A retry reopens only the backoff state. -/
+def bufferView (a : Attempt) : Model.StreamBuffer :=
+  ⟨match a.phase with | .streaming => .open | .backingOff => .backoff | .runnable => .ready | _ => .closed,
+    if a.phase = .streaming ∨ a.phase = .backingOff then Model.committedCalls a.pending else [],
+    if a.phase = .runnable then a.committed else [], a.executed⟩
+
+def bufferOp : AttemptEvent → Model.BufferEvent
+  | .buffer k complete => .propose k complete | .finish => .commit | .runBatch => .run
+  | .streamError retry => .fail retry | .retry => .retry | .stop => .stop | .truncate => .truncate
+
+def streamRefinement : Smh.Refinement (⟨{},step⟩ : Smh.Machine Attempt AttemptEvent) Model.streamBuffer where
+  state := bufferView
+  event e := some (bufferOp e)
+  init := rfl
+  step a e := by
+    cases e with
+    | buffer id b | streamError b =>
+      cases b <;> cases h : a.phase <;>
+        simp [step,bufferView,bufferOp,Model.streamBuffer,h,Model.committedCalls,List.filter_append]
+    | finish | runBatch | retry | stop | truncate =>
+      cases h : a.phase <;> simp [step,bufferView,bufferOp,Model.streamBuffer,h,Model.committedCalls]
 
 end Unit18

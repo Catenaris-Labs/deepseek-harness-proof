@@ -121,17 +121,17 @@ inductive DeliveryInput | delivery | disabled
   deriving FromJson
 
 def judgeDelivery (out : DeliveryObservation) : Option String := do
-  let a1 : Owner := ⟨"A", 1⟩
-  let a2 : Owner := ⟨"A", 2⟩
-  let a3 : Owner := ⟨"A", 3⟩
-  let b1 : Owner := ⟨"B", 1⟩
+  let a1 : Owner := ⟨⟨"A"⟩, 1⟩
+  let a2 : Owner := ⟨⟨"A"⟩, 2⟩
+  let a3 : Owner := ⟨⟨"A"⟩, 3⟩
+  let b1 : Owner := ⟨⟨"B"⟩, 1⟩
   let aFile : File := ⟨"report.txt", "A first delivery"⟩
   let aNext : File := ⟨"second.txt", "A second delivery"⟩
   let bFile : File := ⟨"report.txt", "B first delivery"⟩
-  let saved := declare a1 "u22-present-A1" (.success [aFile])
-    ++ declare a2 "u22-present-A2" (.success [aNext])
-    ++ declare a3 "u22-present-A3" .failure
-    ++ declare b1 "u22-present-B1" (.success [bFile])
+  let saved := declare a1 ⟨"u22-present-A1"⟩ (.success [aFile])
+    ++ declare a2 ⟨"u22-present-A2"⟩ (.success [aNext])
+    ++ declare a3 ⟨"u22-present-A3"⟩ .failure
+    ++ declare b1 ⟨"u22-present-B1"⟩ (.success [bFile])
   let host : Host := { durable := saved, changeAnnouncements := [a1], liveChanges := [(a1, [aFile.path])] }
   if out.declarations != host.durable || out.coldDeclarations != (restart host).durable
       || out.firstCards != cards a1 saved || out.secondCards != cards a2 saved
@@ -157,7 +157,7 @@ def judgeDelivery (out : DeliveryObservation) : Option String := do
 
 def judgeDisabled (out : DisabledObservation) : Option String :=
   if !out.advertised && out.toolError = "UNKNOWN_TOOL" && out.failureShown
-      && out.declarations = declare ⟨"A", 1⟩ "u22-present-OFF" .unavailable && out.cards = [] then none
+      && out.declarations = declare ⟨⟨"A"⟩, 1⟩ ⟨"u22-present-OFF"⟩ .unavailable && out.cards = [] then none
   else some "an unavailable presentation tool must report failure without declaring a file"
 
 def judge (input : DeliveryInput) (output : Json) : Option String :=
@@ -194,7 +194,7 @@ def deliveryCards (ops : List PresentOp) : List (List File) :=
 
 
 def changeStages (path : String) : List Json :=
-  let owner : Owner := ⟨"A",1⟩
+  let owner : Owner := ⟨⟨"A"⟩,1⟩
   let warm : Host := ⟨[],[owner],[(owner,[path])]⟩
   [warm,restart warm,restart (restart warm)].map fun h =>
     let details := h.liveChanges.lookup owner
@@ -213,9 +213,9 @@ structure PresentInput where
 
 def presentPrediction (input : PresentInput) : Json :=
   let ⟨installed, sourcePresent, file⟩ := input
-  let owner := Owner.mk "A" 1
+  let owner := Owner.mk ⟨"A"⟩ 1
   let result := presentOutcome installed sourcePresent file
-  let ds := declare owner "u22-present-OFF" result
+  let ds := declare owner ⟨"u22-present-OFF"⟩ result
   let err : Option String := match result with
     | .success _ => none | .failure => some "FS_NOT_FOUND" | .unavailable => some "UNKNOWN_TOOL"
   Json.mkObj [("advertised", toJson installed), ("error", toJson err),
@@ -229,5 +229,26 @@ def sharedRefinement : Smh.FnRefinement
   agrees := by
     intro x
     cases x <;> rfl
+
+inductive FileJournalOp | present (o : Owner) (id : Model.ToolCallId) (r : PresentResult) | restart
+
+def fileJournalStep (h : Host) : FileJournalOp → Host
+  | .present o id r => {h with durable := h.durable ++ declare o id r}
+  | .restart => restart h
+
+def deliveryRefinement (watched : Owner) : Smh.Refinement
+    (⟨⟨[],[],[]⟩,fileJournalStep⟩ : Smh.Machine Host FileJournalOp)
+    (Model.historyFeed (α := List File) []) where
+  state h := (h.durable.filter (fun d => decide (d.owner = watched))).map Declaration.files
+  event
+    | .present owner _ (.success files) => if owner = watched then some files else none
+    | _ => none
+  init := rfl
+  step h e := by
+    cases e with
+    | restart => rfl
+    | present o id r =>
+      cases r <;> by_cases same : o = watched <;>
+        simp [fileJournalStep, declare, List.filter_append, Model.historyFeed, same]
 
 end Unit22

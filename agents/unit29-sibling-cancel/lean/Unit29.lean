@@ -94,7 +94,7 @@ def verdict (i : SiblingSchedule) (o : SiblingStopObservation) : Bool := Id.run 
   let notices := order.filterMap fun k => notice k (ended k)
   let accepted : ChildAudit := ⟨b, false, none, [ok]⟩
   return decide (i.targetLabel ∈ ["ALPHA","BRAVO"] ∧ a.sessionId ≠ b.sessionId ∧
-    a.callId = "unit29-same" ∧ b.callId = a.callId ∧
+    a.callId = ⟨"unit29-same"⟩ ∧ b.callId = a.callId ∧
     o.target.parent = o.parent ∧ o.sibling.parent = o.parent ∧ a.sessionId ≠ o.parent ∧ b.sessionId ≠ o.parent ∧
     o.abortSignals = [a] ∧ o.returns = order ∧
     o.target.abortedAtReturn = true ∧ o.target.valueReturned = late ∧
@@ -107,8 +107,8 @@ def judge (i : SiblingSchedule) (o : SiblingStopObservation) : Option String :=
   if verdict i o then none else some "signal, late return, session audit, or settlement ownership mismatch"
 def predict (s : SiblingSchedule) : List Model.ChildNotice :=
   let other := if s.targetLabel == "ALPHA" then "BRAVO" else "ALPHA"
-  let a : Model.InvocationKey := ⟨s.targetLabel,"unit29-same"⟩
-  let b : Model.InvocationKey := ⟨other,"unit29-same"⟩
+  let a : Model.InvocationKey := ⟨⟨s.targetLabel⟩,⟨"unit29-same"⟩⟩
+  let b : Model.InvocationKey := ⟨⟨other⟩,⟨"unit29-same"⟩⟩
   let pending := requestStop (fun _ => .running) a
   let order := if s.lateFirst then [a,b] else [b,a]
   let final := order.foldl (fun state k =>
@@ -131,7 +131,7 @@ where
   go (s : Children) (completed : List Model.ChildNotice) : List SiblingOp → List (List Model.ChildNotice)
     | [] => []
     | e :: rest =>
-      let k : Model.InvocationKey := ⟨e.label,"shared"⟩
+      let k : Model.InvocationKey := ⟨⟨e.label⟩,⟨"shared"⟩⟩
       let next := match e.action with
         | .stop => requestStop s k
         | .finish => finish s k e.value
@@ -143,7 +143,7 @@ def laneSteps (s : SiblingSchedule) : List Json :=
   ([(0,false),(0,true),(1,true),(2,true)] : List (Nat × Bool)).map fun (n, stopping) =>
     let notified := order.take n
     let lane := fun (label : String) =>
-      let own := notified.filter (fun x => x.sender == (label : Model.SessionId))
+      let own := notified.filter (fun x => x.sender == ⟨label⟩)
       Json.mkObj [("starts",toJson ["unit29-same"]), ("results",toJson (own.map fun _ => "unit29-same")),
         ("values",toJson (own.flatMap Model.ChildNotice.values))]
     Json.mkObj [("lanes",toJson (["ALPHA","BRAVO"].map lane)), ("notices",toJson notified),

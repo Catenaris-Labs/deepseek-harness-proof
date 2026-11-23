@@ -64,7 +64,7 @@ async function record(target, cut) {
       users: events.filter(e => e.type === 'user/message').map(e => identity(e.data)),
     })
   }
-  return { name: requestId, input: { prompt: identity(prompt), steps }, output: { steps: snapshots } }
+  return { name: requestId, input: { prompt: identity(prompt), atStep: target === 'next-step', steps }, output: { steps: snapshots } }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -94,13 +94,13 @@ def expectedRow (i : LineageIdentity) (parent : Option Model.ToolCallId) (allow 
   ⟨trace i allow probe, key i parent, key i parent, !allow⟩
 
 def callPlan (mode : DispatchMode) : List Row :=
-  let ref : LineageIdentity := ⟨⟨"submitted", "", 1, 1⟩, "", 0, none, ""⟩
+  let ref : LineageIdentity := ⟨⟨⟨"submitted"⟩, ⟨""⟩, 1, 1⟩, ⟨""⟩, 0, none, ""⟩
   match mode with
   | .native => [
-      expectedRow (root ref ref.session "unit26-a" "probe_allowed" 1) none true true,
-      expectedRow (root ref ref.session "unit26-b" "probe_denied" 2) none false true]
+      expectedRow (root ref ref.session ⟨"unit26-a"⟩ "probe_allowed" 1) none true true,
+      expectedRow (root ref ref.session ⟨"unit26-b"⟩ "probe_denied" 2) none false true]
   | .ptc =>
-    let parent := root ref ref.session "unit26-root" "run_code" 1
+    let parent := root ref ref.session ⟨"unit26-root"⟩ "run_code" 1
     [expectedRow parent none true false,
      expectedRow (child parent (Model.childId parent.callId 1) "probe_allowed" 2) (some parent.callId) true true,
      expectedRow (child parent (Model.childId parent.callId 2) "probe_denied" 3) (some parent.callId) false true]
@@ -120,13 +120,13 @@ def accepts (mode : DispatchMode) (o : CallIdentityOutput) : Bool := Id.run do
   if tokens.contains 0 || tokens.eraseDups != tokens then return false
   match mode, o.rows, tokens with
   | .native, [a,b], [ta,tb] =>
-    return checkRow a (root ref o.session "unit26-a" "probe_allowed" ta) none true true &&
-      checkRow b (root ref o.session "unit26-b" "probe_denied" tb) none false true
+    return checkRow a (root ref o.session ⟨"unit26-a"⟩ "probe_allowed" ta) none true true &&
+      checkRow b (root ref o.session ⟨"unit26-b"⟩ "probe_denied" tb) none false true
   | .ptc, [p,a,b], [tp,ta,tb] =>
-    let r := root ref o.session "unit26-root" "run_code" tp
+    let r := root ref o.session ⟨"unit26-root"⟩ "run_code" tp
     return checkRow p r none true false &&
-      checkRow a (child r "unit26-root:ptc:1" "probe_allowed" ta) (some r.callId) true true &&
-      checkRow b (child r "unit26-root:ptc:2" "probe_denied" tb) (some r.callId) false true
+      checkRow a (child r ⟨"unit26-root:ptc:1"⟩ "probe_allowed" ta) (some r.callId) true true &&
+      checkRow b (child r ⟨"unit26-root:ptc:2"⟩ "probe_denied" tb) (some r.callId) false true
   | _, _, _ => return false
 
 def judge (mode : DispatchMode) (o : CallIdentityOutput) : Option String :=
@@ -147,5 +147,13 @@ def sharedRefinement (ref : LineageIdentity) (session : Model.SessionId) (name :
   agrees := by
     intro x
     rfl
+
+def nestedTokenRefinement (initial : LineageIdentity) : Smh.Refinement
+    (⟨initial,fun p (e : Model.ToolCallId × String × Nat) => child p e.1 e.2.1 e.2.2⟩ : Smh.Machine LineageIdentity _)
+    (Model.tokenLineage (initial.rootCallId,initial.parent,initial.token)) where
+  state p := (p.rootCallId,p.parent,p.token)
+  event e := some e.2.2
+  init := rfl
+  step _ _ := rfl
 
 end Unit26

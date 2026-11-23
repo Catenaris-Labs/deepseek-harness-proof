@@ -80,4 +80,29 @@ def sharedRefinement : Smh.FnRefinement
     intro x
     cases x with | mk source localFile remoteFile connected => cases source <;> rfl
 
+inductive TransferChange (α : Type) | localFile (bytes : Option α) | remoteFile (bytes : Option α)
+  | link (online : Bool)
+
+def applyTransfer (s : HelperTransfer α) : TransferChange α → HelperTransfer α
+  | .localFile bytes => {s with localFile := bytes}
+  | .remoteFile bytes => {s with remoteFile := bytes}
+  | .link online => {s with connected := online}
+
+def routeView (s : HelperTransfer α) := match s.source with
+  | .local => (false,true,s.localFile)
+  | .remote => (true,s.connected,s.remoteFile)
+
+def sourceRefinement (initial : HelperTransfer α) : Smh.Refinement
+    (⟨initial,applyTransfer⟩ : Smh.Machine (HelperTransfer α) _)
+    (Model.selectedSource (routeView initial)) where
+  state := routeView
+  event | .localFile b => some (.replace false b) | .remoteFile b => some (.replace true b)
+        | .link online => some (.link online)
+  init := rfl
+  step s e := by cases s with | mk src l r on => cases src <;> cases e <;> rfl
+
+theorem selected_bytes_match_read (s : HelperTransfer α) :
+    (finishRead s).content = if (routeView s).2.1 then (routeView s).2.2 else none := by
+  cases s with | mk source l r on => cases source <;> cases on <;> rfl
+
 end Unit47

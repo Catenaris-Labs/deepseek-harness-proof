@@ -245,4 +245,23 @@ theorem accepted_audit_matches (i : ArgumentInput) (o : ArgumentOutput) (ok : ju
 theorem different_binding_rejected (i : ArgumentInput) (o : ArgumentOutput) (different : auditMatches o = false) :
     judge i o ≠ none := fun h => Bool.noConfusion (different.symm.trans (accepted_audit_matches i o h))
 
+/-- Project the session visit to the same name/argument columns read by the
+    real judge. Rendered text and error status belong to its other clauses. -/
+def visitOutput (v : Model.DispatchVisit) (failed : Bool) (rendered : Option String) : ArgumentOutput :=
+  ⟨⟨failed,none⟩, v.entered.map Model.CallHead.name, v.entered.map Model.CallHead.args,
+    some v.logged.name, some v.logged.args, some v.observed.name, some v.observed.args, rendered⟩
+
+theorem session_visit_matches_judge_binding (v : Model.DispatchVisit) (failed : Bool) (rendered : Option String) :
+    auditMatches (visitOutput v failed rendered) = v.bound := by
+  obtain ⟨⟨ln,la⟩,entry,⟨oname,oa⟩⟩ := v
+  cases entry with
+  | none => simp [auditMatches,visitOutput,Model.DispatchVisit.bound,Model.auditBinding]
+  | some h => cases h; simp [auditMatches,visitOutput,Model.DispatchVisit.bound,Model.auditBinding]
+
+theorem unbound_session_visit_fails_judge (i : ArgumentInput) (v : Model.DispatchVisit)
+    (failed : Bool) (rendered : Option String) (unbound : v.bound = false) :
+    judge i (visitOutput v failed rendered) ≠ none := by
+  apply different_binding_rejected
+  rwa [session_visit_matches_judge_binding]
+
 end Unit4

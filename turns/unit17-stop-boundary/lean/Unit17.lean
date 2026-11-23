@@ -261,4 +261,14 @@ def sharedRefinement : Smh.FnRefinement
     intro x
     simp [stop, Model.terminalChoice]
 
+def outputRefinement : Smh.Refinement
+    (⟨{},step⟩ : Smh.Machine StopBoundaryState StopBoundaryEvent) Model.liveOutput where
+  state s := (decide (s.turn = .live),s.text)
+  event | .stop => some .stop | .output text => some (.write text) | _ => none
+  init := rfl
+  step s e := by
+    obtain ⟨turn,approval,tool,writes,text,ends⟩ := s
+    cases turn <;> cases e <;>
+      simp [step,liveStep,drainingStep,stop,Model.liveOutput] <;> grind
+
 end Unit17

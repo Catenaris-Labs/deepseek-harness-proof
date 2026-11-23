@@ -11,7 +11,6 @@ structure Identifier (domain : IdDomain) where
 
 instance : Lean.FromJson (Identifier domain) := ⟨fun j => Identifier.mk <$> j.getStr?⟩
 instance : Lean.ToJson (Identifier domain) := ⟨fun id => .str id.raw⟩
-instance : Coe String (Identifier domain) := ⟨Identifier.mk⟩
 
 abbrev SessionId := Identifier .session
 abbrev ToolCallId := Identifier .toolCall

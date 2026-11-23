@@ -137,4 +137,16 @@ def sharedRefinement (cursor : Nat) : Smh.FnRefinement
     intro x
     rfl
 
+def writeRing (budget : Nat) (s : Nat × List String) (chunk : String) :=
+  trim budget s.1 (s.2 ++ [chunk])
+
+def ringEndRefinement (budget : Nat) : Smh.Refinement
+    (⟨(0,[]),writeRing budget⟩ : Smh.Machine (Nat × List String) String) Model.byteCursor where
+  state s := s.1 + (s.2.map String.utf8ByteSize).sum
+  event chunk := some chunk.utf8ByteSize
+  init := rfl
+  step s x := by
+    simpa [writeRing, Model.byteCursor, List.map_append, List.sum_append, Nat.add_assoc] using
+      trimmed_end_is_original_end (s.2 ++ [x]) s.1 budget
+
 end Unit40

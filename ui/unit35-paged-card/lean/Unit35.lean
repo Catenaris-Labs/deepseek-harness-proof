@@ -165,4 +165,20 @@ def sharedRefinement (starts : List LoggedCall) (r : LoggedResult) : Smh.FnRefin
     intro x
     rfl
 
+/-- Project a full history to the matching declaration. The incremental machine
+    retains only one candidate while the browser model keeps every loaded page. -/
+def pagedHeadRefinement (r : LoggedResult) : Smh.Refinement
+    (⟨[],fun loaded page => page ++ loaded⟩ : Smh.Machine (List LoggedCall) (List LoggedCall))
+    (Model.pageHead (belongsTo r)) where
+  state loaded := loaded.find? (belongsTo r)
+  event := some
+  init := rfl
+  step loaded page := by simp [Model.pageHead, List.find?_append]
+
+theorem paged_head_renders_after_every_prepend (r : LoggedResult) (pages : List (List LoggedCall)) :
+    row r ((Model.pageHead (belongsTo r)).run pages) =
+      project (pages.foldl (fun loaded page => page ++ loaded) []) r := by
+  have h := (pagedHeadRefinement r).run pages
+  simpa [pagedHeadRefinement, Smh.Machine.run, Smh.Machine.runFrom, project] using congrArg (row r) h.symm
+
 end Unit35

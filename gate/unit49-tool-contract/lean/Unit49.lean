@@ -470,8 +470,8 @@ structure LineageInput where
 are compared here without treating the first call's decision as a transferable grant. -/
 def lineagePair (second : LineageInput) : Lean.Json :=
   let call := fun (p : Nat) (root : Model.ToolCallId) =>
-    Invocation.mk ⟨"session","probe",0,0⟩ (some p) root "probe" "{}"
-  let first := call 0 "root-a"
+    Invocation.mk ⟨⟨"session"⟩,⟨"probe"⟩,0,0⟩ (some p) root "probe" "{}"
+  let first := call 0 ⟨"root-a"⟩
   let other := call second.parent second.root
   let pair := fun (e : Invocation) => Lean.toJson (e.parentToken, e.root)
   Lean.Json.mkObj [("visits", Lean.toJson [pair first, pair first, pair other, pair other]),

@@ -171,9 +171,9 @@ structure ToolBatchOutput where
   deriving FromJson
 
 def judgeParallel (out : ParallelObservation) : Option String := do
-  let ids : List Model.ToolCallId := ["a", "b", "c"]
+  let ids : List Model.ToolCallId := [⟨"a"⟩, ⟨"b"⟩, ⟨"c"⟩]
   let ready : Ready := fun id =>
-    if id = "b" then some ⟨"MISSING_B", true⟩
+    if id = ⟨"b"⟩ then some ⟨"MISSING_B", true⟩
     else some ⟨"READ_" ++ id.raw.toUpper, false⟩
   let expected := commit ready ids
   if out.starts != ids || out.physicalCompletion != ids.reverse || out.beforeHead != [] then
@@ -230,9 +230,9 @@ def predict (releases : List Model.ToolCallId) : List (List BatchResult) := Id.r
   let mut ready : Ready := fun _ => none
   let mut rows := []
   for id in releases do
-    let value := if id == "b" then "MISSING_B" else "READ_" ++ id.raw.toUpper
-    ready := updateAt ready id (some ⟨value, id == "b"⟩)
-    rows := rows ++ [commit ready ["a", "b", "c"]]
+    let value := if id == ⟨"b"⟩ then "MISSING_B" else "READ_" ++ id.raw.toUpper
+    ready := updateAt ready id (some ⟨value, id == ⟨"b"⟩⟩)
+    rows := rows ++ [commit ready [⟨"a"⟩, ⟨"b"⟩, ⟨"c"⟩]]
   return rows
 
 inductive JobAction | appendLine | read | view | finish | fail | kill
@@ -250,14 +250,14 @@ where
     | e :: rest =>
       let id := e.label
       let (lines, after) := match e.action with
-        | .read => consume jobs id
-        | .view => view jobs id
-        | .finish => ([],finishJob jobs id .completed)
-        | .fail => ([],finishJob jobs id .failed)
-        | .kill => ([],finishJob jobs id .killed)
-        | .appendLine => ([],writeJob jobs id e.text)
+        | .read => consume jobs ⟨id⟩
+        | .view => view jobs ⟨id⟩
+        | .finish => ([],finishJob jobs ⟨id⟩ .completed)
+        | .fail => ([],finishJob jobs ⟨id⟩ .failed)
+        | .kill => ([],finishJob jobs ⟨id⟩ .killed)
+        | .appendLine => ([],writeJob jobs ⟨id⟩ e.text)
       let state := fun key => (statusText (after key).status,(view after key).1)
-      Json.mkObj [("reply",toJson lines),("a",toJson (state "A")),("b",toJson (state "B"))] :: go after rest
+      Json.mkObj [("reply",toJson lines),("a",toJson (state ⟨"A"⟩)),("b",toJson (state ⟨"B"⟩))] :: go after rest
 
 
 /-- All four producers have published their first line before any of their
@@ -265,12 +265,12 @@ terminal barriers is opened. Model Web's non-consuming view for every job
 after each release, including the producers which are still running. -/
 def webJobs (labels : List String) : List Json := Id.run do
   let mut jobs : Registry := fun _ => {}
-  for label in labels do jobs := writeJob jobs label (label ++ "_RUN")
-  let row := fun (r : Registry) => toJson (labels.map fun (k : String) => (statusText (r k).status,(view r k).1))
+  for label in labels do jobs := writeJob jobs ⟨label⟩ (label ++ "_RUN")
+  let row := fun (r : Registry) => toJson (labels.map fun (k : String) => (statusText (r ⟨k⟩).status,(view r ⟨k⟩).1))
   let mut rows := #[row jobs]
   for (label,status) in [("B",JobPhase.completed),("F",.failed),("A",.completed),("C",.killed)] do
-    if status != .killed then jobs := writeJob jobs label (label ++ "_END")
-    jobs := finishJob jobs label status
+    if status != .killed then jobs := writeJob jobs ⟨label⟩ (label ++ "_END")
+    jobs := finishJob jobs ⟨label⟩ status
     rows := rows.push (row jobs)
   return rows.toList
 
@@ -282,5 +282,37 @@ def sharedRefinement (items : String → α) (k : String) : Smh.FnRefinement
   agrees := by
     intro x
     rfl
+
+inductive JobEvent | append (text : String) | settle (phase : JobPhase) | read
+
+def jobStep (jobs : Registry) (input : Model.JobId × JobEvent) : Registry :=
+  match input.2 with
+  | .append v => writeJob jobs input.1 v
+  | .settle p => finishJob jobs input.1 p
+  | .read => (consume jobs input.1).2
+
+def observedBuffer (k : Model.JobId) (jobs : Registry) : Option (Bool × List String) :=
+  some (decide ((jobs k).status = .running),(jobs k).output)
+
+def jobFeedRefinement (k : Model.JobId) (jobs : Registry) : Smh.Refinement
+    (⟨jobs,jobStep⟩ : Smh.Machine Registry _) (Model.followBuffer (observedBuffer k jobs)) where
+  state := observedBuffer k
+  event e := if e.1 = k then match e.2 with
+    | .append x => some (.append x)
+    | .settle .running | .read => none
+    | .settle _ => some .finish
+    else none
+  init := rfl
+  step s e := by
+    obtain ⟨id,op⟩ := e
+    by_cases same : id = k
+    · subst id
+      cases op with
+      | append x | read => cases h : (s k).status <;>
+          simp [jobStep, writeJob, consume, observedBuffer, updateAt, Model.followBuffer, h]
+      | settle p => cases p <;> cases h : (s k).status <;>
+          simp [jobStep, finishJob, observedBuffer, updateAt, Model.followBuffer, h]
+    · cases op <;> simp [jobStep, writeJob, finishJob, consume, observedBuffer, same, updateAt, Ne.symm same]
+      all_goals split <;> simp_all [updateAt, Ne.symm same]
 
 end Unit19

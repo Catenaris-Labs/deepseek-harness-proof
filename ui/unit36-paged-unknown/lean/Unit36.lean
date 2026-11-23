@@ -96,4 +96,28 @@ def sharedRefinement (starts decls : List LoggedCall) (r : LoggedResult) : Smh.F
     intro x
     cases x <;> rfl
 
+/-- For a recovered result a page can reveal a start and/or a declaration.
+    Keep the two candidates independently; starts have display precedence. -/
+def pageBoth (r : LoggedResult) : Smh.Machine (Option LoggedCall × Option LoggedCall)
+    (List LoggedCall × List LoggedCall) :=
+  ⟨(none,none),fun s p => ((Model.pageHead (belongsTo r)).step s.1 p.1,
+    (Model.pageHead (belongsTo r)).step s.2 p.2)⟩
+
+def unknownWindowRefinement (r : LoggedResult) : Smh.Refinement
+    (⟨([],[]), fun s p => (p.1 ++ s.1,p.2 ++ s.2)⟩ :
+      Smh.Machine (List LoggedCall × List LoggedCall) (List LoggedCall × List LoggedCall))
+    (pageBoth r) where
+  state window := (window.1.find? (belongsTo r),window.2.find? (belongsTo r))
+  event := some
+  init := rfl
+  step s p := by simp [pageBoth, Model.pageHead, List.find?_append]
+
+theorem paged_unknown_matches_full_render (r : LoggedResult) (pages : List (List LoggedCall × List LoggedCall)) :
+    let window := pages.foldl (fun s p => (p.1 ++ s.1,p.2 ++ s.2)) ([],[])
+    let heads := (pageBoth r).run pages
+    unknownCard true window.1 window.2 r = row r (heads.1.or heads.2) := by
+  have same := (unknownWindowRefinement r).run pages
+  simpa [unknownWindowRefinement,unknownCard,pageCard,Smh.Machine.run,Smh.Machine.runFrom] using
+    congrArg (fun (heads : Option LoggedCall × Option LoggedCall) => row r (heads.1.or heads.2)) same
+
 end Unit36

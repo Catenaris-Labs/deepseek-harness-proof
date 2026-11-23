@@ -8,8 +8,7 @@ namespace Unit10
 inductive SwitchPreset | workspaceWrite | auto
   deriving DecidableEq
 
-inductive CallState | humanPending | reviewPending | ready | rejected | cancelled | executed
-  deriving DecidableEq
+abbrev CallState := Model.SwitchCallPhase
 
 structure ReviewTurn where
   preset : SwitchPreset
@@ -74,8 +73,7 @@ theorem late_review_cannot_reopen_cancelled_call (turn : ReviewTurn) (call : Nat
     (dispatch (review (cancel turn call) call true) call).calls call = some .cancelled := by
   simp [dispatch, review, cancel, ReviewTurn.record]
 
-inductive ReviewSwitchEvent | selectAuto | beginCall (id : Nat) | human (id : Nat) (allow : Bool)
-  | reviewer (id : Nat) (allow : Bool) | run (id : Nat) | stopCall (id : Nat)
+abbrev ReviewSwitchEvent := Model.SwitchAction
 
 def step (t : ReviewTurn) : ReviewSwitchEvent → ReviewTurn
   | .selectAuto => switchToAuto t
@@ -205,5 +203,33 @@ def sharedRefinement (t : ReviewTurn) (call : Nat) : Smh.FnRefinement
   agrees := by
     intro x
     rfl
+
+/-- Project the alternating human/automatic workflow to one selected call.
+    The initial state includes the workspace preset before any slot is opened. -/
+def watchKey (k : Nat) (e : ReviewSwitchEvent) := match e with
+  | .selectAuto => some e
+  | .beginCall id | .human id _ | .reviewer id _ | .run id | .stopCall id => if id = k then some e else none
+
+def watchProjection (k : Nat) (s : ReviewTurn) : Model.WatchedCall :=
+  ⟨decide (s.preset = .auto),s.calls k⟩
+
+def watchRefinement (k : Nat) : Smh.Refinement
+    (⟨⟨.workspaceWrite,fun _ => none⟩,step⟩ : Smh.Machine ReviewTurn ReviewSwitchEvent)
+    Model.watchedReview where
+  state := watchProjection k
+  event := watchKey k
+  init := rfl
+  step s e := by
+    cases e with
+    | selectAuto => rfl
+    | beginCall id | human id _ | reviewer id _ | run id | stopCall id =>
+      by_cases same : id = k
+      · subst id
+        cases slot : s.calls k <;> simp [step,watchKey,watchProjection,Model.watchedReview,Model.watchedStep,startCall,answer,
+          review,dispatch,cancel,ReviewTurn.record,slot]
+        all_goals first | rfl | split <;> simp_all
+      · simp [step,watchKey,watchProjection,startCall,answer,review,dispatch,cancel,
+          ReviewTurn.record,same,Ne.symm same]
+        all_goals first | rfl | split <;> simp_all [Ne.symm same]
 
 end Unit10

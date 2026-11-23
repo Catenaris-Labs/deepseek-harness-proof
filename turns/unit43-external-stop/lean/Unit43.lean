@@ -99,4 +99,18 @@ def sharedRefinement (b : Body) : Smh.FnRefinement
     intro x
     cases b <;> cases x <;> rfl
 
+def asChild (s : Run) : Model.ChildPhase := match s.body, s.cancelled with
+  | .waiting,false => .running | .waiting,true => .stopping
+  | .done,false => .completed "" | .done,true => .aborted
+
+/-- The body can still write while draining. Publication follows the child phase,
+    independently of the external file-effect history. -/
+def drainRefinement : Smh.Refinement (⟨{},step⟩ : Smh.Machine Run ExternalEvent)
+    (⟨Model.ChildPhase.running, fun p finish =>
+      if finish then Model.finishChild "" p else Model.stopChild p⟩ : Smh.Machine Model.ChildPhase Bool) where
+  state := asChild
+  event | .exit => some true | .cancel => some false | .externalWrite _ => none
+  init := rfl
+  step s e := by obtain ⟨body,cancelled,xs⟩ := s; cases body <;> cases cancelled <;> cases e <;> rfl
+
 end Unit43

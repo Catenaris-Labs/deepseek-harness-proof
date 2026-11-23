@@ -3,3 +3,8 @@ import Model.System
 import Model.Recovery
 import Model.Cards
 import Model.Types
+import Model.Session
+import Model.Protocols
+import Model.JournalSystem
+import Model.SessionExecution
+import Model.RetiredCall

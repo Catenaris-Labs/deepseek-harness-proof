@@ -209,8 +209,8 @@ def verdictName : JournalDecision → String
 def missingTerminalReason := "durable approval/asked has no terminal approval/decided after cold recovery"
 
 def judge (scenario : ApprovalRecoveryScenario) (out : ApprovalRecoveryObservation) : Option String := do
-  let old := approvalPending 1 "old-stream" "old-id"
-  let fresh := approvalPending 2 "new-stream" "new-id"
+  let old := approvalPending 1 "old-stream" ⟨"old-id"⟩
+  let fresh := approvalPending 2 "new-stream" ⟨"new-id"⟩
   let late : Answer := ⟨old.host, old.stream, old.id, true⟩
   if out.originalAsked != 1 || out.originalDecisions != [] ||
       out.originalEffects != 0 || out.recoveredEffects != 0 || out.effectsAfterStale != 0 ||
@@ -263,10 +263,10 @@ structure HostScript where
   deriving FromJson
 
 def hostFrames (i : HostScript) : List Json := Id.run do
-  let old := approvalPending 1 "old" "old"
-  let mut fresh := approvalPending 2 "new" "fresh"
+  let old := approvalPending 1 "old" ⟨"old"⟩
+  let mut fresh := approvalPending 2 "new" ⟨"fresh"⟩
   let mut hasFresh := false
-  let mut log : List AuditEvent := (if i.fresh then [.asked "prior", .decided "prior" (.decided .allowed)] else []) ++ [.asked old.id]
+  let mut log : List AuditEvent := (if i.fresh then [.asked ⟨"prior"⟩, .decided ⟨"prior"⟩ (.decided .allowed)] else []) ++ [.asked old.id]
   let mut frames := []
   for op in i.ops do
     match op with
@@ -279,8 +279,8 @@ def hostFrames (i : HostScript) : List Json := Id.run do
         log := log ++ [.decided fresh.id decision]
     | _ => pure ()
     let row := fun id => (decide (asked id log), (decisionFor id log).map (verdictName ∘ some))
-    frames := frames ++ [Json.mkObj [("prior",toJson (row "prior")), ("old",toJson (row "old")),
-      ("fresh",toJson (row "fresh")), ("effects",toJson [if i.fresh then 1 else 0,0,
+    frames := frames ++ [Json.mkObj [("prior",toJson (row ⟨"prior"⟩)), ("old",toJson (row ⟨"old"⟩)),
+      ("fresh",toJson (row ⟨"fresh"⟩)), ("effects",toJson [if i.fresh then 1 else 0,0,
         if hasFresh && fresh.status == some (.decided .allowed) then 1 else 0])]]
   return frames
 
@@ -291,8 +291,8 @@ inductive WindowOp | renew | savedB | allowA | allowB
 request again. A reply from the retired stream retains its original identity. -/
 def windowDecisions (ops : List WindowOp) : List (Bool × Bool) := Id.run do
   let mut stream := "initial"
-  let mut a := approvalPending 1 stream "a"
-  let mut b := approvalPending 1 stream "b"
+  let mut a := approvalPending 1 stream ⟨"a"⟩
+  let mut b := approvalPending 1 stream ⟨"b"⟩
   let mut rows := #[]
   for op in ops do
     if op == .renew then
@@ -301,7 +301,7 @@ def windowDecisions (ops : List WindowOp) : List (Bool × Bool) := Id.run do
       b := {b with stream := stream}
     else
       let reply := Answer.mk 1 (if op == .savedB then "initial" else stream)
-        (if op == .allowA then "a" else "b") true
+        (if op == .allowA then ⟨"a"⟩ else ⟨"b"⟩) true
       a := deliver a reply
       b := deliver b reply
     rows := rows.push (a.status == some (.decided .allowed), b.status == some (.decided .allowed))
@@ -315,5 +315,38 @@ def sharedRefinement : Smh.FnRefinement
   agrees := by
     intro x
     by_cases h : x.status = none <;> simp [close, Model.terminalChoice, h]
+
+/-- Follow the original approval ID across answers and repeated cold opens. The
+    unit observes the Host generation and stream in addition to the decision. -/
+inductive AuditDelivery | restart | reply (allow : Bool)
+def auditInput (id : Model.ApprovalId) : AuditDelivery → Model.SessionOp
+  | .restart => .restart
+  | .reply allow => .answer id (if allow then .allowed else .rejected)
+
+def auditWindow (s : Model.SessionState) (id : Model.ApprovalId) (host : Nat) (stream : String) :=
+  (s.asks id).map fun a => HostApproval.mk host stream id (a.decision.map .decided)
+
+def deliveryMachine (initial : Option HostApproval) (id : Model.ApprovalId) (host : Nat)
+    (stream : String) : Smh.Machine (Option HostApproval) AuditDelivery where
+  init := initial
+  step a e := a.map fun record => match e with
+    | .restart => close record
+    | .reply allow => deliver record ⟨host,stream,id,allow⟩
+
+def coldDeliveryRefinement (s : Model.SessionState) (id : Model.ApprovalId) (host : Nat) (stream : String) :
+    Smh.Refinement (Model.sessionProtocol s (auditInput id))
+      (deliveryMachine (auditWindow s id host stream) id host stream) where
+  state x := auditWindow x id host stream
+  event := some
+  init := rfl
+  step x e := by
+    cases h : x.asks id with
+    | none => cases e <;> simp [Model.sessionProtocol, auditInput, Model.sessionStep, auditWindow,
+                                deliveryMachine, Model.putAt, h]
+    | some a =>
+      cases a with | mk owner decision =>
+        cases decision <;> cases e <;>
+          simp [Model.sessionProtocol, auditInput, Model.sessionStep, auditWindow, deliveryMachine,
+                Model.putAt, Model.closeApproval, close, deliver, h] <;> split <;> rfl
 
 end Unit23

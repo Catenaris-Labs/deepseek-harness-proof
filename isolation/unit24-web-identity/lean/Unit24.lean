@@ -264,4 +264,17 @@ def sharedRefinement (f : FileDelivery) : Smh.FnRefinement
     intro x
     cases x <;> rfl
 
+/-- The projection keeps the issuing peer and event so a new transport cannot
+    reuse the owner's first answer. The guarded operation is the ordinary allow reply. -/
+def replyKeyRefinement (initial : PeerApproval) : Smh.Refinement
+    (⟨initial,allowOnce⟩ : Smh.Machine PeerApproval Reply)
+    (Model.addressedReceipt (initial.peer,initial.event,initial.allowed)) where
+  state s := (s.peer,s.event,s.allowed)
+  event r := if r.principal = .owner ∧ r.mayAnswer then some (r.peer,r.event) else none
+  init := rfl
+  step s r := by
+    cases principal : r.principal <;> cases access : r.mayAnswer <;>
+      by_cases peer : s.peer = r.peer <;> by_cases event : s.event = r.event <;> cases old : s.allowed <;>
+      simp [Model.addressedReceipt,allowOnce,principal,access,peer,event,old]
+
 end Unit24

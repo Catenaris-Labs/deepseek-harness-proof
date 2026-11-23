@@ -205,4 +205,61 @@ def sharedRefinement (next : Nat) (d : LoggedCall) : Smh.FnRefinement
     intro x
     cases x <;> rfl
 
+/-- For the same journal cut compare the unit repair record and its header with
+    the joint restart, including the case in which only a declaration survives. -/
+theorem session_closer_matches_repair (s : Model.SessionState) (d : LoggedCall)
+    (starts : List LoggedCall) (next : Nat) (phase : Model.ChildPhase) (root : Model.ToolCallId)
+    (slot : s.runs ⟨d.turn,d.step,d.id⟩ = some {
+      declared := ⟨d.name,d.arg⟩, started := (starts.find? (fun c => key c == key d)).map
+        (fun c => ⟨c.name,c.arg⟩), phase := phase, root := root }) :
+    let closed := (Model.sessionStep s .restart).runs ⟨d.turn,d.step,d.id⟩
+    let decision := missing next d (starts.find? (fun c => key c == key d))
+    (closed.map Model.RunSlot.head = some ⟨(headFor starts d).name,(headFor starts d).arg⟩) ∧
+    (closed.bind Model.RunSlot.result = some
+      (if decision.sources.isEmpty then Model.CardEnd.notStarted else .unknown)) := by
+  cases h : starts.find? (fun c => key c == key d) <;>
+    simp [Model.sessionStep, slot, h, headFor, missing, Model.RunSlot.head, Model.RunSlot.close]
+
+inductive CardCutOp | start (k : Model.CardOccurrence) (head : Model.CallHead) | restart
+def cardCutInput : CardCutOp → Model.SessionOp
+  | .start k h => .start k h | .restart => .restart
+
+structure HeaderEvidence where
+  declared : Model.CallHead
+  start : Option Model.CallHead
+  result : Option Model.CardEnd
+  running : Bool
+
+def headerEvidence (slot : Model.RunSlot) : HeaderEvidence :=
+  ⟨slot.declared, slot.started, slot.result, decide (slot.phase = .running)⟩
+
+/-- Keep only what the UI can use from this occurrence's durable declaration,
+    first start, and closer. A repeated cold open cannot replace an old outcome. -/
+def headerMachine (initial : Option HeaderEvidence) : Smh.Machine (Option HeaderEvidence) (Option Model.CallHead) where
+  init := initial
+  step s op := s.map fun h => match op with
+    | some head => if h.running && h.result.isNone then {h with start := h.start.or (some head)} else h
+    | none => {h with running := false, result := h.result.or (some (if h.start.isSome then .unknown else .notStarted))}
+
+def headerRefinement (s : Model.SessionState) (k : Model.CardOccurrence) : Smh.Refinement
+    (Model.sessionProtocol s cardCutInput) (headerMachine ((s.runs k).map headerEvidence)) where
+  state journal := (journal.runs k).map headerEvidence
+  event | .start address h => if k = address then some (some h) else none | .restart => some none
+  init := rfl
+  step j e := by
+    cases e with
+    | restart =>
+      cases slot : j.runs k with
+      | none => simp [Model.sessionProtocol,cardCutInput,Model.sessionStep,headerMachine,slot]
+      | some r => cases phase : r.phase <;> simp [Model.sessionProtocol,cardCutInput,Model.sessionStep,
+          headerMachine,Model.RunSlot.close,headerEvidence,slot,phase]
+    | start key h =>
+      by_cases same : k = key
+      · subst key
+        cases slot : j.runs k with
+        | none => simp [Model.sessionProtocol,cardCutInput,Model.sessionStep,Model.updateRun,Model.putAt,slot,headerMachine]
+        | some r => cases phase : r.phase <;> cases result : r.result <;> simp [Model.sessionProtocol,cardCutInput,
+            Model.sessionStep,Model.updateRun,Model.putAt,slot,headerMachine,headerEvidence,phase,result]
+      · simp [Model.sessionProtocol,cardCutInput,Model.sessionStep,Model.updateRun,Model.putAt,same]
+
 end Unit34

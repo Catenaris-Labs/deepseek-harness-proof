@@ -55,17 +55,7 @@ theorem turn_and_id_cannot_identify_occurrence (a b : LoggedCall)
   rw [ht, hi] at ha
   exact different (ha.symm.trans hb)
 
-/-- Only the outstanding-ID rule of the v4 reader, on otherwise valid fixture histories. -/
-structure CallLogAction where
-  advertise : Bool
-  id : Model.ToolCallId
-  deriving FromJson, DecidableEq
-
-def replayable (pending : List Model.ToolCallId) : List CallLogAction → Bool
-  | [] => pending.isEmpty
-  | e :: rest =>
-    if e.advertise then !pending.contains e.id && replayable (e.id :: pending) rest
-    else pending.contains e.id && replayable (pending.erase e.id) rest
+export Model (CallLogAction replayable)
 
 theorem duplicate_while_outstanding (id : Model.ToolCallId) (tail : List CallLogAction) :
     replayable [] (⟨true,id⟩ :: ⟨true,id⟩ :: tail) = false := by simp [replayable]
@@ -151,6 +141,64 @@ theorem admitted_batch_is_readable (ids order : List Model.ToolCallId)
   · simp [admit, unique] at same
     simp [admit, unique, same, replayable]
 
+/-- The session batch transition writes exactly the edges consumed by the
+    component reader, for every batch size and permutation of completions. -/
+theorem session_original_batch_reads_iff (t n : Nat) (calls : List (Model.ToolCallId × Model.CallHead))
+    (order : List Model.ToolCallId) (same : (calls.map Prod.fst).Perm order) :
+    let written := (Model.executionMachine false false).run [.batch t n calls]
+    replayable [] (written.history ++ order.map settleId) = true ↔ (calls.map Prod.fst).Nodup := by
+  exact original_batch_readable_iff_unique (calls.map Prod.fst) order same
+
+theorem session_admission_agrees (s : Model.SessionState) (t n : Nat)
+    (calls : List (Model.ToolCallId × Model.CallHead)) :
+    let ids := calls.map Prod.fst
+    let next := Model.sessionStep s (.batch t n calls)
+    next.history = (admit s.history ids).history ∧
+      next.outstanding = s.outstanding ++ (admit s.history ids).dispatch.map (fun id => ⟨t,n,id⟩) := by
+  by_cases unique : (calls.map Prod.fst).Nodup <;>
+    simp [Model.sessionStep,Model.admitSessionBatch,admit,unique]
+
+private theorem settle_session_calls (s : Model.SessionState) (order : List Model.CardOccurrence)
+    (same : s.outstanding.Perm order) :
+    let done := Model.sessionMachine.runFrom s (order.map fun k => .result k false [])
+    done.outstanding = [] ∧ done.history = s.history ++ order.map (fun k => settleId k.callId) := by
+  induction order generalizing s with
+  | nil => exact ⟨same.eq_nil, by simp [Smh.Machine.runFrom]⟩
+  | cons k rest ih =>
+    have present := same.mem_iff.mpr (List.mem_cons_self (a := k) (l := rest))
+    have remaining := same.erase k
+    simp only [List.erase_cons_head] at remaining
+    obtain ⟨empty,history⟩ := ih (Model.sessionStep s (.result k false [])) remaining
+    exact ⟨empty, history.trans (by simp [Model.sessionStep,present,settleId,List.append_assoc])⟩
+
+/-- Drive actual result transitions in completion order and read their persisted edges. -/
+theorem session_settled_batch_readable (checked : Bool) (t n : Nat)
+    (calls : List (Model.ToolCallId × Model.CallHead)) (order : List Model.ToolCallId)
+    (perm : (calls.map Prod.fst).Perm order) :
+    let proposed := (Model.executionMachine checked false).run [.batch t n calls]
+    let dispatched := if checked && !decide (calls.map Prod.fst).Nodup then [] else order
+    let done := Model.sessionMachine.runFrom proposed <| dispatched.map fun id => .result ⟨t,n,id⟩ false []
+    replayable [] done.history = true ↔ checked = true ∨ (calls.map Prod.fst).Nodup := by
+  let keys := fun id => Model.CardOccurrence.mk t n id
+  let start := (Model.executionMachine checked false).run [.batch t n calls]
+  by_cases reject : checked && !decide (calls.map Prod.fst).Nodup
+  · simp_all [Model.executionMachine,Smh.Machine.run,Smh.Machine.runFrom,Model.admitSessionBatch,replayable]
+  · have admitted : ¬(checked = true ∧ ¬(calls.map Prod.fst).Nodup) := by simpa using reject
+    have active : start.outstanding.Perm (order.map keys) := by
+      simpa [start,Model.executionMachine,Smh.Machine.run,Smh.Machine.runFrom,Model.admitSessionBatch,admitted,keys]
+        using perm.map keys
+    have ⟨_,history⟩ := settle_session_calls start (order.map keys) active
+    simp only [List.map_map, Function.comp_def] at history
+    dsimp only
+    rw [ite_eq_right reject]
+    rw [history]
+    have criterion := original_batch_readable_iff_unique (calls.map Prod.fst) order perm
+    change replayable [] (start.history ++ order.map settleId) = true ↔ _
+    have log : start.history = (calls.map Prod.fst).map advertiseId := by
+      simp [start,Model.executionMachine,Smh.Machine.run,Smh.Machine.runFrom,Model.admitSessionBatch,admitted,advertiseId]
+    rw [log,criterion]
+    cases checked <;> simp_all
+
 def stepKey (turn step : Nat) (id : Model.ToolCallId) := (turn, step, id)
 
 /-- A per-session chat index. A result updates only its own step and call ID. -/
@@ -202,7 +250,7 @@ def judgeRejection (ids : List Model.ToolCallId) (o : Rejection) : Option String
   if ids.Nodup then return some "fixture must contain a repeated ID"
   let plan := admit [] ids
   if o.attempts ≠ [ids] then return some "rejected attempt evidence"
-  if o.advertised ≠ plan.history.map CallLogAction.id || o.dispatched ≠ plan.dispatch || !o.results.isEmpty then
+  if o.advertised ≠ plan.history.map Model.CallLogAction.id || o.dispatched ≠ plan.dispatch || !o.results.isEmpty then
     return some "rejected batch reached history or execution"
   if o.terminal ≠ "INVALID_RESPONSE" || !o.readable then return some "rejection not durably readable"
   return none
@@ -229,9 +277,9 @@ def judge (s : CallBatchScenario) (o : CallBatchObservation) : Option String := 
   let [r,t] := o.audit | return some "result count"
   let idA := "unit31-first"
   let idB := if s.reuse then idA else "unit31-second"
-  let first : LoggedToolPayload := ⟨idA,false,["RESULT_ALPHA"]⟩
-  let second : LoggedToolPayload := ⟨idB,true,["RESULT_BETA"]⟩
-  if a.id ≠ idA || b.id ≠ idB || a.name ≠ "unit31_probe" || b.name ≠ a.name
+  let first : LoggedToolPayload := ⟨⟨idA⟩,false,["RESULT_ALPHA"]⟩
+  let second : LoggedToolPayload := ⟨⟨idB⟩,true,["RESULT_BETA"]⟩
+  if a.id ≠ ⟨idA⟩ || b.id ≠ ⟨idB⟩ || a.name ≠ "unit31_probe" || b.name ≠ a.name
     || a.arg ≠ "ARG_ALPHA" || b.arg ≠ "ARG_BETA" || a.turn ≠ b.turn
     || b.step ≠ (if s.splitSteps then a.step + 1 else a.step) || a.seq ≥ b.seq then
     return some "wrong call identity or placement"
@@ -274,7 +322,7 @@ def rejectedBatchSteps (ids : List Model.ToolCallId) : List Json :=
     ((ops.scanl batchEvent {}).tail).map fun s => Json.mkObj [
       ("streamed", toJson s.streamed), ("attempts", toJson s.attempts),
       ("prepares", toJson s.admission.dispatch), ("bodies", toJson s.admission.dispatch),
-      ("advertised", toJson (s.admission.history.map CallLogAction.id)), ("results", toJson ([] : List String)),
+      ("advertised", toJson (s.admission.history.map Model.CallLogAction.id)), ("results", toJson ([] : List String)),
       ("ends", toJson (if s.ended then ["INVALID_RESPONSE"] else []))]
 
 inductive RecoveryAction | barrier | kill | coldRead | adopt | refresh
@@ -339,5 +387,35 @@ theorem shared_split_step_cards (a b : LoggedCall) (r s : LoggedResult)
   rw [raw, fixed, raw_id_glues_later_result_to_first_anchor a b r s reuse lastId,
       occurrence_keys_separate_both_rows _ _ a b r s keyNe hr hs]
   exact ⟨rfl, rfl⟩
+
+/-- The reference reader stores an outstanding set as a duplicate-free list.
+    A malformed prefix has no continuation that can repair its first invalid edge. -/
+def readEdge (pending : List Model.ToolCallId) (e : CallLogAction) : Option (List Model.ToolCallId) :=
+  if e.advertise then
+    if e.id ∈ pending then none else some (e.id :: pending)
+  else if e.id ∈ pending then some (pending.erase e.id) else none
+
+theorem reader_accepts_prefix_iff (pending : List Model.ToolCallId) (events : List CallLogAction) :
+    replayable pending events = ((Model.checkedJournal pending readEdge).run events).any List.isEmpty := by
+  induction events generalizing pending with
+  | nil => rfl
+  | cons e rest ih =>
+    cases h : e.advertise <;> by_cases mem : e.id ∈ pending <;>
+      simp [replayable,Model.checkedJournal,Smh.Machine.run,Smh.Machine.runFrom,readEdge,h,mem] at *
+    all_goals first | exact ih _ | exact (empty_invalid rest).symm
+where
+  empty_invalid (rest : List CallLogAction) :
+      false = (rest.foldl (fun (prev : Option (List Model.ToolCallId)) e => prev.bind (fun s => readEdge s e)) none).any List.isEmpty := by
+    induction rest <;> simp_all
+
+/-- A prefix carries its outstanding IDs, even when the prefix itself is not yet
+    readable as a complete batch. The invalid prefix is an absorbing state. -/
+def pendingAfter (history : List CallLogAction) := history.foldlM readEdge []
+def outstandingRefinement : Smh.Refinement (Model.historyFeed (α := CallLogAction) [])
+    (Model.checkedJournal [] readEdge) where
+  state := pendingAfter
+  event := some
+  init := rfl
+  step xs e := by simp [pendingAfter,Model.historyFeed,Model.checkedJournal,List.foldlM_append]
 
 end Unit31

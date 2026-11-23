@@ -133,4 +133,19 @@ def sharedRefinement : Smh.FnRefinement
     intro x
     rfl
 
+def outstanding : ConsentStage → Model.ConsentGate Model.ApprovalSlot
+  | .parentPending => .waiting [.a,.b] | .childPending => .waiting [.b]
+  | .denied => .denied | .ready => .waiting [] | .written => .performed
+
+def consentRefinement : Smh.Refinement
+    (⟨.parentPending,step⟩ : Smh.Machine ConsentStage ConsentEvent)
+    (Model.orderedConsent [Model.ApprovalSlot.a,.b]) where
+  state := outstanding
+  event | .parentReply v => some (.answer .a v) | .childReply v => some (.answer .b v) | .write => some .perform
+  init := rfl
+  step s e := by
+    cases e with
+    | parentReply v | childReply v => cases v <;> cases s <;> rfl
+    | write => cases s <;> rfl
+
 end Unit52

@@ -350,4 +350,18 @@ def sharedRefinement : Smh.FnRefinement
     | nil => rfl
     | cons b bs ih => cases b <;> simp [firstDeny, Model.firstDenied, ih]
 
+/-- Scanning one more guard only installs its index if every prior guard passed. -/
+theorem firstDeny_snoc (xs : List Bool) (v : Bool) :
+    firstDeny (xs ++ [v]) = (firstDeny xs).or (if v then some xs.length else none) := by
+  induction xs with
+  | nil => cases v <;> rfl
+  | cons head tail ih =>
+    cases head <;> cases h : firstDeny tail <;> cases v <;> simp [firstDeny,ih,h]
+
+def guardHistoryRefinement : Smh.Refinement (Model.historyFeed (α := Bool) []) Model.guardScan where
+  state xs := (xs.length,firstDeny xs)
+  event := some
+  init := rfl
+  step xs v := by simp [Model.historyFeed, Model.guardScan,firstDeny_snoc]
+
 end Unit1

@@ -95,4 +95,16 @@ def sharedRefinement (next : Nat) : Smh.FnRefinement
     intro x
     rfl
 
+/-- A cold cut preserves a known result. Each restart of an unfinished durable
+    start publishes the same unknown with the original start's source sequence. -/
+def coldResultRefinement (c : LoggedCall) (next : Nat) : Smh.Refinement
+    (⟨none,fun saved cold => match cold with
+      | none => some (saved.getD (unknown next c))
+      | some r => saved.or (some r)⟩ : Smh.Machine (Option LoggedResult) (Option LoggedResult))
+    (Model.firstDecision (α := LoggedResult) none) where
+  state := id
+  event e := some (e.getD (unknown next c))
+  init := rfl
+  step s e := by cases s <;> cases e <;> rfl
+
 end Unit33

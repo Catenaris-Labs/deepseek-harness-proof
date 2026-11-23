@@ -130,11 +130,11 @@ structure SdkRequest extends Model.InvocationKey where
   deriving ToJson
 
 def request (placement : Placement) : Model.ApprovalSlot → SdkRequest
-  | .a => ⟨⟨"session-a", "call-a"⟩, "echo"⟩
+  | .a => ⟨⟨⟨"session-a"⟩, ⟨"call-a"⟩⟩, "echo"⟩
   | .b => match placement with
-    | .sameSession => ⟨⟨"session-a", "call-b"⟩, "echo"⟩
-    | .differentSessions => ⟨⟨"session-b", "call-b"⟩, "echo"⟩
-    | .sameCallId => ⟨⟨"session-b", "call-a"⟩, "echo"⟩
+    | .sameSession => ⟨⟨⟨"session-a"⟩, ⟨"call-b"⟩⟩, "echo"⟩
+    | .differentSessions => ⟨⟨⟨"session-b"⟩, ⟨"call-b"⟩⟩, "echo"⟩
+    | .sameCallId => ⟨⟨⟨"session-b"⟩, ⟨"call-a"⟩⟩, "echo"⟩
 
 structure Execution extends Model.InvocationKey where
   marker : String

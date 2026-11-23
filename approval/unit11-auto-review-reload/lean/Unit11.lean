@@ -195,4 +195,22 @@ def sharedRefinement (s : ReloadState) (call : Nat) : Smh.FnRefinement
     intro x
     rfl
 
+inductive RegistrationEvent | select | unload | enable | beginCall (id : Nat) | allow (id generation : Nat)
+
+def registrationStep (s : ReloadState) : RegistrationEvent → ReloadState
+  | .select => selectAuto s
+  | .enable => enable s
+  | .unload => unload s
+  | .beginCall id => startCall s id
+  | .allow id g => allowReview s id g
+
+def generationRefinement : Smh.Refinement
+    (⟨{},registrationStep⟩ : Smh.Machine ReloadState RegistrationEvent) Model.registration where
+  state s := (s.mounted,s.generation)
+  event | .enable => some .enable | .unload => some .unload | _ => none
+  init := rfl
+  step s e := by
+    cases e <;> simp [registrationStep, selectAuto, startCall, allowReview, enable, unload,
+      Model.registration, ReloadState.record] <;> grind
+
 end Unit11

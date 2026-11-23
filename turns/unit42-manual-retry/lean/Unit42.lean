@@ -104,11 +104,11 @@ def judge (mode : String) (t : ManualRetryTrace) : Option String := Id.run do
   let phase := if stopped then settle (settle .active .stopped) (.failed code) else settle (settle .active (.failed code)) .stopped
   let facts := replayJournal [.turnStart, .message "user" true true, .stepStart, .attempt, .endTurn phase]
   if t.retryAdmitted != facts.ending.isSome then return some "admission"
-  let (after, accepted) := submit ⟨⟨phase, 1, ["user"]⟩, []⟩ "retry-id"
+  let (after, accepted) := submit ⟨⟨phase, 1, ["user"]⟩, []⟩ ⟨"retry-id"⟩
   let lastPhase := if accepted then RetryPhase.completed else phase
   let closed := {after with session.phase := lastPhase}
-  let (again, _) := submit closed "retry-id"
-  if t.retryAdmitted != accepted || t.finalRefused == (submit again "fresh-id").2 then return some "admission"
+  let (again, _) := submit closed ⟨"retry-id"⟩
+  if t.retryAdmitted != accepted || t.finalRefused == (submit again ⟨"fresh-id"⟩).2 then return some "admission"
   if t.endings != (if stopped then ["aborted"] else [code,"completed"]) then return some "terminal"
   if t.requests != again.session.turns then return some "request count"
   if t.users != again.session.users then return some "duplicate input"
@@ -124,7 +124,7 @@ def rpcSteps (ops : List RpcStep) : List Json := Id.run do
     let mut receipt : Option Bool := none
     match op with
     | .retry | .repeatRetry | .fresh =>
-      let id := match op with | .fresh => "fresh" | _ => "retry"
+      let id := match op with | .fresh => ⟨"fresh"⟩ | _ => ⟨"retry"⟩
       let (next, accepted) := submit log id
       receipt := some accepted
       log := next
@@ -152,5 +152,15 @@ def sharedRefinement (p : RetryPhase) : Smh.FnRefinement
   agrees := by
     intro x
     simp [settle, Model.terminalChoice]
+
+def endingChoice : RetryPhase → Option RetryPhase
+  | .active => none | other => some other
+
+def terminalRefinement : Smh.Refinement (⟨.active,settle⟩ : Smh.Machine RetryPhase RetryPhase)
+    (Model.firstDecision (α := RetryPhase) none) where
+  state := endingChoice
+  event := endingChoice
+  init := rfl
+  step s e := by cases s <;> cases e <;> rfl
 
 end Unit42

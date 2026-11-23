@@ -103,4 +103,12 @@ def sharedRefinement : Smh.FnRefinement
     intro x
     cases x with | mk phase count => cases phase <;> rfl
 
+/-- Stop, drain, crash, and reconnect preserve the original receipt across redelivery. -/
+def redeliveryRefinement : Smh.Refinement
+    (⟨{},step⟩ : Smh.Machine RedeliveryState RedeliveryInput) Model.receiptIndex where
+  state s := decide (s.phase ≠ .fresh)
+  event | .deliver => some true | _ => none
+  init := rfl
+  step s e := by obtain ⟨p,n⟩ := s; cases e <;> cases p <;> rfl
+
 end Unit46

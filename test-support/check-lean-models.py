@@ -15,9 +15,12 @@ def check_identifier_domains(lake):
             if source != target:
                 checks.append(f"  fail_if_success let _ : {target} := x")
         checks.append("  exact x")
+    checks.append("example (raw : String) : String := by")
+    checks.extend(f"  fail_if_success let _ : {target} := raw" for target in domains)
+    checks.append("  exact raw")
     subprocess.run([lake, "env", "lean", "--stdin"], input="\n".join(checks), text=True,
                    cwd=ROOT / "model", check=True)
-    print("Identifier domains: all 30 cross-domain assignments rejected", flush=True)
+    print("Identifier domains: 30 cross-domain and 6 implicit String assignments rejected", flush=True)
 
 
 def check_unit(project, module, lake):

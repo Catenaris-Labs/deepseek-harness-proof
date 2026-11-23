@@ -61,10 +61,10 @@ def hasExtra (grants : Grants) (owner : Owner) : Bool :=
 
 def resolve (s : SessionGrants) (restoredFrom : Owner) (subject : Subject) : Policy :=
   let sessionId := match subject with
-    | .a => "a"
-    | .b => "b"
-    | .restored => if restoredFrom = .a then "a" else "b"
-    | .agentless => "agentless"
+    | .a => ⟨"a"⟩
+    | .b => ⟨"b"⟩
+    | .restored => if restoredFrom = .a then ⟨"a"⟩ else ⟨"b"⟩
+    | .agentless => ⟨"agentless"⟩
   let workspace := match subject with
     | .restored => restoredFrom.workspace
     | .agentless => .fallback
@@ -216,5 +216,18 @@ def sharedRefinement (p : Policy) : Smh.FnRefinement
   agrees := by
     intro x
     rfl
+
+/-- Capturing a policy and editing other owners or handles leave this grant intact. -/
+inductive GrantEvent | edit (c : Change) | capture (o : Owner)
+def grantRefinement (owner : Owner) (handle : Handle) : Smh.Refinement
+    (⟨{},fun s e => match e with | .edit c => applyChange s c | .capture o => capture s o⟩ :
+      Smh.Machine SessionGrants GrantEvent) (Model.currentValue false) where
+  state s := s.grants owner handle
+  event | .edit c => if owner = c.owner ∧ handle = c.handle then some c.active else none
+        | .capture _ => none
+  init := rfl
+  step s e := by cases e with
+    | capture _ => rfl
+    | edit c => by_cases h : owner = c.owner ∧ handle = c.handle <;> simp [applyChange,Model.currentValue,h]
 
 end Unit7

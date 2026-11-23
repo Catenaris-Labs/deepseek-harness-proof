@@ -254,4 +254,24 @@ def sharedRefinement (policy : Policy) (c : ReviewedCall) (pending : c.phase = .
     intro x
     cases x <;> simp [step, pending, Model.acceptedValue]
 
+def dispatchPhase : ReviewPhase → Model.DispatchPhase
+  | .reviewing => .review | .waitingForHuman => .human | .dispatchable => .ready
+  | .completed => .executed | _ => .closed
+
+def dispatchEvent : ReviewAction → Model.DispatchOp
+  | .review .allowed => .allowReview | .review .denied => .denyReview | .review (.failed _) => .failReview
+  | .answer .allow => .human true | .answer .deny => .human false | .dispatch => .dispatch
+
+def dispatchRefinement (p : Policy) : Smh.Refinement
+    (⟨{},step p⟩ : Smh.Machine ReviewedCall ReviewAction) (Model.reviewedDispatch (decide (p = .ask))) where
+  state c := dispatchPhase c.phase
+  event e := some (dispatchEvent e)
+  init := rfl
+  step c e := by
+    obtain ⟨phase,writes⟩ := c
+    cases e with
+    | review d => cases d <;> cases phase <;> cases p <;> rfl
+    | answer d => cases d <;> cases phase <;> rfl
+    | dispatch => cases phase <;> rfl
+
 end Unit16

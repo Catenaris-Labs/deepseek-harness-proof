@@ -321,4 +321,26 @@ def sharedRefinement : Smh.FnRefinement
     intro x
     rfl
 
+/-- The stream cursor ignores foreign/old records, latches a forward gap,
+    and resets on a fresh snapshot. The payload and live model attempt are hidden. -/
+inductive StreamFrame | row (e : TimelineEntry) | openAt (disk : List TimelineEntry) (n : Nat) (live : Option Live)
+
+def journalFrameStep (j : Journal) : StreamFrame → Journal
+  | .row e => append j e
+  | .openAt disk n live => recover j disk n live
+
+def streamCursorRefinement (owner : Session) : Smh.Refinement
+    (⟨⟨owner,0,[],false,none⟩,journalFrameStep⟩ : Smh.Machine Journal StreamFrame)
+    (Model.journalCursor (κ := Session) owner) where
+  state j := (j.owner,j.next,j.gap)
+  event | .row e => some (.row e.owner e.seq) | .openAt _ n _ => some (.openAt n)
+  init := rfl
+  step j e := by
+    cases e with
+    | openAt disk n live => rfl
+    | row entry =>
+      by_cases same : entry.owner = j.owner <;> by_cases old : entry.seq < j.next <;>
+        by_cases next : entry.seq = j.next <;>
+        simp [journalFrameStep,append,Model.journalCursor,same,old,next]
+
 end Unit20

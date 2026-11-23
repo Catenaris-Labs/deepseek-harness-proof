@@ -204,7 +204,7 @@ theorem model_has_settled_trace (s actual : Identity) :
   let b : HookVisit := ⟨⟨"body", actual⟩, []⟩
   let t : HookIdentityTrace := {
     session := s.session, declared := s.callId, started := s.callId, asked := s.callId,
-    requestId := "request", decisionId := "request", outcome := "allowed-once", resultId := s.callId,
+    requestId := ⟨"request"⟩, decisionId := ⟨"request"⟩, outcome := "allowed-once", resultId := s.callId,
     startSeq := 1, askSeq := 2, decisionSeq := 3, endSeq := 4, sources := [1], failed := false,
     approvalAgent := s.agent, approvalCall := s.callId, approvalSession := s.session,
     visits := [b], terminalWritesRejected := [] }

@@ -275,4 +275,16 @@ def sharedRefinement (s : SubmissionEntry) : Smh.FnRefinement
     intro x
     by_cases seen : s.phase = .unseen <;> cases x <;> simp [admit, seen, Model.admittedPrompt]
 
+/-- Delivery or removal can change the queue without forgetting an accepted ID. -/
+def receiptRefinement : Smh.Refinement
+    (⟨{},step⟩ : Smh.Machine SubmissionEntry SubmissionAction) Model.receiptIndex where
+  state s := decide (s.phase ≠ .unseen)
+  event | .submit valid => some valid | _ => none
+  init := rfl
+  step s e := by
+    obtain ⟨p,i,c,x⟩ := s
+    cases e with
+    | submit valid => cases p <;> cases valid <;> rfl
+    | claim | execute | remove => cases p <;> rfl
+
 end Unit13

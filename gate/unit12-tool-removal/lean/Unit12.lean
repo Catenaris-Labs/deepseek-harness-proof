@@ -101,9 +101,9 @@ structure ToolRemovalOutput where
 def observe (index : Nat) (result : ToolLookupResult) : RemovedToolResult :=
   let callId := s!"unit12-call-{index}"
   match result with
-  | .ran => ⟨⟨true, false, none⟩, callId, false⟩
-  | .unknownTool => ⟨⟨false, true, some "UNKNOWN_TOOL"⟩, callId, false⟩
-  | .cancelled => ⟨⟨false, true, some "ABORTED_BEFORE_DISPATCH"⟩, callId, false⟩
+  | .ran => ⟨⟨true, false, none⟩, ⟨callId⟩, false⟩
+  | .unknownTool => ⟨⟨false, true, some "UNKNOWN_TOOL"⟩, ⟨callId⟩, false⟩
+  | .cancelled => ⟨⟨false, true, some "ABORTED_BEFORE_DISPATCH"⟩, ⟨callId⟩, false⟩
 
 def judge (i : ToolRemovalInput) (out : ToolRemovalOutput) : Option String := do
   let initial : RegistryState := {}
@@ -200,5 +200,17 @@ def sharedRefinement (s : RegistryState) : Smh.FnRefinement
   agrees := by
     intro x
     cases s with | mk a b t p => cases a <;> cases t <;> cases x <;> rfl
+
+/-- Dropping the registration only removes that tool. Service disposal closes
+    every tool slot, including slots still present in the registry. -/
+def availabilityRefinement (t : RegisteredTool) : Smh.Refinement
+    (⟨{},change⟩ : Smh.Machine RegistryState Change)
+    (Model.firstDecision (α := Unit) none) where
+  state s := if finishAllowedReview s t = .ran then none else some ()
+  event | .withdrawService => some () | .removeRegistration => if t = .bash then some () else none
+  init := by cases t <;> rfl
+  step s e := by
+    obtain ⟨available,projections,turn,preset⟩ := s
+    cases t <;> cases turn <;> cases available <;> cases e <;> rfl
 
 end Unit12

@@ -106,7 +106,7 @@ structure TornResultTrace where
 def judge (mode : String) (t : TornResultTrace) : Option String := Id.run do
   if !["allow","deny","preserve"].contains mode then return some "mode"
   let known := mode == "preserve"
-  if t.oldId != "u39-old" || t.saved != (if known then some ⟨t.oldId,t.seq,.success⟩ else none) then return some "boundary"
+  if t.oldId != ⟨"u39-old"⟩ || t.saved != (if known then some ⟨t.oldId,t.seq,.success⟩ else none) then return some "boundary"
   let rows := t.saved.toList.map Record.complete ++ [Record.fragment]
   let r := recoverRows t.oldId t.seq rows
   if [t.passive,t.persisted,t.lastBoot] != [r,r,r] then return some "wrong recovery"
@@ -120,8 +120,8 @@ def judge (mode : String) (t : TornResultTrace) : Option String := Id.run do
   return none
 def lifecycle (mode : String) : List Json := Id.run do
   let keep := mode == "preserve"
-  let retained := if keep then some (Stored.mk "u39-old" 0 .success) else none
-  let old := recover "u39-old" 0 retained
+  let retained := if keep then some (Stored.mk ⟨"u39-old"⟩ 0 .success) else none
+  let old := recover ⟨"u39-old"⟩ 0 retained
   let saved := if old.outcome == .success then "success" else "unknown"
   let frame := fun (out : List String) (asks grants effects : List String) =>
     Json.mkObj [("old",toJson out),("asks",toJson asks),("decisions",toJson grants),("effects",toJson effects)]
@@ -192,5 +192,28 @@ def sharedRefinement (id : Model.ToolCallId) (seq : Nat) : Smh.FnRefinement
   agrees := by
     intro x
     rfl
+
+/-- LF is the only byte that commits a logical row, including at chunk boundaries. -/
+def committedLinesRefinement : Smh.Refinement (Model.historyFeed (α := Nat) [])
+    (⟨0,fun count (byte : Nat) => if byte = 10 then count + 1 else count⟩ : Smh.Machine Nat Nat) where
+  state bytes := (bytes.foldl byteStep {}).records
+  event := some
+  init := rfl
+  step bytes byte := by simp [Model.historyFeed, List.foldl_append, byteStep]; split <;> rfl
+
+/-- The physical cursor counts *all* bytes read, including those beyond the
+    last LF. Empty chunks and fragments do not justify dropping pending bytes. -/
+def physicalCursorRefinement : Smh.Refinement
+    (⟨{},fun s (chunk : List Nat) => chunk.foldl byteStep s⟩ : Smh.Machine Cursor _) Model.byteCursor where
+  state := Cursor.seen
+  event chunk := some chunk.length
+  init := rfl
+  step s chunk := by
+    induction chunk generalizing s with
+    | nil => simp [Model.byteCursor]
+    | cons byte rest ih =>
+      simp only [List.foldl_cons,List.length_cons,Model.byteCursor]
+      rw [ih]
+      by_cases lf : byte = 10 <;> simp [byteStep,Model.byteCursor,lf] <;> omega
 
 end Unit39

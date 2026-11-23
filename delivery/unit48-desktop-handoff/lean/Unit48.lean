@@ -75,4 +75,15 @@ def sharedRefinement (files : List α) : Smh.FnRefinement
     intro x
     rfl
 
+def handoffReceiptRefinement [DecidableEq α] (files : List α) (index : Nat) : Smh.Refinement
+    (⟨openSlot files index,receive⟩ : Smh.Machine (Handoff α) α)
+    (Model.handoffReceipt (dispatch files index)) where
+  state | .missing => (none,false) | .accepted x => (some x,false) | .received x => (some x,true)
+  event := some
+  init := by cases h : dispatch files index <;> simp [openSlot,h,Model.handoffReceipt,Option.elim]
+  step s target := by
+    cases s with
+    | missing => simp [receive, Model.handoffReceipt]
+    | accepted x | received x => by_cases same : x = target <;> simp [receive,Model.handoffReceipt,same]
+
 end Unit48

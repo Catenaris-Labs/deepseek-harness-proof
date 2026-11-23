@@ -182,4 +182,24 @@ def sharedRefinement : Smh.FnRefinement
     intro x
     cases x <;> rfl
 
+/-- The observable launch chain suppresses runner-specific error detail but
+    preserves the distinction between preparation, a spawn request and a completed command. -/
+def launchView : CommandPhase → Model.LaunchStage
+  | .idle => .idle | .preparing => .prepare | .awaitingRunner => .runner
+  | .awaitingCommand => .command | .ended .completed => .success | .ended _ => .closed
+
+def launchOp : CommandEvent → Model.LaunchOp
+  | .begin => .begin | .prepared => .prepared | .unavailable => .preparationFailed
+  | .runnerMissing | .runnerRefused => .runnerFailed | .runnerStarted => .started
+  | .commandExited => .exited | .cancel => .cancel
+
+def launchRefinement (mode : SandboxMode) : Smh.Refinement
+    (⟨{},step mode⟩ : Smh.Machine SandboxState CommandEvent) (Model.launchStages (mode == .dangerFullAccess)) where
+  state s := launchView s.phase
+  event e := some (launchOp e)
+  init := rfl
+  step s e := by
+    obtain ⟨p,consult,spawns,runner,ran⟩ := s
+    cases p <;> cases mode <;> cases e <;> first | rfl | (rename_i o; cases o <;> rfl)
+
 end Unit6

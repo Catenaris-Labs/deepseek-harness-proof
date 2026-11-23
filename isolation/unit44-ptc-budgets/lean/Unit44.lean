@@ -184,4 +184,11 @@ def sharedRefinement (limit : Nat) : Smh.FnRefinement
     intro x
     rfl
 
+def callbackDeadlineRefinement : Smh.Refinement
+    (⟨{},advance⟩ : Smh.Machine Program RunEvent) Model.liveOutput where
+  state s := (!s.timedOut,s.calls)
+  event | .callback label => some (.write label) | .deadline => some .stop | .print _ => none
+  init := rfl
+  step s e := by cases h : s.timedOut <;> cases e <;> simp [advance,Model.liveOutput,h]
+
 end Unit44

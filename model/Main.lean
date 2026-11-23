@@ -49,6 +49,7 @@ def replayCards {κ : Type} [DecidableEq κ] (key : Model.CardOccurrence → κ)
 
 structure RecoveryTrace where
   prompt : Model.PromptIdentity
+  atStep : Bool
   steps : List Model.ClaimRecoveryOp
   deriving Lean.FromJson
 
@@ -74,30 +75,121 @@ structure ChildStopTrace where
   deriving Lean.FromJson
 
 def replaySystem (input : ChildStopTrace) : Smh.Steps Lean.Json :=
-  let machine := Model.system (Model.initialSystem ([] : List String) [])
+  let k : Model.CardOccurrence := ⟨1, 1, input.key.callId⟩
+  let ask : Model.ApprovalId := ⟨"observed-ask"⟩
+  let initial := Model.sessionMachine.run [.declare k ⟨"probe","{}"⟩, .ask k ask]
   let events := input.steps.map fun op => match op with
-    | .stop => Model.SystemEvent.stop input.key
-    | .answer => .answer ⟨input.key, .allowed, []⟩
-    | .policyReject => .answer ⟨input.key, .rejected, []⟩
-    | .finish => .finish input.key input.value
-  let observe := fun s e =>
-    let after := machine.step s e
-    let child := after.children input.key
-    let phase := match child with
+    | .stop => Model.SessionOp.stop k
+    | .answer => .answer ask .allowed
+    | .policyReject => .answer ask .rejected
+    | .finish => .finish k input.value
+  let observe := fun s e => Id.run do
+    let after := Model.sessionStep s e
+    let some run := after.runs k | return Lean.Json.null
+    let phase := match run.phase with
       | .running => "running" | .stopping => "stopping"
       | .aborted => "aborted" | .completed _ => "completed"
-    Lean.Json.mkObj [("phase", Lean.toJson phase),
-      ("decisions", Lean.toJson (((after.decisions input.key).map decisionText).toList)),
-      ("notices", Lean.toJson ((Model.childNotice input.key.sessionId child).toList))]
-  ⟨machine.replay observe events⟩
+    return Lean.Json.mkObj [("phase", Lean.toJson phase),
+      ("decisions", Lean.toJson ((((after.asks ask).bind (·.decision)).map decisionText).toList)),
+      ("notices", Lean.toJson ((Model.childNotice input.key.sessionId run.phase).toList))]
+  ⟨Model.sessionMachine.replayFrom observe initial events⟩
+
+def replaySessionCards (input : Smh.Steps SettledCard) : Smh.Steps Lean.Json := Id.run do
+  let mut s := Model.sessionMachine.init
+  let mut order := #[]
+  let mut frames := #[]
+  for c in input.steps do
+    if (s.runs c.key).isNone then order := order.push c.key
+    s := Model.sessionMachine.runFrom s [.declare c.key ⟨"probe","{}"⟩, .start c.key ⟨"probe","{}"⟩,
+      .result c.key c.failed c.values]
+    let visible := order.toList.filterMap fun key => do
+      let run ← s.runs key
+      let .returned failed values ← run.result | none
+      return Lean.Json.mkObj [("turn",Lean.toJson key.turn),("id",Lean.toJson key.callId),
+        ("state",Lean.toJson (if failed then "error" else "ok")),("values",Lean.toJson values)]
+    frames := frames.push (Lean.toJson visible)
+  return ⟨frames.toList⟩
+
+def replaySessionRecovery (input : RecoveryTrace) : Smh.Steps Lean.Json :=
+  let events := input.steps.map fun op => match op with
+    | .submit => Model.SessionOp.submit input.prompt input.atStep
+    | .claim => .claim true
+    | .recordUser => .recordUser input.prompt
+    | .restart => .restart
+  let observe := fun (s : Model.SessionState) e =>
+    let rows := (Model.sessionStep s e).prompts
+    let atPlace := fun p => (rows.filter (fun r => r.place == p)).map Model.PromptRow.identity
+    let (receipt, appended) : Option Bool × Option Nat := match e with
+      | .submit .. => (some true, some (rows.length - s.prompts.length))
+      | _ => (none, none)
+    Lean.Json.mkObj [("receipt",Lean.toJson receipt),("appended",Lean.toJson appended),
+      ("queued",Lean.toJson (atPlace .queued)),("users",Lean.toJson (atPlace .recorded))]
+  ⟨Model.sessionMachine.replay observe events⟩
+
+inductive CutOp | submit | claim | declare | start | ask | answer | restart deriving Lean.FromJson
+structure CutSchedule where
+  atStep : Bool
+  steps : List CutOp
+  deriving Lean.FromJson
+
+def replayCut (patched : Bool) (i : CutSchedule) : Smh.Steps Lean.Json :=
+  let p : Model.PromptIdentity := ⟨⟨"rpc"⟩, ⟨"m"⟩⟩
+  let k : Model.CardOccurrence := ⟨1,1,⟨"c"⟩⟩
+  let q : Model.ApprovalId := ⟨"q"⟩
+  let events := i.steps.map fun e => match e with
+    | .submit => Model.SessionOp.submit p i.atStep
+    | .claim => .claim true
+    | .declare => .declare k ⟨"probe","{}"⟩
+    | .start => .start k ⟨"probe","{}"⟩
+    | .ask => .ask k q
+    | .answer => .answer q .allowed
+    | .restart => .restart
+  let observe := fun s e =>
+    let next := (Model.recoveryMachine patched).step s e
+    let queue := fun target => (Model.queuedAt next.prompts target).map Model.PromptIdentity.messageId
+    let decisions := ((next.asks q).bind (·.decision)).toList.map (fun d => (q,decisionText d))
+    let results := ((next.runs k).bind (·.result)).toList.filterMap fun r => match r with
+      | .unknown => some (k.callId,"TOOL_OUTCOME_UNKNOWN")
+      | .notStarted => some (k.callId,"TOOL_NOT_STARTED")
+      | _ => none
+    Lean.Json.mkObj [("stepQueue",Lean.toJson (queue true)),("turnQueue",Lean.toJson (queue false)),
+      ("decisions",Lean.toJson decisions),("results",Lean.toJson results)]
+  ⟨(Model.recoveryMachine patched).replay observe events⟩
+
+inductive HeaderOp | declare | start | restart deriving Lean.FromJson
+structure HeaderSchedule where
+  name : String
+  arg : String
+  steps : List HeaderOp
+  deriving Lean.FromJson
+
+def replayHeaders (fallback : Bool) (input : HeaderSchedule) : Smh.Steps Lean.Json :=
+  let k : Model.CardOccurrence := ⟨1,1,⟨"c"⟩⟩
+  let head : Model.CallHead := ⟨input.name,input.arg⟩
+  let ops := input.steps.map fun o => match o with
+    | .declare => Model.SessionOp.declare k head
+    | .start => .start k head
+    | .restart => .restart
+  let observe := fun s e => Id.run do
+    let some slot := (Model.sessionStep s e).runs k | return Lean.Json.null
+    let some outcome := slot.result | return Lean.Json.null
+    let h := Model.displayedHead fallback slot
+    let code := match outcome with | .notStarted => "TOOL_NOT_STARTED" | .unknown => "TOOL_OUTCOME_UNKNOWN" | _ => ""
+    return Lean.Json.mkObj [("name",Lean.toJson ((h.map (·.name)).getD "")),
+      ("args",Lean.toJson ((h.map (·.args)).toList)),("errorCode",Lean.toJson code)]
+  ⟨Model.sessionMachine.replay observe ops⟩
 
 def main : List String → IO Unit
+  | ["headers"] => Smh.serve (replayHeaders true)
+  | ["headers-original"] => Smh.serve (replayHeaders false)
+  | ["session-cut"] => Smh.serve (replayCut true)
+  | ["session-cut-original"] => Smh.serve (replayCut false)
   | ["system"] => Smh.serve replaySystem
-  | ["cards"] => Smh.serve (replayCards id)
+  | ["cards"] => Smh.serve replaySessionCards
   | ["cards-raw"] => Smh.serve (replayCards Model.CardOccurrence.callId)
-  | ["recovery"] => Smh.serve (replayRecovery true)
+  | ["recovery"] => Smh.serve replaySessionRecovery
   | ["recovery-original"] => Smh.serve (replayRecovery false)
   | ["inbox"] => Smh.serve replayClaims
   | ["approvals"] => Smh.serveMachine Model.approvals fun s e =>
       e.watch.map fun k => (((Model.approvals.step s e) k).map decisionText).toList
-  | _ => throw <| IO.userError "expected system, approvals, inbox, cards, cards-raw, recovery or recovery-original"
+  | _ => throw <| IO.userError "unknown recorded protocol"

@@ -87,6 +87,44 @@ function recordCardPrefixes() {
   }
 }
 
+// Compare the production closer and the production UI on the same journal prefix.
+async function recordColdHeaders() {
+  const { journalInbox } = await import('../../test-support/record-inbox-recovery.mjs')
+  const { openTurnClosers } = await import('../../upstream/packages/core/session/src/repair.ts')
+  for (const started of [false, true]) for (const label of ['first', 'fresh']) {
+    const { session, events } = journalInbox()
+    const name = 'probe-' + label
+    const arg = JSON.stringify({ label })
+    const steps = ['declare', ...(started ? ['start'] : []), 'restart', 'restart']
+    const calls = []
+    const frames = []
+    for (const op of steps) {
+      if (op === 'declare' || op === 'start') {
+        const call = { seq: session.seq, turn: 1, step: 1, id: 'c', name, arg }
+        const event = { [op]: { call } }
+        const { type, data } = toEntry(event).event
+        session.append(type, data)
+        calls.push(event)
+      } else {
+        for (const e of openTurnClosers(events, { kind: 'interrupted' })) {
+          session.append(e.type, e.data)
+          if (e.type === 'tool/result') {
+            const m = e.data.message
+            calls.push({ finish: { recovery: e.data.error.code,
+              result: { seq: e.seq, turn: e.data.turn, step: e.data.step, sources: e.sourceEventSeqs ?? [],
+                payload: { id: m.toolCallId, failed: m.isError, values: m.content.map(c => c.text) } } } })
+          }
+        }
+      }
+      const [rows] = observe([calls])
+      if (rows.length > 1) throw new Error('One occurrence produced multiple cards')
+      const result = calls.find(e => e.finish)
+      frames.push(rows.length ? { name: rows[0].name, args: rows[0].args, errorCode: result.finish.recovery } : null)
+    }
+    console.log(JSON.stringify({ input: { name, arg, steps }, output: { steps: frames } }))
+  }
+}
+
 const inputs = []
 for (const crossTurn of [false, true]) {
   for (const reuse of [false, true]) {
@@ -120,5 +158,6 @@ for (const code of [null, 'TOOL_OUTCOME_UNKNOWN']) {
       [[result], [decl], prior], [[start, result], [...prior, decl]])
   }
 }
-if (process.argv.includes('--record')) recordCardPrefixes()
+if (process.argv.includes('--headers')) await recordColdHeaders()
+else if (process.argv.includes('--record')) recordCardPrefixes()
 else await compareInputs(new URL('./lean/.lake/build/bin/unit35-judge', import.meta.url), '--windows', inputs, observe)

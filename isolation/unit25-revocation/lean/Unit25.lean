@@ -327,4 +327,57 @@ def sharedRefinement (access : Access) : Smh.FnRefinement
     intro x
     cases x <;> rfl
 
+/-- A replacement preserves an in-flight response. A fresh open captures the
+    current file; cold recovery drops the unfinished transport. -/
+inductive MediaStep | replace (bs : List UInt8) | openUrl (url : Option String) | restart
+
+def fileOp : MediaStep → Model.SessionOp
+  | .replace bs => .fileEvent (.replace bs)
+  | .openUrl url => .fileEvent (.openUrl url)
+  | .restart => .restart
+
+def mediaView (digest : List UInt8 → String) (s : Model.SessionState) :=
+  (s.file.file, s.file.snapshot.map fun (url, bs) => serveSnapshot digest url bs)
+
+def responseMachine (digest : List UInt8 → String) (initial : List UInt8 × Option MediaResult) :
+    Smh.Machine (List UInt8 × Option MediaResult) MediaStep where
+  init := initial
+  step s
+    | .replace bytes => (bytes,s.2)
+    | .openUrl url => (s.1,some (serveSnapshot digest url s.1))
+    | .restart => (s.1,none)
+
+def responseRefinement (digest : List UInt8 → String) (s : Model.SessionState) : Smh.Refinement
+    (Model.sessionProtocol s fileOp) (responseMachine digest (mediaView digest s)) where
+  state := mediaView digest
+  event := some
+  init := rfl
+  step _ e := by cases e <;> rfl
+
+theorem session_response_uses_captured_version (s : Model.SessionState) (digest : List UInt8 → String)
+    (url : Option String) (newFile body : List UInt8)
+    (sent : (mediaView digest ((Model.sessionProtocol s fileOp).run [.openUrl url,.replace newFile])).2 =
+      some (.ok body)) : url = some (digest body) ∧ body = s.file.file := by
+  exact (successful_media_get_binds_its_url_to_its_exact_body ..).mp (Option.some.inj sent)
+
+/-- Project *all* events of one session. Other calls, approvals and inbox
+    operations leave both the versioned path and the in-flight response intact. -/
+def fileProjection (digest : List UInt8 → String) : Smh.Refinement Model.sessionMachine
+    (responseMachine digest (mediaView digest {})) where
+  state := mediaView digest
+  event
+    | .fileEvent (.openUrl url) => some (.openUrl url)
+    | .fileEvent (.replace bs) => some (.replace bs)
+    | .restart => some .restart
+    | _ => none
+  init := rfl
+  step s e := by
+    cases e <;> simp [Model.sessionMachine, Model.sessionStep, Model.insertRun, Model.updateRun,
+      Model.transferMachine, Model.dispatchSession, Model.admitSessionBatch, mediaView, responseMachine]
+    all_goals split <;> simp
+
+def routedFileRefinement (digest : List UInt8 → String) (sid : Model.SessionId) : Smh.Refinement
+    Model.hostJournal (responseMachine digest (mediaView digest {})) :=
+  (Model.journalProjection sid).trans (fileProjection digest)
+
 end Unit25

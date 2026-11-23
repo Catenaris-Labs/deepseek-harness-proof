@@ -331,4 +331,14 @@ def sharedRefinement (r : Rst) : Smh.FnRefinement
     intro name
     cases h : r.allow <;> simp [Rst.admits, Model.scopeAllows, h]
 
+def snapshotLifetimeRefinement (v : Variant) : Smh.Refinement
+    (⟨{},fun s (e : Nat × Op) => (step v s e.1 e.2).1⟩ : Smh.Machine St _)
+    Model.snapshotLifetime where
+  state s := (s.snap.isSome,s.closed)
+  event | (_, .snap) => some true | (_, .close) => some false | _ => none
+  init := rfl
+  step s e := by
+    obtain ⟨i,op⟩ := e
+    cases op <;> simp [step, Model.snapshotLifetime] <;> grind
+
 end Unit2

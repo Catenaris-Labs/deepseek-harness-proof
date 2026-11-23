@@ -139,4 +139,27 @@ def sharedRefinement (count cap used bytes : Nat) : Smh.FnRefinement
     intro x
     rfl
 
+inductive CallbackOp | enter (r : Reservation) | release (id : Nat)
+def reservationsStep (cap limit : Nat) (s : List Reservation) : CallbackOp → List Reservation
+  | .enter r => reserve cap limit s r | .release id => release s id
+
+def pairs (s : List Reservation) := s.map (fun r => (r.id,r.bytes))
+
+def reservationRefinement (cap limit : Nat) : Smh.Refinement
+    (⟨[],reservationsStep cap limit⟩ : Smh.Machine (List Reservation) CallbackOp)
+    (Model.reservationBook cap limit) where
+  state := pairs
+  event | .enter r => some (.enter r.id r.bytes) | .release id => some (.release id)
+  init := rfl
+  step s op := by
+    cases op with
+    | enter r => simp [reservationsStep,reserve,belowLimits,usedBytes,pairs,Model.reservationBook,
+        List.map_map,Function.comp_def,List.any_map] <;> grind
+    | release id =>
+      induction s with
+      | nil => rfl
+      | cons r rest ih =>
+        cases eq : r.id == id <;>
+          simp [pairs,reservationsStep,release,Model.reservationBook,eq, bne] at ih ⊢ <;> exact ih
+
 end Unit51

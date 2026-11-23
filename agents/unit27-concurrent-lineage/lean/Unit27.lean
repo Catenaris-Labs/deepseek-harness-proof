@@ -70,14 +70,15 @@ theorem configured_chain_depth (p : Node) (path : List (Nat × String)) :
     obtain ⟨n, name⟩ := head
     simp [chain, ih]
 
-inductive CompositionMode | native | standardPtc | composed deriving FromJson
+inductive CompositionMode | native | standardPtc | composed | deeper deriving FromJson
 def rootId := "unit27-shared"
 def tree (m : CompositionMode) : List Node :=
-  let p : Node := ⟨"run_code", rootId, none, rootId⟩
+  let p : Node := ⟨"run_code", ⟨rootId⟩, none, ⟨rootId⟩⟩
   match m with
   | .native => [{ p with name := "probe_leaf" }]
   | .standardPtc => p :: chain p [(1, "probe_leaf")]
   | .composed => p :: chain p [(1, "outer_program"), (1, "inner_program"), (1, "probe_leaf")]
+  | .deeper => p :: chain p [(1, "outer_program"), (1, "middle_program"), (1, "inner_program"), (1, "probe_leaf")]
 
 structure Lane where
   session : Model.SessionId
@@ -99,10 +100,10 @@ structure ConcurrentCallObservation where
 
 def laneMatches (m : CompositionMode) (l : Lane) (payload : String) : Bool :=
   let nodes := tree m
-  let leafId := (nodes.getLast?.map Node.callId).getD ""
+  let leafId := (nodes.getLast?.map Node.callId).getD ⟨""⟩
   decide (l.starts = nodes ∧ l.finishes = nodes.reverse ∧
     l.body = ⟨l.session, leafId, payload⟩ ∧
-    l.model = ⟨l.session, rootId, payload⟩ ∧ l.disk = l.model)
+    l.model = ⟨l.session, ⟨rootId⟩, payload⟩ ∧ l.disk = l.model)
 
 def valid (m : CompositionMode) (o : ConcurrentCallObservation) : Bool :=
   decide (o.a.session ≠ o.b.session ∧ o.a.agent ≠ o.b.agent ∧ o.a.toolSet ≠ o.b.toolSet ∧
@@ -112,7 +113,7 @@ def valid (m : CompositionMode) (o : ConcurrentCallObservation) : Bool :=
 
 theorem accepted_lane_delivers_own_result (m : CompositionMode) (l : Lane) (v : String)
     (h : laneMatches m l v = true) :
-    l.disk = ⟨l.session, rootId, v⟩ ∧ l.model = l.disk := by
+    l.disk = ⟨l.session, ⟨rootId⟩, v⟩ ∧ l.model = l.disk := by
   simp only [laneMatches, decide_eq_true_eq] at h
   exact ⟨h.2.2.2.2.trans h.2.2.2.1, h.2.2.2.2.symm⟩
 
@@ -146,5 +147,31 @@ def sharedRefinement (p : Node) (name : String) : Smh.FnRefinement
   agrees := by
     intro x
     rfl
+
+/-- Forget the turn/step and all but the immediate parent when reading the PTC journal. -/
+def asNode (p : Model.PtcCursor) : Node :=
+  ⟨p.name, p.current.callId, p.ancestors.head?.map (·.callId), p.root⟩
+
+def pathMachine (p : Node) : Smh.Machine Node (Nat × String) :=
+  ⟨p, fun n e => descend n e.1 e.2⟩
+
+def pathRefinement (initial : Model.PtcCursor) : Smh.Refinement
+    (Model.ptcMachine initial) (pathMachine (asNode initial)) where
+  state := asNode
+  event e := some (e.ordinal,e.name)
+  init := rfl
+  step _ _ := rfl
+
+theorem journal_at_arbitrary_depth (p : Model.PtcCursor) (path : List Model.PtcEdge) :
+    asNode ((Model.ptcMachine p).run path) =
+      (pathMachine (asNode p)).run (path.map fun e => (e.ordinal,e.name)) := by
+  simpa [pathRefinement] using (pathRefinement p).run path
+
+def deliveryRefinement (sid : Model.SessionId) : Smh.Refinement
+    (Model.historyFeed (α := Delivery) []) (Model.historyFeed (α := Delivery) []) where
+  state := inbox sid
+  event d := if d.session = sid then some d else none
+  init := rfl
+  step xs d := by by_cases same : d.session = sid <;> simp [inbox,Model.historyFeed,List.filter_append,same]
 
 end Unit27

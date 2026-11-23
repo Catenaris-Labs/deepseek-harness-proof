@@ -57,12 +57,20 @@ it.each(['retained','evicted'])('shows the actual job reconnect gap in Chrome (%
     await panel.getByRole('button',{name:/Show live output/}).click()
     await panel.getByText('头',{exact:true}).waitFor()
     expect(opens.length).toBe(1)
+    const screen = () => panel.innerText().then(text => text.match(/头|甲甲|乙乙|丙丙/gu) ?? [])
+    const plan = JSON.parse(execFileSync(process.env.DSH_U40_LEAN!, ['--screen'], {
+      input:JSON.stringify({id:1,input:mode === 'evicted' ? 12 : 64})+'\n',encoding:'utf8',
+    })).output
+    const view = async () => ({text:await screen(),notice:await panel.getByText('… earlier output dropped …',{exact:true}).isVisible()})
+    expect(await view()).toEqual(plan[0])
     const socket = opens[0]
     // Close both ends of the first physical connection, then append before Chrome reconnects.
     await Promise.all([socket.client.close({code:1012,reason:'test disconnect'}),socket.server.close({code:1012,reason:'test disconnect'})])
+    expect(await view()).toEqual(plan[1])
     for (const text of ['甲甲','乙乙','丙丙']) handle!.append(text,{channel:'stdout'})
-    const screen = () => panel.innerText().then(text => text.match(/头|甲甲|乙乙|丙丙/gu) ?? [])
+
     await expect.poll(async () => (await screen()).at(-1),{timeout:16000}).toBe('丙丙')
+    expect(await view()).toEqual(plan[2])
     const resume = opens.at(-1)!
     const trace = {cursor:resume.from,earliest:resume.earliest,notice:await panel.getByText('… earlier output dropped …',{exact:true}).isVisible(),text:await screen()}
     function judge(output:object,reason?:string) {

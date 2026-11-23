@@ -2,6 +2,38 @@ import Lean.Data.Json
 open Lean
 namespace Unit39
 
+/-- Byte framing of valid, uncompressed JSONL event records following a
+    separately parsed header. The scanner commits only at LF, including when
+    EOF is exactly after a syntactically complete JSON value without LF. -/
+structure Cursor where
+  seen : Nat := 0
+  committed : Nat := 0
+  records : Nat := 0
+  deriving ToJson, DecidableEq
+
+def byteStep (s : Cursor) (byte : Nat) : Cursor :=
+  let next := s.seen + 1
+  if byte = 10 then ⟨next, next, s.records + 1⟩ else {s with seen := next}
+
+def scanChunks (chunks : List (List Nat)) : Cursor :=
+  chunks.foldl (fun s chunk => chunk.foldl byteStep s) {}
+
+theorem chunk_boundaries_do_not_change_cursor (chunks : List (List Nat)) (start : Cursor) :
+    chunks.foldl (fun s chunk => chunk.foldl byteStep s) start = chunks.flatten.foldl byteStep start := by
+  induction chunks generalizing start with
+  | nil => rfl
+  | cons chunk rest ih => simp [List.foldl_append, ih]
+
+theorem unterminated_bytes_cannot_commit (tail : List Nat) (start : Cursor) (fragment : 10 ∉ tail) :
+    (tail.foldl byteStep start).committed = start.committed ∧
+    (tail.foldl byteStep start).records = start.records := by
+  induction tail generalizing start with
+  | nil => exact ⟨rfl, rfl⟩
+  | cons byte rest ih =>
+    have different : byte ≠ 10 := fun eq => fragment (by simp [eq])
+    have clean : 10 ∉ rest := fun h => fragment (List.mem_cons_of_mem _ h)
+    simpa [byteStep, different] using ih (byteStep start byte) clean
+
 inductive Record (α : Type) where
   | complete (value : α)
   | fragment
@@ -43,6 +75,17 @@ theorem old_grant_does_not_authorize (old fresh : String) (h : fresh ≠ old) :
 theorem fresh_grant_authorizes (fresh : String) (gs : List String) :
     mayRun fresh (fresh :: gs) = true := by simp [mayRun]
 
+/-- The durable result slot is obtained by decoding the complete prefix for
+    this call. A torn tail cannot supply a later successful result. -/
+def recoverRows (id : String) (source : Nat) (rows : List (Record Stored)) :=
+  recover id source ((prefixRows rows).find? (fun r => r.callId == id && r.source == source))
+
+theorem fragment_hides_arbitrary_later_rows (id : String) (seq : Nat) (rows : List Stored)
+    (tail : List (Record Stored)) :
+    recoverRows id seq (rows.map Record.complete ++ .fragment :: tail) =
+      recover id seq (rows.find? (fun r => r.callId == id && r.source == seq)) := by
+  simp [recoverRows, torn_tail]
+
 structure Trace where
   oldId : String
   seq : Nat
@@ -63,7 +106,8 @@ def judge (mode : String) (t : Trace) : Option String := Id.run do
   if !["allow","deny","preserve"].contains mode then return some "mode"
   let known := mode == "preserve"
   if t.oldId != "u39-old" || t.saved != (if known then some ⟨t.oldId,t.seq,.success⟩ else none) then return some "boundary"
-  let r := recover t.oldId t.seq t.saved
+  let rows := t.saved.toList.map Record.complete ++ [Record.fragment]
+  let r := recoverRows t.oldId t.seq rows
   if [t.passive,t.persisted,t.lastBoot] != [r,r,r] then return some "wrong recovery"
   if t.beforeWake != 1 || t.beforeAnswer != 1 then return some "premature execution"
   if t.oldGrant.isEmpty || t.sawUnknown == known then return some "model history"
@@ -73,4 +117,70 @@ def judge (mode : String) (t : Trace) : Option String := Id.run do
   else if t.decisions != ["allowed-once", if mode == "allow" then "allowed-once" else "rejected"] then return some "decision"
   if t.executions != (if mode == "allow" then ["u39-old","u39-new"] else ["u39-old"]) then return some "wrong effects"
   return none
+def lifecycle (mode : String) : List Json := Id.run do
+  let keep := mode == "preserve"
+  let retained := if keep then some (Stored.mk "u39-old" 0 .success) else none
+  let old := recover "u39-old" 0 retained
+  let saved := if old.outcome == .success then "success" else "unknown"
+  let frame := fun (out : List String) (asks grants effects : List String) =>
+    Json.mkObj [("old",toJson out),("asks",toJson asks),("decisions",toJson grants),("effects",toJson effects)]
+  let root := ["u39-old"]
+  let granted := ["allowed-once"]
+  let pending := frame [] root [] []
+  let ran := frame [] root granted root
+  let cut := frame (if keep then ["success"] else []) root granted root
+  let restored := frame [saved] root granted root
+  let requests := root ++ (if keep then [] else ["u39-new"])
+  let reviewed := frame [saved] requests granted root
+  let done_ := frame [saved] requests (granted ++ (if keep then [] else [if mode == "allow" then "allowed-once" else "rejected"]))
+    (root ++ (if mode == "allow" then ["u39-new"] else []))
+  return [pending,ran,cut,restored,restored] ++ (if keep then [] else [reviewed]) ++ [done_,done_]
+
+/-- A terminated malformed line is different from an incomplete final line.
+In recoverable mode a later turn/end makes the earlier corruption conclusive. -/
+inductive PhysicalLine | start | message | malformed | turnEnd | eofFragment
+  deriving FromJson, DecidableEq
+
+structure PhysicalInput where
+  strict : Bool
+  lines : List PhysicalLine
+  deriving FromJson
+
+inductive ScannerState | reading (count : Nat) | damaged (count : Nat) | refused (count : Nat)
+  deriving DecidableEq
+
+def scanLine (strict : Bool) (s : ScannerState) (line : PhysicalLine) : ScannerState :=
+  match s, line with
+  | .reading n, .malformed => if strict then .refused n else .damaged n
+  | .reading n, .eofFragment => .reading n
+  | .reading n, _ => .reading (n + 1)
+  | .damaged n, .turnEnd => .refused n
+  | _, _ => s
+
+/-- After a bad terminated line, any number of nonterminal lines leaves the
+committed prefix intact. A subsequent turn/end exposes the earlier corruption. -/
+theorem later_turn_end_exposes_middle_corruption (n : Nat) (tail : List PhysicalLine)
+    (noEnd : .turnEnd ∉ tail) :
+    scanLine false (tail.foldl (scanLine false) (scanLine false (.reading n) .malformed)) .turnEnd = .refused n := by
+  change scanLine false (tail.foldl (scanLine false) (.damaged n)) .turnEnd = .refused n
+  induction tail with
+  | nil => rfl
+  | cons line rest ih =>
+    have remaining : .turnEnd ∉ rest := fun h => noEnd (List.mem_cons_of_mem _ h)
+    have ne : line ≠ .turnEnd := fun h => noEnd (by simp [h])
+    have held : scanLine false (.damaged n) line = .damaged n := by cases line <;> simp_all [scanLine]
+    simpa only [List.foldl_cons, held] using ih remaining
+
+def physicalPrefix (i : PhysicalInput) : List (Bool × Nat) := Id.run do
+  let mut state := ScannerState.reading 0
+  let mut frames := #[]
+  for line in i.lines do
+    state := scanLine i.strict state line
+    match state with
+    | .reading n | .damaged n => frames := frames.push (false, n)
+    | .refused n =>
+      frames := frames.push (true, n)
+      break
+  return frames.toList
+
 end Unit39

@@ -32,6 +32,9 @@ async function observe(url:string,sessionId:string) {
   } catch (error) {socket.terminate();throw error}
 }
 it.each(['pending','settled'])('keeps a single admission across disconnect, stop, crash and redelivery (%s)',async mode => {
+  const plan = JSON.parse(execFileSync(join(unit, 'lean/.lake/build/bin/unit46-judge'), ['--predict'], {
+    input: JSON.stringify({id: 1, input: mode === 'settled'}) + '\n', encoding: 'utf8',
+  })).output
   const world = await realpath(await mkdtemp(join(tmpdir(),'u46-')))
   const provider = await model()
   const hosts:RealHost[] = [], sockets:WebSocket[] = []
@@ -65,20 +68,50 @@ it.each(['pending','settled'])('keeps a single admission across disconnect, stop
     const {workspace:{workspaceId}} = await a.rpc<{workspace:{workspaceId:string}}>('workspace/create',{path:workspace})
     const {sessionId} = await a.rpc<{sessionId:string}>('session/create',{workspaceId})
     const req = {sessionId,requestId:randomUUID(),mode:'queue',content:[{type:'text',text:'U39_ORIGINAL'}]}
+    const ops = ['deliver','disconnect','deliver','stop', ...(mode === 'settled' ? ['drain'] : []),
+      'crash','reconnect','deliver','crash','reconnect','deliver']
+    const frames = JSON.parse(execFileSync(join(unit,'lean/.lake/build/bin/unit46-judge'), ['--steps'], {
+      input: JSON.stringify({id: 1, input: ops}) + '\n', encoding: 'utf8',
+    })).output
+    let cursor = 0
+    let messageId: string | undefined
+    async function check(op: string, h: Awaited<ReturnType<typeof boot>>) {
+      expect(ops[cursor]).toBe(op)
+      const {records} = await h.rpc<{records:{event:SessionEvent}[]}>('session/events',
+        {address:{kind:'session',sessionId}, maxMessages:80})
+      const log = records.map(r => r.event)
+      const users = log.flatMap(e => e.type === 'user/message' && e.data.source.kind === 'user' ? [e.data] : [])
+      messageId ??= users[0]?.id
+      for (const user of users) {
+        expect(user.id).toBe(messageId)
+        expect(user.source).toMatchObject({rpcId: req.requestId})
+      }
+      const effects = (await readFile(join(world,'effects'),'utf8')).trim().split('\n').filter(Boolean).map(line => JSON.parse(line)[1])
+      expect({users: users.length, requests:provider.seen.length, effects,
+        calls:log.flatMap(e => e.type === 'tool/call' ? [e.data.callId] : []),
+        codes:log.flatMap(e => e.type === 'tool/result' ? [e.data.error?.code] : []),
+        ends:log.flatMap(e => e.type === 'turn/end' ? [e.data.reason.kind] : []),
+      }).toEqual(frames[cursor++])
+    }
     const socket = await observe(a.url,sessionId)
     sockets.push(socket)
     expect(await a.rpc('session/prompt',req)).toEqual({accepted:true})
     const checkpoint = (boundary:string) => a.host.messages.some(m => m.sessionId === sessionId && m.boundary === boundary)
     await expect.poll(() => checkpoint('effect-durable'),wait).toBe(true)
+    await check('deliver', a)
     const disconnected = new Promise<void>(ok => socket.once('close',() => ok()))
     socket.terminate()
     await disconnected
+    await check('disconnect', a)
     expect(await a.rpc('session/prompt',req)).toEqual({accepted:true})
+    await check('deliver', a)
     expect(await a.rpc('session/cancel',{sessionId})).toEqual({accepted:true})
     await expect.poll(() => checkpoint('abort-received'),wait).toBe(true)
+    await check('stop', a)
     if (mode === 'settled') {
       await writeFile(join(world,'release'),'release')
       await expect.poll(async () => (await a.rpc<{running:boolean}>('session/state',{sessionId})).running,wait).toBe(false)
+      await check('drain', a)
     }
     await a.host.flush(sessionId)
     const original = await physicalLog(sessions,sessionId)
@@ -86,19 +119,27 @@ it.each(['pending','settled'])('keeps a single admission across disconnect, stop
     const source = human(original)[0].data
     expect(source.source.rpcId).toBe(req.requestId)
     expect(original.filter(e => e.type === 'turn/end')).toHaveLength(mode === 'settled' ? 1 : 0)
+    const checkpointRows = (rows: SessionEvent[]) => ({users: human(rows).length,
+      code: rows.flatMap(e => e.type === 'tool/result' ? [e.data.error?.code] : []).at(-1) ?? null})
+    expect(checkpointRows(original)).toEqual(plan[0])
     await a.host.crash()
     const recovered:SessionEvent[][] = []
     for (let n=0;n<2;n++) {
       const b = await boot()
+      await check('crash', b) // first readable prefix of the new Host
       sockets.push(await observe(b.url,sessionId))
+      await check('reconnect', b)
       expect(await b.rpc('session/prompt',req)).toEqual({accepted:true})
+      await check('deliver', b)
       await b.host.flush(sessionId)
       const rows = await physicalLog(sessions,sessionId)
       expect(rows.slice(0,original.length)).toEqual(original)
       expect(human(rows)).toEqual(human(original))
+      expect(checkpointRows(rows)).toEqual(plan[n+1])
       recovered.push(rows)
       if (n === 0) await b.host.crash()
     }
+    expect(cursor).toBe(ops.length)
     const [first,last] = recovered
     const endings = (rows:SessionEvent[]) => rows.flatMap(e => e.type === 'turn/end' ? [e.data.reason.kind] : [])
     expect(endings(first)).toHaveLength(1)

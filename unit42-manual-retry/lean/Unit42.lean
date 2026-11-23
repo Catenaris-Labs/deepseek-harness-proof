@@ -3,7 +3,7 @@ open Lean
 namespace Unit42
 
 inductive Phase where | active | stopped | failed (code : String) | completed
-  deriving DecidableEq
+  deriving DecidableEq, FromJson
 
 def settle (p ending : Phase) := if p = .active then ending else p
 def manual : Phase → Bool
@@ -15,6 +15,78 @@ theorem failure_first (code : String) : settle (settle .active (.failed code)) .
 theorem stopped_not_eligible : manual .stopped = false := rfl
 theorem completed_not_eligible : manual .completed = false := rfl
 theorem timeout_eligible : manual (.failed "TIMEOUT") = true := by decide
+
+/-- Durable evidence for a manual continuation. An ending sequence is exposed
+    only when the last request step failed after a qualifying user admission. -/
+inductive JournalEvent
+  | turnStart | stepStart | assistantMessage | attempt
+  | message (kind : String) (appended nonempty : Bool)
+  | endTurn (phase : Phase)
+  | unrelated
+  deriving FromJson
+
+structure Facts where
+  admitted : Bool := false
+  failedAttempt : Bool := false
+  ending : Option Nat := none
+  deriving DecidableEq, ToJson
+
+def applyJournal (s : Facts) (seq : Nat) : JournalEvent → Facts
+  | .turnStart => {}
+  | .stepStart | .assistantMessage => {s with failedAttempt := false}
+  | .attempt => {s with failedAttempt := true}
+  | .message kind appended nonempty =>
+    let eligible := (kind == "user" && nonempty) || (kind == "retry" && !nonempty)
+    {s with admitted := s.admitted || (appended && eligible)}
+  | .endTurn phase =>
+    {ending := if s.admitted && s.failedAttempt && manual phase then some seq else none}
+  | .unrelated => s
+
+theorem retry_ending_iff (s : Facts) (seq : Nat) (phase : Phase) :
+    (applyJournal s seq (.endTurn phase)).ending = some seq ↔
+      s.admitted = true ∧ s.failedAttempt = true ∧ manual phase = true := by
+  cases a : s.admitted <;> cases b : s.failedAttempt <;> cases c : manual phase <;>
+    simp [applyJournal, a, b, c]
+
+theorem new_step_invalidates_old_failure (s : Facts) (seq : Nat) (phase : Phase) :
+    (applyJournal (applyJournal s seq .stepStart) (seq + 1) (.endTurn phase)).ending = none := by simp [applyJournal]
+
+def replayJournal (events : List JournalEvent) : Facts :=
+  events.zipIdx.foldl (fun s (event, seq) => applyJournal s seq event) {}
+
+/-- A manual retry starts a fresh attempt only from an eligible terminal.
+    Retrying while active or after success cannot admit another input. -/
+structure Session where
+  phase : Phase
+  turns : Nat
+  users : List String
+  deriving DecidableEq
+
+def requestRetry (s : Session) (input : String) : Session :=
+  if manual s.phase then ⟨.active, s.turns + 1, s.users ++ [input]⟩ else s
+
+theorem duplicate_retry_admits_at_most_once (s : Session) (a b : String) :
+    requestRetry (requestRetry s a) b = requestRetry s a := by
+  by_cases h : manual s.phase = true
+  · simp only [requestRetry, h, ite_true]
+    rfl
+  · simp [requestRetry, h]
+/-- A repeated RPC reports the previous acceptance even after the new turn
+    has settled. Keep the receipt independently of eligibility of the turn. -/
+structure RetryLog where
+  session : Session
+  receipts : List String
+
+def submit (s : RetryLog) (id : String) : RetryLog × Bool :=
+  if id ∈ s.receipts then (s, true)
+  else if manual s.session.phase then
+    (⟨requestRetry s.session "retry", id :: s.receipts⟩, true)
+  else (s, false)
+
+theorem recorded_retry_is_read_only_in_any_phase (s : RetryLog) (id : String) (phase : Phase)
+    (recorded : id ∈ s.receipts) :
+    let later := { s with session.phase := phase }
+    submit later id = (later, true) := by simp [submit, recorded]
 
 structure Trace where
   endings : List String
@@ -29,9 +101,46 @@ def judge (mode : String) (t : Trace) : Option String := Id.run do
   if !["stop-first","server-first","timeout"].contains mode then return some "mode"
   let code := if mode == "timeout" then "TIMEOUT" else "SERVER"
   let phase := if stopped then settle (settle .active .stopped) (.failed code) else settle (settle .active (.failed code)) .stopped
-  if t.retryAdmitted != manual phase || !t.finalRefused then return some "admission"
+  let facts := replayJournal [.turnStart, .message "user" true true, .stepStart, .attempt, .endTurn phase]
+  if t.retryAdmitted != facts.ending.isSome then return some "admission"
+  let (after, accepted) := submit ⟨⟨phase, 1, ["user"]⟩, []⟩ "retry-id"
+  let lastPhase := if accepted then Phase.completed else phase
+  let closed := {after with session.phase := lastPhase}
+  let (again, _) := submit closed "retry-id"
+  if t.retryAdmitted != accepted || t.finalRefused == (submit again "fresh-id").2 then return some "admission"
   if t.endings != (if stopped then ["aborted"] else [code,"completed"]) then return some "terminal"
-  if t.requests != (if stopped then 1 else 2) then return some "request count"
-  if t.users != (if stopped then ["user"] else ["user","retry"]) then return some "duplicate input"
+  if t.requests != again.session.turns then return some "request count"
+  if t.users != again.session.users then return some "duplicate input"
   return none
+inductive RpcStep | admitted | cancel | timeout | server | retry | repeatRetry | complete | fresh
+  deriving FromJson
+
+def rpcSteps (ops : List RpcStep) : List Json := Id.run do
+  let mut log : RetryLog := ⟨⟨.active,1,["user"]⟩,[]⟩
+  let mut endings : List String := []
+  let mut rows := []
+  for op in ops do
+    let mut receipt : Option Bool := none
+    match op with
+    | .retry | .repeatRetry | .fresh =>
+      let id := match op with | .fresh => "fresh" | _ => "retry"
+      let (next, accepted) := submit log id
+      receipt := some accepted
+      log := next
+    | .admitted => receipt := some true
+    | _ =>
+      let ending := match op with
+        | .cancel => Phase.stopped
+        | .timeout => .failed "TIMEOUT"
+        | .server => .failed "SERVER"
+        | _ => .completed
+      let updated := settle log.session.phase ending
+      if log.session.phase != updated then
+        endings := endings ++ [match updated with
+          | .stopped => "aborted" | .failed code => code | .completed => "completed" | .active => "active"]
+      log := {log with session.phase := updated}
+    rows := rows ++ [Json.mkObj [("receipt", toJson receipt), ("users", toJson log.session.users),
+      ("endings", toJson endings), ("requests", toJson log.session.turns)]]
+  return rows
+
 end Unit42

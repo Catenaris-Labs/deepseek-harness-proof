@@ -300,7 +300,21 @@ it.each(cases)('$name', async ({ scenario }) => {
     expect(original.agentId).toBe(sessionId)
     const held = await holdAllow(left.page, original, heldRoutes)
     await first.host.flush(sessionId)
+    const ops = ['cut','restart','adopt', ...(hasFresh ? ['newAsk'] : []), 'late',
+      ...(hasFresh ? ['newAllow'] : []), 'restart']
+    const frames = JSON.parse(execFileSync(process.env.DSH_UNIT23_JUDGE!, ['--host'], {
+      input: JSON.stringify({id:1,input:{fresh:hasFresh,repair:process.env.DSH_UNIT23_EXPECT_APPROVAL_GAP !== '1',ops}})+'\n',
+      encoding:'utf8',
+    })).output
+    let index = 0
+    async function checkFrame(op: string, log: readonly SessionEvent[]) {
+      expect(op).toBe(ops[index])
+      const row = (slot: Slot) => [asks(log,slot).length === 1, decisions(log,slot)]
+      expect({prior:row('prior'),old:row('old'),fresh:row('fresh'),
+        effects:await Promise.all((['prior','old','fresh'] as const).map(slot => effects(workspace,slot)))}).toEqual(frames[index++])
+    }
     const before = await readDisk()
+    await checkFrame('cut',before)
     expect(asks(before, 'old')).toHaveLength(1)
     expect(decisions(before, 'old')).toEqual([])
     const priorDecisions = decisions(before, 'prior')
@@ -320,6 +334,7 @@ it.each(cases)('$name', async ({ scenario }) => {
     expect(second.host.pid).not.toBe(first.host.pid)
     expect(new URL(second.url).origin).toBe(oldOrigin)
     const passive = await history(second.rpc)
+    await checkFrame('restart',passive)
     expect(passive.slice(0, before.length)).toEqual(before)
     expect(await readDisk()).toEqual(before)
 
@@ -327,6 +342,7 @@ it.each(cases)('$name', async ({ scenario }) => {
     await submit(second.rpc, 'old', originalRequestId)
     await second.host.flush(sessionId)
     const recovered = await readDisk()
+    await checkFrame('adopt',recovered)
     expect(recovered.slice(0, passive.length)).toEqual(passive)
     expect((await second.rpc<{ running: boolean }>('session/state', { sessionId })).running).toBe(false)
     const right = await open(second.url, false)
@@ -349,6 +365,7 @@ it.each(cases)('$name', async ({ scenario }) => {
       const fresh = await right.shown('fresh')
       await second.host.flush(sessionId)
       const withFresh = await readDisk()
+      await checkFrame('newAsk',withFresh)
       distinctFreshIdentity = fresh.clientId !== original.clientId && fresh.eventId !== original.eventId
         && fresh.callId !== original.callId && fresh.agentId === original.agentId
         && asks(withFresh, 'fresh')[0]?.data.id !== asks(before, 'old')[0]?.data.id
@@ -370,6 +387,7 @@ it.each(cases)('$name', async ({ scenario }) => {
     heldRoutes.delete(held.route)
     await second.host.flush(sessionId)
     const afterStale = await readDisk()
+    await checkFrame('late',afterStale)
     expect(afterStale).toEqual(beforeStale)
     const effectsAfterStale = await effects(workspace, 'old')
     const freshEffectsAfterStale = await effects(workspace, 'fresh')
@@ -384,6 +402,7 @@ it.each(cases)('$name', async ({ scenario }) => {
       await second.host.flush(sessionId)
     }
     const final = await readDisk()
+    if (hasFresh) await checkFrame('newAllow',final)
     expect(asks(final, 'old')).toEqual(asks(before, 'old'))
     expect(decisions(final, 'old')).toEqual(decisions(recovered, 'old'))
     if (hasFresh) {
@@ -408,6 +427,7 @@ it.each(cases)('$name', async ({ scenario }) => {
     await submit(third.rpc, 'old', originalRequestId)
     await third.host.flush(sessionId)
     const restarted = await readDisk()
+    await checkFrame('restart',restarted)
     expect(restarted.slice(0, final.length)).toEqual(final)
     // Opening the session for writing may adopt its latest seed after the
     // fresh turn. It must not append another approval decision or turn repair.
@@ -419,6 +439,7 @@ it.each(cases)('$name', async ({ scenario }) => {
     const effectsAfterSecondRestart = [await effects(workspace, 'old'), await effects(workspace, 'fresh')]
     expect(provider.requests.filter(request => request.generation === 3)).toEqual([])
 
+    expect(index).toBe(frames.length)
     const output = {
       originalAsked: asks(before, 'old').length, originalDecisions: decisions(before, 'old'),
       recoveredViewDecisions: decisions(passive, 'old'), recoveredDiskDecisions: decisions(recovered, 'old'),

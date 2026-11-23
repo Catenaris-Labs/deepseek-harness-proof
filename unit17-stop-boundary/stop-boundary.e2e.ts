@@ -1,3 +1,5 @@
+import { pathToFileURL } from 'node:url'
+import { compareTrace } from '../../../../test-support/compare-predictions.mjs'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -58,6 +60,7 @@ function* toolBlock(value: ReturnType<typeof call>, index: number): Iterable<Str
 }
 
 class ScriptedAdapter extends LlmAdapter {
+  readonly releaseRequest = Promise.withResolvers<void>()
   readonly releaseLate = Promise.withResolvers<void>()
   requests = 0
   secondSignal: AbortSignal | undefined
@@ -114,6 +117,7 @@ class ScriptedAdapter extends LlmAdapter {
       return
     }
 
+    await this.releaseRequest.promise
     yield* toolBlock(target, 1)
     yield* toolBlock(follower, 2)
     yield { type: 'usage', usage: { inputTokens: 14, outputTokens: 7 } }
@@ -185,7 +189,7 @@ it.each(cases)('$name', async ({ scenario }) => {
       if (exec.callId === target.id) {
         dispatchSignal = exec.signal
         wrapperEntered = true
-        if (scenario === 'beforeDispatch') await releaseDispatch.promise
+        await releaseDispatch.promise
       }
       return next()
     }, { prepend: true })
@@ -215,105 +219,128 @@ it.each(cases)('$name', async ({ scenario }) => {
     void settled.catch(() => {})
     const composer = page.locator('[data-composer-input]').first()
     const panel = page.locator('[data-approval-key]:visible')
-    await composer.fill('Run the prescribed harmless marker checks.')
-    await composer.press('Enter')
     const modelCase = scenario === 'lateText' || scenario === 'lateTool'
+    const plans = {
+      pendingApproval: ['prefixShown', 'request', 'stopAndClose', 'lateReply'],
+      beforeDispatch: ['prefixShown', 'request', 'allow', 'stopHeld', 'lateReply', 'releaseWrapper'],
+      running: ['prefixShown', 'request', 'allow', 'dispatchWrite', 'stopAndClose', 'lateReply'],
+      lateText: ['prefixShown', 'stopHeld', 'lateText'],
+      lateTool: ['prefixShown', 'stopHeld', 'lateTool'],
+    } as const
+    const plan = plans[scenario]
+    const binary = process.env.DSH_STOP_BOUNDARY_LEAN
+    if (!binary) throw new Error('Run this suite through unit17-stop-boundary/run.sh')
     let approvedRequest: Request | undefined
     let pid: number | undefined
-
-    stage = 'holding the selected stop boundary'
-    if (modelCase) {
-      await expect.poll(() => adapter.waitingForLate, { timeout: limit }).toBe(true)
-      await page.locator('[data-streaming="true"]').getByText(prefix, { exact: true }).waitFor({ timeout: limit })
-    } else {
-      const card = panel.filter({ hasText: reason })
-      const allow = card.getByRole('button', { name: 'Allow once', exact: true })
-      await allow.waitFor({ timeout: limit })
-      const asked = audit.filter(event => event.type === 'approval/asked')
-      expect(asked.map(event => event.data.callId)).toEqual([target.id])
-      expect(outcomes()).toEqual([])
-      expect(wrapperEntered).toBe(false)
-      if (scenario === 'pendingApproval') {
-        await page.route(approvalEndpoint, async route => {
-          if (approvalResult(route.request()).outcome.value === 'allowed-once') {
-            held = { request: route.request(), route }
-          } else {
-            await route.continue()
-          }
-        })
-        await allow.click()
-        await expect.poll(() => held, { timeout: limit }).toBeDefined()
-        if (!held) throw new Error('No real browser approval response was intercepted')
-        approvedRequest = held.request
-        expect(wrapperEntered).toBe(false)
-      } else {
-        const receipt = page.waitForResponse(response => approvalEndpoint(new URL(response.url())) &&
-          approvalResult(response.request()).outcome.value === 'allowed-once', { timeout: limit })
-        await allow.click()
-        const approvalAck = await receipt
-        approvedRequest = approvalAck.request()
-        expect(await approvalAck.json()).toMatchObject({ result: { ok: true } })
-        await expect.poll(() => wrapperEntered, { timeout: limit }).toBe(true)
-        expect(dispatchSignal?.aborted).toBe(false)
-      }
-      if (scenario === 'running') {
-        await expect.poll(async () => (await readLines(cwd, readyFile))[0], { timeout: limit }).toMatch(/^\d+$/u)
-        pid = Number((await readLines(cwd, readyFile))[0])
-        expect(pid).toBeGreaterThan(1)
-        expect(processExists(pid)).toBe(true)
-      }
-    }
-    const visibleBefore = await checkPrefix(page)
-    const baselineBefore = await readLines(cwd, baselineFile)
-    const targetBefore = await readLines(cwd, targetFile)
-    const beforeApproval = outcomes()
-    expect(audit.filter(event => event.type === 'tool/result').map(event => event.data.message.toolCallId))
-      .toEqual([baseline.id])
-    expect(audit.filter(event => event.type === 'turn/end')).toHaveLength(0)
-    expect(await readLines(cwd, followerFile)).toEqual([])
-    expect(adapter.secondSignal?.aborted).toBe(false)
-
-    stage = 'clicking Stop and observing Host cancellation'
-    const cancel = page.waitForResponse('**/api/session/cancel', { timeout: limit })
-    await page.getByRole('button', { name: 'Stop generating', exact: true }).click({ timeout: limit })
-    const response = await cancel
-    expect(response.request().postDataJSON()).toMatchObject({ payload: { args: { request: { sessionId } } } })
-    const cancelAck = await response.json() as { result: { ok: boolean; value?: { accepted: boolean } } }
-    const stopAccepted = cancelAck.result.ok && cancelAck.result.value?.accepted === true
-    expect(stopAccepted).toBe(true)
-    await expect.poll(() => adapter.secondSignal?.aborted, { timeout: limit }).toBe(true)
-    expect(adapter.secondSignal?.reason).toMatchObject({ kind: 'user' })
-    if (scenario === 'beforeDispatch') {
-      expect(dispatchSignal?.aborted).toBe(true)
-      expect(audit.filter(event => event.type === 'turn/end')).toHaveLength(0)
-      expect(await readLines(cwd, targetFile)).toEqual([])
-    }
-
-    stage = 'delivering the delayed result after the stop took effect'
     let lateApprovalDelivered = false
-    if (approvedRequest) {
-      const args = approvalResult(approvedRequest)
-      expect(args.clientId).not.toBe('')
-      expect(args.eventId).not.toBe('')
-      expect(args.outcome).toEqual({ kind: 'result', value: 'allowed-once' })
-      if (scenario === 'pendingApproval') {
-        await expect.poll(outcomes, { timeout: limit }).toEqual(['cancelled'])
+    let stopAccepted = false
+    let visibleBefore = false
+    let baselineBefore: string[] = []
+    let targetBefore: string[] = []
+    let beforeApproval: string[] = []
+    const card = panel.filter({ hasText: reason })
+    const allow = card.getByRole('button', { name: 'Allow once', exact: true })
+    await compareTrace(pathToFileURL(binary), plan, async (check: (op: string, row: object) => void) => {
+      for (const op of plan) {
+        stage = `driving ${op}`
+        switch (op) {
+          case 'prefixShown':
+            await composer.fill('Run the prescribed harmless marker checks.')
+            await composer.press('Enter')
+            await expect.poll(() => frames.some(c => c.type === 'text-delta' && c.text === prefix), { timeout: limit }).toBe(true)
+            if (modelCase) {
+              await expect.poll(() => adapter.waitingForLate, { timeout: limit }).toBe(true)
+              await page.locator('[data-streaming="true"]').getByText(prefix, { exact: true }).waitFor({ timeout: limit })
+            }
+            break
+          case 'request':
+            adapter.releaseRequest.resolve()
+            await allow.waitFor({ timeout: limit })
+            expect(audit.filter(e => e.type === 'approval/asked').map(e => e.data.callId)).toEqual([target.id])
+            expect(wrapperEntered).toBe(false)
+            if (scenario === 'pendingApproval') {
+              await page.route(approvalEndpoint, async route => {
+                if (approvalResult(route.request()).outcome.value === 'allowed-once') held = { request: route.request(), route }
+                else await route.continue()
+              })
+              await allow.click()
+              await expect.poll(() => held, { timeout: limit }).toBeDefined()
+              approvedRequest = held!.request
+            }
+            break
+          case 'allow': {
+            const receipt = page.waitForResponse(response => approvalEndpoint(new URL(response.url())) &&
+              approvalResult(response.request()).outcome.value === 'allowed-once', { timeout: limit })
+            await allow.click()
+            const approvalAck = await receipt
+            approvedRequest = approvalAck.request()
+            expect(await approvalAck.json()).toMatchObject({ result: { ok: true } })
+            await expect.poll(() => wrapperEntered, { timeout: limit }).toBe(true)
+            expect(dispatchSignal?.aborted).toBe(false)
+            break
+          }
+          case 'dispatchWrite':
+            releaseDispatch.resolve()
+            await expect.poll(async () => (await readLines(cwd, readyFile))[0], { timeout: limit }).toMatch(/^\d+$/u)
+            pid = Number((await readLines(cwd, readyFile))[0])
+            expect(pid).toBeGreaterThan(1)
+            expect(processExists(pid)).toBe(true)
+            break
+          case 'stopHeld':
+          case 'stopAndClose': {
+            visibleBefore = await checkPrefix(page)
+            baselineBefore = await readLines(cwd, baselineFile)
+            targetBefore = await readLines(cwd, targetFile)
+            beforeApproval = outcomes()
+            expect(audit.filter(e => e.type === 'tool/result').map(e => e.data.message.toolCallId)).toEqual([baseline.id])
+            expect(adapter.secondSignal?.aborted).toBe(false)
+            const cancel = page.waitForResponse('**/api/session/cancel', { timeout: limit })
+            await page.getByRole('button', { name: 'Stop generating', exact: true }).click()
+            const response = await cancel
+            expect(response.request().postDataJSON()).toMatchObject({ payload: { args: { request: { sessionId } } } })
+            expect(await response.json()).toMatchObject({ result: { ok: true, value: { accepted: true } } })
+            stopAccepted = true
+            await expect.poll(() => adapter.secondSignal?.aborted, { timeout: limit }).toBe(true)
+            expect(adapter.secondSignal?.reason).toMatchObject({ kind: 'user' })
+            if (dispatchSignal) expect(dispatchSignal.aborted).toBe(true)
+            if (op === 'stopAndClose') await settled
+            break
+          }
+          case 'lateReply': {
+            if (!approvedRequest) throw new Error('no captured approval to deliver')
+            const args = approvalResult(approvedRequest)
+            expect(args.clientId).not.toBe('')
+            expect(args.eventId).not.toBe('')
+            expect(args.outcome).toEqual({ kind: 'result', value: 'allowed-once' })
+            const reply = await page.request.fetch(approvedRequest)
+            expect(await reply.json()).toMatchObject({ result: { ok: true } })
+            lateApprovalDelivered = true
+            await held?.route.abort('failed').catch(() => {})
+            held = undefined
+            break
+          }
+          case 'releaseWrapper':
+            releaseDispatch.resolve()
+            await settled
+            break
+          case 'lateText':
+          case 'lateTool':
+            expect(adapter.lateAttempt).toBeNull()
+            adapter.releaseLate.resolve()
+            await expect.poll(() => adapter.lateClosed, { timeout: limit }).toBe(true)
+            await settled
+            break
+        }
+        check(op, {
+          text: frames.flatMap(c => c.type === 'text-delta' ? [c.text] : []), aborted: adapter.secondSignal?.aborted,
+          asked: audit.filter(e => e.type === 'approval/asked').length, answers: outcomes(),
+          writes: await readLines(cwd, targetFile), followerWrites: await readLines(cwd, followerFile),
+          results: audit.flatMap(e => e.type === 'tool/result' && e.data.message.toolCallId === target.id ? [e.data.error?.code ?? 'ok'] : []),
+          ends: audit.flatMap(e => e.type === 'turn/end'
+            ? [e.data.reason.kind === 'aborted' ? `aborted:${e.data.reason.reason.kind}` : e.data.reason.kind] : []),
+        })
       }
-      // Forward the browser's exact POST with the same live browser context.
-      // The in-page fetch may have been cancelled by the Host's withdrawal.
-      const lateReply = await page.request.fetch(approvedRequest)
-      expect(await lateReply.json()).toMatchObject({ result: { ok: true } })
-      lateApprovalDelivered = true
-      await held?.route.abort('failed').catch(() => {})
-      held = undefined
-    }
-    if (modelCase) {
-      expect(adapter.lateAttempt).toBeNull()
-      expect(audit.filter(event => event.type === 'turn/end')).toHaveLength(0)
-      adapter.releaseLate.resolve()
-      await expect.poll(() => adapter.lateClosed, { timeout: limit }).toBe(true)
-    }
-    releaseDispatch.resolve()
+    })
 
     stage = 'verifying the process, durable log, and stopped Web view'
     const id = await settled
@@ -385,8 +412,6 @@ it.each(cases)('$name', async ({ scenario }) => {
       interrupted, visibleBefore, visibleAfter, visibleAfterReload, assistantText,
       modelCalls: adapter.requests, stopAccepted, endKind, endCause, endings: ended.length,
     }
-    const binary = process.env.DSH_STOP_BOUNDARY_LEAN
-    if (!binary) throw new Error('Run this suite through unit17-stop-boundary/run.sh')
     const verdict = execFileSync(binary, {
       input: JSON.stringify({ id: 1, input: scenario, output }) + '\n', encoding: 'utf8', timeout: 3_000,
     })
@@ -395,6 +420,7 @@ it.each(cases)('$name', async ({ scenario }) => {
     failed = true
     throw new Error(`Failed while ${stage}: ${String(error)}`, { cause: error })
   } finally {
+    adapter.releaseRequest.resolve()
     releaseDispatch.resolve()
     adapter.releaseLate.resolve()
     await held?.route.abort('failed').catch(() => {})

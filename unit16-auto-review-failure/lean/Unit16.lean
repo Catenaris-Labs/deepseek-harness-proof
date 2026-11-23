@@ -173,4 +173,71 @@ def judge (scenario : Scenario) (out : Output) : Option String := do
     return "the subsequent call failed to undergo an independent review or ran before it was approved"
   none
 
+inductive WebOp | never | callA | callB | allowA | allowB | denyA | denyB
+  | timeoutA | providerA | malformedA | protocolA | humanAllowA | humanDenyA | humanAllowB
+  deriving FromJson
+
+private def observedCall (call : Call) (started : Bool) : Json :=
+  let status := if !started then "idle" else match call.phase with
+    | .reviewing => "review" | .waitingForHuman => "human" | .completed => "ok"
+    | .reviewFailed _ => "AUTO_REVIEW_FAILED" | .reviewerDenied => "AUTO_REVIEW_DENIED"
+    | .humanDenied => "APPROVAL_REJECTED" | .dispatchable => "ready"
+  toJson status
+
+def traceSteps (ops : List WebOp) : List Json := Id.run do
+  let mut policy := Policy.ask
+  let mut calls : Turn := fun _ => {}
+  let mut reviewed : List String := []
+  let mut results : List String := []
+  let mut asks : List String := []
+  let mut answers : List (String × String) := []
+  let mut rows := #[]
+  for op in ops do
+    let slot := match op with
+      | .callB | .allowB | .denyB | .humanAllowB => Slot.next
+      | _ => Slot.first
+    let label := match slot with | .first => "A" | .next => "B"
+    let action : Option Action := match op with
+      | .allowA | .allowB => some (.review .allowed)
+      | .denyA | .denyB => some (.review .denied)
+      | .timeoutA => some (.review (.failed .timeout))
+      | .providerA => some (.review (.failed .provider))
+      | .malformedA | .protocolA => some (.review (.failed .invalidOutput))
+      | .humanAllowA | .humanAllowB => some (.answer .allow)
+      | .humanDenyA => some (.answer .deny)
+      | _ => none
+    match op with
+    | .never => policy := .never
+    | .callA | .callB => reviewed := reviewed ++ [label]
+    | _ => pure ()
+    if let some a := action then
+      let prior := (calls slot).phase
+      calls := atCall policy calls slot a
+      if prior = .reviewing && (calls slot).phase = .waitingForHuman then asks := asks ++ [label]
+      if prior = .waitingForHuman then
+        match a with
+        | .answer c => answers := answers ++ [(label, if c = .allow then "allowed-once" else "rejected")]
+        | _ => pure ()
+      calls := atCall policy calls slot .dispatch
+      if prior = .reviewing ∨ prior = .waitingForHuman then
+        match (calls slot).phase with
+        | .completed | .reviewFailed _ | .humanDenied | .reviewerDenied => results := results ++ [label]
+        | _ => pure ()
+    rows := rows.push <| Json.mkObj [("policy", toJson (if policy = .ask then "ask" else "never")),
+      ("slots", Json.arr #[observedCall (calls .first) (reviewed.contains "A"), observedCall (calls .next) (reviewed.contains "B")]),
+      ("effects", toJson [(calls .first).writes, (calls .next).writes]), ("reviewed", toJson reviewed),
+      ("asked", toJson asks), ("answers", toJson answers), ("results", toJson results)]
+  return rows.toList
+
+
+def browserStages (scenario : Scenario) : List Json :=
+  let (decision,human) := stimulus scenario
+  let reviewed := step .ask {} (.review decision)
+  let settled := step .ask (human.map (step .ask reviewed ∘ Action.answer) |>.getD reviewed) .dispatch
+  let row := fun (first next : Call) (finished : Nat) =>
+    Json.mkObj [("writes",toJson [first.writes,next.writes]),
+      ("card",toJson (decide (first.phase = .waitingForHuman))),("results",toJson finished)]
+  [row {} {} 0] ++ (if human.isSome then [row reviewed {} 0] else []) ++
+    [row settled {} 1, row settled (step .ask (step .ask {} (.review .allowed)) .dispatch) 2]
+
 end Unit16

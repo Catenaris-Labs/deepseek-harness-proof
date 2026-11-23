@@ -54,7 +54,7 @@ theorem head_for_unstarted (start d : Call) (h : key start ≠ key d) :
 
 structure Rendered extends Card where
   args : List String
-  deriving FromJson, DecidableEq
+  deriving FromJson, ToJson, DecidableEq
 
 /-- Join each occurrence to its own result and include the observed argument marker in its row. -/
 def webCards (decls starts : List Call) (results : List Result) : List Rendered :=
@@ -74,6 +74,35 @@ theorem cards_after_recovery (a b start : Call) (r : Result) (next : Nat)
   simp [webCards, List.filterMap, writeResult, hr, hb, distinct, head_for_started _ _ started,
     head_for_unstarted _ _ other]
   rfl
+
+/-- Full cold history can contain a declaration without a start. Project just
+    the tool head for one invocation, after the UI has identified its slot. -/
+def coldHead (useDeclaration : Bool) (starts : List Call) (d : Call) : Option Call :=
+  (starts.find? (fun c => key c == key d)).or (if useDeclaration then some d else none)
+
+theorem missing_start_separates_head_policies (starts : List Call) (d : Call)
+    (absent : ∀ c ∈ starts, key c ≠ key d) :
+    coldHead false starts d = none ∧ coldHead true starts d = some d := by
+  have missing : starts.find? (fun c => key c == key d) = none := by
+    simpa [List.find?_eq_none] using absent
+  simp [coldHead, missing]
+
+theorem repaired_head_matches_projection (starts : List Call) (d : Call) :
+    coldHead true starts d = some (headFor starts d) := by
+  simp only [coldHead, headFor, ite_true]
+  cases starts.find? (fun c => key c == key d) <;> rfl
+
+def scriptedCards (s : SplitScript) : List (Card × List String) :=
+  let (decls, starts, settled) := scriptedPrefix s
+  let results := settled :: (repair starts [settled] 5 decls).filterMap
+    (fun | .appendResult r => some r | _ => none)
+  (webCards decls starts results).map fun r => (r.toCard, r.args)
+
+theorem scripted_second_status_follows_start (s : SplitScript) :
+    ((scriptedCards s)[1]?).map (fun c => (c.1.values, c.2)) =
+      some ([if s.secondStarted then "unknown" else "notStarted"], [s.secondArg]) := by
+  cases h : s.secondStarted <;> simp [scriptedCards, scriptedPrefix, repair, webCards, key, resultKey,
+    missing, headFor, writeResult, stepKey, card, h]
 
 structure Trace where
   declarations : List Call
@@ -108,4 +137,70 @@ def judge (id : String) (o : Trace) : Option String := Id.run do
   if o.cards != cards || o.refreshed != cards then return some "wrong restored cards"
   if o.oldEffects != [a.arg] || !o.newEffects.isEmpty then return some "unexpected tool execution"
   return none
+structure JournalCut where
+  declarations : List Call
+  starts : List Call
+  settled : List Result
+  next : Nat
+  deriving FromJson
+
+structure RepairedRow where
+  seq : Nat
+  turn : Nat
+  step : Nat
+  id : String
+  sources : List Nat
+  code : String
+  deriving ToJson
+
+/-- Preserve the occurrence and source edge of each synthesized result. -/
+def repairedRows (cut : JournalCut) : List RepairedRow :=
+  (repair cut.starts cut.settled cut.next cut.declarations).filterMap fun
+    | .dispatch _ => none
+    | .appendResult r => some ⟨r.seq, r.turn, r.step, r.payload.id, r.sources,
+        if r.payload.values == ["unknown"] then "TOOL_OUTCOME_UNKNOWN" else "TOOL_NOT_STARTED"⟩
+
+/-- The fork boundary is inclusive. The child owns the end-seed marker and
+    its synthetic results; later starts/results in the parent are invisible. -/
+structure ForkInput where
+  declarations : List Call
+  starts : List Call
+  settled : List Result
+  boundary : Nat
+  deriving FromJson
+
+def forkCut (i : ForkInput) : JournalCut :=
+  ⟨i.declarations.filter (·.seq ≤ i.boundary), i.starts.filter (·.seq ≤ i.boundary),
+   i.settled.filter (·.seq ≤ i.boundary), i.boundary + 2⟩
+
+theorem fork_before_start_ignores_parent_completion (d start : Call) (r : Result)
+    (cut : Nat) (declared : d.seq ≤ cut) (laterStart : cut < start.seq) (laterResult : cut < r.seq) :
+    let c := forkCut ⟨[d], [start], [r], cut⟩
+    repair c.starts c.settled c.next c.declarations = [.appendResult (missing (cut + 2) d none)] ∧
+      coldHead true c.starts d = some d := by
+  simp [forkCut, declared, Nat.not_le_of_lt laterStart, Nat.not_le_of_lt laterResult, repair, coldHead]
+
+/-- Compare both card policies on the same inherited history. Unrelated starts
+    before the cut and a matching start after it are both allowed. -/
+theorem fork_declaration_without_start_separates_heads (i : ForkInput) (d : Call)
+    (declared : d ∈ i.declarations) (included : d.seq ≤ i.boundary)
+    (unstarted : ∀ c ∈ i.starts, key c = key d → i.boundary < c.seq) :
+    let c := forkCut i
+    d ∈ c.declarations ∧ coldHead false c.starts d = none ∧ coldHead true c.starts d = some d := by
+  refine ⟨List.mem_filter.mpr ⟨declared, by simpa using included⟩,
+    missing_start_separates_head_policies _ _ ?_⟩
+  intro start inherited same
+  obtain ⟨member, before⟩ := List.mem_filter.mp inherited
+  exact (Nat.not_le_of_lt (unstarted start member same)) (by simpa using before)
+
+def forkView (i : ForkInput) : Json :=
+  let c := forkCut i
+  let appended := (repair c.starts c.settled c.next c.declarations).filterMap fun
+    | .appendResult r => some r
+    | .dispatch _ => none
+  let cards := (webCards c.declarations c.starts (c.settled ++ appended)).map fun r =>
+    Json.arr #[toJson r.id, toJson r.name, toJson r.args, toJson r.state,
+      toJson (if r.state == "error" then [] else r.values)]
+  Json.mkObj [("marker", toJson (i.boundary + 1)), ("repairs", toJson (repairedRows c)), ("cards", toJson cards)]
+
 end Unit34

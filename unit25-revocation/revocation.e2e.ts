@@ -34,8 +34,9 @@ const actor = { providerId: 'fixture', tenantId: 'unit25', subjectId: 'reader' }
 const shareId = 'unit25-share'
 const relayPath = '/unit25-viewer'
 const file = 'delivery.txt'
-const initial = 'Unit 25 initial bytes\n'
-const replacement = 'Unit 25 replacement bytes\n'
+// Choose bytes before starting either implementation. The judge receives the same fixture.
+const initial = '初版 ' + randomUUID() + '\n'
+const replacement = '新版 ' + randomUUID() + '\n'
 const jobGate = 'u25-job-release'
 const jobEffect = 'u25-job-effect'
 const done = 'U25_DONE'
@@ -245,8 +246,9 @@ async function runScenario(prompt: string, use: (world: {
 function judge(input: string, output: object): { verdict: 'accept' | 'reject'; reason?: string } {
   const bin = process.env.DSH_UNIT25_JUDGE
   if (!bin) throw new Error('Run through unit25-revocation/run.sh')
-  return JSON.parse(execFileSync(bin, {
-    input: JSON.stringify({ id: 1, input, output }) + '\n', encoding: 'utf8', timeout: 5000,
+  const fixture = { scenario: input, initial: input === 'attachment' ? tinyPng.toString('base64') : initial, replacement }
+  return JSON.parse(execFileSync(bin, ['--fixture'], {
+    input: JSON.stringify({ id: 1, input: fixture, output }) + '\n', encoding: 'utf8', timeout: 5000,
   }))
 }
 
@@ -258,9 +260,16 @@ function verify(input: string, output: object) {
 const sessionHistoryRequest = (sessionId: SessionId) => ({ address: { kind: 'session', sessionId }, maxMessages: 20 })
 const tinyPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADElEQVQImWNgZGIGAAAOAAeCcsnOAAAAAElFTkSuQmCC', 'base64')
 
+function transferPlan(owner:boolean,initial:string,replacement:string,ops:string[]) {
+  return JSON.parse(execFileSync(process.env.DSH_UNIT25_JUDGE!,['--web-stages'],{
+    encoding:'utf8',input:JSON.stringify({id:1,input:{owner,initial,replacement,ops}})+'\n',
+  })).output
+}
+
 it('revokes both new attachment requests and a response not yet sent to the viewer', { timeout: 90_000 }, async () => {
   await runScenario('U25_SIMPLE', async ({ host, owner, viewer, sessionId, revoke }) => {
     const attachment = await host.ctx.attachments.saveImage({ data: tinyPng, mediaType: 'image/png' })
+    const stages = transferPlan(false,tinyPng.toString('base64'),'', ['capture','revokeShare','finish'])
     const reference = { sessionId, attachment }
     const before = wireValue<{ data: string }>(await viewerCall(viewer, 'session/attachment', reference))
     expect(before.data).toBeTruthy()
@@ -275,16 +284,20 @@ it('revokes both new attachment requests and a response not yet sent to the view
       await resume.promise
       return snapshot
     })
+    let settledRead = false
     const pending = viewerCall(viewer, 'session/attachment', reference)
-    void pending.catch(() => {})
+    void pending.then(() => {settledRead = true},() => {settledRead = true})
     try {
       await Promise.race([entered.promise, pending.then(res => { throw new Error(res.body) })])
+      expect([settledRead,before.data]).toEqual([stages[0].settled,stages[0].source])
       revoke()
       const denied = await viewerCall(viewer, 'session/attachment', reference)
+      expect([settledRead,!viewerDenied(denied)]).toEqual([stages[1].settled,stages[1].viewerAllowed])
       resume.resolve()
       const refused = await pending
       const ownerResult = wireValue<{ data: string }>(await browserFetch(owner, '/api/session/attachment',
         rpcBody('session/attachment', reference)))
+      expect([settledRead,refused.body.includes(before.data) ? before.data : null]).toEqual([stages[2].settled,stages[2].visible])
       expect(spy).toHaveBeenCalledTimes(2)
       verify('attachment', { initiallyGranted: before.data.length > 0, newReadDenied: viewerDenied(denied),
         pendingReadDenied: refused.status === 500 && refused.body === JSON.stringify({ error: 'viewer-read-failed' })
@@ -333,16 +346,23 @@ it('keeps an already-read owner download stable when the delivered path changes'
       if (target.displayPath === path) { captured.resolve(); await resume.promise }
       return data
     })
+    const stages = transferPlan(true,initial,replacement,['capture','revokeShare','replace','finish','readAgain'])
+    let completed = false
     const pending = startDownload(owner, path)
-    void pending.catch(() => {})
+    void pending.then(() => {completed = true},() => {completed = true})
     try {
       await Promise.race([captured.promise, pending.then(value => { throw new Error(`Download finished before gate: ${value}`) })])
+      expect([completed,await readFile(path,'utf8')]).toEqual([stages[0].settled,stages[0].source])
       revoke()
+      expect([completed,await readFile(path,'utf8')]).toEqual([stages[1].settled,stages[1].source])
       await replaceFile(path)
+      expect([completed,await readFile(path,'utf8')]).toEqual([stages[2].settled,stages[2].source])
       const denied = await viewerCall(viewer, 'session/events', sessionHistoryRequest(sessionId))
       resume.resolve()
       const snapshot = await pending
+      expect([completed,snapshot]).toEqual([stages[3].settled,stages[3].visible])
       const nextDownload = await startDownload(owner, path)
+      expect(nextDownload).toBe(stages[4].visible)
       verify('snapshot', { snapshot, nextDownload, newViewerReadDenied: viewerDenied(denied) })
     } finally {
       resume.resolve()
@@ -356,6 +376,11 @@ it('compares a versioned media GET with a path replaced after its metadata looku
     const path = join(workspace, file)
     const media = fileMediaUrl(host.baseUrl, path)
     if (media === undefined) throw new Error('Missing fixture media URL')
+    const contentVersion = (body: string) => 'sha256-' + createHash('sha256').update(body).digest('hex')
+    const input = { requested: contentVersion(initial), file: { version: contentVersion(replacement), bytes: replacement } }
+    const plan = JSON.parse(execFileSync(process.env.DSH_UNIT25_JUDGE!, ['--version'], {
+      input: JSON.stringify({id: 1, input}) + '\n', encoding: 'utf8',
+    })).output
     const before = await browserFetch(owner, media)
     expect(before).toMatchObject({ status: 200, body: initial })
     const oldVersion = new URL(before.url).searchParams.get('v')
@@ -376,12 +401,17 @@ it('compares a versioned media GET with a path replaced after its metadata looku
         redirects.push({ location: headers.location!, cache: headers['cache-control']! })
       }
     })
+    const fileStages = transferPlan(true,initial,replacement,['capture','revokeShare','replace'])
+    let answered = false
     const pending = browserFetch(owner, before.url, undefined, 'no-store')
-    void pending.catch(() => {})
+    void pending.then(() => {answered = true},() => {answered = true})
     try {
       await Promise.race([entered.promise, pending.then(res => { throw new Error(`Bytes were read before gate: ${res.status}`) })])
+      expect([answered,await readFile(path,'utf8')]).toEqual([fileStages[0].settled,fileStages[0].source])
       revoke()
+      expect([answered,await readFile(path,'utf8')]).toEqual([fileStages[1].settled,fileStages[1].source])
       await replaceFile(path)
+      expect([answered,await readFile(path,'utf8')]).toEqual([fileStages[2].settled,fileStages[2].source])
       expect(viewerDenied(await viewerCall(viewer, 'session/events', sessionHistoryRequest(sessionId)))).toBe(true)
       resume.resolve()
       const stale = await pending
@@ -399,7 +429,8 @@ it('compares a versioned media GET with a path replaced after its metadata looku
           verdict: 'reject', reason: 'the old version URL served bytes from another file version',
         })
       } else {
-        const contentVersion = (body: string) => 'sha256-' + createHash('sha256').update(body).digest('hex')
+        const hops = redirects.map(hop => new URL(hop.location!, before.url).searchParams.get('v'))
+        expect([hops, [responseVersion, stale.body]]).toEqual(plan)
         expect(oldVersion).toBe(contentVersion(initial))
         expect(stale).toMatchObject({ status: 200, url: fresh.url, body: replacement })
         expect(responseVersion).toBe(contentVersion(stale.body))
@@ -466,6 +497,9 @@ it('cuts off viewer job output while the same owner Bash job continues', { timeo
     expect(running).toHaveLength(1)
     const job = running[0]!
     expect(job.status).toBe('running')
+    const stages = JSON.parse(execFileSync(process.env.DSH_UNIT25_JUDGE!,['--producer'],{
+      encoding:'utf8',input:JSON.stringify({id:1,input:job.id})+'\n',
+    })).output
     const request = { sessionId, jobId: job.id }
     const open = (id: number) => viewerFetch(viewer, { op: 'stream-open', id, endpoint: 'job/follow',
       payload: { args: { request } } })
@@ -474,17 +508,24 @@ it('cuts off viewer job output while the same owner Bash job continues', { timeo
     expect(JSON.parse(opened.body)).toEqual({ opened: true })
     const before = await viewerJobFrames(viewer, 1, 'U25_RUN')
     expect(before[0]).toMatchObject({ type: 'opened', job: { id: job.id, owner: sessionId, status: 'running' } })
+    const openedJob = before.find(frame => frame.type === 'opened')!.job
+    expect({id:openedJob.id,status:openedJob.status,output:jobOutput(before),viewer:opened.status === 200}).toEqual(stages[0])
     try {
       revoke()
       const old = await viewerFetch(viewer, { op: 'stream-next', id: 1 })
       const newStream = await open(2)
-      expect(host.ctx.jobs.list(sessionId).find(value => value.id === job.id)?.status).toBe('running')
+      const active = host.ctx.jobs.get(job.id,sessionId)
+      const text = host.ctx.jobs.readAt(job.id,0,sessionId).chunks.map(c => c.text).join('')
+      expect({id:active.id,status:active.status,output:text.match(/U25_(?:RUN|END)/gu),
+        viewer:!viewerDenied(newStream)}).toEqual(stages[1])
       await writeFile(join(workspace, jobGate), '')
       const final = await ownerJobFrames(owner, request)
       const status = final.find(frame => frame.type === 'status')
       expect(status).toMatchObject({ job: { owner: sessionId, exitCode: 0 } })
       const marker = await readFile(join(workspace, jobEffect), 'utf8')
       expect(marker).toBe('once\n')
+      expect({id:status?.job.id,status:status?.job.status,output:jobOutput(final),viewer:!viewerDenied(newStream)})
+        .toEqual(stages[2])
       verify('job', {
         runningJobId: job.id, finalJobId: status?.job.id, viewerBefore: jobOutput(before),
         oldStreamDenied: viewerDenied(old, 'stream-not-found'), newStreamDenied: viewerDenied(newStream),

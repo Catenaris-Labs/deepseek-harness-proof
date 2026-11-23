@@ -33,11 +33,19 @@ it.skipIf(process.platform!=='darwin')('hands the declared bytes to a real macOS
     execFileSync(register,['-f',app])
     registered=true
     const target=join(world,'delivery.'+extension), bytes=randomBytes(16385)
-    await writeFile(target,bytes)
+    const other = join(world,'other.'+extension), otherBytes = randomBytes(137)
+    const input = {files:[[target,sha(bytes)],[other,sha(otherBytes)]], slots:[2,1,0]}
+    const offers = JSON.parse(execFileSync(join(unit,'lean/.lake/build/bin/unit48-judge'), ['--offers'], {
+      input:JSON.stringify({id:1,input})+'\n',encoding:'utf8',
+    })).output
+    const targetReceipts = JSON.parse(execFileSync(process.env.DSH_U48_LEAN!, ['--web-stages'], {
+      input:JSON.stringify({id:1,input})+'\n',encoding:'utf8',
+    })).output
+    await Promise.all([writeFile(target,bytes),writeFile(other,otherBytes)])
     const overlay=join(world,'overlay.yml')
     await writeFile(overlay,'- id: session-controller\n  config:\n    nativeOpen: true\n')
     host=await launchWebScaffold({extraOverlayPath:overlay})
-    const id=await seedDelivery(host,'desktop-handoff',target)
+    const id=await seedDelivery(host,'desktop-handoff',[target,other])
     const stored=await readPersistedEvents(host,id)
     const event=stored.find(e=>e.type==='deliverables/presented')!
     const chrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -58,18 +66,28 @@ it.skipIf(process.platform!=='darwin')('hands the declared bytes to a real macOS
     },{timeout:12000}).toBe(true)
     const handler=handlers.find(h=>h.id===app)!
     url.searchParams.set('application',handler.id)
-    url.searchParams.set('index','1')
+    url.searchParams.set('index',String(input.slots[0]))
     const missing=(await page.request.post(url.href)).status()
-    expect(existsSync(join(world,'receipt'))).toBe(false)
-    url.searchParams.set('index','0')
+    expect(existsSync(join(world,'receipt'))).toBe(targetReceipts.shift())
+    url.searchParams.set('index',String(input.slots[1]))
+    const otherOpened = (await page.request.post(url.href)).status()
+    const sideReceipt = join(world,'other-receipt')
+    await expect.poll(() => existsSync(sideReceipt), {timeout:12000}).toBe(true)
+    const delivered = JSON.parse(await readFile(sideReceipt,'utf8'))
+    const otherReceipt = [delivered.path,sha(Buffer.from(delivered.data,'base64'))]
+    expect([otherOpened,otherReceipt]).toEqual(offers[1])
+    expect(existsSync(join(world,'receipt'))).toBe(targetReceipts.shift())
+    url.searchParams.set('index',String(input.slots[2]))
     const opened=(await page.request.post(url.href)).status()
     expect(opened).toBe(204)
     await expect.poll(()=>existsSync(join(world,'receipt')),{timeout:12000}).toBe(true)
     const receipt=JSON.parse(await readFile(join(world,'receipt'),'utf8'))
+    expect(existsSync(join(world,'receipt'))).toBe(targetReceipts.shift())
     const receivedBytes=Buffer.from(receipt.data,'base64')
     expect(receivedBytes.equals(bytes)).toBe(true)
     expect(receipt.pid).toBeGreaterThan(0)
     expect(receipt.pid).not.toBe(process.pid)
+    expect([[missing,null],[otherOpened,otherReceipt],[opened,[receipt.path,sha(receivedBytes)]]]).toEqual(offers)
     const trace={target,received:receipt.path,sentHash:sha(bytes),receivedHash:sha(receivedBytes),opened,missing,handlerListed:!!handler}
     function judge(output:object,reason?:string) {
       const reply=execFileSync(process.env.DSH_U48_LEAN!,{encoding:'utf8',input:JSON.stringify({id:1,input:'darwin',output})+'\n'})

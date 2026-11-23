@@ -35,6 +35,7 @@ theorem revoking_the_viewer_preserves_owner_access (access : Access) (bytes : St
 structure FileVersion where
   version : String
   bytes : String
+  deriving FromJson
 
 inductive MediaResult
   | redirect (version : String)
@@ -62,6 +63,50 @@ theorem old_media_url_redirects_without_replacement_bytes
     serveSnapshot digest (some (digest old)) replacement = .redirect (digest replacement) ∧
       serveSnapshot digest (some (digest replacement)) replacement = .ok replacement := by
   simp [serveSnapshot, different]
+
+/-- Authorized successful GET, projected to URL identity, redirect and bytes.
+    The original path validates a metadata token before a separate body read. -/
+def serveSeparateReads (requested : Option String) (metadataToken : String)
+    (readBody : List UInt8) : MediaResult :=
+  if requested = some metadataToken then .ok readBody else .redirect metadataToken
+
+/-- A successful response must be addressable by the digest of its own bytes. -/
+def UrlBindsBody (digest : List UInt8 → String) (url : Option String) : MediaResult → Prop
+  | .redirect _ => True
+  | .ok body => url = some (digest body)
+
+theorem snapshot_binds_but_split_read_can_violate (digest : List UInt8 → String)
+    (old fresh : List UInt8) (different : digest old ≠ digest fresh) :
+    (∀ url bytes, UrlBindsBody digest url (serveSnapshot digest url bytes)) ∧
+    ∃ url body, serveSeparateReads url (digest old) fresh = .ok body ∧
+      ¬ UrlBindsBody digest url (.ok body) := by
+  constructor
+  · intro url bytes
+    unfold serveSnapshot
+    split <;> simp_all [UrlBindsBody]
+  · exact ⟨some (digest old), fresh, by simp [serveSeparateReads],
+           by simpa [UrlBindsBody] using different⟩
+
+/-- If replacement precedes even the metadata lookup, the original handler
+    redirects too. Following the new URL here assumes no further replacement. -/
+theorem stable_replacement_redirects_in_both (digest : List UInt8 → String)
+    (old fresh : List UInt8) (different : digest old ≠ digest fresh) :
+    let oldUrl := some (digest old)
+    let newUrl := some (digest fresh)
+    serveSeparateReads oldUrl (digest fresh) fresh = .redirect (digest fresh) ∧
+    serveSeparateReads newUrl (digest fresh) fresh = .ok fresh ∧
+    serveSnapshot digest oldUrl fresh = .redirect (digest fresh) ∧
+    serveSnapshot digest newUrl fresh = .ok fresh := by
+  simp [serveSeparateReads, serveSnapshot, different]
+
+/-- No injectivity assumption on the digest: each successful response is
+    consistent with its own URL even across two different reads. -/
+theorem two_snapshot_reads_at_same_url (digest : List UInt8 → String) (url : Option String)
+    (a b x y : List UInt8) (first : serveSnapshot digest url a = .ok x)
+    (second : serveSnapshot digest url b = .ok y) : digest x = digest y := by
+  have hx := (successful_media_get_binds_its_url_to_its_exact_body ..).mp first
+  have hy := (successful_media_get_binds_its_url_to_its_exact_body ..).mp second
+  exact Option.some.inj (hx.1.symm.trans hy.1)
 
 def publishVersion (expected : String) (snapshot : FileVersion) : Reply :=
   if expected = snapshot.version then .bytes snapshot.bytes else .refused
@@ -162,20 +207,50 @@ structure JobObservation where
   effects : Nat
   deriving FromJson
 
-def checkAttachment (out : AttachmentObservation) : Option String :=
-  if out.initiallyGranted && out.newReadDenied && out.pendingReadDenied && out.ownerReadUnchanged then none
+/-- An owner GET on a stable replacement snapshot follows at most one
+    redirect in this model. Version tokens here come from the stimulus bytes. -/
+structure VersionRead where
+  requested : String
+  file : FileVersion
+  deriving FromJson
+
+def followVersion (i : VersionRead) : List String × String × String :=
+  let redirects := if publishVersion i.requested i.file == .refused then [i.file.version] else []
+  (redirects, i.file.version, i.file.bytes)
+
+theorem following_changed_version (v : FileVersion) (requested : String) (changed : requested ≠ v.version) :
+    followVersion ⟨requested, v⟩ = ([v.version], v.version, v.bytes) := by
+  simp [followVersion, publishVersion, changed]
+
+structure Fixture where
+  scenario : Scenario
+  initial : String
+  replacement : String
+  deriving FromJson
+
+def checkAttachment (content : String) (out : AttachmentObservation) : Option String :=
+  let initial : Access := ⟨true⟩
+  let closed := revoke initial
+  let buf := Transfer.pending content
+  if out.initiallyGranted == canRead initial .viewer && out.newReadDenied == !canRead closed .viewer &&
+      out.pendingReadDenied == (finishTransfer closed .viewer buf == .cancelled) &&
+      out.ownerReadUnchanged == (finishTransfer initial .owner buf == finishTransfer closed .owner buf) then none
   else some "revocation must block new and unsent attachment responses while preserving owner access"
 
-def checkSnapshot (out : SnapshotObservation) : Option String :=
-  if out.snapshot = "Unit 25 initial bytes\n" && out.nextDownload = "Unit 25 replacement bytes\n" && out.newViewerReadDenied then none
+def checkSnapshot (original replacement : String) (out : SnapshotObservation) : Option String :=
+  let closed := revoke ⟨true⟩
+  if finishTransfer closed .owner (.pending original) == .sent out.snapshot &&
+      publish closed .owner replacement == .bytes out.nextDownload &&
+      out.newViewerReadDenied == !canRead closed .viewer then none
   else some "the captured download changed, the next download used an old snapshot, or a viewer kept access"
 
-def checkVersion (out : VersionObservation) : Option String :=
+def checkVersion (original replacement : String) (out : VersionObservation) : Option String :=
   if out.oldVersion = out.freshVersion then some "test fixture did not establish a new file version"
   else if [404, 409, 410, 412].contains out.status then none
   else if out.status ≠ 200 then some "unexpected response to a versioned read"
-  else if out.responseVersion = out.oldVersion && out.body = "Unit 25 initial bytes\n" then none
-  else if out.responseVersion = out.freshVersion && out.body = "Unit 25 replacement bytes\n" then none
+  else if [FileVersion.mk out.oldVersion original,
+           FileVersion.mk out.freshVersion replacement].any
+         (fun snapshot => publishVersion out.responseVersion snapshot == .bytes out.body) then none
   else some "the old version URL served bytes from another file version"
 
 def checkJob (out : JobObservation) : Option String := do
@@ -192,11 +267,57 @@ def decodeAndCheck {α : Type} [FromJson α] (check : α → Option String) (out
   | .ok out => check out
   | .error reason => some reason
 
-def judge (scenario : Scenario) (output : Json) : Option String :=
-  match scenario with
-  | .attachment => decodeAndCheck checkAttachment output
-  | .snapshot => decodeAndCheck checkSnapshot output
-  | .version => decodeAndCheck checkVersion output
+def judgeFixture (i : Fixture) (output : Json) : Option String :=
+  match i.scenario with
+  | .attachment => decodeAndCheck (checkAttachment i.initial) output
+  | .snapshot => decodeAndCheck (checkSnapshot i.initial i.replacement) output
+  | .version => decodeAndCheck (checkVersion i.initial i.replacement) output
   | .job => decodeAndCheck checkJob output
+
+/-- Compatibility with archived scenario-only judge requests. -/
+def judge (scenario : Scenario) := judgeFixture ⟨scenario, "Unit 25 initial bytes\n", "Unit 25 replacement bytes\n"⟩
+
+def jobVisibility (events : List Bool) : List (Bool × Bool) :=
+  events.map fun withdrawn =>
+    let initial : Access := ⟨true⟩
+    let access := if withdrawn then revoke initial else initial
+    (canRead access .owner, canRead access .viewer)
+
+
+inductive TransferOp | capture | revokeShare | replace | finish | readAgain
+  deriving FromJson
+structure TransferPlan where
+  owner : Bool
+  initial : String
+  replacement : String
+  ops : List TransferOp
+  deriving FromJson
+
+def transferStages (i : TransferPlan) : List Json := Id.run do
+  let mut permission : Access := ⟨true⟩
+  let actor := if i.owner then Principal.owner else .viewer
+  let mut source := i.initial
+  let mut transfer : Transfer := .pending source
+  let mut rows := #[]
+  for op in i.ops do
+    match op with
+    | .capture => transfer := .pending source
+    | .revokeShare => permission := revoke permission
+    | .replace => source := i.replacement
+    | .finish => transfer := finishTransfer permission actor transfer
+    | .readAgain => transfer := finishTransfer permission actor (.pending source)
+    let visible := match transfer with | .sent bytes => some bytes | _ => none
+    rows := rows.push <| Json.mkObj [("visible",toJson visible),("source",toJson source),
+      ("settled",toJson (match transfer with | .pending _ => false | _ => true)),
+      ("viewerAllowed",toJson (canRead permission .viewer))]
+  return rows.toList
+
+
+def producer (id : String) : List Json :=
+  let active : Job := ⟨id,.running,["U25_RUN"]⟩
+  let showJob := fun access (job : Job) => Json.mkObj [
+    ("status",toJson (if job.status = .running then "running" else "completed")),("output",toJson job.output),
+    ("viewer",toJson (observeJob access .viewer job).isSome),("id",toJson job.id)]
+  [showJob ⟨true⟩ active,showJob (revoke ⟨true⟩) active,showJob (revoke ⟨true⟩) (complete active "U25_END")]
 
 end Unit25

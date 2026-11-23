@@ -129,6 +129,12 @@ const cases = (['spawn','fork'] as const).flatMap(provider => (['draining','sett
 cases.push({ provider: 'spawn', timing: 'draining', reuse: false })
 it.each(cases)('$provider / $timing / reused=$reuse', async ({ provider, timing, reuse }) => {
   const schedule = { timing, reuse }
+  const plan = JSON.parse(execFileSync(process.env.DSH_CHILD_REWAKE_LEAN!, ['--predict'], {
+    input: JSON.stringify({id: 1, input: schedule}) + '\n', encoding: 'utf8',
+  })).output
+  const wakeFrames = JSON.parse(execFileSync(process.env.DSH_CHILD_REWAKE_LEAN!, ['--wake-steps'], {
+    input: JSON.stringify({id: 1, input: schedule}) + '\n', encoding: 'utf8',
+  })).output
   const dir = await mkdtemp(join(tmpdir(), 'child-rewake-'))
   const drain = Promise.withResolvers<void>()
   const newBody = Promise.withResolvers<void>()
@@ -199,6 +205,26 @@ it.each(cases)('$provider / $timing / reused=$reuse', async ({ provider, timing,
     await page.getByText('Worker started.', { exact: true }).waitFor({ timeout: limit })
     await expect.poll(() => tokens.size, { timeout: limit }).toBe(1)
     const child = adapter.child!
+    let frame = 0
+    async function check() {
+      for (const id of [child,parent]) {
+        const live = h.ctx.agents.get(id)
+        if (live) await h.ctx.sessions.flush(live.session)
+      }
+      const childRows = (await readLog(h,child)).own
+      // Fork inherits the seed turn; compare occurrence positions in this child's own journal.
+      const opening = childRows.find(e => e.type === 'turn/start')
+      if (!opening || opening.type !== 'turn/start') throw new Error('Missing first owned turn')
+      const offset = opening.data.turn - 1
+      const parentRows = (await readLog(h,parent)).own
+      const notices = parentRows.flatMap(e => e.type === 'user/message' && e.data.source.kind === 'subagent-settled'
+        ? [{sender:e.data.source.senderSessionId === child ? 'child' : e.data.source.senderSessionId,
+          reason:e.data.source.stopReason, values:markers(e.data.content)}] : [])
+      expect({calls:childRows.flatMap(e => e.type === 'tool/call' ? [[e.data.turn-offset,e.data.callId]] : []),
+        results:childRows.flatMap(e => e.type === 'tool/result' ? [[e.data.turn-offset,e.data.message.toolCallId]] : []),
+        returned, notices}).toEqual(wakeFrames[frame++])
+    }
+    await check()
     await (await showSessionPanel(page)).getByRole('treeitem', { name: /Wake test worker/i }).press('Enter')
     const stop = page.waitForResponse('**/api/subagents/interruptByUser', { timeout: limit })
     await page.getByRole('button', { name: 'Stop generating' }).click()
@@ -206,15 +232,18 @@ it.each(cases)('$provider / $timing / reused=$reuse', async ({ provider, timing,
     expect(stopped.request().postDataJSON().payload.args.childSessionId).toBe(child)
     expect((await stopped.json()).result.value.accepted).toBe(true)
     expect(order).toEqual(['stop'])
+    await check()
     page.on('request', req => { if (new URL(req.url()).pathname === '/api/subagents/prompt') order.push('wake') })
     if (timing === 'settled') {
       drain.resolve()
       await expect.poll(() => adapter.notices.map(n => n.reason), { timeout: limit }).toEqual(['aborted'])
+      await check()
       expect(h.ctx.agents.get(child)).toBeUndefined()
       await page.getByRole('button', { name: 'Send message', exact: true }).waitFor({ timeout: limit })
     }
     expect(await submit(followup, true)).toBe(child)
     if (timing === 'draining') {
+      await check()
       expect(order).toEqual(['stop','wake'])
       expect(adapter.requests).toEqual(['old'])
       expect(returned).toEqual([])
@@ -224,6 +253,10 @@ it.each(cases)('$provider / $timing / reused=$reuse', async ({ provider, timing,
     expect(order.indexOf('oldEnd')).toBeLessThan(order.indexOf('newStart'))
     expect(tokens.size).toBe(2)
     expect(objects[0] === objects[1]).toBe(timing === 'draining')
+    // At this barrier the old invocation has drained and the new body has not returned.
+    expect(adapter.notices.map(n => ({...n,sender:n.sender === child ? 'child' : n.sender})))
+      .toEqual(plan.slice(0,-1))
+    await check()
     newBody.resolve()
     await page.getByText('Worker finished NEW_GOOD_VALUE', { exact: true }).waitFor({ timeout: limit })
     const shown = await readCards(page)
@@ -256,6 +289,11 @@ it.each(cases)('$provider / $timing / reused=$reuse', async ({ provider, timing,
       ? [{ sender: e.data.source.senderSessionId, reason: e.data.source.stopReason, values: markers(e.data.content) }] : [])
     const out = { oldCall: keys[0]!, newCall: keys[1]!, audit, ends: boundaries.map(e => e.data.reason.kind),
       modelValues: adapter.modelValues, order, diskNotices, modelNotices: adapter.notices, shown, reloaded }
+    const symbolic = (notices: Notice[]) => notices.map(n => ({...n, sender: n.sender === child ? 'child' : n.sender}))
+    await check()
+    expect(frame).toBe(wakeFrames.length)
+    expect(symbolic(diskNotices)).toEqual(plan)
+    expect(symbolic(adapter.notices)).toEqual(plan)
     const correctCards = keys.map((k, i) => ({
       turn: k.turn, id: k.callId, state: i ? 'ok' : 'error', cancelled: !i, values: i ? ['NEW_GOOD_VALUE'] : [],
     }))

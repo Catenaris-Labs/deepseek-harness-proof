@@ -8,7 +8,7 @@ import { chromium,type Browser } from 'playwright'
 import { expect,it } from 'vitest'
 import { launchWebScaffold,type WebScaffold } from '../scaffold.ts'
 import { newEnglishPage,REPO_ROOT } from '../support.ts'
-import { seedDelivery } from './seeded-delivery.ts'
+import { seedDelivery, downloadWithCheckpoints } from './seeded-delivery.ts'
 
 const unit=process.env.DSH_U47_DIR!
 const digest=(b:Buffer)=>createHash('sha256').update(b).digest('hex')
@@ -20,6 +20,10 @@ it.each(cases)('reads the delivery through a real local helper ($transport, $mod
   try {
     const logical=join(world,'delivery.bin'),source=join(world,'fixture-source.bin'),audit=join(world,'audit')
     const bytes=randomBytes(256*1024+1),hostCopy=Buffer.alloc(bytes.length,0x53)
+    const input = {sourceHash:digest(bytes), localHash:digest(hostCopy), online:mode === 'online'}
+    const expected = JSON.parse(execFileSync(join(unit,'lean/.lake/build/bin/unit47-judge'), ['--artifact'], {
+      input:JSON.stringify({id:1,input})+'\n', encoding:'utf8',
+    })).output
     const config={logical,source,audit,root:world,lib:join(REPO_ROOT,'packages/ssh/ssh/lib'),transport}
     await Promise.all([writeFile(logical,hostCopy),writeFile(source,bytes),writeFile(audit,'')])
     const overlay=join(world,'overlay.yml')
@@ -49,18 +53,29 @@ it.each(cases)('reads the delivery through a real local helper ($transport, $mod
     await card.getByRole('button',{name:/^Preview /u}).click({button:'right'})
     const action=page.getByRole('menuitem',{name:'Download',exact:true})
     const failure=page.getByText('Could not save. Check the source and destination, then retry.',{exact:true})
+    const browserInput = input
+    const frames = JSON.parse(execFileSync(process.env.DSH_U47_LEAN!, ['--transfer'], {
+      input: JSON.stringify({id:1,input:browserInput}) + '\n', encoding:'utf8',
+    })).output
+    let index = 0
+    async function sample() {
+      expect({downloads:downloads.length, digest:received, failed:await failure.count()>0,
+        card:await card.isVisible()}).toEqual(frames[index++])
+    }
     let received:string|null=null
     if (mode==='offline') {
       await writeFile(join(world,'disconnect'),'close at next byte read')
-      await action.click()
+      await downloadWithCheckpoints(page, action, sample)
       await failure.first().waitFor({timeout:12000})
     } else {
-      const [download]=await Promise.all([page.waitForEvent('download',{timeout:12000}),action.click()])
+      const [download]=await Promise.all([page.waitForEvent('download',{timeout:12000}),downloadWithCheckpoints(page, action, sample)])
       expect(download.suggestedFilename()).toBe('delivery.bin')
       const data=await readFile(await download.path())
       expect(data.equals(bytes)).toBe(true)
       received=digest(data)
     }
+    await sample()
+    expect(index).toBe(frames.length)
     expect(downloads).toEqual(mode==='online'?['delivery.bin']:[])
     expect((await readFile(logical)).equals(hostCopy)).toBe(true)
     const reads=(await readFile(audit,'utf8')).trim().split('\n').filter(Boolean).map(s=>JSON.parse(s))
@@ -73,6 +88,8 @@ it.each(cases)('reads the delivery through a real local helper ($transport, $mod
       expect(reads[0].clientPid).toBeGreaterThan(0)
       expect(reads[0].pid).not.toBe(reads[0].clientPid)
     }
+    expect(reads[0].sha).toEqual(expected)
+    expect(received).toEqual(expected)
     const trace={source:digest(bytes),hostCopy:digest(hostCopy),reply:reads[0].sha,received,reads:reads.length,feedback:await failure.count()>0}
     function judge(output:object,reason?:string){
       const reply=execFileSync(process.env.DSH_U47_LEAN!,{encoding:'utf8',input:JSON.stringify({id:1,input:mode,output})+'\n'})

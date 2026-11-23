@@ -245,6 +245,29 @@ it.each(cases)('$name', async ({ scenario, boundary }) => {
       .filter(message => message.source.kind === 'user' && 'rpcId' in message.source && message.source.rpcId === originalId)
     expect(originalMessage).toHaveLength(1)
     const originalMessageId = originalMessage[0]!.id
+    const willRecover = scenario === 'queued' || (scenario === 'claimed' && !expectClaimLoss)
+    const ops = ['cut','crash','cold','retry','crash','cold','retry','wake', ...(willRecover ? ['retry'] : [])]
+    const frames = JSON.parse(execFileSync(process.env.DSH_HOST_CRASH_RECOVERY_LEAN!, ['--host-steps'], {
+      input:JSON.stringify({id:1,input:{scenario,restore:!expectClaimLoss,ops}})+'\n',encoding:'utf8',
+    })).output
+    let index = 0
+    async function step(op: string, events: readonly SessionEvent[]) {
+      expect(op).toBe(ops[index])
+      const pending: string[] = []
+      for (const e of events) {
+        if (e.type === 'agent/inbox/spliced' && e.data.target === 'next-turn') {
+          for (const m of e.data.inserted) {
+            if (m.source.kind === 'user' && 'rpcId' in m.source && m.source.rpcId === originalId) expect(m.id).toBe(originalMessageId)
+          }
+          pending.splice(e.data.start, e.data.removedCount ?? 0, ...e.data.inserted.map(m => m.id))
+        }
+      }
+      const users = events.flatMap(e => e.type === 'user/message' && e.data.source.kind === 'user' && 'rpcId' in e.data.source && e.data.source.rpcId === originalId ? [e.data] : [])
+      for (const e of users) expect(e.id).toBe(originalMessageId)
+      expect({queued:pending.includes(originalMessageId), admissions:users.length,
+        effects:await fileEffects(workspace), results:outcomeRows(events)}).toEqual(frames[index++])
+    }
+    await step('cut', before)
     if (scenario === 'queued' || scenario === 'claimed') {
       expect(before.filter(event => event.type === 'user/message' && event.data.id === originalMessageId)).toHaveLength(0)
       const inbox: string[] = []
@@ -270,15 +293,18 @@ it.each(cases)('$name', async ({ scenario, boundary }) => {
     await first.host.crash()
     expect(await physicalLog(persistenceRoot, sessionId)).toEqual(before)
     if (scenario === 'queued') await expect.poll(() => provider.leadClosed, { timeout: limit }).toBe(true)
+    await step('crash', await physicalLog(persistenceRoot,sessionId))
     const second = await startHost(2, 'none')
     expect(second.host.pid).not.toBe(first.host.pid)
     expect((await second.rpc<SessionState>('session/state', { sessionId })).active).toBe(false)
     const passive = await history(second.rpc)
+    await step('cold',passive)
     const passiveReadPreservedDisk = JSON.stringify(await physicalLog(persistenceRoot, sessionId)) === JSON.stringify(before)
     expect(turnEndKinds(passive)).toEqual(['interrupted'])
     const receipt = await prompt(second.rpc, originalPrompt, originalId)
     await second.host.flush(sessionId)
     const recovered = await physicalLog(persistenceRoot, sessionId)
+    await step('retry',recovered)
     expect(recovered.slice(0, passive.length)).toEqual(passive)
     // Active adoption appends the ordinary seed marker after the synthetic
     // closers. The passive view materializes only the closers in memory.
@@ -316,11 +342,14 @@ it.each(cases)('$name', async ({ scenario, boundary }) => {
 
     stage = 'crashing the repaired Host and reopening without replay'
     await second.host.crash()
+    await step('crash',await physicalLog(persistenceRoot,sessionId))
     const third = await startHost(3, 'none')
     expect(new Set(children.map(child => child.pid)).size).toBe(3)
     expect(await history(third.rpc)).toEqual(recovered)
+    await step('cold',await history(third.rpc))
     expect(await prompt(third.rpc, originalPrompt, originalId)).toEqual({ accepted: true })
     await third.host.flush(sessionId)
+    await step('retry',await physicalLog(persistenceRoot,sessionId))
     const repairIdempotent = JSON.stringify(await physicalLog(persistenceRoot, sessionId)) === JSON.stringify(recovered)
     const restartModelRequests = provider.requests.filter(request => request.generation !== 1).length
 
@@ -332,6 +361,7 @@ it.each(cases)('$name', async ({ scenario, boundary }) => {
       { timeout: limit }).toBe(false)
     await third.host.flush(sessionId)
     const last = await physicalLog(persistenceRoot, sessionId)
+    await step('wake',last)
     const fresh = provider.requests.filter(request => request.generation === 3)
     expect(fresh.map(request => request.users.at(-1))).toEqual(hasRecoverableInput ? [originalPrompt, wakePrompt] : [wakePrompt])
     if (hasRecoverableInput) {
@@ -342,8 +372,10 @@ it.each(cases)('$name', async ({ scenario, boundary }) => {
       expect(await prompt(third.rpc, originalPrompt, originalId)).toEqual({ accepted: true })
       await third.host.flush(sessionId)
       expect(await physicalLog(persistenceRoot, sessionId)).toEqual(last)
+      await step('retry',await physicalLog(persistenceRoot,sessionId))
       expect(provider.requests.filter(request => request.generation === 3)).toEqual(fresh)
     }
+    expect(index).toBe(ops.length)
     expect(outcomeRows(last)).toEqual(outcomeRows(recovered))
     expect(turnEndKinds(last)).toEqual(['interrupted', ...fresh.map(() => 'completed')])
     expect(last.slice(0, recovered.length)).toEqual(recovered)

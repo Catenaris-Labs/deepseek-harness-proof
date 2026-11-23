@@ -29,13 +29,32 @@ theorem sibling_result_does_not_change_history (k : Key) (r : Result)
 structure Notice where
   sender : String
   value : String
-  deriving FromJson, DecidableEq
+  deriving FromJson, DecidableEq, ToJson
 
 def notice (r : Result) : Notice := ⟨r.key.child, r.value⟩
 
 theorem notice_keeps_sender_after_reordering (a b : Result) (h : a.key.child ≠ b.key.child) :
     [notice b, notice a].filter (fun n => decide (n.sender = a.key.child)) = [notice a] := by
   simp [notice, Ne.symm h]
+
+/-- Replay completion events in arrival order. A child reads its own journal;
+    its parent is notified of every completion with the original sender. -/
+structure Mailbox where
+  results : List Result := []
+  notices : List Notice := []
+
+def receive (s : Mailbox) (r : Result) : Mailbox :=
+  ⟨s.results ++ [r], s.notices ++ [notice r]⟩
+
+theorem mailbox_replay (s : Mailbox) (events : List Result) :
+    events.foldl receive s = ⟨s.results ++ events, s.notices ++ events.map notice⟩ := by
+  induction events generalizing s with
+  | nil => cases s; simp
+  | cons r rest ih => simp [ih, receive, List.append_assoc]
+
+theorem replay_routes_to_child (events : List Result) (key : Key) :
+    matching key (events.foldl receive {}).results = events.filter (fun r => decide (r.key = key)) := by
+  simp [mailbox_replay, matching]
 
 structure Child where
   session : String
@@ -74,7 +93,7 @@ def valid (s : Case) (o : Observation) : Bool :=
   let order := if s = .bothSuccess then [b,a] else [a,b]
   decide (o.a.session ≠ o.b.session ∧ childOK o.parent o.a a ∧ childOK o.parent o.b b ∧
     o.entered = [o.a.session,o.b.session] ∧ o.finished = order.map (·.key.child) ∧
-    o.diskNotices = order.map notice ∧ o.parentModelNotices = o.diskNotices)
+    o.diskNotices = (order.foldl receive {}).notices ∧ o.parentModelNotices = o.diskNotices)
 
 theorem accepted_child_has_one_owner (p : String) (c : Child) (label : String) (failed : Bool)
     (h : childOK p c (expected c label failed)) :
@@ -94,4 +113,39 @@ theorem accepted_siblings_route_shared_call (s : Case) (o : Observation) (h : va
 
 def judge (s : Case) (o : Observation) : Option String :=
   if valid s o then none else some "sibling identity, result ownership, or parent delivery mismatch"
+def predict (s : Case) : List Notice :=
+  let a : Result := ⟨⟨"ALPHA", shared⟩, "VALUE_ALPHA_OK", false⟩
+  let failed := s == .mixed
+  let b : Result := ⟨⟨"BRAVO", shared⟩, if failed then "VALUE_BRAVO_ERROR" else "VALUE_BRAVO_OK", failed⟩
+  let order := if failed then [a,b] else [b,a]
+  (order.foldl receive {}).notices
+
+structure Settlement where
+  sender : String
+  callId : String
+  text : String
+  failed : Bool
+  deriving FromJson
+
+/-- Results may share a call ID. Each notification retains its sender after
+    folding the completions in arrival order. -/
+def noticesAfter (events : List Settlement) : List (List Notice) := go {} events
+where
+  go (box : Mailbox) : List Settlement → List (List Notice)
+    | [] => []
+    | e :: rest =>
+      let next := receive box ⟨⟨e.sender,e.callId⟩,e.text,e.failed⟩
+      next.notices :: go next rest
+
+def laneSteps (s : Case) : List Json :=
+  let order := predict s
+  ([(0,false),(1,false),(2,false)] : List (Nat × Bool)).map fun (n, _) =>
+    let notified := order.take n
+    let lane := fun (label : String) =>
+      let own := notified.filter (fun x => x.sender == label)
+      Json.mkObj [("starts",toJson ["unit28-same"]), ("results",toJson (own.map fun _ => "unit28-same")),
+        ("values",toJson (own.map Notice.value))]
+    Json.mkObj [("lanes",toJson (["ALPHA","BRAVO"].map lane)), ("notices",toJson notified),
+      ("signals",toJson (([] : List String)))]
+
 end Unit28

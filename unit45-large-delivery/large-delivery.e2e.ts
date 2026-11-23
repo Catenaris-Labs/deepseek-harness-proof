@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium,type Browser } from 'playwright'
 import { expect,it } from 'vitest'
-import { seedDelivery } from './seeded-delivery.ts'
+import { seedDelivery, downloadWithCheckpoints } from './seeded-delivery.ts'
 import { launchWebScaffold, readPersistedEvents, type WebScaffold } from '../scaffold.ts'
 import { newEnglishPage } from '../support.ts'
 
@@ -38,17 +38,28 @@ it.each(['exact','over'])('downloads an original file through the real delivery 
     await card.getByRole('button',{name:/^Preview /u}).click({button:'right'})
     const download = page.getByRole('menuitem',{name:'Download',exact:true})
     const fail = page.getByText('Could not save. Check the source and destination, then retry.',{exact:true})
+    const browserInput = {limit, size:bytes.length, digest:digest(bytes)}
+    const frames = JSON.parse(execFileSync(process.env.DSH_U45_LEAN!, ['--transfer'], {
+      input: JSON.stringify({id:1,input:browserInput}) + '\n', encoding:'utf8',
+    })).output
+    let index = 0
+    async function sample() {
+      expect({downloads:files.length, digest:downloaded, failed:await fail.count()>0,
+        card:await card.isVisible()}).toEqual(frames[index++])
+    }
     let downloaded:string | null = null
     if (mode === 'exact') {
-      const [saved] = await Promise.all([page.waitForEvent('download'),download.click()])
+      const [saved] = await Promise.all([page.waitForEvent('download'),downloadWithCheckpoints(page, download, sample)])
       expect(saved.suggestedFilename()).toBe(filename)
       const original = await readFile(await saved.path())
       expect(original.equals(bytes)).toBe(true)
       downloaded = digest(original)
     } else {
-      await download.click()
+      await downloadWithCheckpoints(page, download, sample)
       await fail.first().waitFor()
     }
+    await sample()
+    expect(index).toBe(frames.length)
     const journal = await readPersistedEvents(scaffold,id)
     expect(journal.filter(e => e.type === 'deliverables/presented').map(e => e.data.files)).toEqual([[{path}]])
     const trace = {limit,size:bytes.length,original:digest(bytes),downloaded,downloads:files.length,

@@ -114,4 +114,31 @@ def judge (s : Scenario) (o : Trace) : Option String := Id.run do
     | .split => [⟨1,"unit32_probe","ok",id,["RESULT_ALPHA"]⟩,⟨1,"unit32_probe","error",id,["RESULT_BETA"]⟩]
   if final.cards != expected || o.finalCards != expected then return some "wrong final results"
   return none
+/-- The fixture numbers calls by their positions in its own journal. The browser
+    comparison uses turn and call ownership, independently of Host sequence allocation. -/
+private def exampleJournals (scenario : Scenario) : List (List Turn) :=
+  let id := "u32-reused"
+  let call := fun n step seq arg => Call.mk seq n step id "unit32_probe" arg
+  let result := fun (c : Call) failed value => Result.mk (c.seq+1) c.turn c.step [c.seq] ⟨id,failed,[value]⟩
+  let single := fun n =>
+    let c := call n 1 2 "ARG_FRESH"
+    Turn.mk n "completed" [] [c] [result c false "RESULT_FRESH"]
+  let a := call 1 1 2 "ARG_ALPHA"
+  let b := call 1 2 6 "ARG_BETA"
+  let first : Turn := match scenario with
+    | .rejected => ⟨1,"INVALID_RESPONSE",[[id,id]],[],[]⟩
+    | .split => ⟨1,"completed",[],[a,b],[result a false "RESULT_ALPHA",result b true "RESULT_BETA"]⟩
+  let after := if scenario == .rejected then [first,single 2] else [first]
+  [[first],after]
+
+def predictedCards (scenario : Scenario) :=
+  (exampleJournals scenario).map fun journal => (recover journal).map View.cards
+
+def restartSteps (scenario : Scenario) : List Json := Id.run do
+  let [before, after] := exampleJournals scenario | return []
+  let frame := fun (ts : List Turn) => Json.mkObj [
+    ("ends", toJson (ts.map Turn.terminal)), ("effects", toJson ((ts.flatMap Turn.calls).map Call.arg)),
+    ("rounds", toJson (ts.map fun t => 1 + t.calls.length).sum)]
+  return List.replicate 5 (frame before) ++ (if scenario == .rejected then [frame after] else [])
+
 end Unit32

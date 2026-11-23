@@ -56,6 +56,24 @@ theorem late_review_cannot_dispatch_after_withdrawal (s : State) (tool : Tool) :
     finishAllowedReview (withdrawProjections s) tool = .cancelled := by
   simp [finishAllowedReview, withdrawProjections, mayStart]
 
+inductive Change | removeRegistration | withdrawService
+
+def change (s : State) : Change → State
+  | .removeRegistration => removeTools s
+  | .withdrawService => withdrawProjections s
+
+theorem registrations_alone_preserve_turn (s : State) (n : Nat) :
+    ((List.replicate n Change.removeRegistration).foldl change s).turn = s.turn := by
+  induction n generalizing s with
+  | zero => rfl
+  | succ n ih => simpa [List.replicate_succ, change, removeTools] using ih (removeTools s)
+
+theorem disposed_turn_stays_closed (s : State) (events : List Change) (closed : s.turn = .disposed) :
+    mayStart (events.foldl change s) = false := by
+  induction events generalizing s with
+  | nil => simp [mayStart, closed]
+  | cons e rest ih => apply ih; cases e <;> simp [change, removeTools, withdrawProjections, closed]
+
 structure Input where
   removeDuringReview : Bool
   stopProjections : Bool
@@ -117,5 +135,61 @@ def judge (i : Input) (out : Output) : Option String := do
       || out.results != expected.zipIdx.map (fun (result, index) => observe index result) then
     return "a tool was unexpectedly cancelled, wrongly dispatched, or produced a missing effect"
   none
+
+inductive WebOp | callA | allowA | remove | callB | allowB | withdraw | callC | allowC
+  deriving FromJson
+
+private inductive Slot | idle | reviewing | done (result : Result)
+
+private def Slot.label : Slot → String
+  | .idle => "idle" | .reviewing => "review"
+  | .done .ran => "ok" | .done .unknownTool => "missing" | .done .cancelled => "cancelled"
+
+/-- An already-started review completes against the registry at dispatch time.
+Disposing the turn settles only its outstanding reviews. -/
+def traceSteps (ops : List WebOp) : List Json := Id.run do
+  let mut s : State := {}
+  let mut slots := #[Slot.idle, .idle, .idle]
+  let mut rows := #[]
+  for op in ops do
+    match op with
+    | .remove => s := removeTools s
+    | .withdraw =>
+      s := withdrawProjections s
+      slots := slots.map fun slot => match slot with
+        | .reviewing => .done .cancelled
+        | previous => previous
+    | .callA | .callB | .callC =>
+      let id := match op with | .callA => 0 | .callB => 1 | _ => 2
+      if mayStart s then
+        slots := slots.modify id fun slot => match slot with
+          | .idle => .reviewing
+          | previous => previous
+    | .allowA | .allowB | .allowC =>
+      let (id, tool) := match op with
+        | .allowA => (0, Tool.bash) | .allowB => (1, Tool.write) | _ => (2, Tool.read)
+      slots := slots.modify id fun slot => match slot with
+        | .reviewing => .done (finishAllowedReview s tool)
+        | previous => previous
+    let effects := slots.map fun slot => match slot with | .done .ran => 1 | _ => 0
+    rows := rows.push <| Json.mkObj [("preset", toJson (if s.preset = .auto then "auto" else "danger-full-access")),
+      ("registered", toJson s.bashAvailable), ("projection", toJson s.projectionsAvailable),
+      ("disposed", toJson (!mayStart s)), ("slots", toJson (slots.map Slot.label)), ("effects", toJson effects)]
+  return rows.toList
+
+
+def browserStages (i : Input) : List Json :=
+  let s : State := {}
+  let removed := removeTools s
+  let last := if i.stopProjections then withdrawProjections removed else removed
+  let ran := fun (s : State) t => decide (finishAllowedReview s t = .ran)
+  let first := ran (if i.removeDuringReview then removed else s) Tool.bash
+  let row := fun (s : State) (files : List Bool) => Json.mkObj [
+    ("files",toJson files),("oldReader",toJson s.projectionsAvailable),
+    ("preset",toJson (if s.preset = .auto then "auto" else "danger-full-access"))]
+  [row s [false,false,false], row removed [!i.removeDuringReview,false,false]] ++
+    (if i.stopProjections then [row removed [first,true,false]] else []) ++
+    [row last [first,true,ran last .write]] ++
+    (if i.stopProjections then [row {last with projectionsAvailable := true} [first,true,false]] else [])
 
 end Unit12

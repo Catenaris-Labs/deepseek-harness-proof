@@ -200,6 +200,16 @@ it.each(scenarios)('$name', async ({ removeDuringReview, stopProjections }) => {
       event.type === 'tool/result' && event.data.message.toolCallId === calls[index]!.id)
     const removals = () => events().flatMap(event => event.type === 'developer/message'
       ? event.data.message.content.flatMap(block => block.type === 'tool-removal' ? [block.toolName] : []) : [])
+    const stages = JSON.parse(execFileSync(process.env.DSH_TOOL_REMOVAL_LEAN!, ['--web-stages'], {
+      encoding:'utf8', input:JSON.stringify({id:1,input:{removeDuringReview,stopProjections}})+'\n',
+    })).output
+    async function checkpoint() {
+      let oldReader = true
+      try { void oldConsumer.sessionProjections } catch { oldReader = false }
+      expect({oldReader,preset:oldPermissions.current(agent.session),
+        files:await Promise.all([0,1,2].map(markerExists))}).toEqual(stages.shift())
+    }
+    await checkpoint()
     if (!removeDuringReview) {
       adapter.firstReview.resolve()
       await expect.poll(() => resultFor(0)?.seq, { timeout: limit }).toBeTypeOf('number')
@@ -227,6 +237,7 @@ it.each(scenarios)('$name', async ({ removeDuringReview, stopProjections }) => {
     expect(projectionFiber.state).toBe(FiberState.ACTIVE)
     expect(host.ctx.sessionProjections.snapshot).toBeTypeOf('function')
     expect(host.ctx.permissionPresets.current(agent.session)).toBe('auto')
+    await checkpoint()
     if (removeDuringReview) expect(firstReview.signal?.aborted).toBe(false)
     adapter.firstReview.resolve()
     adapter.afterFirst.resolve()
@@ -245,6 +256,7 @@ it.each(scenarios)('$name', async ({ removeDuringReview, stopProjections }) => {
         await projectionEntry.update({ disabled: false })
         await host.ctx.loader.await()
       }
+      await checkpoint()
       draining = projectionEntry.update({ disabled: true })
       void draining.catch(() => {})
       await expect.poll(() => host.ctx.get('sessionProjections'), { timeout: limit }).toBeUndefined()
@@ -263,6 +275,7 @@ it.each(scenarios)('$name', async ({ removeDuringReview, stopProjections }) => {
       retainedPreset = oldPermissions.current(agent.session)
       oldAutoAvailable = oldPermissions.names.includes('auto')
       expect(host.ctx.sessions.list().some(session => session.id === sessionId)).toBe(false)
+      await checkpoint()
       await restoreProjection()
       restoreProjection = undefined
       expect(host.ctx.sessionProjections.snapshot).toBeTypeOf('function')
@@ -282,6 +295,12 @@ it.each(scenarios)('$name', async ({ removeDuringReview, stopProjections }) => {
       expect(host.ctx.agents.get(sessionId)?.ctx.fiber).toBe(agent.ctx.fiber)
       expect(consoleWatch.pageErrors).toEqual([])
     }
+    await checkpoint()
+    if (!stopProjections) await host.ctx.sessions.flush(agent.session)
+    const journal = await readPersistedEvents(host,sessionId)
+    const auditRows = (log:readonly SessionEvent[]) => log.filter(e =>
+      ['tool/result','permission/preset','turn/end'].includes(e.type))
+    expect(auditRows(journal)).toEqual(auditRows(events()))
     const turns = events().filter(event => event.type === 'turn/start')
     const endings = events().filter(event => event.type === 'turn/end')
     const toolCalls = events().filter(event => event.type === 'tool/call')

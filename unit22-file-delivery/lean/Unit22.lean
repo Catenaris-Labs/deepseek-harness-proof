@@ -12,7 +12,7 @@ structure Owner where
 structure File where
   path : String
   description : String
-  deriving DecidableEq, FromJson
+  deriving DecidableEq, FromJson, ToJson
 
 structure Declaration where
   owner : Owner
@@ -169,5 +169,55 @@ def judge (input : Input) (output : Json) : Option String :=
     match fromJson? output with
     | .ok (out : DisabledObservation) => judgeDisabled out
     | .error reason => some reason
+
+structure WorkspaceRead where
+  owner : String
+  path : String
+  sources : List ((String × String) × String)
+  deriving FromJson
+
+def predictRead (i : WorkspaceRead) :=
+  (readCurrent (workspaceSource i.owner i.path i.sources)).toOption
+
+structure PresentOp where
+  owner : Owner
+  callId : String
+  file : File
+  available : Bool
+  deriving FromJson
+
+def deliveryCards (ops : List PresentOp) : List (List File) :=
+  let log := ops.flatMap fun op =>
+    declare op.owner op.callId (if op.available then .success [op.file] else .failure)
+  ops.map fun op => cards op.owner (restart ⟨log,[],[]⟩).durable
+
+
+def changeStages (path : String) : List Json :=
+  let owner : Owner := ⟨"A",1⟩
+  let warm : Host := ⟨[],[owner],[(owner,[path])]⟩
+  [warm,restart warm,restart (restart warm)].map fun h =>
+    let details := h.liveChanges.lookup owner
+    Json.mkObj [("announced",toJson (h.changeAnnouncements.contains owner)),
+      ("status",toJson (if details.isSome then 200 else 404)),
+      ("cards",toJson (if details.isSome then 1 else 0))]
+
+def presentOutcome (installed sourcePresent : Bool) (file : File) : PresentResult :=
+  if !installed then .unavailable else if sourcePresent then .success [file] else .failure
+
+structure PresentInput where
+  installed : Bool
+  sourcePresent : Bool
+  file : File
+  deriving FromJson
+
+def presentPrediction (input : PresentInput) : Json :=
+  let ⟨installed, sourcePresent, file⟩ := input
+  let owner := Owner.mk "A" 1
+  let result := presentOutcome installed sourcePresent file
+  let ds := declare owner "u22-present-OFF" result
+  let err : Option String := match result with
+    | .success _ => none | .failure => some "FS_NOT_FOUND" | .unavailable => some "UNKNOWN_TOOL"
+  Json.mkObj [("advertised", toJson installed), ("error", toJson err),
+    ("declarations", toJson ds.length), ("cards", toJson (cards owner ds))]
 
 end Unit22

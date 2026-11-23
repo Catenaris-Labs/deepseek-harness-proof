@@ -1,3 +1,5 @@
+import { pathToFileURL } from 'node:url'
+import { compareTrace } from '../../../../test-support/compare-predictions.mjs'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -30,9 +32,10 @@ const seedId = 'unit18-seed'
 const recoveredId = 'unit18-recovered'
 const prefix = (index: number) => `UNIT18_TENTATIVE_${index + 1}`
 
-type Response = 'seed' | 'drop' | 'recover' | 'final' | 'hold' | 'cap'
+type Response = 'recoverDouble' | 'seed' | 'drop' | 'recover' | 'final' | 'hold' | 'cap'
 
 const cases = [
+  { name: 'duplicate stop frames for one recovered tool batch', scenario: 'initialRetry', plan: ['drop', 'recoverDouble', 'final'] },
   { name: 'retry resumes the initial step', scenario: 'initialRetry', plan: ['drop', 'recover', 'final'] },
   { name: 'retry preserves a completed tool', scenario: 'laterRetry', plan: ['seed', 'drop', 'recover', 'final'] },
   { name: 'retry exhaustion closes the turn', scenario: 'exhausted', plan: ['seed', 'drop', 'drop'] },
@@ -98,7 +101,17 @@ function finish(stop_reason: 'tool_use' | 'end_turn' | 'max_tokens'): string {
   )
 }
 
-async function listen(plan: readonly Response[]) {
+function tentativeBatch(index: number, capped: boolean) {
+  const ids = failedIds(index)
+  return start(index) + textBlock(0, capped ? cappedText : prefix(index))
+    + toolBlock(1, ids.complete, 'bad-complete', badFile)
+    + frame(
+      { type: 'content_block_start', index: 2, content_block: { type: 'tool_use', id: ids.partial, name: 'bash', input: {} } },
+      { type: 'content_block_delta', index: 2, delta: { type: 'input_json_delta', partial_json: '{"command":"printf partial' } },
+    )
+}
+
+async function listen() {
   const requests: ReturnType<typeof mainHistory>[] = []
   const streams = new Map<number, { response: ServerResponse; closed: boolean; cutByFixture: boolean }>()
   const errors: string[] = []
@@ -120,31 +133,11 @@ async function listen(plan: readonly Response[]) {
       }
       const index = requests.length
       requests.push(mainHistory(body))
-      const mode = plan[index]
-      if (mode === undefined) throw new Error(`Unexpected main request at zero-based index ${index}`)
-      const beginning = start(index)
-      if (mode === 'seed' || mode === 'recover') {
-        const label = mode === 'seed' ? 'seed' : 'recovered'
-        const id = mode === 'seed' ? seedId : recoveredId
-        response.end(beginning + toolBlock(0, id, label, effects) + finish('tool_use'))
-        return
-      }
-      if (mode === 'final') {
-        response.end(beginning + textBlock(0, done) + finish('end_turn'))
-        return
-      }
-
-      const ids = failedIds(index)
-      const batch = beginning + textBlock(0, mode === 'cap' ? cappedText : prefix(index))
-        + toolBlock(1, ids.complete, 'bad-complete', badFile)
-        + frame(
-          { type: 'content_block_start', index: 2, content_block: { type: 'tool_use', id: ids.partial, name: 'bash', input: {} } },
-          { type: 'content_block_delta', index: 2, delta: { type: 'input_json_delta', partial_json: '{"command":"printf partial' } },
-        )
+      // Each HTTP request is held independently. Only the event driver below
+      // may feed or finish its SSE stream, including ordinary successful steps.
       const stream = { response, closed: false, cutByFixture: false }
       streams.set(index, stream)
       response.on('close', () => { stream.closed = true })
-      response.write(batch)
     } catch (error) {
       errors.push(String(error))
       response.destroy()
@@ -186,7 +179,7 @@ function say(event: SessionEvent<'assistant/message'>): string[] {
 
 it.each(cases)('$name', async ({ scenario, plan }) => {
   const fixture = await mkdtemp(join(tmpdir(), 'dsh-model-stream-retry-'))
-  const service = await listen(plan)
+  const service = await listen()
   let host: WebScaffold | undefined
   let browser: Browser | undefined
   let failed = false
@@ -196,7 +189,7 @@ it.each(cases)('$name', async ({ scenario, plan }) => {
     await writeFile(overlay, `- id: agent-default-model\n  config:\n    provider: ${provider}\n    model: ${model}\n`)
     const scaffold = await launchWebScaffold({ extraOverlayPath: overlay })
     host = scaffold
-    const retryDelay = scenario === 'stopBackoff' ? waitBeforeRetry : 50
+    const retryDelay = waitBeforeRetry
     const options = resolveAdapterOptions({
       baseURL: service.baseURL,
       models: [{ id: model, contextWindow: 128_000, inputModalities: ['text'] }],
@@ -216,8 +209,14 @@ it.each(cases)('$name', async ({ scenario, plan }) => {
     const workspace = join(scaffold.workspaceCwd, 'workspace')
     const liveChunks: StreamChunk[] = []
     const liveEvents: SessionEvent[] = []
+    // Observe the transient tool blocks only within their published attempt.
+    const pending = new Map<number, [string, boolean]>()
     scaffold.ctx.on('agent/assistant-stream', ({ frame: message }) => {
-      if (message.type === 'chunk') liveChunks.push(message.chunk)
+      if (message.type !== 'chunk') { pending.clear(); return }
+      const chunk = message.chunk
+      liveChunks.push(chunk)
+      if (chunk.type === 'tool-call-delta' && chunk.id) pending.set(chunk.index, [chunk.id, false])
+      if (chunk.type === 'block-end' && chunk.block.type === 'tool-call') pending.set(chunk.index, [chunk.block.id, true])
     })
     scaffold.ctx.on('session/event', (_session, event) => { liveEvents.push(event) })
 
@@ -252,43 +251,104 @@ it.each(cases)('$name', async ({ scenario, plan }) => {
       expect(command.request().postDataJSON()).toMatchObject({ payload: { args: { request: { sessionId } } } })
       expect(await command.json()).toMatchObject({ result: { ok: true, value: { accepted: true } } })
     }
-    for (const [index, mode] of plan.entries()) {
-      if (mode !== 'drop' && mode !== 'hold' && mode !== 'cap') continue
-      const ids = failedIds(index)
-      await expect.poll(() => service.streams.has(index), { timeout: limit }).toBe(true)
-      await expect.poll(() => liveChunks.some(chunk => chunk.type === 'block-end' && chunk.block.type === 'tool-call'
-        && chunk.block.id === ids.complete && chunk.block.arguments.includes(badFile)), { timeout: limit }).toBe(true)
-      await expect.poll(() => liveChunks.some(chunk => chunk.type === 'tool-call-delta' && chunk.id === ids.partial
-        && chunk.argumentsDelta === '{"command":"printf partial'), { timeout: limit }).toBe(true)
-      expect(liveEvents.filter(event => event.type === 'tool/call').map(event => event.data.callId))
-        .toEqual(index === 0 ? [] : [seedId])
-      expect(await fileLines(workspace, effects)).toEqual(index === 0 ? [] : ['seed'])
-      expect(await fileLines(workspace, badFile)).toEqual([])
-      observedBatches++
-      const stream = service.streams.get(index)!
-      expect(stream.closed).toBe(false)
-      const text = mode === 'cap' ? cappedText : prefix(index)
-      await page.getByText(text, { exact: true }).filter({ visible: true }).first().waitFor({ timeout: limit })
-      if (mode === 'drop') {
-        stream.cutByFixture = true
-        stream.response.destroy()
-      } else if (mode === 'cap') {
-        stream.response.end(frame({ type: 'content_block_stop', index: 2 }) + finish('max_tokens'))
-      } else {
-        await stop()
-        await expect.poll(() => stream.closed, { timeout: limit }).toBe(true)
-        cancelClosedProvider = !stream.cutByFixture && stream.closed
+    // A drop is the same stimulus on both attempts. Only the runtime retry
+    // budget determines whether it schedules another attempt or ends the turn.
+    type Op = 'recoverDouble' | 'open' | 'seed' | 'recover' | 'tentative' | 'tentativeCapped' | 'drop' | 'retry' | 'finish' | 'cap' | 'stopStream' | 'stopBackoff'
+    const ops: Op[] = ['open']
+    for (const [i, mode] of plan.entries()) {
+      if (i > 0 && plan[i - 1] === 'drop') ops.push('retry')
+      if (mode === 'drop' || mode === 'hold' || mode === 'cap') {
+        ops.push(mode === 'cap' ? 'tentativeCapped' : 'tentative', mode === 'hold' ? 'stopStream' : mode)
+      } else ops.push(mode === 'final' ? 'finish' : mode)
+    }
+    if (scenario === 'stopBackoff') ops.push('stopBackoff')
+    const binary = process.env.DSH_MODEL_STREAM_RETRY_LEAN
+    if (!binary) throw new Error('Run this suite through unit18-model-stream-retry/run.sh')
+    // The submitted prompt has not received any provider frames at this point.
+    await compareTrace(pathToFileURL(binary), ops, async (check: (op: Op, row: object) => void) => {
+      let index = 0
+      const startedRequest = () => expect.poll(() => service.streams.has(index), { timeout: limit }).toBe(true)
+      for (const op of ops) {
+        stage = `driving provider event ${op} at attempt ${index + 1}`
+        if (op === 'open') await startedRequest()
+        else if (op === 'retry') {
+          index++
+          await startedRequest()
+        } else {
+          const stream = service.streams.get(index)!
+          switch (op) {
+            case 'seed':
+            case 'recover':
+            case 'recoverDouble': {
+              const label = op === 'seed' ? 'seed' : 'recovered'
+              const id = op === 'seed' ? seedId : recoveredId
+              const repeatedStop = op === 'recoverDouble' ? frame({type: 'message_stop'}) : ''
+              stream.response.end(start(index) + toolBlock(0, id, label, effects) + finish('tool_use') + repeatedStop)
+              index++
+              await startedRequest()
+              break
+            }
+            case 'tentative':
+            case 'tentativeCapped': {
+              const capped = op === 'tentativeCapped'
+              stream.response.write(tentativeBatch(index, capped))
+              const ids = failedIds(index)
+              await expect.poll(() => liveChunks.some(c => c.type === 'block-end' && c.block.type === 'tool-call'
+                && c.block.id === ids.complete && c.block.arguments.includes(badFile)), { timeout: limit }).toBe(true)
+              await expect.poll(() => liveChunks.some(c => c.type === 'tool-call-delta' && c.id === ids.partial
+                && c.argumentsDelta === '{"command":"printf partial'), { timeout: limit }).toBe(true)
+              observedBatches++
+              expect(stream.closed).toBe(false)
+              await page.getByText(capped ? cappedText : prefix(index), { exact: true }).filter({ visible: true }).first().waitFor({ timeout: limit })
+              break
+            }
+            case 'drop': {
+              const oldRetries = liveEvents.filter(e => e.type === 'llm/retry').length
+              stream.cutByFixture = true
+              stream.response.destroy()
+              await expect.poll(() => liveEvents.filter(e => e.type === 'llm/retry').length > oldRetries
+                || liveEvents.some(e => e.type === 'turn/end'), { timeout: limit, interval: 10 }).toBe(true)
+              break
+            }
+            case 'finish':
+              stream.response.end(start(index) + textBlock(0, done) + finish('end_turn'))
+              await settled
+              break
+            case 'cap':
+              stream.response.end(frame({ type: 'content_block_stop', index: 2 }) + finish('max_tokens'))
+              await settled
+              break
+            case 'stopBackoff':
+              await page.locator('details[data-active="true"]').waitFor({ timeout: limit })
+              expect(liveEvents.find(e => e.type === 'llm/retry')?.data.delayMs).toBe(waitBeforeRetry)
+              retryDue = Date.now() + waitBeforeRetry
+              await stop()
+              await settled
+              break
+            case 'stopStream':
+              await stop()
+              await expect.poll(() => stream.closed, { timeout: limit }).toBe(true)
+              cancelClosedProvider = !stream.cutByFixture && stream.closed
+              await settled
+              break
+          }
+        }
+        check(op, {
+          pending: [...pending.values()],
+          requests: service.requests.map(r => ({ userCopies: r.userCopies, tools: labels(r.toolsInHistory),
+            results: labels(r.resultsInHistory), tentativeTexts: r.tentativeTexts })),
+          users: liveEvents.filter(e => e.type === 'user/message' && e.data.source.kind === 'user').length,
+          scheduled: liveEvents.filter(e => e.type === 'llm/retry').length,
+          started: liveEvents.filter(e => e.type === 'llm/retry-started').length,
+          failed: liveEvents.filter(e => e.type === 'assistant/attempt').length,
+          calls: labels(liveEvents.flatMap(e => e.type === 'tool/call' ? [e.data.callId] : [])),
+          results: labels(liveEvents.flatMap(e => e.type === 'tool/result' ? [e.data.message.toolCallId] : [])),
+          writes: await fileLines(workspace, effects), badWrites: await fileLines(workspace, badFile),
+          ends: liveEvents.flatMap(e => e.type !== 'turn/end' ? [] : [e.data.reason.kind === 'error'
+            ? `error:${e.data.reason.error.code}` : e.data.reason.kind === 'aborted' ? `aborted:${e.data.reason.reason.kind}` : e.data.reason.kind]),
+        })
       }
-    }
-    if (scenario === 'stopBackoff') {
-      stage = 'stopping during the real retry backoff'
-      await page.locator('details[data-active="true"]').waitFor({ timeout: limit })
-      const pendingRetry = liveEvents.find(event => event.type === 'llm/retry')
-      expect(pendingRetry?.data.delayMs).toBe(waitBeforeRetry)
-      expect(liveEvents.filter(event => event.type === 'llm/retry-started')).toHaveLength(0)
-      retryDue = Date.now() + waitBeforeRetry
-      await stop()
-    }
+    })
 
     stage = 'examining the persisted attempt history and the terminal Web view'
     const settledSession = await settled
@@ -388,8 +448,6 @@ it.each(cases)('$name', async ({ scenario, plan }) => {
       visiblePromptCopies: await page.getByText(prompt, { exact: true }).filter({ visible: true }).count(),
       visibleCorrectTerminal: await terminal.isVisible(),
     }
-    const binary = process.env.DSH_MODEL_STREAM_RETRY_LEAN
-    if (!binary) throw new Error('Run this suite through unit18-model-stream-retry/run.sh')
     const verdict = execFileSync(binary, {
       input: JSON.stringify({ id: 1, input: scenario, output }) + '\n', encoding: 'utf8', timeout: 3_000,
     })

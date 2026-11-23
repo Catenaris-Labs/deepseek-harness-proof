@@ -83,6 +83,23 @@ theorem approving_new_review_progresses (state : State) (call : Nat) (fresh : st
       .executed := by
   simp [allowReview, startCall, selectAuto, enable, unload, fresh, State.record]
 
+/-- A bundle can be disabled/enabled repeatedly before a late review reply. -/
+def reloads (s : State) : Nat → State
+  | 0 => s
+  | n + 1 => enable (unload (reloads s n))
+
+theorem generations_after_reloads (s : State) (n : Nat) :
+    (reloads s n).generation = s.generation + n := by
+  induction n with
+  | zero => simp [reloads]
+  | succ n ih => simp [reloads, enable, unload, ih, Nat.add_assoc]
+
+theorem old_reply_after_any_reload (s : State) (n id : Nat) :
+    allowReview (reloads s (n + 1)) id s.generation = reloads s (n + 1) := by
+  have different : (reloads s (n+1)).generation ≠ s.generation := by
+    rw [generations_after_reloads]; omega
+  simp [allowReview, different]
+
 structure Input where
   reviewInFlight : Bool
   toggleBundle : Bool
@@ -127,5 +144,50 @@ def judge (input : Input) (out : Output) : Option String := do
   if out.calls != [0, 1, 2, 3].map (fun call => observe (done.calls call)) then
     return "unexpected cancellation, early dispatch, or missing side effect"
   none
+
+inductive WebOp | lateA | auto | callA | allowA | unload | load | callB | allowB | callC | allowC
+  deriving FromJson
+
+private def releaseHeld (s : State) (id : Nat) : State :=
+  match s.calls id with
+  | .waiting generation => allowReview s id generation
+  | _ => s
+
+private def webStep (s : State) : WebOp → State
+  | .lateA => allowReview s 0 0
+  | .auto => selectAuto s | .unload => unload s | .load => enable s
+  | .callA => startCall s 0 | .allowA => releaseHeld s 0
+  | .callB => startCall s 1 | .allowB => releaseHeld s 1
+  | .callC => startCall s 2 | .allowC => releaseHeld s 2
+
+private def slotLabel : ReviewState → String
+  | .idle => "idle" | .waiting _ => "review" | .cancelled => "cancelled" | .executed => "ok"
+
+def traceSteps (ops : List WebOp) : List Json := Id.run do
+  let mut s : State := {}
+  let mut rows := #[]
+  for op in ops do
+    s := webStep s op
+    rows := rows.push <| Json.mkObj [("preset", toJson (if s.preset = .auto then "auto" else "danger-full-access")),
+      ("mounted", toJson s.mounted), ("generation", toJson s.generation),
+      ("slots", toJson ((List.range 3).map fun id => slotLabel (s.calls id))),
+      ("effects", toJson ((List.range 3).map fun id => if s.calls id = .executed then 1 else 0))]
+  return rows.toList
+
+
+def browserStages (i : Input) : List Json :=
+  let first := startCall (selectAuto {}) 0
+  let before := if i.reviewInFlight then first else allowReview first 0 0
+  let removed := unload before
+  let restored := if i.toggleBundle then enable (startCall removed 1) else startCall (enable removed) 1
+  let third := startCall restored 2
+  let selected := selectAuto third
+  let done := allowReview (startCall selected 3) 3 selected.generation
+  let row := fun (s : State) => Json.mkObj [
+    ("preset",toJson (if s.preset = .auto then "auto" else "danger-full-access")),
+    ("writes",toJson ((List.range 4).map (fun k => decide (s.calls k = .executed)))),
+    ("outcomes",toJson ((List.range 4).filterMap fun k => match s.calls k with
+      | .executed => some (k,"ok") | .cancelled => some (k,"ABORTED_BEFORE_DISPATCH") | _ => none))]
+  [first,before,removed,restored,third,selected,done].map row
 
 end Unit11

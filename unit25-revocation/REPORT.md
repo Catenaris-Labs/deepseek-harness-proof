@@ -31,3 +31,12 @@ git -C upstream apply ../unit25-revocation/fix-media-content-version.diff
 (cd upstream && pnpm run build:artifacts)
 ./unit25-revocation/run.sh --reporter verbose
 ```
+
+共享组件驱动从仓库根目录运行，使用上游的 TypeScript 路径映射解析 `@deepseek-ai/dsh-fs-local`。它同时读取单元 22、25、48 的 Lean 可执行文件，输出中的 `--version 24 inputs matched` 对应本单元的 HTTP 路由差分。
+
+```sh
+(cd unit22-file-delivery/lean && lake build)
+(cd unit25-revocation/lean && lake build)
+(cd unit48-desktop-handoff/lean && lake build)
+TSX_TSCONFIG_PATH=upstream/tsconfig.json node --import ./upstream/node_modules/tsx/dist/loader.mjs test-support/compare-delivery.mjs
+```

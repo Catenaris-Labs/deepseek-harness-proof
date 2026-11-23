@@ -12,7 +12,7 @@ import type { SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-permission-presets'
 import type {} from '@deepseek-ai/dsh-user-approval'
 import { AUTO_REVIEW_FIXTURE } from './auto-review-fixture.ts'
-import { launchWebScaffold, watchConsole, type WebScaffold } from './scaffold.ts'
+import { launchWebScaffold, readPersistedEvents, watchConsole, type WebScaffold } from './scaffold.ts'
 import { connectFreshWorkspace, newEnglishPage } from './support.ts'
 
 const provider = 'unit10-scripted'
@@ -197,6 +197,18 @@ it.each(scenarios)('$name', async (scenario) => {
     const events = () => agent.session.snapshotEvents()
     const asked = () => events().filter(event => event.type === 'approval/asked')
     const decided = () => events().filter(event => event.type === 'approval/decided')
+    const stages = JSON.parse(execFileSync(process.env.DSH_AUTO_SWITCH_LEAN!, ['--web-stages'], {
+      encoding:'utf8', input:JSON.stringify({id:1,input:{...scenario,followups}})+'\n',
+    })).output
+    async function checkpoint() {
+      await host.ctx.sessions.flush(agent.session)
+      const disk = await readPersistedEvents(host,activeSessionId)
+      const outcomes = disk.flatMap(event => event.type === 'tool/result'
+        ? [[calls.findIndex(c => c.id === event.data.message.toolCallId),event.data.error?.code ?? 'ok']] : [])
+      expect({outcomes,preset:host.ctx.permissionPresets.current(agent.session),card:(await panel.count()) > 0,
+        files:await Promise.all([0,1].map(markerExists))}).toEqual(stages.shift())
+    }
+    await checkpoint()
     const initial = asked()[0]!
     expect(initial.data.callId).toBe(calls[0]!.id)
     expect(host.ctx.permissionPresets.current(agent.session)).toBe('workspace-write')
@@ -211,6 +223,7 @@ it.each(scenarios)('$name', async (scenario) => {
     const beforeApprovalExecuted = await markerExists(0)
     expect(pendingApprovalPreserved).toBe(true)
     expect(beforeApprovalExecuted).toBe(false)
+    await checkpoint()
     await allow.click()
 
     let heldReviewExecuted: boolean | null = null
@@ -221,6 +234,7 @@ it.each(scenarios)('$name', async (scenario) => {
       heldReviewExecuted = await markerExists(1)
       expect(heldReviewExecuted).toBe(false)
       expect(events().some(event => event.type === 'tool/result' && event.data.message.toolCallId === calls[1]!.id)).toBe(false)
+      await checkpoint()
       if (scenario.stopDuringReview) {
         await page.getByRole('button', { name: 'Stop generating', exact: true }).click()
         await expect.poll(() => adapter.reviewed[0]?.signal?.aborted, { timeout: limit }).toBe(true)
@@ -234,6 +248,7 @@ it.each(scenarios)('$name', async (scenario) => {
       name: `Access mode, current: ${scenario.switchToAuto ? 'Auto review' : 'Workspace Write'}`,
     }).waitFor({ timeout: limit })
     expect(await panel.count()).toBe(0)
+    await checkpoint()
     expect(consoleWatch.pageErrors).toEqual([])
 
     const started = events().filter(event => event.type === 'turn/start')

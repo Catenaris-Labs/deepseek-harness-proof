@@ -77,7 +77,11 @@ it.each(['page-first','live-first'])('merges a live append with a real Chrome hi
     const shown = async () => marks(await page.locator('[data-chat-flow]:visible').first().innerText())
     const tail = content(snapshots.at(-1)!)
     expect(tail[0]).not.toBe('U41_Q01')
-    expect(await shown()).toEqual(tail)
+    const frames = JSON.parse(execFileSync(process.env.DSH_U41_LEAN!, ['--web-pages'], {
+      input:JSON.stringify({id:1,input:{turns,olderCount:2*turns-tail.length,liveFirst:mode === 'live-first'}})+'\n',encoding:'utf8',
+    })).output
+    expect(await shown()).toEqual(frames[0])
+    expect(tail).toEqual(frames[0])
     await page.locator('[data-chat-history] button').evaluate((b:HTMLButtonElement) => b.click())
     await expect.poll(() => !!older,wait).toBe(true)
     expect(upper).toBe(snapshots.at(-1)![0].seq)
@@ -85,7 +89,7 @@ it.each(['page-first','live-first'])('merges a live append with a real Chrome hi
     const old = content(older!)
     if (mode === 'page-first') {
       release.resolve()
-      await expect.poll(shown,wait).toEqual([...old,...tail])
+      await expect.poll(shown,wait).toEqual(frames[1])
     }
     const session = scaffold.ctx.sessions.get(id)
     if (!session) throw new Error('Expected a live session')
@@ -94,18 +98,24 @@ it.each(['page-first','live-first'])('merges a live append with a real Chrome hi
     const delta = ['U41_Q29','U41_A29']
     await expect.poll(() => content(live),wait).toEqual(delta)
     if (mode === 'live-first') {
-      await expect.poll(shown,wait).toEqual([...tail,...delta])
+      await expect.poll(shown,wait).toEqual(frames[1])
       release.resolve()
     }
     const disk = content(await readPersistedEvents(scaffold,id))
     expect(disk).toEqual(Array.from({length:29},(_,i) => String(i+1).padStart(2,'0')).flatMap(s => ['U41_Q'+s,'U41_A'+s]))
-    await expect.poll(shown,wait).toEqual(disk)
+    await expect.poll(shown,wait).toEqual(frames[2])
+    expect(disk).toEqual(frames[3])
     const trace = {older:old,tail,live:content(live),screen:await shown(),disk}
     function judge(output:object,reason?:string) {
       const reply = execFileSync(process.env.DSH_U41_LEAN!,{encoding:'utf8',input:JSON.stringify({id:1,input:mode,output})+'\n'})
       expect(JSON.parse(reply)).toMatchObject(reason ? {verdict:'reject',reason} : {verdict:'accept'})
     }
     judge(trace)
+    // Drop the same durable message everywhere. Channel-to-channel equality
+    // alone would accept this trace. The producer schedule still contains it.
+    const omitted = trace.older[0]!
+    judge({...trace, older:trace.older.slice(1), screen:trace.screen.filter(x => x !== omitted),
+      disk:trace.disk.filter(x => x !== omitted)}, 'producer input')
     judge({...trace,screen:[...trace.screen,...delta]},'display')
     judge({...trace,screen:trace.screen.slice(1)},'display')
     judge({...trace,disk:disk.toReversed()},'journal')

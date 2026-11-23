@@ -15,6 +15,38 @@ theorem resume_remaining (c e endPos : Nat) (h : start c e ≤ endPos) :
 theorem eof (p e : Nat) (h : e ≤ p) : start p e = p ∧ p - start p e = 0 := by
   simp [(retained p e h).1]
 
+/-- In the fixture the ring holds whole chunks. Drop entire oldest chunks
+    until the suffix fits, tracking absolute UTF-8 offsets. -/
+def trim (budget : Nat) (base : Nat) : List String → Nat × List String
+  | [] => (base, [])
+  | x :: xs =>
+    if x.utf8ByteSize + (xs.map String.utf8ByteSize).sum ≤ budget then (base, x :: xs)
+    else trim budget (base + x.utf8ByteSize) xs
+
+theorem trimmed_end_is_original_end (xs : List String) (base budget : Nat) :
+    (trim budget base xs).1 + ((trim budget base xs).2.map String.utf8ByteSize).sum =
+      base + (xs.map String.utf8ByteSize).sum := by
+  induction xs generalizing base with
+  | nil => simp [trim]
+  | cons x xs ih =>
+    simp only [trim]; split
+    · rfl
+    · rw [ih]; simp [Nat.add_assoc]
+
+/-- Read from a chunk-boundary cursor. All chunks in this projection fit
+    individually in the ring. -/
+def readChunks (cursor offset : Nat) : List String → List String
+  | [] => []
+  | chunk :: rest =>
+    if cursor ≤ offset then chunk :: rest
+    else readChunks cursor (offset + chunk.utf8ByteSize) rest
+
+theorem read_after_eviction_returns_retained_suffix (xs : List String) (cursor base : Nat)
+    (evicted : cursor ≤ base) : readChunks cursor base xs = xs := by
+  cases xs <;> simp [readChunks, evicted]
+
+def reconnectRing (budget : Nat) := trim budget 0 ["头\n","甲甲","乙乙","丙丙"]
+
 structure Chunk where
   atByte : Nat
   value : String
@@ -35,7 +67,7 @@ structure Trace where
 def judge (mode : String) (t : Trace) : Option String := Id.run do
   if !["retained","evicted"].contains mode then return some "mode"
   let gap := mode == "evicted"
-  if t.cursor != "头\n".utf8ByteSize || t.earliest != (if gap then 10 else 0) then return some "anchor"
+  if t.cursor != "头\n".utf8ByteSize || t.earliest != (reconnectRing (if gap then 12 else 64)).1 then return some "anchor"
   let mut pos := start t.cursor t.earliest
   let mut first := true
   let mut values := []
@@ -47,7 +79,8 @@ def judge (mode : String) (t : Trace) : Option String := Id.run do
       pos := pos + c.value.utf8ByteSize
     if f.next != pos then return some "wrong next"
     first := false
-  if values.reverse != ((if gap then [] else ["甲甲"]) ++ ["乙乙","丙丙","Z"]) then return some "wrong output"
+  let (base, chunks) := reconnectRing (if gap then 12 else 64)
+  if values.reverse != readChunks t.cursor base chunks ++ ["Z"] then return some "wrong output"
   if t.terminal != pos || t.eofFrames != 0 then return some "wrong end"
   return none
 end Unit40
@@ -63,8 +96,35 @@ structure Screen where
 theorem reconnect_gap_iff (c e : Nat) : lost c e = true ↔ c < e := by simp [lost]
 
 def judgeScreen (mode : String) (s : Screen) : Option String := Id.run do
-  if !["retained","evicted"].contains mode || s.cursor != 4 || s.earliest != (if mode == "evicted" then 10 else 0) then return some "anchor"
+  if !["retained","evicted"].contains mode || s.cursor != 4 || s.earliest != (reconnectRing (if mode == "evicted" then 12 else 64)).1 then return some "anchor"
   if s.notice != lost s.cursor s.earliest then return some "gap notice"
-  if s.text != (["头"] ++ (if s.notice then [] else ["甲甲"]) ++ ["乙乙","丙丙"]) then return some "displayed chunks"
+  let (base, chunks) := reconnectRing (if mode == "evicted" then 12 else 64)
+  if s.text != ["头"] ++ readChunks s.cursor base chunks then return some "displayed chunks"
   return none
+def followStages (cap : Nat) : List Json := Id.run do
+  let head := "头\n"
+  let cursor := head.utf8ByteSize
+  let (base, kept) := reconnectRing cap
+  let retained := readChunks cursor base kept
+  let endAt := base + (kept.map String.utf8ByteSize).sum
+  let event := fun (k : String) (n : Nat) (label : String) => Json.arr #[toJson k, toJson n, toJson label]
+  let chunks := fun (xs : List String) (atByte : Nat) => Id.run do
+    let mut pos := atByte
+    let mut out : List Json := []
+    for text in xs do
+      out := out ++ [event (if ["甲甲","丙丙"].contains text then "stderr" else "stdout") pos text]
+      pos := pos + text.utf8ByteSize
+    return out
+  let first := [event "opened" 0 "running"] ++ chunks [head] 0
+  let resumed := [event "opened" cursor "running"] ++
+    (if lost cursor base then [event "gap" base ""] else []) ++ chunks retained (start cursor base)
+  let eof := endAt + "Z".utf8ByteSize
+  return [toJson first, toJson resumed, toJson (resumed ++ chunks ["Z"] endAt ++ [event "status" eof "completed"]),
+    toJson [event "opened" eof "completed", event "status" eof "completed"]]
+
+def screenStages (cap : Nat) : List Json :=
+  let (base, kept) := reconnectRing cap
+  let frame := fun (xs : List String) (gap : Bool) => Json.mkObj [("text",toJson xs), ("notice",toJson gap)]
+  [frame ["头"] false, frame ["头"] false, frame (["头"] ++ readChunks 4 base kept) (lost 4 base)]
+
 end Unit40

@@ -26,7 +26,7 @@ structure Node where
   callId : String
   parent : Option String
   root : String
-  deriving FromJson, DecidableEq
+  deriving FromJson, DecidableEq, ToJson
 
 def descend (p : Node) (ordinal : Nat) (name : String) : Node :=
   ⟨name, p.callId ++ ":ptc:" ++ toString ordinal, some p.callId, p.root⟩
@@ -129,4 +129,12 @@ theorem accepted_run_separates_shared_id_results (m : Mode) (o : Observation)
 
 def judge (mode : Mode) (o : Observation) : Option String :=
   if valid mode o then none else some "cross-session result, invalid lineage, or missing overlap"
+def predict (mode : Mode) := tree mode
+
+def laneSteps (m : Mode) : List Json :=
+  let lineage := tree m
+  let lane := fun (done_ : Bool) => Json.mkObj [("starts",toJson lineage),
+    ("finishes",toJson (if done_ then lineage.reverse else []))]
+  [[lane false], [lane false,lane false], [lane false,lane true], [lane true,lane true]].map toJson
+
 end Unit27

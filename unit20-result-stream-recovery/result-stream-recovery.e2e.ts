@@ -258,6 +258,12 @@ async function checkView(page: Page, disk: readonly SessionEvent[]) {
 }
 
 it.each(cases)('$name', async scenario => {
+  const plan = JSON.parse(execFileSync(process.env.DSH_RESULT_STREAM_RECOVERY_LEAN!, ['--predict'], {
+    input: JSON.stringify({id: 1, input: scenario}) + '\n', encoding: 'utf8',
+  })).output
+  const otherMarkers = JSON.parse(execFileSync(process.env.DSH_RESULT_STREAM_RECOVERY_LEAN!, ['--other'], {
+    input:JSON.stringify({id:1,input:bFinal})+'\n', encoding:'utf8',
+  })).output
   const fixture = await mkdtemp(join(tmpdir(), 'dsh-result-recovery-'))
   const adapter = new ScriptedAdapter(scenario)
   let host: WebScaffold | undefined
@@ -298,7 +304,7 @@ it.each(cases)('$name', async scenario => {
     expect(await bSettled).toBe(b)
     await flow(page).getByText(bFinal, { exact: true }).waitFor({ timeout: limit })
     const bDiskBefore = await readPersistedEvents(scaffold, b)
-    await checkView(page, bDiskBefore)
+    expect((await checkView(page, bDiskBefore)).shownMarkers).toEqual(otherMarkers)
     await page.getByRole('button', { name: 'New session', exact: true }).last().click()
     await flow(page).getByText(bFinal, { exact: true }).waitFor({ state: 'detached', timeout: limit })
     const aSettled = scaffold.whenTurnSettled(65_000)
@@ -342,6 +348,16 @@ it.each(cases)('$name', async scenario => {
       ? value.type === 'assistant-stream' && value.frame.type === 'chunk' && JSON.stringify(value.frame.chunk).includes(middle)
       : isResult(value, call('a', 2).id)
 
+    const stages = JSON.parse(execFileSync(process.env.DSH_RESULT_STREAM_RECOVERY_LEAN!, ['--web-stages'], {
+      encoding:'utf8', input:JSON.stringify({id:1,input:scenario})+'\n',
+    })).output
+    async function checkpoint() {
+      const target = scenario.lane === 'reply' ? middle : 'U20_A_RESULT_2'
+      const screen = (await shownMarkers(page)).filter(token => token === target).length
+      const stored = diskMarkers(await flush(a)).filter(token => token === target).length
+      expect([screen,stored]).toEqual(stages.shift())
+    }
+    await checkpoint()
     if (afterCut) {
       transport.dropNextBy((follow, value) => follow.sessionId === a && hasTarget(value))
       adapter.allowMiddle.resolve()
@@ -354,6 +370,7 @@ it.each(cases)('$name', async scenario => {
       if (scenario.lane === 'tool') {
         expect(diskMarkers(await flush(a))).toContain('U20_A_RESULT_2')
       }
+      await checkpoint()
       stage = 'receiving the fresh follow snapshot'
       if (scenario.transition === 'reconnect') await transport.disconnect(original)
       else await page.reload()
@@ -378,6 +395,7 @@ it.each(cases)('$name', async scenario => {
         expect(snapshot.cursor).toBeGreaterThanOrEqual(missed.event.seq)
         await expandTool(page, call('a', 2).id, 'U20_A_RESULT_2')
       }
+      await checkpoint()
     } else {
       stage = 'continuing A while the browser shows B'
       targetHeld = !live.get(a)?.some(event =>
@@ -387,7 +405,8 @@ it.each(cases)('$name', async scenario => {
       )
       await select(b)
       await flow(page).getByText(bFinal, { exact: true }).waitFor({ timeout: limit })
-      await checkView(page, bDiskBefore)
+      expect((await checkView(page, bDiskBefore)).shownMarkers).toEqual(otherMarkers)
+      await checkpoint()
       adapter.allowMiddle.resolve()
     }
     if (scenario.ending === 'cancel') {
@@ -400,7 +419,7 @@ it.each(cases)('$name', async scenario => {
     adapter.allowSettlement.resolve()
     expect(await aSettled).toBe(a)
     if (!afterCut) {
-      await checkView(page, bDiskBefore)
+      expect((await checkView(page, bDiskBefore)).shownMarkers).toEqual(otherMarkers)
       const selected = page.locator(`[data-row-key="session:${b}"]`)
       stayedInOtherSession = await selected.getAttribute('aria-selected') === 'true'
         && (await shownMarkers(page)).every(marker => marker.startsWith('U20_B_'))
@@ -429,11 +448,13 @@ it.each(cases)('$name', async scenario => {
     await expect.poll(() => current(a)?.frames.some(frame => frame.type === 'event' && frame.event.type === 'turn/end') ||
       current(a)?.frames.some(frame => frame.type === 'snapshot' && frame.records.some(record => record.event.type === 'turn/end')),
     { timeout: limit }).toBe(true)
+    expect({markers: aView.shownMarkers, tools: aView.shownTools, end: aView.endReason}).toEqual(plan)
     const aJournal = expectJournal(current(a)!, aDisk)
 
     await select(b)
     await flow(page).getByText(bFinal, { exact: true }).waitFor({ timeout: limit })
     const bView = await checkView(page, bDisk)
+    expect([bView.shownMarkers,bView.diskMarkers]).toEqual([otherMarkers,otherMarkers])
     const bJournal = expectJournal(current(b)!, bDisk)
     const workspace = join(scaffold.workspaceCwd, 'workspace')
     expect((await readFile(join(workspace, effects), 'utf8')).trimEnd().split('\n'))

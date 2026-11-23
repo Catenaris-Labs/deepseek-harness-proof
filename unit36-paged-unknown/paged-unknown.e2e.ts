@@ -10,6 +10,7 @@ const firstTool = 'unit36_first_probe'
 it.each(['together', 'separate', 'declaration-only'] as const)('recovers unknown outcomes with %s paging in Chrome', async mode => {
   let view: Awaited<ReturnType<typeof observePagedCards>> | undefined
   const out = await runStepCrash({
+    predictionBinary: join(unit, 'lean/.lake/build/bin/unit36-judge'),
     unit: join(unit, '../unit33-interrupted-step'), number: 33, firstTool,
     boundary: 'returned-RESULT_FRESH', executed: ['ARG_ALPHA', 'ARG_FRESH'],
     checkPrefix(before) {
@@ -21,8 +22,8 @@ it.each(['together', 'separate', 'declaration-only'] as const)('recovers unknown
       expect(tail[0]).toMatchObject({ type: 'tool/result', sourceEventSeqs: [before.calls[1].seq],
         data: { turn: before.calls[1].turn, step: 2, error: { code: 'TOOL_OUTCOME_UNKNOWN' } } })
     },
-    async visitPagedTranscript(page, sessionId, open, journal) {
-      view = await observePagedCards(page, sessionId, open, journal, mode, 'TOOL_OUTCOME_UNKNOWN')
+    async visitPagedTranscript(page, sessionId, open, journal, script) {
+      view = await observePagedCards(page, sessionId, open, journal, mode, 'TOOL_OUTCOME_UNKNOWN', join(unit, 'lean/.lake/build/bin/unit36-judge'), script)
     },
   })
   if (!view) throw new Error('Missing Chrome observations')

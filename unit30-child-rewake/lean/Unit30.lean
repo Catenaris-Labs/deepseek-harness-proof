@@ -44,7 +44,7 @@ structure Notice where
   sender : String
   reason : String
   values : List String
-  deriving FromJson, DecidableEq
+  deriving FromJson, DecidableEq, ToJson
 
 def publish (s : Slot) : List Notice := match s.phase with
   | .aborted => [⟨s.key.session, "aborted", []⟩]
@@ -118,26 +118,82 @@ structure Schedule where
   reuse : Bool
   deriving FromJson
 
+inductive WakeEvent | stop | requestWake | oldReturn | oldEnd | newStart | newReturn
+  deriving DecidableEq, ToJson
+
+structure WakeState where
+  slot : Slot
+  requested : Bool := false
+  calls : List Key
+  results : List Key := []
+  returned : List String := []
+  notices : List Notice := []
+  audit : List Audit := []
+  ends : List String := []
+
+def wakeEvent (nextTurn : Nat) (reuse : Bool) (s : WakeState) : WakeEvent → WakeState
+  | .stop => { s with slot.phase := .stopping }
+  | .requestWake => { s with requested := true }
+  | .oldReturn =>
+    let closed := finish s.slot s.slot.key "OLD_LATE_VALUE"
+    { s with slot := closed, returned := s.returned ++ ["OLD_LATE_VALUE"] }
+  | .oldEnd =>
+    { s with
+      results := s.results ++ [s.slot.key]
+      ends := s.ends ++ ["aborted"]
+      notices := if s.requested then s.notices else s.notices ++ publish s.slot
+      audit := s.audit ++ [⟨s.slot.key,true,some "ABORTED",[]⟩] }
+  | .newStart =>
+    match wake s.slot nextTurn (if reuse then s.slot.key.callId else "unit30-distinct") with
+    | some fresh => if s.requested then { s with slot := fresh, calls := s.calls ++ [fresh.key] } else s
+    | none => s
+  | .newReturn =>
+    let done := finish s.slot s.slot.key "NEW_GOOD_VALUE"
+    let notices := publish done
+    { s with
+      slot := done
+      results := s.results ++ [done.key]
+      ends := s.ends ++ ["completed"]
+      returned := s.returned ++ ["NEW_GOOD_VALUE"]
+      notices := s.notices ++ notices
+      audit := s.audit ++ [⟨done.key,false,none,notices.flatMap Notice.values⟩] }
+
+private def phases (timing : Timing) : List (List WakeEvent) :=
+  match timing with
+  | .draining => [[], [.stop], [.requestWake], [.oldReturn,.oldEnd,.newStart], [.newReturn]]
+  | .settled => [[], [.stop], [.oldReturn,.oldEnd], [.requestWake,.newStart], [.newReturn]]
+
+private def replay (s : Schedule) (old : Key) (nextTurn : Nat) : List WakeState :=
+  let initial : WakeState := { slot := ⟨old,.running⟩, calls := [old] }
+  ((phases s.timing).scanl (fun state ops => ops.foldl (wakeEvent nextTurn s.reuse) state) initial).tail
+
+private def fixtureStates (s : Schedule) := replay s ⟨"child",1,"unit30-reused"⟩ 2
+
+def predict (s : Schedule) : List Notice :=
+  ((fixtureStates s).getLast?).toList.flatMap WakeState.notices
+
+def wakeSteps (s : Schedule) : List Json :=
+  let keyView := fun (k : Key) => (k.turn, k.callId)
+  (fixtureStates s).map fun state => Json.mkObj [
+    ("calls", toJson (state.calls.map keyView)), ("results", toJson (state.results.map keyView)),
+    ("returned", toJson state.returned), ("notices", toJson state.notices)]
+
 def judge (schedule : Schedule) (o : Observation) : Option String := Id.run do
-  let timing := schedule.timing
   let a := o.oldCall
   let b := o.newCall
-  let closed := finish ⟨a,.stopping⟩ a "OLD_LATE_VALUE"
-  let some fresh := wake closed b.turn (if schedule.reuse then a.callId else "unit30-distinct") | return some "wake requires a later turn after abort"
-  if fresh.key ≠ b then return some "resumed call changed session or call ID"
-  let done := finish fresh b "NEW_GOOD_VALUE"
-  let notices := (if timing = .settled then publish closed else []) ++ publish done
-  let initialOrder := if timing = .draining then ["stop","wake","oldReturn","oldEnd"]
-    else ["stop","oldReturn","oldEnd","wake"]
-  if a.callId ≠ "unit30-reused" || o.order ≠ initialOrder ++ ["newStart","newReturn"] then
+  let some final := (replay schedule a b.turn).getLast? | return some "missing wake schedule"
+  if final.calls ≠ [a,b] then return some "resumed call changed session, turn or call ID"
+  let order := (phases schedule.timing).flatten.map fun e =>
+    if e == .requestWake then "wake" else (toJson e).getStr?.toOption.getD ""
+  if a.callId ≠ "unit30-reused" || o.order ≠ order then
     return some "invocation did not exercise the requested schedule"
-  if o.audit ≠ [⟨a,true,some "ABORTED",[]⟩, ⟨b,false,none,["NEW_GOOD_VALUE"]⟩] ||
-      o.ends ≠ ["aborted","completed"] || o.modelValues ≠ ["NEW_GOOD_VALUE"] then
+  if o.audit ≠ final.audit || o.ends ≠ final.ends || o.modelValues ≠ (publish final.slot).flatMap Notice.values then
     return some "the new model input or the persisted turn results are misattributed"
-  if o.diskNotices ≠ notices || o.modelNotices ≠ notices then
+  if o.diskNotices ≠ final.notices || o.modelNotices ≠ final.notices then
     return some "unexpected parent settlement count, sender, reason or result"
-  let expected := render [a, b] o.audit
+  let expected := render final.calls final.audit
   if o.shown ≠ expected then return some "live cards differ from the turn results"
   if o.reloaded ≠ expected then return some "reloaded cards differ from the turn results"
   return none
+
 end Unit30

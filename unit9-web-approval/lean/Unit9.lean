@@ -5,7 +5,7 @@ open Lean
 namespace Unit9
 
 inductive Call | a | b
-  deriving DecidableEq, FromJson
+  deriving DecidableEq, FromJson, ToJson
 
 def Call.other : Call → Call
   | .a => .b
@@ -92,7 +92,7 @@ structure CallObservation where
   asks : Nat
   decisions : List String
   ran : Bool
-  deriving DecidableEq, FromJson
+  deriving DecidableEq, FromJson, ToJson
 
 def observe : Status → CallObservation
   | .idle => ⟨0, [], false⟩
@@ -110,6 +110,29 @@ structure Snapshot where
 def agrees (s : State) (out : Snapshot) : Bool :=
   decide (out.a = observe (s.status .a) ∧ out.b = observe (s.status .b)) && visibleFits s out.visible
 
+inductive Event | request (c : Call) | reply (c : Call) (allow : Bool)
+  | run (c : Call) | offline | online
+
+def step (s : State) : Event → State
+  | .request c => ask s c
+  | .reply c allow => answer s c allow
+  | .run c => dispatch s c
+  | .offline => disconnect s
+  | .online => reconnect s
+
+theorem rejected_request_stays_closed (s : State) (c : Call) (events : List Event)
+    (rejected : s.status c = .rejected) : (events.foldl step s).status c = .rejected := by
+  induction events generalizing s with
+  | nil => exact rejected
+  | cons event rest ih =>
+    apply ih
+    cases event with
+    | offline | online => exact rejected
+    | request target | run target =>
+      by_cases same : c = target <;> simp_all [step, ask, dispatch, State.update] <;> split <;> simp_all
+    | reply target allow =>
+      by_cases same : c = target <;> simp_all [step, answer, actionable, State.update] <;> split <;> simp_all
+
 structure Input where
   parallel : Bool
   reconnects : Bool
@@ -126,7 +149,7 @@ structure Output where
 def judge (i : Input) (out : Output) : Option String :=
   let first := ask {} .a
   let waiting := if i.parallel then ask first .b else first
-  let ready := if i.reconnects then reconnect (disconnect waiting) else waiting
+  let ready := if i.reconnects then ([.offline, .online] : List Event).foldl step waiting else waiting
   if !agrees ready out.first then some "initial requests, effects or actionable composer do not match"
   else if !out.first.visible.contains i.first then some "answered request was not visible"
   else
@@ -137,5 +160,46 @@ def judge (i : Input) (out : Output) : Option String :=
     else if !out.second.visible.contains i.first.other then some "the remaining request was not actionable"
     else if !agrees done out.final then some "the final audit, filesystem effects or composer do not match"
     else none
+
+/-- A wire trace drives the Gateway through one owner connection at a time. -/
+inductive WireOp | askA | askB | allowA | allowB | denyA | denyB | down | up
+  deriving FromJson
+
+def WireOp.event : WireOp → Event
+  | .askA => .request .a | .askB => .request .b
+  | .allowA => .reply .a true | .allowB => .reply .b true
+  | .denyA => .reply .a false | .denyB => .reply .b false
+  | .down => .offline | .up => .online
+
+def traceSteps (ops : List WireOp) : List Json := Id.run do
+  let mut s : State := {}
+  let mut rows := #[]
+  for op in ops do
+    s := step s op.event
+    let calls := [Call.a, .b]
+    let decisions := calls.map fun c => (observe (s.status c)).decisions
+    rows := rows.push <| Json.mkObj [("online", toJson s.online),
+      ("pending", toJson (calls.filter (fun c => s.status c = .pending)).length),
+      ("answerable", toJson (calls.map fun c => decide (actionable s c))),
+      ("decisions", toJson decisions)]
+  return rows.toList
+
+structure ComposerInput where
+  delivered : List Call
+  parallel : Bool
+  secondAllowed : Bool
+  deriving FromJson
+
+/-- An approval has equal precedence with the other approvals. The last
+    published pending interaction wins that tie in the session composer. -/
+def composer (i : ComposerInput) : List Json := Id.run do
+  let pending := i.delivered.foldl ask {}
+  let some first := i.delivered.getLast? | return []
+  let left := dispatch (answer pending first true) first
+  let next := if i.parallel then left else ask left first.other
+  let done := dispatch (answer next first.other i.secondAllowed) first.other
+  let row := fun (s : State) (visible : List Call) => Json.mkObj
+    [("a", toJson (observe (s.status .a))), ("b", toJson (observe (s.status .b))), ("visible", toJson visible)]
+  return [row pending [first], row next [first.other], row done []]
 
 end Unit9

@@ -73,6 +73,29 @@ theorem late_review_cannot_reopen_cancelled_call (turn : Turn) (call : Nat) :
     (dispatch (review (cancel turn call) call true) call).calls call = some .cancelled := by
   simp [dispatch, review, cancel, Turn.record]
 
+inductive Event | selectAuto | beginCall (id : Nat) | human (id : Nat) (allow : Bool)
+  | reviewer (id : Nat) (allow : Bool) | run (id : Nat) | stopCall (id : Nat)
+
+def step (t : Turn) : Event → Turn
+  | .selectAuto => switchToAuto t
+  | .beginCall id => startCall t id
+  | .human id allow => answer t id allow
+  | .reviewer id allow => review t id allow
+  | .run id => dispatch t id
+  | .stopCall id => cancel t id
+
+theorem cancelled_slot_absorbs_future_turn_events (t : Turn) (id : Nat) (events : List Event)
+    (closed : t.calls id = some .cancelled) : (events.foldl step t).calls id = some .cancelled := by
+  induction events generalizing t with
+  | nil => exact closed
+  | cons event rest ih =>
+    apply ih
+    cases event with
+    | selectAuto => exact closed
+    | beginCall target | human target _ | reviewer target _ | run target | stopCall target =>
+      by_cases same : id = target <;>
+        simp_all [step, startCall, answer, review, dispatch, cancel, Turn.record] <;> split <;> simp_all
+
 structure Input where
   switchToAuto : Bool
   holdFirstReview : Bool
@@ -114,7 +137,7 @@ def judge (i : Input) (out : Output) : Option String := do
     return "the original human approval did not remain pending across the preset checkpoint"
   if out.humanAnswers != ["allowed-once"] then
     return "expected exactly one human answer for the initial call"
-  let answered := dispatch (answer pending 0 true) 0
+  let answered := ([.human 0 true, .run 0] : List Event).foldl step pending
   let followups := (List.range (if i.stopDuringReview then 1 else i.followups)).map (· + 1)
   if out.reviewed != (if i.switchToAuto then followups else []) then
     return "reviewer did not see exactly the new Auto calls"
@@ -128,5 +151,53 @@ def judge (i : Input) (out : Output) : Option String := do
   if out.calls != (0 :: followups).map (expectedCall finished) then
     return "at least one authorized call failed or its side effect did not occur"
   none
+
+inductive WebOp | first | auto | humanA | callB | allowB | denyB | humanB | stopB | callC | allowC
+  deriving FromJson
+
+private def afterStart (s : Turn) (id : Nat) := dispatch (startCall s id) id
+
+private def webStep (s : Turn) : WebOp → Turn
+  | .first => s.record 0 .humanPending
+  | .auto => switchToAuto s
+  | .humanA => dispatch (answer s 0 true) 0
+  | .callB => afterStart s 1
+  | .allowB => dispatch (review s 1 true) 1
+  | .denyB => review s 1 false
+  | .humanB => dispatch (answer s 1 true) 1
+  | .stopB => cancel s 1
+  | .callC => afterStart s 2
+  | .allowC => dispatch (review s 2 true) 2
+
+private def slotLabel : Option CallState → String
+  | none => "idle" | some .humanPending => "human" | some .reviewPending => "review"
+  | some .executed => "ok" | some .cancelled => "cancelled"
+  | some .rejected => "rejected" | some .ready => "ready"
+
+def traceSteps (ops : List WebOp) : List Json := Id.run do
+  let mut s : Turn := ⟨.workspaceWrite, fun _ => none⟩
+  let mut rows := #[]
+  for op in ops do
+    s := webStep s op
+    rows := rows.push <| Json.mkObj [("preset", toJson (if s.preset = .auto then "auto" else "workspace-write")),
+      ("slots", toJson ((List.range 3).map fun id => slotLabel (s.calls id))),
+      ("effects", toJson ((List.range 3).map fun id => if isExecuted s id then 1 else 0))]
+  return rows.toList
+
+
+def browserStages (i : Input) : List Json :=
+  let first : Turn := ⟨.workspaceWrite, fun k => if k = 0 then some .humanPending else none⟩
+  let selected := if i.switchToAuto then switchToAuto first else first
+  let answered := dispatch (answer selected 0 true) 0
+  let held := startCall answered 1
+  let finish := fun t k => dispatch (review (startCall t k) k true) k
+  let done := if i.stopDuringReview then cancel held 1 else
+    ((List.range i.followups).map (· + 1)).foldl finish answered
+  let row := fun (s : Turn) => Json.mkObj [("preset",toJson (if s.preset = .auto then "auto" else "workspace-write")),
+    ("card",toJson (decide (s.calls 0 = some .humanPending))),
+    ("files",toJson ([0,1].map (isExecuted s))),
+    ("outcomes",toJson ((List.range (i.followups+1)).filterMap fun k =>
+      if isExecuted s k then some (k,"ok") else if s.calls k = some .cancelled then some (k,"ABORTED_BEFORE_DISPATCH") else none))]
+  [row first,row selected] ++ (if i.holdFirstReview then [row held] else []) ++ [row done]
 
 end Unit10

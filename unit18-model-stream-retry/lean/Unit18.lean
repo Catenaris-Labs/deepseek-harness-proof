@@ -192,4 +192,99 @@ def judge (scenario : Scenario) (out : Output) : Option String := do
     return "the turn did not close visibly with the expected terminal outcome"
   none
 
+inductive WireOp | open | seed | recover | recoverDouble | tentative | tentativeCapped | drop | retry | finish | cap | stopStream | stopBackoff
+  deriving FromJson
+
+/-- A successful native batch is followed by a new model step with a fresh
+retry budget. Retrying an attempt within a step spends its one retry. -/
+def traceSteps (ops : List WireOp) : List Json := Id.run do
+  let mut a : Attempt := {}
+  let mut histories : List (List String) := []
+  let mut scheduled := 0
+  let mut started := 0
+  let mut failed := 0
+  let mut remaining := 1
+  let mut rows := #[]
+  for op in ops do
+    match op with
+    | .open => histories := histories ++ [a.executed]
+    | .seed | .recover | .recoverDouble =>
+      let name := match op with | .seed => "seed" | _ => "recovered"
+      a := [Event.buffer name true, .finish, .runBatch].foldl step a
+      if let .recoverDouble := op then a := step a .runBatch
+      a := { a with phase := .streaming, committed := [] }
+      remaining := 1
+      histories := histories ++ [a.executed]
+    | .tentative | .tentativeCapped =>
+      let n := histories.length
+      a := step (step a (.buffer s!"unit18-uncommitted-{n}" true)) (.buffer s!"unit18-incomplete-{n}" false)
+    | .drop =>
+      a := step a (.streamError (remaining > 0))
+      failed := failed + 1
+      if a.phase = .backingOff then
+        remaining := remaining - 1
+        scheduled := scheduled + 1
+    | .retry =>
+      a := step a .retry
+      started := started + 1
+      histories := histories ++ [a.executed]
+    | .finish =>
+      a := step (step a .finish) .runBatch
+    | .cap =>
+      a := step a .truncate
+    | .stopStream | .stopBackoff =>
+      a := step a .stop
+    let ends : List String := match a.phase with
+      | .failed => ["error:TRANSPORT"] | .stopped => ["aborted:user"]
+      | .truncated => ["max-tokens"] | .done => ["completed"] | _ => []
+    let requests := histories.map fun ids => Json.mkObj [("userCopies", toJson a.userMessages),
+      ("tools", toJson ids), ("results", toJson ids), ("tentativeTexts", toJson 0)]
+    rows := rows.push <| Json.mkObj [("pending", toJson a.pending), ("requests", toJson requests), ("users", toJson a.userMessages),
+      ("scheduled", toJson scheduled), ("started", toJson started), ("failed", toJson failed),
+      ("calls", toJson a.executed), ("results", toJson a.executed), ("writes", toJson a.executed),
+      ("badWrites", toJson ([] : List String)), ("ends", toJson ends)]
+  return rows.toList
+
+inductive RetryOp | transport | invalid | tick | stop | nextStep deriving FromJson
+
+structure RetryInput where
+  budget : Nat
+  ops : List RetryOp
+  deriving FromJson
+
+/-- A normal policy retries TRANSPORT only, with a per-step budget. The
+clock moves one full delay per tick. Record each retry handler's outcome. -/
+def retrySteps (input : RetryInput) : List Json := Id.run do
+  let mut a : Attempt := {}
+  let mut used := 0
+  let mut stepNo := 1
+  let mut scheduled : List (Nat × Nat) := []
+  let mut started : List (Nat × Nat) := []
+  let mut outcomes : List String := []
+  let mut rows := #[]
+  for op in input.ops do
+    match op with
+    | .transport | .invalid =>
+      let retryable := match op with | .transport => used < input.budget | _ => false
+      a := step a (.streamError retryable)
+      if a.phase = .backingOff then
+        used := used + 1
+        scheduled := scheduled ++ [(stepNo, used)]
+      else outcomes := outcomes ++ ["fallback"]
+    | .tick =>
+      if a.phase = .backingOff then
+        a := step a .retry
+        started := started ++ [(stepNo, used)]
+        outcomes := outcomes ++ ["retry"]
+    | .stop =>
+      if a.phase = .backingOff then outcomes := outcomes ++ ["cancelled"]
+      a := step a .stop
+    | .nextStep =>
+      used := 0
+      stepNo := stepNo + 1
+      a := {}
+    rows := rows.push <| Json.mkObj [("scheduled", toJson scheduled), ("started", toJson started),
+      ("outcomes", toJson outcomes)]
+  return rows.toList
+
 end Unit18

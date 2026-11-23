@@ -162,4 +162,99 @@ def judge (scenario : Scenario) (output : Json) : Option String :=
     | .ok obs => checkDownload obs
     | .error reason => some reason
 
+structure PolicyInput where
+  owner : Bool
+  shared : Bool
+  deriving FromJson
+
+def policyView (i : PolicyInput) : Json :=
+  let who := if i.owner then Principal.owner else .viewer "reader"
+  let f : FileDelivery := ⟨"bytes",i.shared⟩
+  let a : Approval := ⟨"peer","event",false,0⟩
+  let reply := allowOnce a ⟨who,true,"peer","event"⟩
+  Json.mkObj [("timeline", toJson (mayReadTimeline who f)), ("answer",toJson reply.allowed),
+    ("files",toJson ([FileRoute.stat,.read,.readBytes].map fun r => fileResponse r who f != .denied))]
+
+
+/-- A timeline grant and observing it do not deliver an approval decision. -/
+def ownerStages (actions : List Bool) : List Json := Id.run do
+  let mut state : Approval := ⟨"owner","original",false,0⟩
+  let mut rows := #[]
+  for answer in actions do
+    if answer then state := allowOnce state (ownerReply state)
+    rows := rows.push <| Json.mkObj [("decisions",toJson (decisions state)),("effects",toJson state.executions)]
+  return rows.toList
+
+
+inductive RequestOp | share | unshare | inspectOwner | inspectViewer
+  deriving FromJson
+/-- Once a principal has been identified, the timeline, decision RPC and
+exact file route have independently observable admission decisions. -/
+def routeSteps (ops : List RequestOp) : List Json := Id.run do
+  let mut shared := false
+  let mut entered := 0
+  let mut frames := #[]
+  for op in ops do
+    match op with
+    | .share => shared := true
+    | .unshare => shared := false
+    | _ => pure ()
+    let owner := match op with | .inspectOwner => true | _ => false
+    let actor := if owner then Principal.owner else .viewer "reader"
+    let file : FileDelivery := ⟨"sample",shared⟩
+    let allowFile := fileResponse .media actor file == .contents "sample"
+    let status := if allowFile then 200 else 403
+    let requested := match op with | .inspectOwner | .inspectViewer => true | _ => false
+    if requested && allowFile then entered := entered + 2
+    let statuses : List Nat := if requested then [status,status] else []
+    let bodies : List (Option String) := if !requested then [] else
+      match fileResponse .media actor file with
+      | .contents bytes => [some bytes,some ""]
+      | _ => [none,none]
+    frames := frames.push <| Json.mkObj [("timeline",toJson (mayReadTimeline actor file)),("fileBodies",toJson bodies),
+      ("status",toJson statuses),("handlerVisits",toJson entered)]
+  return frames.toList
+
+inductive InteractionOp | inspectReader | approveOriginal
+  deriving FromJson
+
+def interactionSteps (ops : List InteractionOp) : List Json := Id.run do
+  let mut a : Approval := ⟨"owner","original",false,0⟩
+  let mut rows := #[]
+  for op in ops do
+    let previous := a
+    let owner := match op with | .approveOriginal => true | _ => false
+    a := allowOnce a (if owner then ownerReply a else ⟨.viewer "reader",false,"",""⟩)
+    rows := rows.push <| Json.mkObj [("receipt",toJson (if owner then "ok" else "gateway/invocation-unavailable")),
+      ("pending",toJson (if a.allowed then 0 else 1)),("decisions",toJson (decisions a)),
+      ("changed",toJson (a != previous))]
+  return rows.toList
+
+def webFiles (bytes : String) : Json :=
+  let f := FileDelivery.mk bytes true
+  let reader := Principal.viewer "reader"
+  let routes := [FileRoute.stat, .read, .readBytes, .media, .media, .media, .media]
+  let content := fun r => match fileResponse r .owner f with
+    | .contents text => some text | _ => none
+  Json.mkObj [("timeline", toJson (mayReadTimeline reader f)),
+    ("download", toJson (content .readBytes)), ("media", toJson (content .media)),
+    ("reader", toJson (routes.map fun r => responseKind (fileResponse r reader f)))]
+
+inductive PeerOp | passive | otherPeer | first | second
+  deriving FromJson, DecidableEq
+
+def peerDecisions (ops : List PeerOp) : List Json := Id.run do
+  let mut first : Approval := ⟨"owner", "first", false, 0⟩
+  let mut second : Approval := ⟨"owner", "second", false, 0⟩
+  let mut rows := #[]
+  for op in ops do
+    let reply := Reply.mk .owner (op != .passive)
+      (if op == .otherPeer then "other" else "owner")
+      (if op == .second then "second" else "first")
+    first := allowOnce first reply
+    second := allowOnce second reply
+    rows := rows.push <| Json.mkObj [("receipt",toJson (op != .passive && op != .otherPeer)),
+      ("decisions",toJson [decisions first, decisions second])]
+  return rows.toList
+
 end Unit24

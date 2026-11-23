@@ -40,6 +40,60 @@ theorem registry_and_ring_lost (s : State) : (restart s).live = false ∧ (resta
 theorem no_replay (s : State) : (restart s).runs = s.runs := rfl
 theorem restart_twice (s : State) : restart (restart s) = restart s := rfl
 
+/-- The fixture uses only stdout, never evicts output before the consuming
+    read and does not set a per-job output cap. Saved chunks therefore give
+    the model cursor; follow reads leave that cursor unchanged. -/
+def unread (s : State) := s.ring.drop s.history.saved.length
+
+def inlineOutput (limit : Nat) (header : String) (ring remaining : List String) : List String :=
+  let body := String.join remaining
+  let notice := header ++ (if body.isEmpty then ". No new output." else ". Output:\n" ++ (body.dropSuffix "\n").toString)
+  if 0 < limit ∧ (String.join ring).utf8ByteSize ≤ limit ∧ notice.utf8ByteSize ≤ limit then remaining else []
+
+inductive Event | append (chunk : String) | saveRead (count : Nat)
+  | finish (status header : String) (budget : Nat) | crash
+
+def step (s : State) : Event → State
+  | .crash => restart s
+  | .append x => if s.live && s.history.settlement.isNone then {s with ring := s.ring ++ [x]} else s
+  | .saveRead count =>
+    if s.live then {s with history.saved := s.history.saved ++ (unread s).take count} else s
+  | .finish status header limit =>
+    if s.live && s.history.settlement.isNone then
+      {s with history.settlement := some status, history.noticeOutput := inlineOutput limit header s.ring (unread s)}
+    else s
+
+theorem consumed_prefix_not_reread (s : State) (savedPrefix tail : List String)
+    (live : s.live = true) (ring : s.ring = savedPrefix ++ tail) (saved : s.history.saved = savedPrefix) :
+    (step s (.saveRead tail.length)).history.saved = savedPrefix ++ tail ∧
+    unread (step s (.saveRead tail.length)) = [] := by
+  simp [step, unread, live, saved, ring, List.drop_append]
+
+theorem oversized_stream_stays_out_of_notice (limit : Nat) (head : String) (ring tail : List String)
+    (large : limit < (String.join ring).utf8ByteSize) : inlineOutput limit head ring tail = [] := by
+  simp [inlineOutput, Nat.not_le.mpr large]
+
+theorem cold_job_ignores_stale_producer (s : State) (events : List Event) :
+    events.foldl step (restart s) = restart s := by
+  induction events with
+  | nil => rfl
+  | cons e es ih => cases e <;> simpa [step,restart] using ih
+
+def beforeCrash (id owner : String) (terminal : Option String) (wide : Bool) : State :=
+  let tail := "U38_TAIL" ++ String.ofList (List.replicate (if wide then 4096 else 0) '.') ++ "\n"
+  let events := [.append "U38_SAVED\n", .saveRead 1, .append tail] ++
+    terminal.toList.map fun status =>
+      let detail := if status == "killed" then "cancelled by the user" else "probe finished"
+      let header := "background job " ++ id ++ " (bash: Unit 38 probe) finished [status: " ++ status ++ ", " ++ detail ++ "]"
+      Event.finish status header 2048
+  events.foldl step ⟨⟨id,owner,none,[],[]⟩,true,[],1⟩
+
+private def markers (chunks : List String) := chunks.filterMap fun chunk =>
+  if chunk.startsWith "U38_SAVED" then some "read" else if chunk.startsWith "U38_TAIL" then some "ring" else none
+
+private def observedHistory (h : History) : History :=
+  {h with saved := markers h.saved, noticeOutput := markers h.noticeOutput}
+
 structure Cold where
   history : History
   listed : Bool
@@ -62,16 +116,39 @@ def judge (mode : String) (o : Trace) : Option String := Id.run do
   if !["running","completed","killed","completed-large"].contains mode then return some "unknown scenario"
   let status := if mode == "completed-large" then "completed" else mode
   let terminal := if status == "running" then none else some status
-  let notice := if mode == "completed" || mode == "killed" then ["ring"] else []
-  let expected : History := ⟨o.id, o.owner, terminal, ["read"], notice⟩
+  let before := beforeCrash o.id o.owner terminal (mode == "completed-large")
+  let expected := observedHistory before.history
   if o.id.isEmpty || o.owner.isEmpty || o.disk != expected then return some "wrong durable boundary"
-  if o.afterStop != "running" || o.liveStatus != status || o.liveOutput != ["read","ring"] then
+  if o.afterStop != "running" || o.liveStatus != status || o.liveOutput != markers before.ring then
     return some "wrong precrash job"
   if o.originalRuns != 1 || o.laterRuns != 0 then return some "producer replayed"
-  let recovered := restart ⟨o.disk,true,o.liveOutput,o.originalRuns⟩
+  let recovered := step before .crash
   if o.cold.length != 2 then return some "missing reboot"
   for c in o.cold do
-    if c.history != recovered.history then return some "wrong cold history"
+    if c.history != observedHistory recovered.history then return some "wrong cold history"
     if c.listed != recovered.live || c.followMissing != (retained o.id recovered).isNone || !c.killMissing then return some "stale live job"
   return none
+structure JobScript where
+  mode : String
+  wide : Bool
+  deriving FromJson
+
+def predict (s : JobScript) : Json :=
+  let terminal := if s.mode == "running" then none else some s.mode
+  let before := beforeCrash "job" "session" terminal s.wide
+  let cold := step before .crash
+  Json.mkObj [("live",toJson (markers before.ring)), ("saved",toJson (markers cold.history.saved)),
+    ("notice",toJson (markers cold.history.noticeOutput)), ("listed",toJson cold.live),
+    ("missing",toJson (retained "job" cold).isNone)]
+
+def historySteps (s : JobScript) : List Json :=
+  let read := ([.append "U38_SAVED\n", .saveRead 1] : List Event).foldl step
+    ⟨⟨"job","session",none,[],[]⟩,true,[],1⟩
+  let tail := beforeCrash "job" "session" none s.wide
+  let warm := beforeCrash "job" "session" (if s.mode == "running" then none else some s.mode) s.wide
+  let cold := step warm .crash
+  [read,tail,warm,cold,cold,cold,cold].map fun state => Json.mkObj [
+    ("saved",toJson (markers state.history.saved)), ("notice",toJson (markers state.history.noticeOutput)),
+    ("status",toJson state.history.settlement), ("runs",toJson state.runs)]
+
 end Unit38

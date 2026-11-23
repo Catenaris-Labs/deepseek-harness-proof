@@ -30,6 +30,7 @@ function payload(id: string, content: Content, failed: boolean) {
 }
 
 class Adapter extends LlmAdapter {
+  onDeclaration?: (id: string) => void
   readonly inputs: ReturnType<typeof payload>[][] = []
   constructor(readonly reuse: boolean, readonly layout: Layout, readonly prefix: boolean) { super() }
   id(arg: Arg) { return arg === args[0] || this.reuse ? firstId : secondId }
@@ -49,6 +50,7 @@ class Adapter extends LlmAdapter {
         yield { type: 'block-start', index, blockType: 'tool-call' }
         yield { type: 'tool-call-delta', index, id, name: probe, argumentsDelta: raw }
         yield { type: 'block-end', index, block: { type: 'tool-call', id, name: probe, arguments: raw } }
+        this.onDeclaration?.(id)
       }
       yield { type: 'finish', reason: { kind: 'tool-calls' } }
     } else {
@@ -108,9 +110,30 @@ it.each(cases)('$layout, duplicate ID=$reuse, unique prefix=$prefix', async ({ l
     const h = host
     const adapter = new Adapter(reuse, layout, prefix)
     const live: SessionEvent[] = []
-    h.ctx.on('session/event', (_session, event) => { live.push(event) })
-    h.ctx.effect(() => h.ctx.llm.registerAdapter(['unit31'], adapter), 'same-turn identity fixture')
     const prepares: string[] = []
+    const rejected = !baseline && reuse && layout !== 'steps'
+    const ids = prefix ? [prefixId, firstId, firstId] : layout === 'reverse' ? [firstId, prefixId, firstId] : [firstId, firstId]
+    const frames = rejected ? JSON.parse(execFileSync(process.env.DSH_SAME_TURN_LEAN!, ['--batch-steps'], {
+      input: JSON.stringify({id: 1, input: ids}) + '\n', encoding: 'utf8',
+    })).output : []
+    const streamed: string[] = []
+    const observed: object[] = []
+    function capture(log: readonly SessionEvent[]) {
+      observed.push({
+        streamed: [...streamed], prepares: [...prepares], bodies: starts.map(arg => adapter.id(arg)),
+        advertised: log.flatMap(e => e.type === 'assistant/message' ? e.data.message.content.flatMap(b => b.type === 'tool-call' ? [b.id] : []) : []),
+        attempts: log.flatMap(e => e.type === 'assistant/attempt' ? [expandAssistantStream(e.data.stream)
+          .flatMap(({chunk}) => chunk.type === 'block-end' && chunk.block.type === 'tool-call' ? [chunk.block.id] : [])] : []),
+        results: log.flatMap(e => e.type === 'tool/result' ? [e.data.message.toolCallId] : []),
+        ends: log.flatMap(e => e.type === 'turn/end' ? [e.data.reason.kind === 'error' ? e.data.reason.error.code : e.data.reason.kind] : []),
+      })
+    }
+    if (rejected) adapter.onDeclaration = id => { streamed.push(id); capture(live) }
+    h.ctx.on('session/event', (_session, event) => {
+      live.push(event)
+      if (rejected && (event.type === 'assistant/attempt' || event.type === 'turn/end')) capture(live)
+    })
+    h.ctx.effect(() => h.ctx.llm.registerAdapter(['unit31'], adapter), 'same-turn identity fixture')
     h.ctx.on('tools/pre-execute', async (exec, next) => {
       if (exec.name === probe) prepares.push(exec.callId)
       return next()
@@ -150,7 +173,7 @@ it.each(cases)('$layout, duplicate ID=$reuse, unique prefix=$prefix', async ({ l
     const response = await receipt
     expect(await response.json()).toMatchObject({ result: { ok: true, value: { accepted: true } } })
     session = response.request().postDataJSON().payload.args.request.sessionId as SessionId
-    if (!baseline && reuse && layout !== 'steps') {
+    if (rejected) {
       // Release both gates so even an accidentally dispatched call can finish
       // and fail the assertions without deadlocking the test.
       for (const gate of gates.values()) gate.resolve()
@@ -173,7 +196,8 @@ it.each(cases)('$layout, duplicate ID=$reuse, unique prefix=$prefix', async ({ l
       const attempts = disk.filter(e => e.type === 'assistant/attempt').map(e =>
         expandAssistantStream(e.data.stream).flatMap(({ chunk }) =>
           chunk.type === 'block-end' && chunk.block.type === 'tool-call' ? [chunk.block.id] : []))
-      const ids = prefix ? [prefixId, firstId, firstId] : layout === 'reverse' ? [firstId, prefixId, firstId] : [firstId, firstId]
+      capture(disk)
+      expect(observed).toEqual(frames)
       const end = ended[0]!.data.reason
       const out = {
         attempts,

@@ -1,4 +1,9 @@
 import Smh
 import Unit38
 
-def main : IO Unit := Smh.serveJudge Unit38.judge
+def main (args : List String) : IO Unit :=
+  match args with
+  | [] => Smh.serveJudge Unit38.judge
+  | ["--predict"] => Smh.serve Unit38.predict
+  | ["--steps"] => Smh.serve Unit38.historySteps
+  | _ => throw (IO.userError "unknown mode")

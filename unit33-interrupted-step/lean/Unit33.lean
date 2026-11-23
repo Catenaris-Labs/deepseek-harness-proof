@@ -40,6 +40,32 @@ theorem recovery_preserves_both_cards (a b : Call) (r : Result) (next : Nat)
       [card a r.payload, ⟨b.turn,b.name,"error",b.id,["unknown"]⟩] := by
   exact step_reuse_renders_own_results a b r (unknown next b) steps key rfl
 
+/-- Independently of completion order and of any reused model call ID, each
+    planned repair points to a durable start for which no result was known. -/
+theorem every_planned_unknown_has_unsettled_source (known : List Result) (starts : List Call)
+    (next : Nat) (r : Result) (emitted : .appendResult r ∈ plan known next starts) :
+    ∃ c ∈ starts, r.sources = [c.seq] ∧ r.payload.id = c.id ∧
+      (∀ old ∈ known, old.sources ≠ [c.seq]) := by
+  induction starts generalizing next with
+  | nil => simp [plan] at emitted
+  | cons c rest ih =>
+    simp only [plan] at emitted
+    split at emitted
+    · obtain ⟨d, hd, props⟩ := ih _ emitted
+      exact ⟨d, List.mem_cons_of_mem _ hd, props⟩
+    · rename_i unsettled
+      rcases List.mem_cons.mp emitted with head | tail
+      · cases head
+        exact ⟨c, by simp, rfl, rfl, by simpa using unsettled⟩
+      · obtain ⟨d, hd, props⟩ := ih _ tail
+        exact ⟨d, List.mem_cons_of_mem _ hd, props⟩
+
+def scriptedCards (s : SplitScript) : List (Card × List String) :=
+  let (_, starts, settled) := scriptedPrefix s
+  let results := settled :: (plan [settled] 5 starts).filterMap
+    (fun | .appendResult r => some r | _ => none)
+  results.filterMap fun r => (owner starts r.sources).map fun c => (card c r.payload, [c.arg])
+
 structure Trace where
   calls : List Call
   before : List Result

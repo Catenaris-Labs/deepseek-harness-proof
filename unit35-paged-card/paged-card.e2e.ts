@@ -12,6 +12,7 @@ it.each(['together','separate'] as const)('prepends the two declarations %s in r
   const split = mode === 'separate'
   let observed: Trace | undefined
   const out = await runStepCrash({
+    predictionBinary: join(unit, 'lean/.lake/build/bin/unit35-judge'),
     unit: join(unit, '../unit34-unstarted-step'), number: 34, firstTool, boundary: 'declared-before-start',
     executed: ['ARG_ALPHA'],
     checkPrefix(before) {
@@ -22,8 +23,8 @@ it.each(['together','separate'] as const)('prepends the two declarations %s in r
       expect(tail[0]).toMatchObject({ type: 'tool/result', data: { step: 2, error: { code: 'TOOL_NOT_STARTED' } } })
       expect(tail[0].sourceEventSeqs).toBeUndefined()
     },
-    async visitPagedTranscript(page, sessionId, open, journal) {
-      observed = await observePagedCards(page, sessionId, open, journal, mode, 'TOOL_NOT_STARTED')
+    async visitPagedTranscript(page, sessionId, open, journal, script) {
+      observed = await observePagedCards(page, sessionId, open, journal, mode, 'TOOL_NOT_STARTED', join(unit, 'lean/.lake/build/bin/unit35-judge'), script)
       if (split) expect(observed.naturalCards).toEqual([observed.full.cards[1]])
     },
   })

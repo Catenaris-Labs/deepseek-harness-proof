@@ -1,5 +1,5 @@
 name = "unit49"
-defaultTargets = ["Unit49"]
+defaultTargets = ["Unit49","unit49-judge"]
 
 [[require]]
 name = "unit1"
@@ -15,3 +15,7 @@ path = "../../unit37-hook-identity/lean"
 
 [[lean_lib]]
 name = "Unit49"
+
+[[lean_exe]]
+name = "unit49-judge"
+root = "Main"

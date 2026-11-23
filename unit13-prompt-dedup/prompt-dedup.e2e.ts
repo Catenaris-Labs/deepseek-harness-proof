@@ -105,6 +105,7 @@ it.each(scenarios)('$name', async ({ scenario }) => {
   const fixture = await mkdtemp(join(tmpdir(), 'dsh-prompt-dedup-proof-'))
   const adapter = new ScriptedAdapter()
   const releaseAdmission = Promise.withResolvers<void>()
+  const secondAdmission = Promise.withResolvers<void>()
   const concurrent = scenario === 'concurrent' || scenario === 'distinct'
   const lostReceipt = scenario === 'retryRunning' || scenario === 'retryCompleted'
   let entered = 0
@@ -125,7 +126,7 @@ it.each(scenarios)('$name', async ({ scenario }) => {
       const prepare = attachments.admitPromptContent.bind(attachments)
       receiptSpy = vi.spyOn(attachments, 'admitPromptContent').mockImplementation(async content => {
         entered++
-        await releaseAdmission.promise
+        await (entered === 1 ? releaseAdmission : secondAdmission).promise
         return prepare(content)
       })
     }
@@ -190,34 +191,53 @@ it.each(scenarios)('$name', async ({ scenario }) => {
     let simultaneousPreparations = 0
     let beforeRetry: { insertions: number; userMessages: number; fileExecutions: number } | null = null
 
-    if (lostReceipt) {
-      const failed = page.waitForEvent('requestfailed', {
-        predicate: observed => observed === route.request(), timeout: limit,
-      })
-      // Get the genuine Host response, then deliberately withhold it from
-      // the browser. The original request already reached admission.
-      const hostResponse = await route.fetch({ timeout: limit })
-      expect(hostResponse.ok()).toBe(true)
-      receipts.push(accepted(await hostResponse.json() as Receipt))
-      await route.abort('failed')
-      pendingRoute = undefined
-      firstReceiptLost = (await failed).failure() !== null
+    const concurrentPlan = lostReceipt ? [] : JSON.parse(execFileSync(process.env.DSH_PROMPT_DEDUP_LEAN!, ['--concurrent-web'], {
+      input: JSON.stringify({id:0,input:scenario}) + '\n', encoding:'utf8',
+    })).output
+    let checkpointIndex = 0
+    async function checkpoint() {
+      const count = (items: ReturnType<typeof messages>) => ids.map(key =>
+        items.filter(item => item.source.kind === 'user' && 'rpcId' in item.source && item.source.rpcId === key).length)
+      expect({receipts, insertions:count(insertions()), messages:count(messages()), effects:await fileExecutions()})
+        .toEqual(concurrentPlan[checkpointIndex++])
+    }
 
-      await expect.poll(() => adapter.starts, { timeout: limit }).toBe(1)
-      if (scenario === 'retryCompleted') {
-        adapter.release.resolve()
-        await agent.whenIdle()
-        await host.ctx.sessions.flush(agent.session)
-        await page.getByText(done, { exact: true }).waitFor({ timeout: limit })
+    if (lostReceipt) {
+      const plan = scenario === 'retryRunning'
+        ? ['dropReceipt', 'retry', 'releaseTool'] : ['dropReceipt', 'releaseTool', 'retry']
+      const binary = process.env.DSH_PROMPT_DEDUP_LEAN
+      if (!binary) throw new Error('DSH_PROMPT_DEDUP_LEAN is required')
+      const prediction = JSON.parse(execFileSync(binary, ['--browser-steps'], {
+        input: JSON.stringify({ id: 0, input: plan }) + '\n', encoding: 'utf8', timeout: 3000,
+      }))
+      expect(prediction.id).toBe(0)
+      expect(prediction.output).toHaveLength(plan.length)
+      for (const [i, op] of plan.entries()) {
+        if (op === 'dropReceipt') {
+          const failed = page.waitForEvent('requestfailed', {
+            predicate: observed => observed === route.request(), timeout: limit,
+          })
+          const hostResponse = await route.fetch({ timeout: limit })
+          expect(hostResponse.ok()).toBe(true)
+          receipts.push(accepted(await hostResponse.json() as Receipt))
+          await route.abort('failed')
+          pendingRoute = undefined
+          firstReceiptLost = (await failed).failure() !== null
+          await expect.poll(() => adapter.starts, { timeout: limit }).toBe(1)
+        } else if (op === 'releaseTool') {
+          adapter.release.resolve()
+          await agent.whenIdle()
+          await host.ctx.sessions.flush(agent.session)
+          await page.getByText(done, { exact: true }).waitFor({ timeout: limit })
+        } else {
+          beforeRetry = { insertions: insertions().length, userMessages: messages().length, fileExecutions: await fileExecutions() }
+          expect(events().filter(e => e.type === 'turn/end')).toHaveLength(scenario === 'retryCompleted' ? 1 : 0)
+          receipts.push(accepted(await promptFromBrowser(page, secondary)))
+        }
+        const successfulResults = events().filter(e => e.type === 'tool/result' && !e.data.message.isError && !e.data.error).length
+        expect({ receipts, lost: firstReceiptLost, insertions: insertions().length, messages: messages().length,
+          successfulResults, fileExecutions: await fileExecutions() }, `${scenario} step ${i + 1}: ${op}`).toEqual(prediction.output[i])
       }
-      beforeRetry = {
-        insertions: insertions().length,
-        userMessages: messages().length,
-        fileExecutions: await fileExecutions(),
-      }
-      const endingCount = events().filter(event => event.type === 'turn/end').length
-      expect(endingCount).toBe(scenario === 'retryCompleted' ? 1 : 0)
-      receipts.push(accepted(await promptFromBrowser(page, secondary)))
     } else {
       const returned = page.waitForResponse(result => result.request() === route.request(), { timeout: limit })
       if (scenario === 'invalidAttachment') {
@@ -233,20 +253,27 @@ it.each(scenarios)('$name', async ({ scenario }) => {
       } else {
         await route.continue()
         pendingRoute = undefined
+        await expect.poll(() => entered).toBe(1)
         duplicate = promptFromBrowser(page, secondary)
         void duplicate.catch(() => {})
         await expect.poll(() => entered, { timeout: limit }).toBe(2)
         simultaneousPreparations = entered
         expect(insertions()).toEqual([])
+        await checkpoint()
         releaseAdmission.resolve()
         receipts.push(accepted(await (await returned).json() as Receipt))
+        await expect.poll(() => adapter.starts).toBe(1)
+        await checkpoint()
+        secondAdmission.resolve()
         receipts.push(accepted(await duplicate))
       }
+      await checkpoint()
     }
 
     adapter.release.resolve()
     await agent.whenIdle()
     await host.ctx.sessions.flush(agent.session)
+    if (!lostReceipt) { await checkpoint(); expect(checkpointIndex).toBe(concurrentPlan.length) }
     const persisted = await readPersistedEvents(host, request.sessionId)
     const relevant = (log: readonly ReturnType<typeof events>[number][]) => log.filter(event =>
       ['agent/inbox/spliced', 'user/message', 'turn/start', 'turn/end', 'tool/call', 'tool/result'].includes(event.type))
@@ -287,6 +314,7 @@ it.each(scenarios)('$name', async ({ scenario }) => {
     })
     expect(JSON.parse(verdict), JSON.stringify(output)).toMatchObject({ verdict: 'accept' })
   } finally {
+    secondAdmission.resolve()
     releaseAdmission.resolve()
     adapter.release.resolve()
     await pendingRoute?.abort('failed').catch(() => {})

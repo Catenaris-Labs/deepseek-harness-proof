@@ -15,7 +15,7 @@ import type {} from '@deepseek-ai/dsh-plugin-manager'
 import type {} from '@deepseek-ai/dsh-sandbox-policy'
 import type { SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-user-approval'
-import { launchWebScaffold, watchConsole, type WebScaffold } from './scaffold.ts'
+import { launchWebScaffold, readPersistedEvents, watchConsole, type WebScaffold } from './scaffold.ts'
 import { connectFreshWorkspace, newEnglishPage } from './support.ts'
 
 const bundle = '@deepseek-ai/dsh-experimental-auto-review'
@@ -213,6 +213,18 @@ it.each(scenarios)('$name', async ({ reviewInFlight, toggleBundle }) => {
       expect(host.ctx.approval.overrideOf(agent.session)).toBe('never')
     }
 
+    const stages = JSON.parse(execFileSync(process.env.DSH_AUTO_RELOAD_LEAN!, ['--web-stages'], {
+      encoding:'utf8', input:JSON.stringify({id:1,input:{reviewInFlight,toggleBundle}})+'\n',
+    })).output
+    async function checkpoint() {
+      await host.ctx.sessions.flush(agent.session)
+      const disk = await readPersistedEvents(host,sessionId)
+      const outcomes = disk.flatMap(event => event.type === 'tool/result'
+        ? [[calls.findIndex(c => c.id === event.data.message.toolCallId),event.data.error?.code ?? 'ok']] : [])
+      expect({outcomes,preset:host.ctx.permissionPresets.current(agent.session),
+        writes:await Promise.all([0,1,2,3].map(markerExists))}).toEqual(stages.shift())
+    }
+    await checkpoint()
     expect(host.ctx.permissionPresets.current(agent.session)).toBe('auto')
     expect(oldReview.signal?.aborted).toBe(false)
     let heldMarkerAbsent: boolean | null = null
@@ -222,6 +234,7 @@ it.each(scenarios)('$name', async ({ reviewInFlight, toggleBundle }) => {
       await waitForResult(0)
       expect(await markerExists(0)).toBe(true)
     }
+    await checkpoint()
     if (watchedModule === undefined) {
       disabling = setBundle(false)
       void disabling.catch(() => {})
@@ -245,6 +258,7 @@ it.each(scenarios)('$name', async ({ reviewInFlight, toggleBundle }) => {
     checkFullAccess()
     expect(events().filter(event => event.type === 'turn/end')).toHaveLength(0)
 
+    await checkpoint()
     if (toggleBundle) {
       expect(host.ctx.permissionPresets.names).not.toContain('auto')
       expect(autoEntry()?.fiber).toBeUndefined()
@@ -263,6 +277,7 @@ it.each(scenarios)('$name', async ({ reviewInFlight, toggleBundle }) => {
     expect(replacementFiber).not.toBe(firstFiber)
     checkFullAccess()
 
+    await checkpoint()
     // The new integration advertises Auto. This existing Session still uses
     // its migrated Full access preset until the user explicitly selects Auto.
     adapter.dispatch[2]!.resolve()
@@ -270,10 +285,13 @@ it.each(scenarios)('$name', async ({ reviewInFlight, toggleBundle }) => {
     expect(await markerExists(2)).toBe(true)
     expect(adapter.reviewed.map(review => review.index)).toEqual([0])
 
+    await checkpoint()
     await reselectAuto(host, sessionId)
     expect(host.ctx.permissionPresets.current(agent.session)).toBe('auto')
+    await checkpoint()
     adapter.dispatch[3]!.resolve()
     expect(await settled).toBe(sessionId)
+    await checkpoint()
     await page.getByText(done, { exact: true }).waitFor({ timeout: limit })
     await page.getByRole('button', { name: 'Access mode, current: Auto review' }).waitFor({ timeout: limit })
     expect(consoleWatch.pageErrors).toEqual([])

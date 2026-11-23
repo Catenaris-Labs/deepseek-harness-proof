@@ -119,8 +119,7 @@ async function journal(host: WebScaffold, session: SessionId, label: Label) {
       outputs.push({ session, callId: m.toolCallId, payload: payload(m.content) })
     }
   }
-  expect(outputs).toHaveLength(1)
-  return { starts, finishes, disk: outputs[0]! }
+  return { starts, finishes, disk: outputs[0]!, outputs }
 }
 
 function judge(mode: Mode, output: unknown, verdict = 'accept') {
@@ -131,6 +130,12 @@ function judge(mode: Mode, output: unknown, verdict = 'accept') {
 }
 
 it.each(['native', 'standardPtc', 'composed'] as const)('%s keeps overlapping agents and all reachable links distinct', async mode => {
+  const plan = JSON.parse(execFileSync(process.env.DSH_CONCURRENT_LINEAGE_LEAN!, ['--predict'], {
+    input: JSON.stringify({id: 1, input: mode}) + '\n', encoding: 'utf8',
+  })).output
+  const lanePlan = JSON.parse(execFileSync(process.env.DSH_CONCURRENT_LINEAGE_LEAN!, ['--lanes'], {
+    input: JSON.stringify({id: 1, input: mode}) + '\n', encoding: 'utf8',
+  })).output
   const fixture = await mkdtemp(join(tmpdir(), 'dsh-lineage-'))
   const gates = { ALPHA: Promise.withResolvers<void>(), BRAVO: Promise.withResolvers<void>() }
   const bodies = new Map<Label, { session: SessionId; callId: ToolCallId; payload: string }>()
@@ -182,10 +187,26 @@ it.each(['native', 'standardPtc', 'composed'] as const)('%s keeps overlapping ag
     }
     const a = await submit(pages.ALPHA, 'ALPHA')
     await expect.poll(() => entered, { timeout: limit }).toEqual([a])
+    const started = (session: SessionId) => observed.filter(e => e.agent?.session.id === session)
+      .map(e => [e.callId, e.name, e.rootCallId])
+    const expectedStarts = plan.map((e: {callId:string; name:string; root:string}) => [e.callId,e.name,e.root])
+    expect(started(a)).toEqual(expectedStarts)
+    let index = 0
+    async function check(sessions: SessionId[]) {
+      const lanes = []
+      for (const [i, session] of sessions.entries()) {
+        const {starts, finishes} = await journal(h, session, labels[i]!)
+        lanes.push({starts, finishes})
+      }
+      expect(lanes).toEqual(lanePlan[index++])
+    }
+    await check([a])
     const b = await submit(pages.BRAVO, 'BRAVO')
     await expect.poll(() => entered, { timeout: limit }).toEqual([a,b])
+    expect(started(b)).toEqual(expectedStarts)
     expect(a).not.toBe(b)
     expect(completed).toEqual([])
+    await check([a,b])
     gates.BRAVO.resolve()
     async function expectReply(page: Page, label: Label, session: SessionId) {
       try { await page.getByText(final(label), { exact: true }).waitFor({ timeout: limit }) }
@@ -202,9 +223,14 @@ it.each(['native', 'standardPtc', 'composed'] as const)('%s keeps overlapping ag
     await expectReply(pages.BRAVO, 'BRAVO', b)
     expect(completed).toEqual([b])
     expect(adapter.replies.has('ALPHA')).toBe(false)
+    expect(bodies.get('BRAVO')).toEqual({session:b, callId:plan.at(-1).callId, payload:'RESULT_BRAVO'})
+    expect(bodies.has('ALPHA')).toBe(false)
+    await check([a,b])
     gates.ALPHA.resolve()
     await expectReply(pages.ALPHA, 'ALPHA', a)
 
+    await check([a,b])
+    expect(index).toBe(lanePlan.length)
     const references = new Map<object, number>()
     function ref(obj?: object) {
       if (!obj) return 0
@@ -214,6 +240,9 @@ it.each(['native', 'standardPtc', 'composed'] as const)('%s keeps overlapping ag
     async function lane(session: SessionId, label: Label, foreign: Label) {
       expect(await pages[label].getByText(final(foreign), { exact: true }).count()).toBe(0)
       const disk = await journal(h, session, label)
+      expect(disk.outputs).toHaveLength(1)
+      expect(disk.starts).toEqual(plan)
+      expect(disk.finishes).toEqual([...plan].reverse())
       const path = observed.filter(e => e.agent?.session.id === session)
       expect(path.map(e => e.name)).toEqual(disk.starts.map(n => n.name))
       for (const [i, e] of path.entries()) {

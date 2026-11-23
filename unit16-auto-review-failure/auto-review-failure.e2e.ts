@@ -214,6 +214,20 @@ it.each(cases)('$name', async ({ scenario, detail }) => {
       return events.filter((event): event is SessionEvent<'tool/result'> =>
         event.type === 'tool/result' && event.data.message.toolCallId === calls[label].id)
     }
+    const stages = JSON.parse(execFileSync(process.env.DSH_AUTO_REVIEW_FAILURE_LEAN!, ['--web-stages'], {
+      encoding:'utf8', input:JSON.stringify({id:1,input:scenario})+'\n',
+    })).output
+    async function checkpoint() {
+      const active = scaffold!.ctx.agents.get(id!)
+      if (!active) throw Error('The approval scenario lost its active session')
+      await scaffold!.ctx.sessions.flush(active.session)
+      const journal = await readPersistedEvents(scaffold!,id!)
+      const decisions = (log:readonly SessionEvent[]) => log.filter(e =>
+        ['approval/asked','approval/decided','tool/result'].includes(e.type))
+      expect(decisions(journal)).toEqual(decisions(events))
+      expect({writes:await Promise.all([markerCount(workspace,'first'),markerCount(workspace,'next')]),
+        card:(await panel.count()) > 0, results:results('first').length + results('next').length}).toEqual(stages.shift())
+    }
     stage = 'holding the first reviewer result'
     await composer.fill('Run the two temporary marker checks in order.')
     await composer.press('Enter')
@@ -230,6 +244,7 @@ it.each(cases)('$name', async ({ scenario, detail }) => {
     const approvalBeforeReview = asked('first').length
     expect(await panel.count()).toBe(0)
     expect(results('first')).toHaveLength(0)
+    await checkpoint()
     adapter.releaseFirst.resolve()
 
     stage = 'observing the first result or its manual approval'
@@ -247,6 +262,7 @@ it.each(cases)('$name', async ({ scenario, detail }) => {
       expect(results('first')).toHaveLength(0)
       expect(adapter.reviewed.map(review => review.label)).toEqual(['first'])
       firstWritesBeforeAnswer = await markerCount(workspace, 'first')
+      await checkpoint()
       await button.click()
     }
 
@@ -263,11 +279,13 @@ it.each(cases)('$name', async ({ scenario, detail }) => {
     const nextWritesBeforeReview = await markerCount(workspace, 'next')
     const nextApprovalBeforeReview = asked('next').length
     await expect.poll(() => panel.count(), { timeout: limit }).toBe(0)
+    await checkpoint()
     adapter.releaseNext.resolve()
 
     stage = 'checking durable tool effects and the browser result'
     expect(await settled).toBe(id)
     await page.getByText(done, { exact: true }).waitFor({ timeout: limit })
+    await checkpoint()
     const persisted = await readPersistedEvents(scaffold, id)
     const turns = persisted.filter(event => event.type === 'turn/start' || event.type === 'turn/end')
     expect(turns.map(event => event.type)).toEqual(['turn/start', 'turn/end'])

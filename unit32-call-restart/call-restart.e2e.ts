@@ -142,6 +142,9 @@ function judge(scenario: Scenario, output: object, reason?: string) {
 }
 
 it.each(['rejected','split'] as const)('%s survives a fresh Host and browser context', async scenario => {
+  const plan = JSON.parse(execFileSync(process.env.DSH_UNIT32_JUDGE!, ['--cards'], {
+    input: JSON.stringify({id: 1, input: scenario}) + '\n', encoding: 'utf8',
+  })).output
   const world = await realpath(await mkdtemp(join(tmpdir(), 'dsh-unit32-')))
   const workspace = join(world, 'workspace')
   const sessions = join(world, 'sessions')
@@ -214,6 +217,15 @@ it.each(['rejected','split'] as const)('%s survives a fresh Host and browser con
     const disk = await physicalLog(sessions, sessionId)
     expect(await history(first.rpc)).toEqual(disk)
     const readEffects = async () => (await readFile(effectsFile, 'utf8')).trimEnd().split('\n').filter(Boolean).map(s => JSON.parse(s))
+    const schedule = JSON.parse(execFileSync(process.env.DSH_UNIT32_JUDGE!, ['--restart'], {
+      input: JSON.stringify({id:1,input:scenario}) + '\n', encoding:'utf8',
+    })).output
+    let frame = 0
+    async function check(events: readonly SessionEvent[]) {
+      expect({ends: turns(events).map(t => t.terminal), effects:(await readEffects()).map(row => row[2]),
+        rounds:provider.requests.length}).toEqual(schedule[frame++])
+    }
+    await check(disk)
     const originalEffects = args.map(arg => [first.host.pid, shared, arg])
     expect(await readEffects()).toEqual(originalEffects)
     const preRequests = provider.requests.map(r => [r.generation, r.prompt, r.results])
@@ -224,21 +236,26 @@ it.each(['rejected','split'] as const)('%s survives a fresh Host and browser con
     await first.host.crash()
     await warm.context().close()
     expect(await physicalLog(sessions, sessionId)).toEqual(disk)
+    await check(await physicalLog(sessions, sessionId))
     provider.restarted()
     const second = await boot()
     expect(second.host.pid).not.toBe(first.host.pid)
     const cold = await history(second.rpc)
     expect(cold).toEqual(disk)
+    await check(cold)
     const right = await open(second.url, false)
     await select(right, workspaceId, sessionId)
     await terminal(right).waitFor({ timeout: wait })
     const coldCards = await cards(right, args)
+    await check(await history(second.rpc))
     await right.reload()
     await terminal(right).waitFor({ timeout: wait })
     const refreshed = await cards(right, args)
+    await check(await history(second.rpc))
     expect(await readEffects()).toEqual(originalEffects)
     expect(provider.requests).toHaveLength(preRequests.length)
 
+    for (const observed of [warmCards, coldCards, refreshed]) expect(observed).toEqual(plan[0])
     const requestIds = [requestId]
     let finalCards = refreshed
     if (scenario === 'rejected') {
@@ -267,7 +284,10 @@ it.each(['rejected','split'] as const)('%s survives a fresh Host and browser con
     expect(final.slice(0, disk.length)).toEqual(disk)
     expect(final.flatMap(e => e.type === 'user/message' && e.data.source.kind === 'user'
       ? [e.data.source.rpcId] : [])).toEqual(requestIds)
+    if (scenario === 'rejected') await check(final)
+    expect(frame).toBe(schedule.length)
     const out = { before: turns(disk), cold: turns(cold), after: turns(final), warmCards, coldCards, refreshed, finalCards }
+    expect(finalCards).toEqual(plan[1])
     judge(scenario, out)
     judge(scenario, { ...out, cold: [] }, 'cold history changed')
     if (scenario === 'split') {

@@ -245,7 +245,17 @@ it.each(cases)('$name', async (scenario) => {
     }
 
     await allow.waitFor({ timeout: limit })
+    const frameCount = scenario.parallel ? 2 : 1
+    const arrivals = () => transport.approvalFrames.filter(frame => frame.generation === transport.approvalFrames.at(-1)?.generation)
+    await expect.poll(() => arrivals().length, {timeout: limit}).toBe(frameCount)
+    const delivered = arrivals().map(frame => slots.find(slot => ids[slot] === frame.callId))
+    expect(new Set(delivered).size).toBe(frameCount)
+    const plan = JSON.parse(execFileSync(process.env.DSH_WEB_APPROVAL_LEAN!, ['--composer'], {
+      input: JSON.stringify({id: 1, input: {delivered, parallel:scenario.parallel, secondAllowed:scenario.secondAllowed}}) + '\n', encoding: 'utf8',
+    })).output
+    await expect.poll(visible, {timeout: limit}).toEqual(plan[0].visible)
     const first = await snapshot()
+    expect(first).toEqual(plan[0])
     expect(first.visible).toHaveLength(1)
     const selected = first.visible[0]!
     await panel.filter({ hasText: reason[selected] }).getByRole('button', { name: 'Allow once', exact: true }).click()
@@ -255,6 +265,7 @@ it.each(cases)('$name', async (scenario) => {
     await panel.filter({ hasText: reason[remaining] }).getByRole('button', { name: 'Allow once', exact: true })
       .waitFor({ timeout: limit })
     const second = await snapshot()
+    expect(second).toEqual(plan[1])
     if (scenario.secondAllowed) await allow.click()
     else await reject.click()
 
@@ -262,6 +273,7 @@ it.each(cases)('$name', async (scenario) => {
     await page.getByText(done, { exact: true }).waitFor({ timeout: limit })
     await expect.poll(() => panel.count(), { timeout: limit }).toBe(0)
     const final = await snapshot()
+    expect(final).toEqual(plan[2])
     checkWithLean(
       { parallel: scenario.parallel, reconnects: scenario.reconnect !== 'none', first: selected, secondAllowed: scenario.secondAllowed },
       { first, second, final },

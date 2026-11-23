@@ -1,4 +1,5 @@
-import { appendFileSync } from 'node:fs'
+import { setTimeout as delay } from 'node:timers/promises'
+import { appendFileSync, existsSync } from 'node:fs'
 
 export const name = 'unit38-job-producer'
 export const inject = ['tools','jobs']
@@ -28,7 +29,12 @@ export function apply(ctx) {
     const status = ctx.jobs.get(job.id, owner).status
     job.append('U38_TAIL' + (process.env.DSH_U38_WIDE === 'yes' ? '.'.repeat(4096) : '') + '\n', { channel: 'stdout' })
     process.send({ type: 'checkpoint', sessionId: owner, boundary: status })
-    if (process.env.DSH_U38_MODE === 'completed') end.resolve({ status: 'completed', detail: 'probe finished' })
+    if (process.env.DSH_U38_MODE === 'completed') {
+      void (async () => {
+        while (!existsSync(process.env.DSH_U38_COMPLETE)) await delay(10)
+        end.resolve({ status: 'completed', detail: 'probe finished' })
+      })()
+    }
     owned = undefined
   })
 }

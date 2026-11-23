@@ -100,6 +100,11 @@ type Occurrence = { text: Label; turn: number }
 
 it.each(scenarios)('$name', async ({ mutation, claimFirst }) => {
   const fixture = await mkdtemp(join(tmpdir(), 'dsh-queue-claim-proof-'))
+  const binary = process.env.DSH_QUEUE_CLAIM_LEAN
+  if (!binary) throw new Error('DSH_QUEUE_CLAIM_LEAN is required')
+  const plan = JSON.parse(execFileSync(binary, ['--web'], {
+    input: JSON.stringify({id: 1, input: {mutation, claimFirst}}) + '\n', encoding: 'utf8',
+  })).output
   const adapter = new ScriptedAdapter()
   const releaseClaim = Promise.withResolvers<void>()
   const claimedMessages: (Occurrence & { id: MessageId })[] = []
@@ -203,6 +208,9 @@ it.each(scenarios)('$name', async ({ mutation, claimFirst }) => {
     const claimedBeforeAction = claimedMessages.filter(row => row.id === target.id).length
     const admittedBeforeAction = events().filter(event => event.type === 'user/message' && event.data.id === target.id).length
 
+    expect([pendingBeforeAction, claimedBeforeAction, admittedBeforeAction]).toEqual([
+      plan.pendingBeforeAction, plan.claimedBeforeAction, plan.admittedBeforeAction,
+    ])
     const reply = page.waitForResponse(response => response.request() === route.request(), { timeout: limit })
     await route.continue()
     pendingRoute = undefined
@@ -213,6 +221,9 @@ it.each(scenarios)('$name', async ({ mutation, claimFirst }) => {
     if (received.result.ok) expect(received.result.value).toEqual({ accepted: true })
     const errorCode = received.result.ok ? null : received.result.error.code
     const afterAction = pending()
+    expect([accepted, errorCode, afterAction.turn, afterAction.step]).toEqual([
+      plan.accepted, plan.errorCode, plan.nextTurnAfterAction, plan.nextStepAfterAction,
+    ])
     for (const message of [...live.inbox.nextTurn, ...live.inbox.nextStep]) {
       expect(message.id).toBe(identity.get(labelOf(message) ?? ''))
     }
@@ -272,8 +283,7 @@ it.each(scenarios)('$name', async ({ mutation, claimFirst }) => {
       claims, admissions, freshModelInput: adapter.freshModelInput, effects, completedTurns,
       visibleResults: (await browserResults.allTextContents()).map(text => text.trim().replace(/^UNIT14_PROCESSED_/u, '')),
     }
-    const binary = process.env.DSH_QUEUE_CLAIM_LEAN
-    if (!binary) throw new Error('DSH_QUEUE_CLAIM_LEAN is required')
+    expect(output).toEqual(plan)
     const verdict = execFileSync(binary, {
       input: JSON.stringify({ id: 1, input: { mutation, claimFirst }, output }) + '\n',
       encoding: 'utf8', timeout: 3_000,

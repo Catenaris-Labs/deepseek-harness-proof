@@ -132,6 +132,12 @@ const cases = [
 ] as const
 
 it.each(cases)('recovers a local $mode job (large output: $wide)', async ({ mode, wide }) => {
+  const plan = JSON.parse(execFileSync(join(unit, 'lean/.lake/build/bin/unit38-judge'), ['--predict'], {
+    input: JSON.stringify({id: 1, input: {mode, wide}}) + '\n', encoding: 'utf8',
+  })).output
+  const expected = JSON.parse(execFileSync(join(unit, 'lean/.lake/build/bin/unit38-judge'), ['--steps'], {
+    input: JSON.stringify({id: 1, input: {mode, wide}}) + '\n', encoding: 'utf8',
+  })).output
   const world = await realpath(await mkdtemp(join(tmpdir(), 'dsh-unit38-')))
   const sessions = join(world, 'sessions'), workspace = join(world, 'workspace'), effects = join(world, 'effects')
   const hosts: RealHost[] = []
@@ -158,7 +164,7 @@ it.each(cases)('recovers a local $mode job (large output: $wide)', async ({ mode
       name: ./flush.mjs
 `)
     async function boot() {
-      const host = launchWebHost(world, provider.url, overlay, { DSH_U38_EFFECTS: effects, DSH_U38_MODE: mode, DSH_U38_WIDE: wide ? 'yes' : 'no' })
+      const host = launchWebHost(world, provider.url, overlay, { DSH_U38_EFFECTS: effects, DSH_U38_COMPLETE:join(world,'complete'), DSH_U38_MODE: mode, DSH_U38_WIDE: wide ? 'yes' : 'no' })
       hosts.push(host)
       const url = await host.ready
       return { host, url, rpc: await authenticate(url) }
@@ -174,9 +180,22 @@ it.each(cases)('recovers a local $mode job (large output: $wide)', async ({ mode
     })])
     const id = provider.id()
     const target = { jobId: id, sessionId }
+    let frame = 0
+    async function check(host: RealHost) {
+      if (host === first.host) await host.flush(sessionId)
+      const record = facts(await physicalLog(sessions,sessionId))
+      const runs = (await readFile(effects,'utf8')).trim().split('\n').filter(Boolean).map(row => JSON.parse(row))
+      expect(record.id).toBe(id)
+      expect(record.owner).toBe(sessionId)
+      expect(runs.every(([pid,key]) => pid === first.host.pid && key === id)).toBe(true)
+      expect({saved:record.saved, notice:record.noticeOutput, status:record.settlement, runs:runs.length}).toEqual(expected[frame++])
+    }
+    await check(first.host)
     expect(await first.rpc('session/cancel', { sessionId })).toEqual({ accepted: true })
     await expect.poll(() => first.host.messages.find(m => m.type === 'checkpoint' && m.sessionId === sessionId)?.boundary, { timeout: wait }).toBe('running')
     const afterStop = first.host.messages.find(m => m.type === 'checkpoint' && m.sessionId === sessionId)!.boundary
+    await check(first.host)
+    if (mode === 'completed') await writeFile(join(world,'complete'),'finish')
     if (mode === 'killed') expect(await first.rpc('job/kill', target)).toEqual({ outcome: 'requested' })
     const live = await stream(first.url, 'job/follow', target, v => mode === 'running'
       ? v.type === 'output' && v.chunks.some(c => c.text.includes(ring)) : v.type === 'status')
@@ -188,11 +207,13 @@ it.each(cases)('recovers a local $mode job (large output: $wide)', async ({ mode
     expect(chunks.map(c => c.channel)).toEqual(['stdout','stdout'])
     expect(chunks.map(c => c.text)).toEqual([saved + '\n', ring + (wide ? '.'.repeat(4096) : '') + '\n'])
     const liveOutput = chunks.flatMap(c => markers(c.text))
+    expect(liveOutput).toEqual(plan.live)
     if (mode !== 'running') await expect.poll(() => provider.noticeReplies(), { timeout: wait }).toBe(1)
     await expect.poll(async () => (await first.rpc<{running: boolean}>('session/state', { sessionId })).running, { timeout: wait }).toBe(false)
     await first.host.flush(sessionId)
     const before = await physicalLog(sessions, sessionId)
     const disk = facts(before)
+    await check(first.host)
     expect(before.filter(e => e.type === 'turn/end').map(e => e.data.reason.kind)).toEqual(mode === 'running' ? ['aborted'] : ['aborted','completed'])
     if (mode !== 'running') {
       const settlement = before.find(e => e.type === 'job/settled')
@@ -220,13 +241,19 @@ it.each(cases)('recovers a local $mode job (large output: $wide)', async ({ mode
       try { await next.rpc('job/kill', target) } catch (error) { killError = String(error) }
       cold.push({ history: facts(events), listed: roster.items.some(v => v.type === 'rows' && v.jobs.some(j => j.id === id)),
         followMissing: !!follow.error?.message.includes(id), killMissing: killError.includes('job/not-found') })
+      const recovered = cold.at(-1)!
+      await check(next.host)
+      expect([recovered.listed, recovered.followMissing, recovered.history.saved, recovered.history.noticeOutput])
+        .toEqual([plan.listed, plan.missing, plan.saved, plan.notice])
       expect(await next.rpc('session/prompt', prompt)).toEqual({ accepted: true })
       await next.host.flush(sessionId)
       expect(await next.rpc('session/state', { sessionId })).toMatchObject({ running: false })
       expect(facts(await physicalLog(sessions, sessionId))).toEqual(disk)
+      await check(next.host)
       if (i === 0) await next.host.crash()
     }
     const runs = (await readFile(effects,'utf8')).trim().split('\n').map(line => JSON.parse(line))
+    expect(frame).toBe(expected.length)
     expect(runs).toEqual([[first.host.pid,id]])
     expect(new Set(hosts.map(h => h.pid)).size).toBe(3)
     expect(provider.requests).toEqual(originalRequests)

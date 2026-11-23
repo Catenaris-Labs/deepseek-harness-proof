@@ -133,7 +133,57 @@ structure Input where
 structure Occurrence where
   text : String
   turn : Nat
-  deriving FromJson, DecidableEq
+  deriving FromJson, ToJson, DecidableEq
+
+/-- At a turn boundary the inbox drains next-step items first and takes
+    at most the head of next-turn. At a step boundary it only drains next-step. -/
+def takeWaiting (boundary : Boundary) (steered ordinary : List α) : List α × List α :=
+  match boundary, ordinary with
+  | .turn, x :: xs => (steered ++ [x], xs)
+  | _, _ => (steered, ordinary)
+
+/-- Project repeated claims at successive boundaries, retaining each batch
+    (including an empty batch) and the ordinary messages still pending. -/
+structure Claims where
+  steered : List String
+  ordinary : List String
+  turnBoundary : List Bool
+  deriving FromJson
+
+def simulateClaims (steered ordinary : List String) :
+    List Bool → List (List String) × List String × List String
+  | [] => ([], steered, ordinary)
+  | turn :: rest =>
+    let (batch, remaining) := takeWaiting (if turn then .turn else .step) steered ordinary
+    let later := simulateClaims [] remaining rest
+    (batch :: later.1, later.2)
+
+def claimSchedule (i : Claims) := simulateClaims i.steered i.ordinary i.turnBoundary
+
+theorem claims_conserve_order (s q : List String) (ops : List Bool) :
+    let r := simulateClaims s q ops
+    r.1.flatten ++ (r.2.1 ++ r.2.2) = s ++ q := by
+  induction ops generalizing s q with
+  | nil => simp [simulateClaims]
+  | cons first rest ih =>
+    cases first <;> cases q <;> simp [simulateClaims, takeWaiting, List.append_assoc, ih]
+
+/-- Assign the owning turn while taking each remaining ordinary FIFO head. -/
+def drainOrdinary (first : Nat) : List String → List Occurrence
+  | [] => []
+  | x :: xs => ⟨x, first⟩ :: drainOrdinary (first + 1) (takeWaiting .turn [] (x :: xs)).2
+
+theorem draining_preserves_fifo (xs : List String) (first : Nat) :
+    (drainOrdinary first xs).map Occurrence.text = xs := by
+  induction xs generalizing first with
+  | nil => rfl
+  | cons x xs ih => simp [drainOrdinary, takeWaiting, ih]
+
+theorem step_then_turn_preserves_order (steered ordinary : List α) :
+    let stepBatch := takeWaiting .step steered ordinary
+    let turnBatch := takeWaiting .turn [] stepBatch.2
+    stepBatch.1 ++ turnBatch.1 ++ turnBatch.2 = steered ++ ordinary := by
+  cases ordinary <;> simp [takeWaiting, List.append_assoc]
 
 structure Output where
   pendingBeforeAction : Bool
@@ -149,11 +199,11 @@ structure Output where
   visibleResults : List String
   effects : List String
   completedTurns : Nat
-  deriving FromJson
+  deriving FromJson, ToJson
 
 def itemText (item : Item) : String := if item.edited then "edited" else "original"
 
-def judge (i : Input) (out : Output) : Option String := do
+def webSchedule (i : Input) : Output := Id.run do
   let initial : Item := {}
   let before := if i.claimFirst then claim initial .turn else initial
   let (after, ok) := mutate before i.mutation
@@ -162,21 +212,62 @@ def judge (i : Input) (out : Output) : Option String := do
   let targetTurn := if after.place = .nextStep then 1 else 2
   let targetRows : List Occurrence := if target.claims = 1 then [⟨itemText target, targetTurn⟩] else []
   let nextTurn := if target.claims = 1 && targetTurn = 2 then 3 else 2
-  let expected := targetRows ++ [⟨"next-one", nextTurn⟩, ⟨"next-two", nextTurn + 1⟩]
-  if out.pendingBeforeAction != pending before || out.claimedBeforeAction != before.claims
-      || out.admittedBeforeAction != 0 then
-    return "the request did not reach the intended side of the claim boundary"
-  if out.accepted != ok || out.errorCode != (if ok then none else some "session/queue-item-not-found") then
-    return "the Web reply did not reflect which operation won"
+  let expected := targetRows ++ drainOrdinary nextTurn ["next-one", "next-two"]
   let waiting := if after.place = .nextTurn then [itemText after] else []
   let steering := if after.place = .nextStep then [itemText after] else []
-  if out.nextTurnAfterAction != waiting ++ ["next-one", "next-two"] || out.nextStepAfterAction != steering then
-    return "queue edit, removal, or movement produced the wrong pending state"
-  if out.claims != expected || out.admissions != expected || out.completedTurns != nextTurn + 1 then
-    return "messages were lost, duplicated, admitted in the wrong turn, or taken out of FIFO order"
   let labels := expected.map Occurrence.text
-  if out.freshModelInput != labels || out.effects != labels || out.visibleResults != labels then
+  return ⟨pending before, before.claims, 0, ok, if ok then none else some "session/queue-item-not-found",
+    waiting ++ ["next-one", "next-two"], steering, expected, expected, labels, labels, labels, nextTurn + 1⟩
+
+def judge (i : Input) (out : Output) : Option String := do
+  let e := webSchedule i
+  if out.pendingBeforeAction != e.pendingBeforeAction || out.claimedBeforeAction != e.claimedBeforeAction
+      || out.admittedBeforeAction != e.admittedBeforeAction then
+    return "the request did not reach the intended side of the claim boundary"
+  if out.accepted != e.accepted || out.errorCode != e.errorCode then
+    return "the Web reply did not reflect which operation won"
+  if out.nextTurnAfterAction != e.nextTurnAfterAction || out.nextStepAfterAction != e.nextStepAfterAction then
+    return "queue edit, removal, or movement produced the wrong pending state"
+  if out.claims != e.claims || out.admissions != e.admissions || out.completedTurns != e.completedTurns then
+    return "messages were lost, duplicated, admitted in the wrong turn, or taken out of FIFO order"
+  if out.freshModelInput != e.freshModelInput || out.effects != e.effects || out.visibleResults != e.visibleResults then
     return "model input, actual tool effects, or visible results did not match the admitted messages"
   none
+
+inductive QueueOp | edit | remove | steer | turn | step
+  deriving FromJson
+
+def QueueOp.mutation : QueueOp → Option Mutation
+  | .edit => some .edit
+  | .remove => some .remove
+  | .steer => some .steer
+  | _ => none
+
+def queuedTarget (item : Item) (place : Place) : List (String × String) :=
+  if item.place = place then [("target", itemText item)] else []
+
+def queueTrace (ops : List QueueOp) : List Json := Id.run do
+  let mut item : Item := {}
+  let mut followers := [("next-one", "next-one"), ("next-two", "next-two")]
+  let mut claimed : List (String × String) := []
+  let mut snapshots := []
+  for op in ops do
+    let mut receipt := "claim"
+    if let some action := op.mutation then
+      let (next, ok) := mutate item action
+      receipt := if ok then "accepted" else if pending item then "session/steer-unavailable"
+                 else "session/queue-item-not-found"
+      item := next
+    else
+      let boundary := match op with | .turn => Boundary.turn | _ => Boundary.step
+      let (batch, remaining) := takeWaiting boundary (queuedTarget item .nextStep)
+        (queuedTarget item .nextTurn ++ followers)
+      claimed := claimed ++ batch
+      followers := remaining.filter (fun row => row.1 != "target")
+      item := claim item boundary
+    snapshots := snapshots ++ [Json.mkObj [("receipt", toJson receipt),
+      ("turn", toJson (queuedTarget item .nextTurn ++ followers)),
+      ("step", toJson (queuedTarget item .nextStep)), ("claimed", toJson claimed)]]
+  return snapshots
 
 end Unit14

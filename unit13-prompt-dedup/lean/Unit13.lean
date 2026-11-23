@@ -156,4 +156,113 @@ def judge (scenario : Scenario) (out : Output) : Option String := do
     return "turns, tool results, visible completion, or actual tool execution count did not agree"
   none
 
+inductive AdmissionOp | beginA | beginB | finishA | finishB | retryA | invalidA | claim | removeA | reopen
+  deriving FromJson
+
+structure AdmissionTrace where
+  sameId : Bool
+  ops : List AdmissionOp
+  deriving FromJson
+
+private inductive Key | a | b deriving DecidableEq
+
+private def Key.label : Key → String | .a => "a" | .b => "b"
+
+private structure Admissions where
+  entries : Key → Entry := fun _ => {}
+  queue : List Key := []
+  preparing : List Key := []
+
+private def Admissions.put (s : Admissions) (key : Key) (entry : Entry) : Admissions :=
+  { s with entries := fun k => if k = key then entry else s.entries k }
+
+/-- Completion checks the current entry, even if both requests started while
+the queue was empty. `slot` identifies an RPC and `key` identifies a prompt. -/
+private def admissionStep (sameId : Bool) (s : Admissions) (op : AdmissionOp) : Admissions × String :=
+  let keyOf := fun slot => if sameId then Key.a else slot
+  let submit := fun (s : Admissions) (key : Key) (valid : Bool) =>
+    let previous := s.entries key
+    let (entry, receipt) := admit previous valid
+    let queue := if entry.insertions > previous.insertions then s.queue ++ [key] else s.queue
+    ({ s.put key entry with queue }, if receipt = .accepted then "accepted" else "session/attachment-invalid")
+  match op with
+  | .beginA | .beginB =>
+    let slot := match op with | .beginB => Key.b | _ => .a
+    if (s.entries (keyOf slot)).phase = .unseen then
+      ({ s with preparing := s.preparing ++ [slot] }, "preparing")
+    else (s, "accepted")
+  | .finishA | .finishB =>
+    let slot := match op with | .finishB => Key.b | _ => .a
+    if s.preparing.contains slot then
+      submit { s with preparing := s.preparing.erase slot } (keyOf slot) true
+    else (s, "not-preparing")
+  | .retryA => submit s .a true
+  | .invalidA => submit s .a false
+  | .claim =>
+    match s.queue with
+    | [] => (s, "empty")
+    | key :: rest => ({ s.put key (claim (s.entries key)) with queue := rest }, key.label)
+  | .removeA =>
+    let result := if s.queue.contains .a then "removed" else "absent"
+    ({ s.put .a (remove (s.entries .a)) with queue := s.queue.erase .a }, result)
+  | .reopen => (s, "reopened")
+
+def traceSteps (input : AdmissionTrace) : List Json := Id.run do
+  let mut s : Admissions := {}
+  let mut rows := #[]
+  for op in input.ops do
+    let (next, result) := admissionStep input.sameId s op
+    s := next
+    let keys := [Key.a, .b]
+    rows := rows.push <| Json.mkObj [("result", toJson result), ("preparing", toJson (s.preparing.map Key.label)),
+      ("queue", toJson (s.queue.map Key.label)), ("insertions", toJson (keys.map fun k => (s.entries k).insertions)),
+      ("claims", toJson (keys.map fun k => (s.entries k).claims))]
+  return rows.toList
+
+/-- Browser retry checkpoints. The first RPC is admitted and claimed, but its
+response is dropped. The model barrier orders a genuine tool effect relative
+to a second RPC with the same request ID. -/
+inductive BrowserOp | dropReceipt | retry | releaseTool
+  deriving FromJson
+
+def browserSteps (ops : List BrowserOp) : List Json := Id.run do
+  let mut s : Entry := {}
+  let mut receipts := #[]
+  let mut lost := false
+  let mut rows := #[]
+  for op in ops do
+    match op with
+    | .dropReceipt =>
+      let (accepted, receipt) := admit s true
+      s := claim accepted
+      receipts := receipts.push (decide (receipt = .accepted))
+      lost := true
+    | .retry =>
+      let (accepted, receipt) := admit s true
+      s := accepted
+      receipts := receipts.push (decide (receipt = .accepted))
+    | .releaseTool => s := execute s
+    rows := rows.push <| Json.mkObj [("receipts", toJson receipts), ("lost", toJson lost),
+      ("insertions", toJson s.insertions), ("messages", toJson s.claims),
+      ("successfulResults", toJson s.executions), ("fileExecutions", toJson s.executions)]
+  return rows.toList
+
+/-- The two preparations overlap. The first model turn is blocked while the
+second RPC finishes, then all admitted entries are claimed and executed. -/
+def concurrentWeb (scenario : Scenario) : List Json := Id.run do
+  let blank : Entry := {}
+  let row := fun (receipts : List Bool) (entries : List Entry) =>
+    Json.mkObj [("receipts",toJson receipts),("insertions",toJson (entries.map Entry.insertions)),
+      ("messages",toJson (entries.map Entry.claims)),("effects",toJson ((entries.map Entry.executions).sum))]
+  let distinct := decide (scenario = .distinct)
+  let entries := fun a b => if distinct then [a,b] else [a]
+  if scenario = .invalidAttachment then
+    let (a,r) := admit blank false
+    return [row [decide (r = .accepted)] [a], row [false] [execute (claim a)]]
+  let a := claim (admit blank true).1
+  let b := (admit (if distinct then blank else a) true).1
+  return [row [] (entries blank blank),row [true] (entries a blank),
+    row [true,true] (entries (if distinct then a else b) b),
+    row [true,true] (entries (execute a) (execute (claim b)))]
+
 end Unit13

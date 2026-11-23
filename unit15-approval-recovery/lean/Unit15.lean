@@ -5,7 +5,7 @@ open Lean
 namespace Unit15
 
 inductive Choice | allow | deny
-  deriving DecidableEq, FromJson
+  deriving DecidableEq, FromJson, ToJson
 
 inductive Window | left | right
   deriving DecidableEq
@@ -121,7 +121,7 @@ structure Snapshot where
   secondAudit : List Choice
   firstWrites : Nat
   secondWrites : Nat
-  deriving DecidableEq, FromJson
+  deriving DecidableEq, FromJson, ToJson
 
 def snapshot (first second : Request) : Snapshot :=
   ⟨first.audit, second.audit, if runs first then 1 else 0, if runs second then 1 else 0⟩
@@ -138,7 +138,7 @@ structure Output where
   staleReplayAbsent : Bool
   deriving FromJson
 
-def judge (scenario : Scenario) (out : Output) : Option String := do
+private def browserStates (scenario : Scenario) := Id.run do
   let rightOpened := scenario = .allowFirst ∨ scenario = .denyFirst
   let leftGeneration := if scenario = .refresh then 2 else 1
   let host := setGeneration ({} : Host) .left (some leftGeneration)
@@ -152,6 +152,15 @@ def judge (scenario : Scenario) (out : Output) : Option String := do
     else first
   let finalGeneration := if scenario = .lostReceipt then leftGeneration + 2 else leftGeneration
   let last := answer (setGeneration late .left (some finalGeneration)) .second .left finalGeneration .allow
+  return (host, first, late, last)
+
+def windowSnapshots (scenario : Scenario) : List Snapshot :=
+  let (host, first, late, last) := browserStates scenario
+  [host, host, host, first, late, last].map fun s => snapshot s.first s.second
+
+def judge (scenario : Scenario) (out : Output) : Option String := do
+  let rightOpened := scenario = .allowFirst ∨ scenario = .denyFirst
+  let (host, first, late, last) := browserStates scenario
   if out.initial != snapshot host.first host.second ||
       out.pendingViews != (if rightOpened then 2 else 1) ||
       out.heldAnswers != (if rightOpened then 2 else 1) then
@@ -169,5 +178,54 @@ def judge (scenario : Scenario) (out : Output) : Option String := do
   if out.lostReceipt != decide (scenario = .lostReceipt) || !out.staleReplayAbsent then
     return "the receipt-loss boundary or absence of stale replay was not confirmed"
   none
+
+deriving instance FromJson for Window
+deriving instance FromJson for Slot
+
+inductive Command | connect | disconnect | save | deliver deriving FromJson
+structure WireOp where
+  cmd : Command
+  window : Window
+  slot : Option Slot := none
+  choice : Option Choice := none
+  deriving FromJson
+
+private structure Envelope where
+  generation : Nat
+  slot : Slot
+  choice : Choice
+
+/-- Each window may keep the exact envelope prepared before a refresh or
+before its sibling wins. Both Host requests are initially pending. -/
+def traceSteps (ops : List WireOp) : List Json := Id.run do
+  let mut host : Host := {}
+  let mut next := 1
+  let mut saved : Window → Option Envelope := fun _ => none
+  let mut rows := #[]
+  for op in ops do
+    let w := op.window
+    let mut receipt : Option String := none
+    match op.cmd with
+    | .connect =>
+      host := setGeneration host w (some next)
+      next := next + 1
+    | .disconnect => host := setGeneration host w none
+    | .save =>
+      if let (some gen, some slot, some choice) := (host.generation w, op.slot, op.choice) then
+        let prev := saved
+        saved := fun k => if k = w then some ⟨gen, slot, choice⟩ else prev k
+    | .deliver =>
+      if let some e := saved w then
+        receipt := some (if host.generation w = some e.generation then "ok" else "gateway/internal")
+        host := answer host e.slot w e.generation e.choice
+    let slots := [Slot.first, .second]
+    let windows := [Window.left, .right]
+    let decisions := slots.map fun k => (get host k).audit.map fun c =>
+      if c = .allow then "allowed-once" else "rejected"
+    rows := rows.push <| Json.mkObj [("receipt", toJson receipt), ("decisions", toJson decisions),
+      ("pending", toJson (slots.filter fun k => (get host k).phase = .pending).length),
+      ("visible", toJson (windows.map fun win => slots.map fun k =>
+        decide ((get host k).phase = .pending) && (host.generation win).isSome))]
+  return rows.toList
 
 end Unit15

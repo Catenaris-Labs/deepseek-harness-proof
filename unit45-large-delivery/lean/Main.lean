@@ -1,4 +1,22 @@
 import Smh
 import Unit45
 
-def main : IO Unit := Smh.serveJudge Unit45.judge
+private instance : Lean.FromJson UInt8 where
+  fromJson? json := do
+    let n ← json.getNat?
+    if n < 256 then return n.toUInt8 else throw "expected a byte"
+
+private instance : Lean.ToJson UInt8 where
+  toJson b := Lean.toJson b.toNat
+
+private structure FileInput where
+  cap : Nat
+  bytes : List UInt8
+  deriving Lean.FromJson
+
+def main (args : List String) : IO Unit :=
+  match args with
+  | [] => Smh.serveJudge Unit45.judge
+  | ["--file"] => Smh.serve (fun (i : FileInput) => Unit45.downloadBytes i.cap i.bytes)
+  | ["--transfer"] => Smh.serve Unit45.browserTransfer
+  | _ => throw (IO.userError "usage: unit45-judge [--file]")

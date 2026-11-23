@@ -81,8 +81,20 @@ it.each(cases)('repairs a torn $encoding log and handles a later proposal ($mode
       expect(log.hasMore).toBe(false)
       return log.records.map(r => r.event)
     }
+    const frames = JSON.parse(execFileSync(join(unit,'lean/.lake/build/bin/unit39-judge'), ['--lifecycle'], {
+      input:JSON.stringify({id:1,input:mode})+'\n',encoding:'utf8',
+    })).output
+    let cursor = 0
+    async function check(rows: SessionEvent[]) {
+      expect({old:rows.flatMap(e => e.type === 'tool/result' && e.data.message.toolCallId === 'u39-old'
+          ? [e.data.message.isError ? 'unknown' : 'success'] : []),
+        asks:rows.flatMap(e => e.type === 'approval/asked' ? [e.data.callId] : []),
+        decisions:rows.flatMap(e => e.type === 'approval/decided' ? [e.data.outcome] : []),
+        effects:(await markers()).map(row => row[1])}).toEqual(frames[cursor++])
+    }
     expect(await first.rpc('session/prompt', original)).toEqual({accepted:true})
     await checkpoint(first.host,'u39-old-pending')
+    await check(await history(first.rpc))
     expect(await markers()).toEqual([])
     await writeFile(join(gates,'u39-old'),'allowed-once')
     await checkpoint(first.host,'effect-returned')
@@ -92,6 +104,7 @@ it.each(cases)('repairs a torn $encoding log and handles a later proposal ($mode
     const prefix = await readFile(path)
     const rawPrefix = await plain(prefix,encoding)
     const base = parse(rawPrefix)
+    await check(base)
     expect(base.some(e => e.type === 'tool/result')).toBe(false)
     const call = base.find(e => e.type === 'tool/call')!
     expect(call.data.callId).toBe('u39-old')
@@ -116,11 +129,17 @@ it.each(cases)('repairs a torn $encoding log and handles a later proposal ($mode
     const torn = Buffer.concat([prefix,frame])
     if (encoding === 'zstd') expect(scanZstdFrames(torn).tornStart).toBe(prefix.length)
     await writeFile(path,torn)
+    const framing = JSON.parse(execFileSync(join(unit, 'lean/.lake/build/bin/unit39-judge'), ['--framing'], {
+      encoding: 'utf8', input: JSON.stringify({id:1, input:[Array.from(fragmentPayload)]}) + '\n',
+    })).output
+    expect(framing).toEqual({seen:fragmentPayload.length, committed:intact.length - rawPrefix.length, records:count})
     const retained = parse(intact)
+    await check(retained)
     const saved = mode === 'preserve' ? outcome(retained) : null
     if (!saved) expect(retained.some(e => e.type === 'tool/result')).toBe(false)
     const second = await boot()
     const cold = await history(second.rpc)
+    await check(cold)
     expect(cold.slice(0,retained.length)).toEqual(retained)
     const passive = outcome(cold)
     expect(cold.filter(e => e.type === 'turn/end').map(e => e.data.reason.kind)).toEqual(['interrupted'])
@@ -130,6 +149,7 @@ it.each(cases)('repairs a torn $encoding log and handles a later proposal ($mode
     const repaired = parse(await plain(await readFile(path),encoding))
     expect(repaired.slice(0,retained.length)).toEqual(retained)
     const persisted = outcome(repaired)
+    await check(repaired)
     expect(provider.seen).toHaveLength(2)
     const beforeWake = (await markers()).length
     expect(await second.rpc('session/prompt', prompt('U39_REVIEW'))).toEqual({accepted:true})
@@ -140,11 +160,13 @@ it.each(cases)('repairs a torn $encoding log and handles a later proposal ($mode
     expect(Boolean(modelResult[0].is_error)).toBe(sawUnknown)
     if (!sawUnknown) expect(JSON.stringify(modelResult[0].content)).toContain('RESULT_ALPHA')
     if (mode !== 'preserve') await checkpoint(second.host,'u39-new-pending')
+    if (mode !== 'preserve') await check(await history(second.rpc))
     const beforeAnswer = (await markers()).length
     if (mode !== 'preserve') await writeFile(join(gates,'u39-new'), mode === 'allow' ? 'allowed-once' : 'rejected')
     await expect.poll(async () => (await history(second.rpc)).filter(e => e.type === 'turn/end').map(e => e.data.reason.kind),wait).toEqual(['interrupted','completed'])
     await second.host.flush(sessionId)
     const final = parse(await plain(await readFile(path),encoding))
+    await check(final)
     const asks = final.filter(e => e.type === 'approval/asked')
     expect(asks.map(e => e.data.callId)).toEqual(mode === 'preserve' ? ['u39-old'] : ['u39-old','u39-new'])
     const decisions = final.filter(e => e.type === 'approval/decided')
@@ -157,7 +179,9 @@ it.each(cases)('repairs a torn $encoding log and handles a later proposal ($mode
     await second.host.crash()
     const third = await boot()
     const last = await history(third.rpc)
+    await check(last)
     expect(last.slice(0,final.length)).toEqual(final)
+    expect(cursor).toBe(frames.length)
     const runs = await markers()
     expect(runs).toEqual(mode === 'allow' ? [[first.host.pid,'u39-old','ARG_ALPHA'],[second.host.pid,'u39-new','ARG_ALPHA']] : [[first.host.pid,'u39-old','ARG_ALPHA']])
     expect(provider.seen).toHaveLength(mode === 'preserve' ? 3 : 4)

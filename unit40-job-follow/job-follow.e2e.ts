@@ -65,12 +65,28 @@ it.each(['retained','evicted'])('resumes a real follow socket when its cursor is
       sockets.push(socket)
       return socket
     }
+    const plan = JSON.parse(execFileSync(join(unit,'lean/.lake/build/bin/unit40-judge'), ['--follow'], {
+      input:JSON.stringify({id:1,input:mode === 'evicted' ? 12 : 64})+'\n',encoding:'utf8',
+    })).output
+    function timeline(frames: JobFollowFrame[]) {
+      const events: [string, number, string][] = []
+      for (const f of frames) {
+        if (f.type === 'opened') events.push(['opened', f.from, f.job.status])
+        if (f.type === 'status') events.push(['status', f.job.output.total, f.job.status])
+        if (f.type === 'output') {
+          if (f.lossy) events.push(['gap', f.chunks[0].at, ''])
+          for (const c of f.chunks) events.push([c.channel, c.at, c.text])
+        }
+      }
+      return events
+    }
     const first = await connect()
     const outputs = (frames: JobFollowFrame[]) => frames.filter(f => f.type === 'output')
     await expect.poll(() => outputs(first.frames).length).toBe(1)
     expect(first.frames[0]).toMatchObject({type:'opened',from:0,job:{id:jobId,status:'running'}})
     const read = outputs(first.frames)[0]
     expect(read.chunks).toMatchObject([{channel:'stdout',at:0,text:'头\n'}])
+    expect(timeline(first.frames)).toEqual(plan[0])
     await first.close()
     await writeFile(join(world,'burst'),'')
     await expect.poll(() => host!.messages.some(m => m.boundary === 'burst-committed')).toBe(true)
@@ -79,8 +95,10 @@ it.each(['retained','evicted'])('resumes a real follow socket when its cursor is
     const anchor = resumed.frames[0]
     if (anchor.type !== 'opened') throw new Error('Reconnect has no initial anchor')
     expect(anchor).toMatchObject({from:read.next,job:{id:jobId,status:'running',output:{total:22}}})
+    expect(timeline(resumed.frames)).toEqual(plan[1])
     await writeFile(join(world,'finish'),'')
     await expect.poll(resumed.ended).toBe(true)
+    expect(timeline(resumed.frames)).toEqual(plan[2])
     const status = resumed.frames.at(-1)
     if (status?.type !== 'status') throw new Error('Missing final job status')
     expect(status.job).toMatchObject({id:jobId,status:'completed'})
@@ -91,6 +109,7 @@ it.each(['retained','evicted'])('resumes a real follow socket when its cursor is
     await resumed.close()
     const eof = await connect(received.at(-1)!.next)
     await expect.poll(eof.ended).toBe(true)
+    expect(timeline(eof.frames)).toEqual(plan[3])
     expect(eof.frames.map(f => f.type)).toEqual(['opened','status'])
     expect(eof.frames[0]).toMatchObject({from:23,job:{id:jobId,status:'completed'}})
     expect(eof.frames[1]).toMatchObject({job:status.job})

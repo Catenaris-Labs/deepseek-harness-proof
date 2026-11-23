@@ -14,7 +14,16 @@ import { authenticate, launchWebHost, physicalLog, type RealHost } from './web-h
 const probe = 'unit32_probe'
 const wait = 18000
 
-async function model(id: string, prompt: string, firstTool = probe) {
+interface ProviderScript {
+  id: string
+  firstArg: string
+  secondArg: string
+  firstValue: string
+  firstTool: string
+  secondTool: string
+}
+
+async function model(script: ProviderScript, prompt: string) {
   const requests: string[][] = []
   const errors: string[] = []
   const server = createServer(async (req, res) => {
@@ -27,11 +36,11 @@ async function model(id: string, prompt: string, firstTool = probe) {
       expect(blocks).toContainEqual(expect.objectContaining({ type: 'text', text: prompt }))
       const results = blocks.filter((b: { type: string }) => b.type === 'tool_result')
       requests.push(results.map((b: { tool_use_id: string }) => b.tool_use_id))
-      if (results.length) expect(JSON.stringify(results[0].content)).toContain('RESULT_ALPHA')
-      const label = results.length ? 'ARG_FRESH' : 'ARG_ALPHA'
+      if (results.length) expect(JSON.stringify(results[0].content)).toContain(script.firstValue)
+      const label = results.length ? script.secondArg : script.firstArg
       const frames = [
         { type: 'message_start', message: { id: randomUUID(), usage: { input_tokens: 10, output_tokens: 0 } } },
-        { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id, name: results.length ? probe : firstTool, input: {} } },
+        { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: script.id, name: results.length ? script.secondTool : script.firstTool, input: {} } },
         { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: JSON.stringify({ label }) } },
         { type: 'content_block_stop', index: 0 },
         { type: 'message_delta', delta: { stop_reason: 'tool_use' }, usage: { output_tokens: 8 } },
@@ -122,13 +131,18 @@ export function judge(unit: string, number: number, id: string, output: object, 
   expect(JSON.parse(answer), JSON.stringify(output)).toMatchObject(reason ? { verdict: 'reject', reason } : { verdict: 'accept' })
 }
 
+export interface StepScript extends ProviderScript {
+  secondStarted: boolean
+}
+
 interface Scenario {
   number: number
   unit: string
-  boundary: string
+  boundary: 'returned-RESULT_FRESH' | 'declared-before-start'
   executed: string[]
+  predictionBinary?: string
   firstTool?: string
-  visitPagedTranscript?(page: Page, sessionId: string, open: () => Promise<void>, journal: SessionEvent[]): Promise<void>
+  visitPagedTranscript?(page: Page, sessionId: string, open: () => Promise<void>, journal: SessionEvent[], script: StepScript): Promise<void>
   checkPrefix(before: ReturnType<typeof inspect>): void
   checkRepair(before: ReturnType<typeof inspect>, tail: SessionEvent[]): void
 }
@@ -136,12 +150,22 @@ interface Scenario {
 export async function runStepCrash(scenario: Scenario) {
   const { number, unit, boundary, executed } = scenario
   const id = `u${number}-reused`
+  const script = { id, firstTool: scenario.firstTool ?? probe, secondTool: probe, firstArg: 'ARG_ALPHA',
+    secondArg: 'ARG_FRESH', firstValue: 'RESULT_ALPHA', secondStarted: boundary === 'returned-RESULT_FRESH' }
+  const predictionBinary = scenario.predictionBinary ?? join(unit, `lean/.lake/build/bin/unit${number}-judge`)
+  const prediction = JSON.parse(execFileSync(predictionBinary, ['--cold-cards'], {
+    encoding: 'utf8', input: JSON.stringify({ id: 1, input: script }) + '\n',
+  })).output
+  const ops = ['barrier','kill','coldRead','adopt','refresh','kill','coldRead']
+  const frames = JSON.parse(execFileSync(predictionBinary, ['--restart-steps'], {
+    input: JSON.stringify({id: 0, input: {script, ops}}) + '\n', encoding: 'utf8',
+  })).output
   const prompt = `U${number} run two steps`
   const world = await realpath(await mkdtemp(join(tmpdir(), `dsh-u${number}-`)))
   const workspace = join(world, 'workspace')
   const sessions = join(world, 'sessions')
   const effects = join(world, 'effects')
-  const provider = await model(id, prompt, scenario.firstTool)
+  const provider = await model(script, prompt)
   const hosts: RealHost[] = []
   let browser: Browser | undefined
   try {
@@ -193,6 +217,17 @@ export async function runStepCrash(scenario: Scenario) {
     const original = executed.map(arg => [first.host.pid,id,arg])
     expect(await readEffects()).toEqual(original)
     const disk = await physicalLog(sessions, sessionId)
+    let frame = 0
+    async function check(op: string, view: SessionEvent[]) {
+      expect(op).toBe(ops[frame])
+      const physical = inspect(await physicalLog(sessions, sessionId))
+      const displayed = inspect(view)
+      const writes = await readEffects()
+      expect(writes.every(([pid, call]) => pid === first.host.pid && call === id)).toBe(true)
+      expect({durable: physical.errorCodes, view: displayed.errorCodes, ends: displayed.terminal,
+        effects: writes.map(([, ,arg]) => arg), requests: provider.requests}).toEqual(frames[frame++])
+    }
+    await check('barrier', disk)
     const before = inspect(disk)
     scenario.checkPrefix(before)
     expect(before.terminal).toEqual([])
@@ -200,6 +235,7 @@ export async function runStepCrash(scenario: Scenario) {
     expect(provider.requests).toEqual([[],[id]])
     await first.host.crash()
     expect(await physicalLog(sessions, sessionId)).toEqual(disk)
+    await check('kill', await physicalLog(sessions, sessionId))
     const second = await boot(false)
     expect(second.host.pid).not.toBe(first.host.pid)
     async function history(rpc: typeof first.rpc) {
@@ -215,13 +251,14 @@ export async function runStepCrash(scenario: Scenario) {
     const tail = passive.slice(disk.length)
     expect(tail.map(e => e.type)).toEqual(['tool/result','step/end','turn/end'])
     scenario.checkRepair(before, tail)
+    await check('coldRead', passive)
     const cold = inspect(passive)
     const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
     browser = await chromium.launch({ executablePath: process.env[`DSH_UNIT${number}_CHROMIUM`] ?? (existsSync(chrome) ? chrome : undefined) })
     const page = await newEnglishPage(browser)
     page.setDefaultTimeout(wait)
     const open = () => openTranscript(page, second.url, workspaceId, sessionId)
-    if (scenario.visitPagedTranscript) await scenario.visitPagedTranscript(page, sessionId, open, passive)
+    if (scenario.visitPagedTranscript) await scenario.visitPagedTranscript(page, sessionId, open, passive, script)
     else await open()
     const coldCards = await cards(page)
     // Reusing the original request adopts the session for writing without scheduling new work.
@@ -231,15 +268,23 @@ export async function runStepCrash(scenario: Scenario) {
     expect(repaired.slice(0,passive.length)).toEqual(passive)
     expect(repaired.slice(passive.length).map(e => e.type)).toEqual(['session/end-seed'])
     expect(await second.rpc('session/state', { sessionId })).toMatchObject({ running: false })
+    await check('adopt', await history(second.rpc))
     await page.reload()
     const refreshed = await cards(page)
+    for (const rows of [coldCards, refreshed]) {
+      expect(rows.map(({args, ...card}) => [card, args])).toEqual(prediction)
+    }
+    await check('refresh', await history(second.rpc))
     await page.context().close()
     await second.host.crash()
+    await check('kill', await physicalLog(sessions, sessionId))
     const third = await boot(false)
     expect([first.host.pid,second.host.pid]).not.toContain(third.host.pid)
     expect(await history(third.rpc)).toEqual(repaired)
     expect(await physicalLog(sessions, sessionId)).toEqual(repaired)
     expect(await third.rpc('session/state', { sessionId })).toMatchObject({ active: false })
+    await check('coldRead', await history(third.rpc))
+    expect(frame).toBe(ops.length)
     const finalEffects = await readEffects()
     expect(finalEffects).toEqual(original)
     expect(provider.requests).toEqual([[],[id]])

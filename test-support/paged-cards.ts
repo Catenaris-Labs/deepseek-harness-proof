@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process'
+import { type StepScript } from './step-crash.ts'
 import { expect } from 'vitest'
 import type { Page } from 'playwright'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
@@ -95,8 +97,16 @@ function readPage(data: HistoryPage) {
 }
 
 export async function observePagedCards(page: Page, sessionId: string, open: () => Promise<void>, journal: SessionEvent[],
-    mode: 'together' | 'separate' | 'declaration-only', code: 'TOOL_NOT_STARTED' | 'TOOL_OUTCOME_UNKNOWN') {
+    mode: 'together' | 'separate' | 'declaration-only', code: 'TOOL_NOT_STARTED' | 'TOOL_OUTCOME_UNKNOWN',
+    binary: string, script: StepScript) {
   const split = mode !== 'together'
+  const plan = JSON.parse(execFileSync(binary, ['--browser-pages'], {
+    input: JSON.stringify({id:1, input:{script, split, hideStart:mode === 'declaration-only'}}) + '\n', encoding:'utf8',
+  })).output
+  let index = 0
+  function check(actual: Awaited<ReturnType<typeof cards>>) {
+    expect(actual).toEqual(plan[index++])
+  }
   const header = mode === 'declaration-only' ? journal.find(e => e.type === 'request/header') : undefined
   if (mode === 'declaration-only' && !header) throw new Error('Missing log-only control event')
   const wire = await pageBudgets(page, sessionId, split, code, header)
@@ -109,6 +119,7 @@ export async function observePagedCards(page: Page, sessionId: string, open: () 
   expect(opening.hasMore).toBe(true)
   expect(end[header ? 1 : 0]).toMatchObject({ type: 'tool/result', data: { step: 2, error: { code } } })
   const tail = await windowView(page, end, 1)
+  check(tail.cards)
   await loadEarlierChatPage(page)
   await expect.poll(() => wire.older.length, { timeout: limit }).toBeGreaterThanOrEqual(1)
   const previous = wire.older[0]
@@ -133,6 +144,7 @@ export async function observePagedCards(page: Page, sessionId: string, open: () 
     expect(oldest.response.cursor).toBe(oldest.through)
     expect(oldest.response.hasMore).toBe(false)
     own = await windowView(page, [...previousEvents,...end], 1)
+    check(own.cards)
     wire.releaseOldest()
     olderEvents = [...readPage(oldest.response),...previousEvents]
   } else expect(previous.response.hasMore).toBe(false)
@@ -143,6 +155,7 @@ export async function observePagedCards(page: Page, sessionId: string, open: () 
   const expected = journal.filter(e => e.seq <= opening.cursor).map(e => header && e.seq === end[0].seq ? end[0] : e)
   expect(all).toEqual(expected)
   const full = await windowView(page, all, 2)
+  check(full.cards)
   let naturalCards: Awaited<ReturnType<typeof cards>> | null = null
   if (split) {
     // Reload the Host's unmodified one-message snapshot. It includes all durable starts in this window.
@@ -151,11 +164,13 @@ export async function observePagedCards(page: Page, sessionId: string, open: () 
     await expect.poll(() => wire.natural.length, { timeout: limit }).toBe(2)
     expect(inspect(readPage(wire.natural[1]))).toEqual(inspect(natural))
     const native = await cards(page, 1)
+    check(native)
     naturalCards = native
     wire.allowNativePrepend()
     await loadEarlierChatPage(page)
-    await cards(page, 2)
+    check(await cards(page, 2))
   }
+  expect(index).toBe(plan.length)
   wire.finish()
   return { tail, own, full, naturalCards }
 }

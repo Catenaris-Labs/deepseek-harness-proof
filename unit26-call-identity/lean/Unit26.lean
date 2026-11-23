@@ -13,7 +13,7 @@ structure Identity where
   token : Nat
   parent : Option Nat
   name : String
-  deriving DecidableEq, FromJson
+  deriving DecidableEq, FromJson, ToJson
 
 def child (p : Identity) (id name : String) (token : Nat) : Identity :=
   { p with callId := id, name, token, parent := some p.token }
@@ -29,12 +29,12 @@ theorem distinct_siblings (p : Identity) {a b : String} (na nb : String)
   fun eq => h (congrArg Identity.callId eq)
 
 inductive Stage | policy | guard | wrapper | body | result
-  deriving DecidableEq, FromJson
+  deriving DecidableEq, FromJson, ToJson
 
 structure Visit where
   stage : Stage
   identity : Identity
-  deriving DecidableEq, FromJson
+  deriving DecidableEq, FromJson, ToJson
 
 /-- The transport body is observed indirectly through its child dispatches. -/
 def stages (allowed probeBody : Bool) : List Stage :=
@@ -59,7 +59,7 @@ structure Key where
   callId : String
   root : Option String
   parent : Option String
-  deriving DecidableEq, FromJson
+  deriving DecidableEq, FromJson, ToJson
 
 def key (i : Identity) (parentId : Option String) : Key :=
   ⟨i.session, i.callId, parentId.map (fun _ => i.rootCallId), parentId⟩
@@ -73,7 +73,7 @@ structure Row where
   started : Key
   settled : Key
   failed : Bool
-  deriving FromJson
+  deriving FromJson, ToJson
 
 inductive Mode | native | ptc deriving FromJson
 structure Output where
@@ -93,6 +93,29 @@ theorem accepted_row_binds_execution_and_audit (r : Row) (i : Identity)
 
 def root (ref : Identity) (session id name : String) (token : Nat) : Identity :=
   ⟨id, id, ref.agent, session, ref.toolSet, token, none, name⟩
+
+/-- References are opaque. The wire projection numbers distinct agents, tool
+    sets and tokens by first encounter (parents share the token namespace). -/
+def expectedRow (i : Identity) (parent : Option String) (allow probe : Bool) : Row :=
+  ⟨trace i allow probe, key i parent, key i parent, !allow⟩
+
+def callPlan (mode : Mode) : List Row :=
+  let ref : Identity := ⟨"", "", 1, "submitted", 1, 0, none, ""⟩
+  match mode with
+  | .native => [
+      expectedRow (root ref ref.session "unit26-a" "probe_allowed" 1) none true true,
+      expectedRow (root ref ref.session "unit26-b" "probe_denied" 2) none false true]
+  | .ptc =>
+    let parent := root ref ref.session "unit26-root" "run_code" 1
+    [expectedRow parent none true false,
+     expectedRow (child parent (parent.callId ++ ":ptc:1") "probe_allowed" 2) (some parent.callId) true true,
+     expectedRow (child parent (parent.callId ++ ":ptc:2") "probe_denied" 3) (some parent.callId) false true]
+
+theorem planned_visit_and_result_share_owner (i : Identity) (p : Option String) (allow probe : Bool)
+    (v : Visit) (visited : v ∈ (expectedRow i p allow probe).visits) :
+    key v.identity p = (expectedRow i p allow probe).settled := by
+  rw [observed_identity i allow probe visited]
+  rfl
 
 def accepts (mode : Mode) (o : Output) : Bool := Id.run do
   let some first := o.rows.head? | return false
@@ -114,4 +137,12 @@ def accepts (mode : Mode) (o : Output) : Bool := Id.run do
 
 def judge (mode : Mode) (o : Output) : Option String :=
   if accepts mode o then none else some "policy, body, result or durable identity differs from the call tree"
+structure Probe where
+  id : String
+  label : String
+  allow : Bool
+  deriving FromJson
+
+def visitsFor (p : Probe) := trace ⟨p.id,p.id,1,p.label,1,1,none,"probe"⟩ p.allow true
+
 end Unit26

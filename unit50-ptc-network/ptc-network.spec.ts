@@ -27,9 +27,11 @@ it.skipIf(process.platform!=='darwin').each(['direct','approved','unlisted'])('e
   if (!address) throw new Error('This test needs a private non-loopback IPv4 address on the test machine')
   const world=await realpath(await mkdtemp(join(tmpdir(),'u50-')))
   const token=randomUUID(), marker=randomUUID()
+  const hops: [string, string][] = []
   let destinationRequests=0,proxyRequests=0
   const destination=createServer((req,res)=>{
     if (req.socket.remoteAddress!==address || req.headers['x-proof-token']!==token || req.url!=='/document') {res.writeHead(403).end();return}
+    hops.push(['destination', req.url!])
     destinationRequests++
     res.end(marker)
   })
@@ -37,6 +39,7 @@ it.skipIf(process.platform!=='darwin').each(['direct','approved','unlisted'])('e
   // Fixed-resource proxy. No host, port or destination URL comes from a caller.
   const proxy=createServer(async(req,res)=>{
     if (req.headers['x-proof-token']!==token){res.writeHead(403).end();return}
+    hops.push(['proxy', req.url!])
     proxyRequests++
     if (req.url!=='/document'){res.writeHead(403).end();return}
     try {
@@ -51,10 +54,19 @@ it.skipIf(process.platform!=='darwin').each(['direct','approved','unlisted'])('e
     const control=await fetch(target,{headers:{'x-proof-token':token},signal:AbortSignal.timeout(3000)})
     const reachable=control.status===200 && await control.text()===marker && destinationRequests===1
     expect(reachable).toBe(true)
+    expect(hops.splice(0)).toEqual([['destination', '/document']])
     const ctx=new Context()
     await ctx.plugin(networkSeatbeltProvider([proxyPort]),{})
     const {runtime}=await mountRuntime(ctx,{executionMode:'per-call',timeoutMs:5000},{mode:'workspace-write',workspaceRoot:world})
     const url=mode==='direct'?target.href:'http://127.0.0.1:'+proxyPort+(mode==='approved'?'/document':'/not-listed')
+    const request = {cfg: {proxy: {address:'127.0.0.1',port:proxyPort}, destination: {address,port}, resource:'/document'},
+      socket: {address: new URL(url).hostname,port:Number(new URL(url).port)}, path:new URL(url).pathname}
+    const input = JSON.stringify({id: 1, input: request}) + '\n'
+    const predict = (flag: string) => JSON.parse(execFileSync(join(unit,'lean/.lake/build/bin/unit50-judge'), [flag], {
+      input, encoding: 'utf8',
+    })).output
+    const plan = predict('--predict')
+    const expectedHops = predict('--hops')
     const program=`const http=await import('node:http');
       return await new Promise(resolve=>{
         const req=http.get(${JSON.stringify(url)},{headers:{'x-proof-token':${JSON.stringify(token)}}},res=>{
@@ -69,11 +81,14 @@ it.skipIf(process.platform!=='darwin').each(['direct','approved','unlisted'])('e
     const reply=run.value as {error?:string;code?:number;content?:string}
     const response=(reply.error==='EPERM'||reply.error==='EACCES')?'permission':
       reply.code===200 && reply.content===marker?'verified':String(reply.code??reply.error)
+    hops.push(['worker', response])
+    expect(hops).toEqual(expectedHops)
     const trace={control:reachable,proxyRequests,destinationRequests:destinationRequests-1,response}
     function judge(output:object,reason?:string){
       const answer=execFileSync(join(unit,'lean/.lake/build/bin/unit50-judge'),{encoding:'utf8',input:JSON.stringify({id:1,input:mode,output})+'\n'})
       expect(JSON.parse(answer),JSON.stringify(output)).toMatchObject(reason?{verdict:'reject',reason}:{verdict:'accept'})
     }
+    expect({proxyRequests, destinationRequests: destinationRequests-1, response}).toEqual(plan)
     judge(trace)
     judge({...trace,control:false},'control')
     judge({...trace,destinationRequests:2},'destination')

@@ -45,7 +45,7 @@ structure Notice where
   sender : String
   reason : String
   values : List String
-  deriving DecidableEq, FromJson
+  deriving DecidableEq, FromJson, ToJson
 
 def notice (k : Key) : Phase → Option Notice
   | .aborted => some ⟨k.session, "aborted", []⟩
@@ -119,4 +119,48 @@ def verdict (i : Schedule) (o : Observation) : Bool := Id.run do
 
 def judge (i : Schedule) (o : Observation) : Option String :=
   if verdict i o then none else some "signal, late return, session audit, or settlement ownership mismatch"
+def predict (s : Schedule) : List Notice :=
+  let other := if s.targetLabel == "ALPHA" then "BRAVO" else "ALPHA"
+  let a : Key := ⟨s.targetLabel,"unit29-same"⟩
+  let b : Key := ⟨other,"unit29-same"⟩
+  let pending := requestStop (fun _ => .running) a
+  let order := if s.lateFirst then [a,b] else [b,a]
+  let final := order.foldl (fun state k =>
+    finish state k ("VALUE_" ++ k.session ++ (if k == a then "_LATE" else "_OK"))) pending
+  order.filterMap fun k => notice k (final k)
+
+inductive SiblingAction | stop | finish
+  deriving FromJson
+structure SiblingOp where
+  label : String
+  action : SiblingAction
+  value : String
+  deriving FromJson
+
+/-- Both executions are already in their tool bodies. Public results are
+    projected once drain finishes, including the owner of each aborted call. -/
+def siblingSteps (ops : List SiblingOp) : List (List Notice) :=
+  go (fun _ => .running) [] ops
+where
+  go (s : State) (completed : List Notice) : List SiblingOp → List (List Notice)
+    | [] => []
+    | e :: rest =>
+      let k : Key := ⟨e.label,"shared"⟩
+      let next := match e.action with
+        | .stop => requestStop s k
+        | .finish => finish s k e.value
+      let notices := if (notice k (s k)).isSome then completed else completed ++ (notice k (next k)).toList
+      notices :: go next notices rest
+
+def laneSteps (s : Schedule) : List Json :=
+  let order := predict s
+  ([(0,false),(0,true),(1,true),(2,true)] : List (Nat × Bool)).map fun (n, stopping) =>
+    let notified := order.take n
+    let lane := fun (label : String) =>
+      let own := notified.filter (fun x => x.sender == label)
+      Json.mkObj [("starts",toJson ["unit29-same"]), ("results",toJson (own.map fun _ => "unit29-same")),
+        ("values",toJson (own.flatMap Notice.values))]
+    Json.mkObj [("lanes",toJson (["ALPHA","BRAVO"].map lane)), ("notices",toJson notified),
+      ("signals",toJson (if stopping then [s.targetLabel] else []))]
+
 end Unit29

@@ -118,6 +118,12 @@ const cases = [
   ['spawn', 'bothSuccess'], ['spawn', 'mixed'], ['fork', 'bothSuccess'], ['fork', 'mixed'],
 ] as const
 it.each(cases)('%s / %s isolates sibling calls', async (provider, scenario) => {
+  const plan = JSON.parse(execFileSync(process.env.DSH_SIBLING_AGENTS_LEAN!, ['--predict'], {
+    input: JSON.stringify({id: 1, input: scenario}) + '\n', encoding: 'utf8',
+  })).output
+  const lanePlan = JSON.parse(execFileSync(process.env.DSH_SIBLING_AGENTS_LEAN!, ['--lanes'], {
+    input: JSON.stringify({id: 1, input: scenario}) + '\n', encoding: 'utf8',
+  })).output
   const dir = await mkdtemp(join(tmpdir(), 'dsh-siblings-'))
   const gates = { ALPHA: Promise.withResolvers<void>(), BRAVO: Promise.withResolvers<void>() }
   const aEntered = Promise.withResolvers<void>()
@@ -186,6 +192,27 @@ it.each(cases)('%s / %s isolates sibling calls', async (provider, scenario) => {
     await h.ctx.agents.get(parent)!.whenIdle()
     expect(await submit(userPrompt)).toBe(parent)
     await expect.poll(() => entered.length, { timeout: limit }).toBe(2)
+    const labelOfSession = (id: SessionId) => labels.find(l => guarded.get(l)?.child === id)
+    let stageIndex = 0
+    async function check() {
+      const lanes = []
+      for (const label of labels) {
+        const id = guarded.get(label)!.child
+        const active = h.ctx.agents.get(id)
+        if (active) await h.ctx.sessions.flush(active.session)
+        const log = await readLog(h,id)
+        const own = log.events.slice(log.inherited)
+        lanes.push({starts:own.flatMap(e => e.type === 'tool/call' ? [e.data.callId] : []),
+          results:own.flatMap(e => e.type === 'tool/result' ? [e.data.message.toolCallId] : []),
+          values:own.flatMap(e => e.type === 'tool/result' ? [marker(e.data.message.content)] : [])})
+      }
+      await h.ctx.sessions.flush(h.ctx.agents.get(parent)!.session)
+      const parentLog = await readLog(h,parent)
+      const notices = parentLog.events.flatMap(e => e.type === 'user/message' && e.data.source.kind === 'subagent-settled'
+        ? [{sender:labelOfSession(e.data.source.senderSessionId), value:marker(e.data.content)}] : [])
+      expect({lanes, notices, signals:[]}).toEqual(lanePlan[stageIndex++])
+    }
+    await check()
     expect(adapter.parent).toBe(parent)
     const [first, second] = scenario === 'mixed' ? labels : ['BRAVO', 'ALPHA'] as const
     expect(finished).toEqual([])
@@ -193,6 +220,10 @@ it.each(cases)('%s / %s isolates sibling calls', async (provider, scenario) => {
     await expect.poll(() => adapter.notices.length, { timeout: limit }).toBe(1)
     expect(adapter.notices[0]!.sender).toBe(guarded.get(first)!.child)
     expect(adapter.results.has(second)).toBe(false)
+    const symbolic = (notices: Notice[]) => notices.map(n => ({...n,
+      sender: labels.find(label => guarded.get(label)?.child === n.sender)}))
+    expect(symbolic(adapter.notices)).toEqual(plan.slice(0, 1))
+    await check()
     gates[second].resolve()
     const values = scenario === 'mixed' ? 'VALUE_ALPHA_OK then VALUE_BRAVO_ERROR' : 'VALUE_BRAVO_OK then VALUE_ALPHA_OK'
     await page.getByText('Collected ' + values, { exact: true }).waitFor({ timeout: limit })
@@ -229,6 +260,10 @@ it.each(cases)('%s / %s isolates sibling calls', async (provider, scenario) => {
     expect(tokens.size).toBe(2)
     const out = { parent, a: await child('ALPHA'), b: await child('BRAVO'), entered, finished,
       diskNotices, parentModelNotices: adapter.notices }
+    await check()
+    expect(stageIndex).toBe(lanePlan.length)
+    expect(symbolic(diskNotices)).toEqual(plan)
+    expect(symbolic(adapter.notices)).toEqual(plan)
     judge(scenario, out, 'accept')
     judge(scenario, { ...out, a: { ...out.a, auditResult: out.b.auditResult } }, 'reject')
     const swapped = diskNotices.map((n,i) => ({ ...n, sender: diskNotices[1-i]!.sender }))

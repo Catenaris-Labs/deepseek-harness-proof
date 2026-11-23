@@ -121,6 +121,9 @@ function readOutcome(idValue: Slot, content: string, failed: boolean) {
 
 it.each(['native', 'ptc'] as const)('%s commits reverse-completing reads under the correct call IDs', async (mode) => {
   const fixture = await mkdtemp(join(tmpdir(), 'dsh-tool-results-'))
+  const plan = JSON.parse(execFileSync(process.env.DSH_TOOL_JOB_RESULTS_LEAN!, ['--predict'], {
+    input: JSON.stringify({id: 1, input: ['c','b','a']}) + '\n', encoding: 'utf8',
+  })).output
   const gates = { a: Promise.withResolvers<void>(), b: Promise.withResolvers<void>(), c: Promise.withResolvers<void>() }
   const starts: string[] = []
   const physicalCompletion: string[] = []
@@ -190,10 +193,13 @@ for (const [index, row] of rows.entries()) {
     expect(physicalCompletion).toEqual([])
     gates.c.resolve()
     await expect.poll(() => physicalCompletion, { timeout: limit }).toEqual(['c'])
+    const committed = () => live.filter(e => e.type === (mode === 'ptc' ? 'tool/ptc-dispatch' : 'tool/result'))
+    expect(committed()).toHaveLength(plan[0].length)
     gates.b.resolve()
     await expect.poll(() => physicalCompletion, { timeout: limit }).toEqual(['c', 'b'])
     const beforeHead = live.filter(event => event.type === (mode === 'ptc' ? 'tool/ptc-dispatch' : 'tool/result'))
       .map(event => event.seq.toString())
+    expect(committed()).toHaveLength(plan[1].length)
     gates.a.resolve()
     expect(await settled).toBe(session)
 
@@ -232,6 +238,8 @@ for (const [index, row] of rows.entries()) {
       })
     }
     expect(consoleWatch.pageErrors).toEqual([])
+    expect(commits).toEqual(plan[2])
+    expect(received).toEqual(plan[2])
     checkLean(mode === 'native' ? 'nativeReads' : 'ptcReads', {
       parallel: { starts, physicalCompletion, beforeHead, commits, received }, jobs: null,
     })
@@ -451,6 +459,20 @@ it.each(['native', 'ptc'] as const)('%s joins job start, snapshots, and output b
       await outputAt(label).waitFor({ timeout: limit })
     }
 
+    const stages = JSON.parse(execFileSync(process.env.DSH_TOOL_JOB_RESULTS_LEAN!, ['--web-stages'], {
+      encoding:'utf8', input:JSON.stringify({id:1,input:jobLabels})+'\n',
+    })).output
+    const finalWeb = stages.at(-1)
+    async function checkpoint() {
+      const expected = stages.shift()
+      const registry = scaffold.ctx.jobs
+      await expect.poll(() => jobLabels.map(label => {
+        const key = recordFor(starts,label)
+        const entry = registry.get(key,session)
+        const text = registry.readAt(key,0,session).chunks.map(chunk => chunk.text).join('')
+        return [entry?.status,markerTokens(text)]
+      }), {timeout:limit}).toEqual(expected)
+    }
     stage = 'confirming running status and non-consuming Web reads'
     await expect.poll(() => Object.keys(starts).length, { timeout: limit }).toBe(jobLabels.length)
     expect(live.filter(event => event.type === 'job/settled')).toEqual([])
@@ -463,6 +485,7 @@ it.each(['native', 'ptc'] as const)('%s joins job start, snapshots, and output b
         .toMatchObject({ type: 'opened', job: { id: jobId, status: 'running' } })
       expect(observed.get(jobId)?.at(-1)?.sessionId).toBe(session)
     }
+    await checkpoint()
     allowRunningRead.resolve()
     await expect.poll(() => Object.keys(reads.running).length, { timeout: limit }).toBe(jobLabels.length)
 
@@ -473,11 +496,14 @@ it.each(['native', 'ptc'] as const)('%s joins job start, snapshots, and output b
     }
     await writeFile(join(cwd, gatePath('B')), '')
     await settledJob('B', 'completed')
+    await checkpoint()
     if (failProducer === undefined) throw new Error('The failure producer never started')
     failProducer()
     await settledJob('F', 'failed')
+    await checkpoint()
     await writeFile(join(cwd, gatePath('A')), '')
     await settledJob('A', 'completed')
+    await checkpoint()
     const kill = row('C').locator('[data-kill-state]')
     await kill.click()
     await expect.poll(() => kill.getAttribute('data-kill-state')).toBe('armed')
@@ -489,6 +515,7 @@ it.each(['native', 'ptc'] as const)('%s joins job start, snapshots, and output b
     } } } })
     expect(await killReply.json()).toMatchObject({ result: { ok: true, value: { outcome: 'requested' } } })
     await settledJob('C', 'killed')
+    await checkpoint()
 
     stage = 'matching terminal Web output to the original job IDs'
     const browserValues: Partial<Record<JobLabel, JobRead>> = {}
@@ -510,6 +537,10 @@ it.each(['native', 'ptc'] as const)('%s joins job start, snapshots, and output b
         await expect.poll(() => row(label).textContent(), { timeout: limit }).toContain(terminal.job.detail)
       }
     }
+    expect(jobLabels.map(label => {
+      const report = recordFor(browserValues,label)
+      return [report.status,report.markers]
+    })).toEqual(finalWeb)
     allowFinalRead.resolve()
     expect(await settled).toBe(session)
     await page.getByText(done, { exact: true }).waitFor({ timeout: limit })

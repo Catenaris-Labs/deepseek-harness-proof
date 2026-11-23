@@ -161,6 +161,11 @@ it.each(cases)('$name', async ({ scenario }) => {
       replayFixture: join(fixture, 'override-only.jsonl'), replayOverride, compareReplaySession: false,
     })
     scaffold = host
+    const binary = process.env.DSH_APPROVAL_RECOVERY_LEAN
+    if (!binary) throw new Error('Run this suite through unit15-approval-recovery/run.sh')
+    const frames = JSON.parse(execFileSync(binary, ['--windows'], {
+      input: JSON.stringify({id: 1, input: scenario}) + '\n', encoding: 'utf8',
+    })).output
     const workspace = join(host.workspaceCwd, 'workspace')
     const audit: SessionEvent[] = []
     host.ctx.on('session/event', (_session, event) => {
@@ -206,6 +211,7 @@ it.each(cases)('$name', async ({ scenario }) => {
     expect(asked('first')).toHaveLength(1)
     expect(asked('second')).toHaveLength(0)
 
+    expect(await snapshot()).toEqual(frames[0])
     let firstDelivery = original
     let right: Page | undefined
     let rightConsole: ReturnType<typeof watchConsole> | undefined
@@ -235,6 +241,7 @@ it.each(cases)('$name', async ({ scenario }) => {
       assertSameApproval(rightDelivery, original)
     }
     const initial = await snapshot()
+    expect(initial).toEqual(frames[1])
     const pendingViews = 1 + Number(rightDelivery !== undefined)
     const winningChoice: Choice = scenario === 'denyFirst' ? 'deny' : 'allow'
     stage = 'capturing browser answers before delivery'
@@ -250,7 +257,7 @@ it.each(cases)('$name', async ({ scenario }) => {
     const heldAnswers = pending.size
     stage = 'delivering the winning answer'
     // Both real clicks have produced requests. Neither response has reached the Host yet.
-    expect(await snapshot()).toEqual(initial)
+    expect(await snapshot()).toEqual(frames[2])
     const reply = await firstAnswer.route.fetch()
     expect(await reply.json()).toMatchObject({ result: { ok: true } })
     let lostReceipt = false
@@ -273,6 +280,7 @@ it.each(cases)('$name', async ({ scenario }) => {
     expect(asked('second')).toHaveLength(1)
     expect(asked('second')[0]?.data.id).not.toBe(asked('first')[0]?.data.id)
     const afterFirst = await snapshot()
+    expect(afterFirst).toEqual(frames[3])
     stage = 'checking the late answer against the next approval'
     let secondDelivery = second
     let lateReceipt: 'noOp' | 'retired' | null = null
@@ -303,6 +311,7 @@ it.each(cases)('$name', async ({ scenario }) => {
       (right === undefined || (await button(right, 'first', 'allow').count()) === 0) &&
       (!lostReceipt || leftTransport.current('first') === undefined)
     const afterLate = await snapshot()
+    expect(afterLate).toEqual(frames[4])
 
     stage = 'approving the next call and confirming durable results'
     const secondReply = left.waitForResponse(response => {
@@ -319,6 +328,7 @@ it.each(cases)('$name', async ({ scenario }) => {
     await expect.poll(() => left.locator('[data-approval-key]:visible').count(), { timeout: limit }).toBe(0)
     if (right) await expect.poll(() => right.locator('[data-approval-key]:visible').count(), { timeout: limit }).toBe(0)
     const final = await snapshot()
+    expect(final).toEqual(frames[5])
     const persisted = await readPersistedEvents(host, sessionId)
     expect(persisted.filter(event => event.type === 'approval/asked' || event.type === 'approval/decided')).toEqual(audit)
     expect(audit.map(event => event.type)).toEqual(['approval/asked', 'approval/decided', 'approval/asked', 'approval/decided'])
@@ -328,8 +338,6 @@ it.each(cases)('$name', async ({ scenario }) => {
     expect(leftConsole.pageErrors).toEqual([])
     if (rightConsole) expect(rightConsole.pageErrors).toEqual([])
 
-    const binary = process.env.DSH_APPROVAL_RECOVERY_LEAN
-    if (!binary) throw new Error('Run this suite through unit15-approval-recovery/run.sh')
     const output = { initial, pendingViews, heldAnswers, afterFirst, afterLate, final, lostReceipt, lateReceipt, staleReplayAbsent }
     const verdict = execFileSync(binary, {
       input: JSON.stringify({ id: 1, input: scenario, output }) + '\n', encoding: 'utf8', timeout: 3_000,

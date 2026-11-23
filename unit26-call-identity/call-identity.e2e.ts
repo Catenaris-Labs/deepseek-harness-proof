@@ -130,6 +130,9 @@ const code = `inspect(await tools.probe_allowed({}));
 try { await tools.probe_denied({}) } catch (error) { inspect(String(error)) }`
 
 it.each(['native', 'ptc'] as const)('%s binds policy, body and durable call identity', async mode => {
+  const plan = JSON.parse(execFileSync(process.env.DSH_CALL_IDENTITY_LEAN!, ['--plan'], {
+    input: JSON.stringify({id: 1, input: mode}) + '\n', encoding: 'utf8',
+  })).output
   const fixture = await mkdtemp(join(tmpdir(), 'dsh-call-identity-'))
   let host: WebScaffold | undefined
   let browser: Browser | undefined
@@ -209,6 +212,27 @@ it.each(['native', 'ptc'] as const)('%s binds policy, body and durable call iden
       const key = (e: StoredKey) => ({ session, callId: e.callId, root: e.root, parent: e.parent })
       return { visits: visits.filter(v => v.identity.callId === callId), started: key(begin), settled: key(end), failed: end.failed }
     })
+    // Compare equality patterns; opaque runtime handles cannot be predicted numerically.
+    const renumber = () => {
+      const ids = new Map<number, number>()
+      return (value: number) => {
+        if (value === 0) return 0
+        if (!ids.has(value)) ids.set(value, ids.size + 1)
+        return ids.get(value)!
+      }
+    }
+    const agent = renumber(), toolSet = renumber(), token = renumber()
+    const sessionRole = (sid: string | undefined) => sid === session ? 'submitted' : 'other'
+    const normalized = rows.map(row => ({
+      failed: row.failed,
+      started: {...row.started, session: sessionRole(row.started.session)},
+      settled: {...row.settled, session: sessionRole(row.settled.session)},
+      visits: row.visits.map(({stage, identity: i}) => ({stage, identity: {...i,
+        session: sessionRole(i.session), agent: agent(i.agent), toolSet: toolSet(i.toolSet),
+        token: token(i.token), parent: i.parent === null ? null : token(i.parent),
+      }})),
+    }))
+    expect(normalized).toEqual(plan)
     checkLean(mode, { session, rows })
 
     // Corrupt copies of the observation only after the Host and its log have been read.

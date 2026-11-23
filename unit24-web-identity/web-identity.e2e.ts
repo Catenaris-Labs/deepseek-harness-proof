@@ -228,6 +228,12 @@ async function markerEffects(workspace: string) {
   }
 }
 
+function predict(flag: string, input: unknown) {
+  return JSON.parse(execFileSync(process.env.DSH_UNIT24_JUDGE!, [flag], {
+    encoding: 'utf8', input: JSON.stringify({id: 1, input}) + '\n',
+  })).output
+}
+
 function verify(input: 'approval' | 'download', output: object) {
   const bin = process.env.DSH_UNIT24_JUDGE
   if (!bin) throw new Error('Run this suite through unit24-web-identity/run.sh')
@@ -239,6 +245,7 @@ function verify(input: 'approval' | 'download', output: object) {
 }
 
 it('a viewer cannot settle the owner approval in a readable session', { timeout: 90_000 }, async () => {
+  const stages = predict('--web-stages', [false, false, true])
   await runScenario(async ({ host, owner, viewer, identity, workspace }) => {
     const events: SessionEvent[] = []
     const off = host.ctx.on('session/event', (_session, event) => { events.push(event) })
@@ -251,6 +258,7 @@ it('a viewer cannot settle the owner approval in a readable session', { timeout:
       await button.waitFor({ timeout: wait })
       identity.share(sessionId)
       const viewerSessionReadable = await viewerCanReadTimeline(viewer, sessionId, 'U24_APPROVAL')
+      expect({decisions: approvalDecisions(events), effects: await markerEffects(workspace)}).toEqual(stages[0])
       const viewerEvents = await observeViewerEvents(viewer)
 
       const delivery = Promise.withResolvers<Route>()
@@ -268,7 +276,10 @@ it('a viewer cannot settle the owner approval in a readable session', { timeout:
           expect(refused.status).toBe(200)
           const viewerReply = (JSON.parse(refused.text) as WireResult).result
           expect(viewerReply).toMatchObject({ ok: false, error: { code: 'gateway/invocation-unavailable' } })
-          return { viewerReply, decisionsBeforeOwner: approvalDecisions(events), effectsBeforeOwner: await markerEffects(workspace) }
+          const effectsBeforeOwner = await markerEffects(workspace)
+          const decisionsBeforeOwner = approvalDecisions(events)
+          expect({decisions: decisionsBeforeOwner, effects: effectsBeforeOwner}).toEqual(stages[1])
+          return { viewerReply, decisionsBeforeOwner, effectsBeforeOwner }
         } finally {
           await route.continue()
         }
@@ -279,6 +290,7 @@ it('a viewer cannot settle the owner approval in a readable session', { timeout:
       await expect.poll(() => viewerEvents.some(frame => frame.event === 'api-session/status' &&
         frame.args?.[0] === sessionId && frame.args[1] === false), { timeout: wait }).toBe(true)
       const disk = await readPersistedEvents(host, sessionId)
+      expect({decisions: approvalDecisions(disk), effects: await markerEffects(workspace)}).toEqual(stages[2])
       verify('approval', {
         viewerSessionReadable, viewerHasApprovalAction: viewerEvents.some(frame => frame.event === 'approval/request'),
         viewerReplyAccepted: viewerReply?.ok === true,
@@ -292,6 +304,7 @@ it('a viewer cannot settle the owner approval in a readable session', { timeout:
 })
 
 it('a viewer gets no file bytes through the download or authenticated media routes', { timeout: 90_000 }, async () => {
+  const predicted = predict('--web-files', bytes)
   await runScenario(async ({ host, owner, viewer, identity, workspace }) => {
     const path = join(workspace, deliveryFile)
     await writeFile(path, bytes)
@@ -301,6 +314,7 @@ it('a viewer gets no file bytes through the download or authenticated media rout
     expect(await settled).toBe(sessionId)
     identity.share(sessionId)
     const viewerSessionReadable = await viewerCanReadTimeline(viewer, sessionId, deliveryDone)
+    expect(viewerSessionReadable).toBe(predicted.timeline)
     const disk = await readPersistedEvents(host, sessionId)
     const delivered = disk.filter(event => event.type === 'deliverables/presented')
     expect(delivered).toEqual([expect.objectContaining({
@@ -321,6 +335,8 @@ it('a viewer gets no file bytes through the download or authenticated media rout
     const media = fileMediaUrl(host.baseUrl, path)
     if (media === undefined) throw new Error('The delivered file has no media URL')
     const ownerMedia = await browserFetch(owner, media, 'GET')
+    expect(ownerDownloaded).toBe(predicted.download)
+    expect(ownerMedia.text).toBe(predicted.media)
     expect(ownerMedia.status).toBe(200)
 
     const readText = postBody('workspaceFiles/read', {
@@ -345,9 +361,76 @@ it('a viewer gets no file bytes through the download or authenticated media rout
       return result?.ok === false ? 'denied' : 'contents'
     })
     viewerFileResponses.push(...viewerMedia.map(response => response.status === 403 ? 'denied' : 'contents'))
+    expect(viewerFileResponses).toEqual(predicted.reader)
     verify('download', {
       viewerSessionReadable, ownerDownloaded, ownerMedia: ownerMedia.text, viewerFileResponses,
       viewerReceivedBytes: [...viewerResponses, ...viewerMedia].some(response => response.text.includes(bytes.trim())),
     })
   })
 })
+
+
+it('retains the original owner approval while the shared timeline is being read',async () => {
+  const stages = JSON.parse(execFileSync(process.env.DSH_UNIT24_JUDGE!, ['--web-stages'], {
+    encoding:'utf8', input:JSON.stringify({id:0,input:[false,false,true]})+'\n',
+  })).output
+  await runScenario(async ({host,owner,viewer,identity,workspace}) => {
+    const events:SessionEvent[] = []
+    const off = host.ctx.on('session/event',(_session,event) => { events.push(event) })
+    const settled = host.whenTurnSettled(60_000)
+    void settled.catch(() => {})
+    const check = async () => expect({decisions:approvalDecisions(events),effects:await markerEffects(workspace)}).toEqual(stages.shift())
+    try {
+      const sessionId = await submit(owner,'U24_APPROVAL')
+      const panel = owner.locator('[data-approval-key]:visible',{hasText:reason})
+      await panel.waitFor({timeout:wait})
+      const original = await panel.getAttribute('data-approval-key')
+      await check()
+      identity.share(sessionId)
+      expect(await viewerCanReadTimeline(viewer,sessionId,'U24_APPROVAL')).toBe(true)
+      expect((await observeViewerEvents(viewer)).some(event => event.event === 'approval/request')).toBe(false)
+      expect(await panel.getAttribute('data-approval-key')).toBe(original)
+      await check()
+      await panel.getByRole('button',{name:'Allow once',exact:true}).click()
+      expect(await settled).toBe(sessionId)
+      expect(approvalDecisions(await readPersistedEvents(host,sessionId))).toEqual(approvalDecisions(events))
+      await check()
+    } finally {off()}
+  })
+},90_000)
+
+
+it('keeps the file with its declaring session when the reader opens the shared timeline',async () => {
+  const ops = ['share','inspectOwner']
+  const expected = JSON.parse(execFileSync(process.env.DSH_UNIT24_JUDGE!, ['--routeSteps'], {
+    encoding:'utf8',input:JSON.stringify({id:1,input:ops})+'\n',
+  })).output
+  await runScenario(async ({host,owner,viewer,identity,workspace}) => {
+    const path = join(workspace,deliveryFile)
+    await writeFile(path,'sample')
+    const settled = host.whenTurnSettled(60_000)
+    void settled.catch(() => {})
+    const sessionId = await submit(owner,'U24_DELIVERY')
+    expect(await settled).toBe(sessionId)
+    identity.share(sessionId)
+    expect(await viewerCanReadTimeline(viewer,sessionId,deliveryDone)).toBe(expected[0].timeline)
+    const original = (await readPersistedEvents(host,sessionId)).filter(e => e.type === 'deliverables/presented')
+    expect(original).toHaveLength(1)
+    expect(original[0]!.data.files[0]!.path).toBe(path)
+    const card = owner.locator('[data-presented-file]').getByRole('button',{
+      name:`Preview ${path} in sidebar`,exact:true,
+    })
+    await card.click({button:'right',timeout:wait})
+    const saved = owner.waitForEvent('download',{timeout:wait})
+    await owner.getByRole('menuitem',{name:'Download',exact:true}).click()
+    const download = await saved
+    expect(await readFile(await download.path(),'utf8')).toBe(expected[1].fileBodies[0])
+    const media = fileMediaUrl(host.baseUrl,path)
+    if (!media) throw Error('No media URL for the delivered file')
+    const get = await browserFetch(owner,media,'GET')
+    const head = await browserFetch(owner,get.url,'HEAD')
+    expect([get.status,head.status]).toEqual(expected[1].status)
+    expect([get.text,head.text]).toEqual(expected[1].fileBodies)
+    expect((await readPersistedEvents(host,sessionId)).filter(e => e.type === 'deliverables/presented')).toEqual(original)
+  })
+},90_000)

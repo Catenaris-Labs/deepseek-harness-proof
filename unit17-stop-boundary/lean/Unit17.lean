@@ -195,4 +195,60 @@ def judge (scenario : Scenario) (out : Output) : Option String := do
     return "the turn did not terminate once with a user cancellation"
   none
 
+inductive Boundary | prefixShown | request | allow | dispatchWrite | stopHeld | stopAndClose
+  | lateReply | releaseWrapper | lateText | lateTool
+  deriving FromJson
+
+private def drainAndClose (s : State) := step (step s .drained) .close
+
+private def applyBoundary (s : State) : Boundary → State
+  | .prefixShown => step s (.output "UNIT17_ALREADY_VISIBLE")
+  | .request => step s .toolRequest
+  | .allow | .lateReply => step s .approval
+  | .dispatchWrite => step (step s .dispatch) .write
+  | .stopHeld => step s .stop
+  | .stopAndClose => drainAndClose (step s .stop)
+  | .releaseWrapper => drainAndClose (step s .dispatch)
+  | .lateText => drainAndClose (step s (.output "UNIT17_LATE_TEXT"))
+  | .lateTool => drainAndClose (step (step s .toolRequest) .dispatch)
+
+def traceSteps (ops : List Boundary) : List Json := Id.run do
+  let mut s : State := {}
+  let mut rows := #[]
+  for op in ops do
+    s := applyBoundary s op
+    let closed := s.turn = .stopped
+    let results := if closed then (resultCode s.tool).toList else []
+    rows := rows.push <| Json.mkObj [("text", toJson s.text), ("aborted", toJson (decide (s.turn ≠ .live))),
+      ("asked", toJson (if s.approval = .none then 0 else 1)), ("answers", toJson (approvalLog s.approval)),
+      ("writes", toJson (List.replicate s.writes "started")), ("followerWrites", toJson ([] : List String)),
+      ("results", toJson results), ("ends", toJson (List.replicate s.endings "aborted:user"))]
+  return rows.toList
+
+inductive PipelineOp | allow | enter | finish | stop deriving FromJson
+
+/-- The pre-execute gate is held at entry. Releasing the execute wrapper
+and returning from an already-started body are independent inputs. -/
+def pipelineSteps (ops : List PipelineOp) : List Json := Id.run do
+  let mut s := step {} .toolRequest
+  let mut wrapper := false
+  let mut result : Option String := none
+  let mut rows := #[]
+  for op in ops do
+    match op with
+    | .stop => s := step s .stop
+    | .allow =>
+      s := step s .approval
+      if s.tool = .ready then wrapper := true
+      else if result.isNone then result := resultCode s.tool
+    | .enter =>
+      s := step (step s .dispatch) .write
+      if result.isNone then result := resultCode s.tool
+    | .finish =>
+      s := step s .drained
+      if result.isNone then result := (resultCode s.tool).orElse fun _ => some "ok"
+    rows := rows.push <| Json.mkObj [("wrapper", toJson wrapper), ("writes", toJson s.writes),
+      ("aborted", toJson (decide (s.turn ≠ .live))), ("result", toJson result)]
+  return rows.toList
+
 end Unit17

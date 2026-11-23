@@ -115,6 +115,12 @@ const cases = (['spawn', 'fork'] as const).flatMap(provider => labels.flatMap(ta
   [true, false].map(lateFirst => ({ provider, targetLabel, lateFirst }))))
 it.each(cases)('$provider cancels $targetLabel with lateFirst=$lateFirst', async ({ provider, targetLabel, lateFirst }) => {
   const schedule = { targetLabel, lateFirst }
+  const plan = JSON.parse(execFileSync(process.env.DSH_SIBLING_CANCEL_LEAN!, ['--predict'], {
+    input: JSON.stringify({id: 1, input: schedule}) + '\n', encoding: 'utf8',
+  })).output
+  const lanePlan = JSON.parse(execFileSync(process.env.DSH_SIBLING_CANCEL_LEAN!, ['--lanes'], {
+    input: JSON.stringify({id: 1, input: schedule}) + '\n', encoding: 'utf8',
+  })).output
   const siblingLabel = targetLabel === 'ALPHA' ? 'BRAVO' : 'ALPHA'
   const dir = await mkdtemp(join(tmpdir(), 'dsh-siblings-'))
   const gates = { ALPHA: Promise.withResolvers<void>(), BRAVO: Promise.withResolvers<void>() }
@@ -189,6 +195,27 @@ it.each(cases)('$provider cancels $targetLabel with lateFirst=$lateFirst', async
     await h.ctx.agents.get(parent)!.whenIdle()
     expect(await submit(userPrompt)).toBe(parent)
     await expect.poll(() => entered.length, { timeout: limit }).toBe(2)
+    const labelOfSession = (id: SessionId) => labels.find(l => guarded.get(l)?.session === id)
+    let stageIndex = 0
+    async function check() {
+      const lanes = []
+      for (const label of labels) {
+        const id = guarded.get(label)!.session
+        const active = h.ctx.agents.get(id)
+        if (active) await h.ctx.sessions.flush(active.session)
+        const log = await readLog(h,id)
+        const own = log.events.slice(log.inherited)
+        lanes.push({starts:own.flatMap(e => e.type === 'tool/call' ? [e.data.callId] : []),
+          results:own.flatMap(e => e.type === 'tool/result' ? [e.data.message.toolCallId] : []),
+          values:own.flatMap(e => e.type === 'tool/result' ? markers(e.data.message.content) : [])})
+      }
+      await h.ctx.sessions.flush(h.ctx.agents.get(parent)!.session)
+      const parentLog = await readLog(h,parent)
+      const notices = parentLog.events.flatMap(e => e.type === 'user/message' && e.data.source.kind === 'subagent-settled'
+        ? [{sender:labelOfSession(e.data.source.senderSessionId),reason:e.data.source.stopReason,values:markers(e.data.content)}] : [])
+      expect({lanes, notices, signals:abortSignals.map(k => labelOfSession(k.session))}).toEqual(lanePlan[stageIndex++])
+    }
+    await check()
     expect(adapter.parent).toBe(parent)
     const target = guarded.get(targetLabel)!
     const sibling = guarded.get(siblingLabel)!
@@ -204,6 +231,7 @@ it.each(cases)('$provider cancels $targetLabel with lateFirst=$lateFirst', async
     expect(await receipt.json()).toMatchObject({ result: { ok: true, value: { accepted: true } } })
     expect(receipt.request().postDataJSON().payload.args).toMatchObject({ childSessionId: target.session })
     await page.getByRole('navigation', { name: 'Session hierarchy' }).getByRole('button').first().click()
+    await check()
     expect(abortSignals).toEqual([target])
     expect(finished).toEqual([])
     expect(adapter.notices).toEqual([])
@@ -212,6 +240,10 @@ it.each(cases)('$provider cancels $targetLabel with lateFirst=$lateFirst', async
     gates[first].resolve()
     await expect.poll(() => adapter.notices.map(n => n.sender), { timeout: limit }).toEqual([firstKey.session])
     expect(finished).toEqual([firstKey])
+    const symbolic = (notices: Notice[]) => notices.map(n => ({...n,
+      sender: labels.find(label => guarded.get(label)?.session === n.sender)}))
+    expect(symbolic(adapter.notices)).toEqual(plan.slice(0, 1))
+    await check()
     gates[second].resolve()
     const ok = 'completed VALUE_' + siblingLabel + '_OK'
     const summary = lateFirst ? 'aborted / ' + ok : ok + ' / aborted'
@@ -260,6 +292,10 @@ it.each(cases)('$provider cancels $targetLabel with lateFirst=$lateFirst', async
     expect(tokens.size).toBe(2)
     const out = { parent, target: await child(targetLabel), sibling: await child(siblingLabel), abortSignals,
       returns: finished, diskNotices, modelNotices: adapter.notices }
+    await check()
+    expect(stageIndex).toBe(lanePlan.length)
+    expect(symbolic(diskNotices)).toEqual(plan)
+    expect(symbolic(adapter.notices)).toEqual(plan)
     judge(schedule, out, 'accept')
     judge(schedule, { ...out, abortSignals: [target, sibling] }, 'reject')
     const leakedAudit = { ...out.sibling.audit, values: [lateValue] }

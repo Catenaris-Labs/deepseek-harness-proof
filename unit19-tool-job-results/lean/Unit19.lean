@@ -20,12 +20,12 @@ theorem distinct_completions_commute (items : String → α) (a b : String) (x y
 structure Payload where
   value : String
   failed : Bool
-  deriving DecidableEq, FromJson
+  deriving DecidableEq, FromJson, ToJson
 
 structure Result where
   id : String
   payload : Payload
-  deriving DecidableEq, FromJson
+  deriving DecidableEq, FromJson, ToJson
 
 abbrev Ready := String → Option Payload
 
@@ -224,5 +224,54 @@ def judge (scenario : Scenario) (out : Output) : Option String :=
   | .nativeJobs, none, some checks => judgeJobs false checks
   | .ptcJobs, none, some checks => judgeJobs true checks
   | _, _, _ => some "missing observations for this scenario"
+
+/-- Each release makes its slot ready. A missing head blocks the entire suffix. -/
+def predict (releases : List String) : List (List Result) := Id.run do
+  let mut ready : Ready := fun _ => none
+  let mut rows := []
+  for id in releases do
+    let value := if id == "b" then "MISSING_B" else "READ_" ++ id.toUpper
+    ready := updateAt ready id (some ⟨value, id == "b"⟩)
+    rows := rows ++ [commit ready ["a", "b", "c"]]
+  return rows
+
+inductive JobAction | appendLine | read | view | finish | fail | kill
+  deriving FromJson
+structure JobOp where
+  action : JobAction
+  label : String
+  text : String
+  deriving FromJson
+
+def jobSteps (ops : List JobOp) : List Json := go (fun _ => {}) ops
+where
+  go (jobs : Registry) : List JobOp → List Json
+    | [] => []
+    | e :: rest =>
+      let id := e.label
+      let (lines, after) := match e.action with
+        | .read => consume jobs id
+        | .view => view jobs id
+        | .finish => ([],finishJob jobs id .completed)
+        | .fail => ([],finishJob jobs id .failed)
+        | .kill => ([],finishJob jobs id .killed)
+        | .appendLine => ([],writeJob jobs id e.text)
+      let state := fun key => (statusText (after key).status,(view after key).1)
+      Json.mkObj [("reply",toJson lines),("a",toJson (state "A")),("b",toJson (state "B"))] :: go after rest
+
+
+/-- All four producers have published their first line before any of their
+terminal barriers is opened. Model Web's non-consuming view for every job
+after each release, including the producers which are still running. -/
+def webJobs (labels : List String) : List Json := Id.run do
+  let mut jobs : Registry := fun _ => {}
+  for label in labels do jobs := writeJob jobs label (label ++ "_RUN")
+  let row := fun (r : Registry) => toJson (labels.map fun k => (statusText (r k).status,(view r k).1))
+  let mut rows := #[row jobs]
+  for (label,status) in [("B",Status.completed),("F",.failed),("A",.completed),("C",.killed)] do
+    if status != .killed then jobs := writeJob jobs label (label ++ "_END")
+    jobs := finishJob jobs label status
+    rows := rows.push (row jobs)
+  return rows.toList
 
 end Unit19

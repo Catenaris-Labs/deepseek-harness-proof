@@ -49,7 +49,7 @@ function reply(block: { type: 'text'; text: string } | { type: 'tool_use'; id: s
   )
 }
 
-async function provider() {
+async function provider(onOffer?: (advertised: boolean) => void) {
   const requests: { plan: Plan; advertised: boolean; generation: number }[] = []
   const errors: string[] = []
   let generation = 0
@@ -72,6 +72,7 @@ async function provider() {
       }
       if (plan === undefined) throw new Error('A main request contained no delivery fixture prompt')
       const advertised = parsed.tools.some(tool => tool.name === 'present')
+      onOffer?.(advertised)
       requests.push({ plan, advertised, generation })
       const { file, description, bytes } = plans[plan]
       const seenResult = (id: string) => blocks.some(block => block.type === 'tool_result' && block.tool_use_id === id)
@@ -104,11 +105,11 @@ async function provider() {
   }
 }
 
-async function world(disabled = false) {
+async function world(disabled = false, onOffer?: (advertised: boolean) => void) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'dsh-unit22-delivery-')))
   const persistence = join(root, 'sessions')
   const overlay = join(root, 'delivery.overlay.yml')
-  const llm = await provider()
+  const llm = await provider(onOffer)
   let browser: Browser | undefined
   const hosts: RealHost[] = []
   try {
@@ -267,6 +268,13 @@ function verify(input: 'delivery' | 'disabled', output: object) {
 }
 
 it('opens and downloads the owning file, reports failures, and restores only durable deliveries', async () => {
+  const script = (['A1','A2','A3','B1'] as const).map(key => ({
+    owner: {session:key[0],turn:Number(key[1])}, callId:presentId(key),
+    file:{path:plans[key].file,description:plans[key].description}, available:plans[key].bytes !== null,
+  }))
+  const predicted = JSON.parse(execFileSync(process.env.DSH_UNIT22_JUDGE!, ['--cards'], {
+    encoding:'utf8', input:JSON.stringify({id:1,input:script})+'\n',
+  })).output
   const fixture = await world()
   try {
     const first = await fixture.boot(1)
@@ -274,6 +282,9 @@ it('opens and downloads the owning file, reports failures, and restores only dur
     const a = await first.create('A')
     const b = await first.create('B')
     const a1 = await first.submit(a, 'A1')
+    const stages = JSON.parse(execFileSync(process.env.DSH_UNIT22_JUDGE!, ['--web-stages'], {
+      encoding:'utf8', input:JSON.stringify({id:1,input:plans.A1.file})+'\n',
+    })).output
     const changed = a1.find(event => event.type === 'workspace/changes')
     if (changed === undefined) throw new Error('The live file change had no announcement')
     expect(changed.data).toEqual({ turn: 1 })
@@ -283,6 +294,8 @@ it('opens and downloads the owning file, reports failures, and restores only dur
     const liveChanges = ((await liveSummary.json()) as { files: { path: string }[] }).files.map(file => file.path)
     await turn(page, 1).locator('[data-changed-files]').waitFor({ timeout: wait })
 
+    expect({announced:a1.some(e => e.type === 'workspace/changes'), status:liveSummary.status(),
+      cards:await page.locator('[data-changed-files]').count()}).toEqual(stages.shift())
     await first.submit(a, 'A2')
     const aLog = await first.submit(a, 'A3')
     const firstCards = await cards(page, 1, 1)
@@ -292,11 +305,17 @@ it('opens and downloads the owning file, reports failures, and restores only dur
     expect(missingError.shown).toBe(true)
     expect(await readFile(join(a.folder, 'report.txt'), 'utf8')).toBe(plans.A1.bytes)
     await writeFile(join(a.folder, 'report.txt'), 'A current bytes\n')
+    const read = (owner:string, path:string) => JSON.parse(execFileSync(process.env.DSH_UNIT22_JUDGE!, ['--read'], {
+      encoding:'utf8', input:JSON.stringify({id:1,input:{owner,path,sources:[
+        [['A',plans.A1.file],'A current bytes\n'],[['B',plans.B1.file],plans.B1.bytes],
+      ]}})+'\n',
+    })).output
     await preview(page, 1, a, 'report.txt')
     const shown = page.locator('[data-document-preview]').getByText('A current bytes', { exact: true })
     await shown.waitFor({ timeout: wait })
     const opened = await shown.innerText()
     const downloaded = await download(page, 1, a, 'report.txt')
+    expect([opened,downloaded]).toEqual([read('A','report.txt'),read('A','report.txt')])
 
     await unlink(join(a.folder, 'second.txt'))
     const secondDeclaration = aLog.find(event => event.type === 'deliverables/presented' && event.data.callId === presentId('A2'))
@@ -306,6 +325,7 @@ it('opens and downloads the owning file, reports failures, and restores only dur
     const missingMessage = page.getByText('File not found. It may have been moved or deleted.', { exact: true })
     await missingMessage.waitFor({ timeout: wait })
     const missingOpenReported = await missingMessage.isVisible()
+    expect(missingOpenReported).toBe(read('A','second.txt') === null)
     await card(page, 2, a, 'second.txt').getByRole('button', { name: /^Preview /u }).click({ button: 'right' })
     const missingDownload = page.getByRole('menuitem', { name: 'Download', exact: true })
     await expect.poll(() => missingDownload.isDisabled(), { timeout: wait }).toBe(true)
@@ -314,8 +334,10 @@ it('opens and downloads the owning file, reports failures, and restores only dur
 
     const bLog = await first.submit(b, 'B1')
     const otherCards = await cards(page, 1, 1)
+    expect([firstCards,secondCards,failedCards,otherCards]).toEqual(predicted)
     expect(await page.locator('[data-presented-file]').count()).toBe(1)
     const otherDownloaded = await download(page, 1, b, 'report.txt')
+    expect(otherDownloaded).toBe(read('B','report.txt'))
     await first.host.crash()
 
     const cold = await fixture.boot(2)
@@ -325,6 +347,7 @@ it('opens and downloads the owning file, reports failures, and restores only dur
     const coldFirstCards = await cards(cold.page, 1, 1)
     const coldSecondCards = await cards(cold.page, 2, 1)
     const coldDownloaded = await download(cold.page, 1, a, 'report.txt')
+    expect(coldDownloaded).toBe(read('A','report.txt'))
     await preview(cold.page, 2, a, 'second.txt')
     const coldMissing = cold.page.getByText('File not found. It may have been moved or deleted.', { exact: true })
     await coldMissing.waitFor({ timeout: wait })
@@ -335,15 +358,36 @@ it('opens and downloads the owning file, reports failures, and restores only dur
     await cold.page.getByText(answer('B1'), { exact: true }).waitFor({ timeout: wait })
     const coldOtherCards = await cards(cold.page, 1, 1)
     expect(await cold.page.locator('[data-presented-file]').count()).toBe(1)
+    expect([coldFirstCards,coldSecondCards,coldOtherCards]).toEqual([predicted[0],predicted[1],predicted[3]])
     const [coldA, coldB] = await Promise.all([
       physicalLog(fixture.persistence, a.id), physicalLog(fixture.persistence, b.id),
     ])
+    expect({announced:coldA.some(e => e.type === 'workspace/changes' && e.seq === changed.seq),
+      status:coldSummary.status(),cards:coldChangeCardCount}).toEqual(stages.shift())
     for (const [original, restored] of [[aLog, coldA], [bLog, coldB]] as const) {
       expect(restored.slice(0, original.length)).toEqual(original)
       const adoption = restored.slice(original.length).map(event => event.type)
       expect(adoption.length).toBeLessThanOrEqual(1)
       expect(adoption.every(type => type === 'session/end-seed')).toBe(true)
     }
+    await cold.host.crash()
+    const again = await fixture.boot(3)
+    expect(again.host.pid).not.toBe(cold.host.pid)
+    await again.select(a)
+    expect(await cards(again.page, 1, 1)).toEqual(predicted[0])
+    expect(await cards(again.page, 2, 1)).toEqual(predicted[1])
+    expect(await cards(again.page, 3, 0)).toEqual(predicted[2])
+    expect(await download(again.page, 1, a, 'report.txt')).toBe(read('A', 'report.txt'))
+    const afterA = await physicalLog(fixture.persistence, a.id)
+    expect(declarations(a, afterA)).toEqual(declarations(a, aLog))
+    const summaryAgain = await again.page.request.get(summary(again.url))
+    expect({ announced: afterA.some(e => e.type === 'workspace/changes' && e.seq === changed.seq),
+      status: summaryAgain.status(), cards: await again.page.locator('[data-changed-files]').count() }).toEqual(stages.shift())
+    expect(stages).toHaveLength(0)
+    await again.select(b)
+    expect(await cards(again.page, 1, 1)).toEqual(predicted[3])
+    expect(declarations(b, await physicalLog(fixture.persistence, b.id))).toEqual(declarations(b, bLog))
+    expect(fixture.llm.requests.filter(request => request.generation >= 2)).toHaveLength(0)
     expect(fixture.llm.errors).toEqual([])
     expect(fixture.llm.requests.every(request => request.advertised)).toBe(true)
     verify('delivery', {
@@ -363,7 +407,11 @@ it('opens and downloads the owning file, reports failures, and restores only dur
 }, 130_000)
 
 it('shows a tool failure and no file card when the present plugin is absent', async () => {
-  const fixture = await world(true)
+  const prediction = JSON.parse(execFileSync(process.env.DSH_UNIT22_JUDGE!, ['--present'], {
+    encoding: 'utf8', input: JSON.stringify({id: 1, input: {installed: false, sourcePresent: true,
+      file: {path: plans.OFF.file, description: plans.OFF.description}}}) + '\n',
+  })).output
+  const fixture = await world(true, advertised => expect(advertised).toBe(prediction.advertised))
   try {
     const first = await fixture.boot(1)
     const a = await first.create('A')
@@ -372,10 +420,14 @@ it('shows a tool failure and no file card when the present plugin is absent', as
     const failure = await toolError(first.page, log, 'OFF')
     expect(fixture.llm.requests.some(request => request.plan === 'OFF')).toBe(true)
     expect(fixture.llm.errors).toEqual([])
+    expect(failure).toEqual({code: prediction.error, shown: prediction.error !== null})
+    expect(declarations(a, log)).toHaveLength(prediction.declarations)
+    const displayed = await cards(first.page, 1, 0)
+    expect(displayed).toEqual(prediction.cards)
     verify('disabled', {
       advertised: fixture.llm.requests.some(request => request.advertised),
       toolError: failure.code, failureShown: failure.shown, declarations: declarations(a, log),
-      cards: await cards(first.page, 1, 0),
+      cards: displayed,
     })
   } finally {
     await fixture.close()

@@ -12,6 +12,44 @@ theorem page_live_length (older tail live : List α) :
     (appendLive (prepend older tail) live).length = older.length + tail.length + live.length := by
   simp [prepend,appendLive,Nat.add_assoc]
 
+/-- A page is contiguous with one edge of the visible window. Sequence
+    coordinates distinguish equal messages at different positions. -/
+structure Window (α : Type) where
+  first : Nat
+  items : List α
+  deriving DecidableEq
+
+def olderPage (w : Window α) (first : Nat) (xs : List α) : Window α :=
+  if first + xs.length = w.first then ⟨first, xs ++ w.items⟩ else w
+
+def livePage (w : Window α) (first : Nat) (xs : List α) : Window α :=
+  if first = w.first + w.items.length then {w with items := w.items ++ xs} else w
+
+theorem indexed_page_and_live_commute (w : Window α) (p : Nat) (old live : List α)
+    (adjacent : p + old.length = w.first) :
+    let cursor := w.first + w.items.length
+    livePage (olderPage w p old) cursor live = olderPage (livePage w cursor live) p old := by
+  simp [olderPage, livePage, adjacent, List.length_append, ← Nat.add_assoc, List.append_assoc]
+
+theorem rereading_page_is_inert (w : Window α) (p : Nat) (old : List α)
+    (adjacent : p + old.length = w.first) (nonempty : old ≠ []) :
+    olderPage (olderPage w p old) p old = olderPage w p old := by
+  have positive := List.length_pos_iff.mpr nonempty
+  have shifted : w.first ≠ p := by omega
+  simp [olderPage, adjacent, shifted]
+
+/-- The producer is specified by its turn count, before either the follow
+    connection or the page RPC exists. Pagination may cut the history anywhere. -/
+def producerMessages (turns : Nat) : List String :=
+  (List.range turns).flatMap fun i =>
+    let n := i + 1
+    let label := (if n < 10 then "0" else "") ++ toString n
+    ["U41_Q" ++ label, "U41_A" ++ label]
+
+theorem splitting_history_preserves_produced_messages (turns cut : Nat) :
+    (producerMessages turns).take cut ++ (producerMessages turns).drop cut = producerMessages turns :=
+  List.take_append_drop ..
+
 structure Trace where
   older : List String
   tail : List String
@@ -23,9 +61,68 @@ structure Trace where
 def judge (mode : String) (t : Trace) : Option String := Id.run do
   if !["page-first","live-first"].contains mode then return some "mode"
   if t.older.isEmpty || t.tail.isEmpty || t.live.isEmpty then return some "missing interval"
-  let expected := if mode == "live-first" then prepend t.older (appendLive t.tail t.live)
-                  else appendLive (prepend t.older t.tail) t.live
+  let history := producerMessages 28
+  let delta := (producerMessages 29).drop history.length
+  if t.older ++ t.tail != history || t.live != delta then return some "producer input"
+  let tail : Window String := ⟨t.older.length, t.tail⟩
+  let cursor := tail.first + t.tail.length
+  let view := if mode == "live-first" then olderPage (livePage tail cursor t.live) 0 t.older
+              else livePage (olderPage tail 0 t.older) cursor t.live
+  let expected := view.items
   if t.disk != expected then return some "journal"
   if t.screen != expected then return some "display"
   return none
+structure Page where
+  first : Nat
+  values : List String
+  deriving FromJson
+
+structure Script where
+  opening : Page
+  history : Page
+  arrival : Page
+  liveFirst : Bool
+  deriving FromJson
+
+def windows (s : Script) : List (List String) :=
+  let w : Window String := ⟨s.opening.first,s.opening.values⟩
+  let older := fun v => olderPage v s.history.first s.history.values
+  let live := fun v => livePage v s.arrival.first s.arrival.values
+  if s.liveFirst then [w.items,(live w).items,(older (live w)).items]
+  else [w.items,(older w).items,(live (older w)).items]
+
+theorem windows_end_at_same_messages (base history newPage : Page)
+    (adjacent : history.first + history.values.length = base.first) :
+    (windows ⟨base,history,newPage,true⟩).getLast? =
+    (windows ⟨base,history,newPage,false⟩).getLast? := by
+  simp only [windows, ↓reduceIte, List.getLast?_cons_cons, List.getLast?_singleton]
+  unfold olderPage livePage
+  simp [adjacent, List.length_append, ← Nat.add_assoc]
+  split <;> simp
+
+/-- Retain identities as well as text when a transport re-delivers an old page. -/
+def deliveryTrace (s : Script) : List (List (String × String)) := Id.run do
+  let rows := fun (p : Page) => p.values.zipIdx.map fun (text, offset) =>
+    ("message-" ++ toString (p.first + offset), text)
+  let w : Window (String × String) := ⟨s.opening.first, rows s.opening⟩
+  let history := fun v => olderPage v s.history.first (rows s.history)
+  let live := fun v => livePage v s.arrival.first (rows s.arrival)
+  let first := if s.liveFirst then live w else history w
+  let second := history first
+  let third := if s.liveFirst then history second else live second
+  return [w.items, first.items, second.items, third.items, (history third).items]
+
+structure WebPages where
+  turns : Nat
+  olderCount : Nat
+  liveFirst : Bool
+  deriving FromJson
+
+def webPages (i : WebPages) : List (List String) :=
+  let past := producerMessages i.turns
+  let next := producerMessages (i.turns + 1)
+  let s : Script := ⟨⟨i.olderCount, past.drop i.olderCount⟩, ⟨0, past.take i.olderCount⟩,
+    ⟨past.length, next.drop past.length⟩, i.liveFirst⟩
+  windows s ++ [next]
+
 end Unit41

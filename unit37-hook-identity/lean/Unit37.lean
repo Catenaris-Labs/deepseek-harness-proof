@@ -288,4 +288,17 @@ end Native
 
 end Attribution
 
+structure Probe where
+  id : String
+  session : String
+  granted : Bool
+  deriving FromJson
+
+/-- Immutable policy identity. The read-only observer projects stage, request
+    key and whether the policy decision authorizes entering this body. -/
+def unchangedStages (p : Probe) : List (String × (String × String)) :=
+  let i : Identity := ⟨p.session,p.id,1,1⟩
+  let stages := ["policy"] ++ (if authorized p.granted i i then ["guard","wrapper","body"] else []) ++ ["post","result"]
+  stages.map fun stage => (stage,auditKey i)
+
 end Unit37

@@ -13,6 +13,7 @@ const unit = process.env.DSH_UNIT42_DIR!
 it.each(['timeout','stop-first','server-first'])('settles provider failure and manual continuation (%s)',async mode => {
   const world = await realpath(await mkdtemp(join(tmpdir(),'dsh-u42-')))
   const requests:string[] = []
+  const releaseRetry = Promise.withResolvers<void>()
   let pending:ServerResponse | undefined
   let closed = false
   const provider = createServer(async (req,res) => {
@@ -29,6 +30,7 @@ it.each(['timeout','stop-first','server-first'])('settles provider failure and m
       }
       return
     }
+    await releaseRetry.promise
     res.writeHead(200,{'content-type':'text/event-stream'})
     for (const event of [
       {type:'message_start',message:{id:randomUUID(),usage:{input_tokens:4,output_tokens:0}}},
@@ -84,24 +86,51 @@ it.each(['timeout','stop-first','server-first'])('settles provider failure and m
       const log = await rpc<{records:{event:SessionEvent}[]}>('session/events',{address:{kind:'session',sessionId},maxMessages:80})
       return log.records.map(r => r.event)
     }
+    const ops = ['admitted', ...(mode === 'stop-first' ? ['cancel','server'] :
+      mode === 'timeout' ? ['timeout'] : ['server','cancel']), 'retry',
+      ...(mode === 'stop-first' ? [] : ['repeatRetry','complete','repeatRetry']), 'fresh']
+    const frames = JSON.parse(execFileSync(join(unit,'lean/.lake/build/bin/unit42-judge'), ['--rpc-steps'], {
+      input: JSON.stringify({id: 1, input: ops}) + '\n', encoding: 'utf8',
+    })).output
+    let index = 0
+    async function check(op: string, receipt: boolean | null = null) {
+      expect(op).toBe(ops[index])
+      const log = await history()
+      const users = log.flatMap(e => e.type === 'user/message' && ['retry','user'].includes(e.data.source.kind) ? [e.data.source.kind] : [])
+      expect({receipt, users, endings: reasons(log), requests: requests.length}).toEqual(frames[index++])
+    }
     expect(await rpc('session/prompt',prompt([{type:'text',text:'U42_TASK'}]))).toEqual({accepted:true})
     await expect.poll(() => !!pending,wait).toBe(true)
+    await check('admitted', true)
     if (mode === 'stop-first') {
       expect(await rpc('session/cancel',{sessionId})).toEqual({accepted:true})
+      await expect.poll(async () => reasons(await history()).length,wait).toBe(1)
+      await check('cancel')
       // The provider attempts to deliver a fault after its consumer has stopped.
       pending!.writeHead(503).end('unavailable')
     }
     if (mode === 'server-first') pending!.writeHead(503).end('unavailable')
     await expect.poll(async () => reasons(await history()).length,wait).toBe(1)
-    if (mode === 'server-first') await rpc('session/cancel',{sessionId})
+    await check(mode === 'timeout' ? 'timeout' : 'server')
+    if (mode === 'server-first') {
+      await rpc('session/cancel',{sessionId})
+      await check('cancel')
+    }
     await expect.poll(() => closed,wait).toBe(true)
     const retry = prompt([])
     const retryAdmitted = await resume(retry)
+    if (retryAdmitted) await expect.poll(() => requests.length,wait).toBe(2)
+    await check('retry', retryAdmitted)
     if (retryAdmitted) {
+      await check('repeatRetry', await resume(retry))
+      releaseRetry.resolve()
       await expect.poll(async () => reasons(await history()).length,wait).toBe(2)
-      expect(await resume(retry)).toBe(true)
+      await check('complete')
+      await check('repeatRetry', await resume(retry))
     }
     const finalRefused = !await resume(prompt([]))
+    await check('fresh', !finalRefused)
+    expect(index).toBe(ops.length)
     await host.flush(sessionId)
     const disk = await physicalLog(sessions,sessionId)
     const users = disk.filter(e => e.type === 'user/message' && (e.data.source.kind === 'user' || e.data.source.kind === 'retry'))
@@ -126,6 +155,7 @@ it.each(['timeout','stop-first','server-first'])('settles provider failure and m
     judge({...trace,endings:[...trace.endings,'aborted']},'terminal')
     judge({...trace,retryAdmitted:!retryAdmitted},'admission')
   } finally {
+    releaseRetry.resolve()
     try { await host?.close() } finally {
       const done = new Promise<void>(ok => provider.close(() => ok()))
       provider.closeAllConnections()

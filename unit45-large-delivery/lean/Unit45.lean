@@ -11,6 +11,18 @@ theorem accepted_content (limit size : Nat) (content observed : α)
   unfold deliver at h
   split at h <;> simp_all
 
+/-- Both the decoder and the UI use the same measured byte count. -/
+def downloadBytes (limit : Nat) (payload : List UInt8) := deliver limit payload.length payload
+
+theorem extending_oversized_file_stays_refused (limit : Nat) (bytes extra : List UInt8)
+    (large : limit < bytes.length) : downloadBytes limit (bytes ++ extra) = none := by
+  apply above_limit
+  simp only [List.length_append]
+  omega
+
+theorem successful_download_has_exact_bytes (limit : Nat) (src received : List UInt8) :
+    downloadBytes limit src = some received ↔ src.length ≤ limit ∧ src = received := by
+  by_cases fits : src.length ≤ limit <;> simp [downloadBytes, deliver, fits]
 structure Trace where
   limit : Nat
   size : Nat
@@ -28,4 +40,17 @@ def judge (mode : String) (t : Trace) : Option String := Id.run do
   if t.downloads != (if t.downloaded.isSome then 1 else 0) || t.refused != t.downloaded.isNone then return some "browser outcome"
   if !t.card then return some "delivery record"
   return none
+structure Transfer where
+  limit : Nat
+  size : Nat
+  digest : String
+  deriving FromJson
+
+def browserTransfer (i : Transfer) : List Json :=
+  let bytes := deliver i.limit i.size i.digest
+  let frame := fun (value : Option String) (failed : Bool) => Json.mkObj [
+    ("downloads", toJson value.toList.length), ("digest", toJson value),
+    ("failed", toJson failed), ("card", toJson true)]
+  [frame none false, frame none false, frame none false, frame bytes bytes.isNone]
+
 end Unit45

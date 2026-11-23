@@ -1,5 +1,14 @@
 import Smh
 import Unit31
 
+private structure ReaderInput where
+  ids : List String
+  order : List String
+  deriving Lean.FromJson
+
 def main (args : List String) : IO Unit :=
-  if args = ["--rejection"] then Smh.serveJudge Unit31.judgeRejection else Smh.serveJudge Unit31.judge
+  if args = ["--rejection"] then Smh.serveJudge Unit31.judgeRejection
+  else if args = ["--batch-steps"] then Smh.serve Unit31.rejectedBatchSteps
+  else if args = ["--readable"] then Smh.serve (fun (i : ReaderInput) =>
+    Unit31.replayable [] (i.ids.map Unit31.advertiseId ++ i.order.map Unit31.settleId))
+  else Smh.serveJudge Unit31.judge

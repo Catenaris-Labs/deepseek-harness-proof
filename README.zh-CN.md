@@ -6,6 +6,8 @@
 
 第二版验证运行时授权与隔离。每个单元都用 Lean 陈述并证明性质，再用差分检查或集成测试比对真实实现。[Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1) 跟踪这项工作。
 
+单元 9–52 的逐项结论、真实用例和有限域差分范围见[模型与实现证据](docs/LEAN-MODEL-COVERAGE.md)。
+
 ## 摘要
 
 DeepSeek Harness 是一个 agent 运行框架：模型提出工具调用，框架决定这些调用能不能执行、怎样执行。决定权集中在一道“工具调用关卡”上：可见性限制、策略、用户审批、守卫。它是模型和真实副作用（读写文件、运行命令、访问网络）之间唯一的防线。

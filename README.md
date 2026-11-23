@@ -6,6 +6,8 @@ English | [中文](README.zh-CN.md)
 
 Version 2 covers runtime authorization and isolation. Each unit states and proves its properties in Lean and checks the implementation with differential or integration tests. [Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1) tracks the work.
 
+The [model coverage for units 9–52](docs/LEAN-MODEL-COVERAGE.md) maps each specification to Lean theorems, runtime evidence and tested input bounds (in Chinese).
+
 ## Abstract
 
 DeepSeek Harness is an agent runtime: the model proposes tool calls, and the harness decides whether and how they run. That decision is made at a single *tool-call gate* made up of visibility restrictions, policy, user approval and guards. The gate is the only barrier between the model and real side effects such as file writes, command execution and network access.

@@ -1,15 +1,17 @@
+import Model
 import Unit31
 
 open Lean Unit31
+open Model (LoggedCall LoggedResult)
 namespace Unit32
 
 /-- Projection of a physically settled native-tool turn in one session. -/
-structure Turn where
+structure RestartedTurn where
   number : Nat
   terminal : String
   attempts : List (List String)
-  calls : List Call
-  results : List Result
+  calls : List LoggedCall
+  results : List LoggedResult
   deriving FromJson, DecidableEq
 
 structure View where
@@ -17,7 +19,7 @@ structure View where
   cards : List Card
   deriving DecidableEq
 
-def applyTurn (v : View) (t : Turn) : Option View :=
+def applyTurn (v : View) (t : RestartedTurn) : Option View :=
   if t.number ≠ v.nextTurn then none
   else if t.terminal = "INVALID_RESPONSE" then
     match t.attempts with
@@ -33,20 +35,20 @@ def applyTurn (v : View) (t : Turn) : Option View :=
       some ⟨v.nextTurn + 1, v.cards ++ cards⟩
     else none
 
-def recover (ts : List Turn) : Option View :=
+def recover (ts : List RestartedTurn) : Option View :=
   ts.foldlM applyTurn ⟨1, []⟩
 
 theorem rejection_leaves_next_turn_available (v : View) (ids : List String) (h : ¬ids.Nodup) :
     applyTurn v ⟨v.nextTurn, "INVALID_RESPONSE", [ids], [], []⟩ =
       some ⟨v.nextTurn + 1, v.cards⟩ := by simp [applyTurn, h]
 
-theorem cold_resume_then_append (ts : List Turn) (v : View) (t : Turn)
+theorem cold_resume_then_append (ts : List RestartedTurn) (v : View) (t : RestartedTurn)
     (h : recover ts = some v) : recover (ts ++ [t]) = applyTurn v t := by
   simp [recover] at h ⊢
   simp [h]
 
-theorem rejected_history_accepts_valid_followup (ts : List Turn) (v : View) (ids : List String)
-    (bad : ¬ids.Nodup) (previous : recover ts = some v) (fresh : Turn) (after : View)
+theorem rejected_history_accepts_valid_followup (ts : List RestartedTurn) (v : View) (ids : List String)
+    (bad : ¬ids.Nodup) (previous : recover ts = some v) (fresh : RestartedTurn) (after : View)
     (accepted : applyTurn ⟨v.nextTurn + 1,v.cards⟩ fresh = some after) :
     recover ((ts ++ [⟨v.nextTurn,"INVALID_RESPONSE",[ids],[],[]⟩]) ++ [fresh]) = some after := by
   have rejected := (cold_resume_then_append ts v ⟨v.nextTurn,"INVALID_RESPONSE",[ids],[],[]⟩ previous).trans
@@ -54,18 +56,18 @@ theorem rejected_history_accepts_valid_followup (ts : List Turn) (v : View) (ids
   exact (cold_resume_then_append _ _ fresh rejected).trans accepted
 
 /-- The following turn may use the exact ID that was duplicated in a rejected batch. -/
-theorem completed_followup_reuses_rejected_id (ts : List Turn) (v : View) (previous : recover ts = some v)
+theorem completed_followup_reuses_rejected_id (ts : List RestartedTurn) (v : View) (previous : recover ts = some v)
     (id name arg value : String) (seq step : Nat) :
     let n := v.nextTurn + 1
-    let c : Call := ⟨seq,n,step,id,name,arg⟩
-    let r : Result := ⟨seq + 1,n,step,[seq],⟨id,false,[value]⟩⟩
+    let c : LoggedCall := ⟨seq,n,step,id,name,arg⟩
+    let r : LoggedResult := ⟨seq + 1,n,step,[seq],⟨id,false,[value]⟩⟩
     recover ((ts ++ [⟨v.nextTurn,"INVALID_RESPONSE",[[id,id]],[],[]⟩]) ++
       [⟨n,"completed",[],[c],[r]⟩]) = some ⟨n + 1,v.cards ++ [card c r.payload]⟩ := by
   dsimp only
   apply rejected_history_accepts_valid_followup _ _ _ (by simp) previous
   simp [applyTurn, owner, chatCards, cardsFor, writeResult, stepKey]
 
-theorem recovered_steps_keep_two_cards (v : View) (a b : Call) (r s : Result)
+theorem recovered_steps_keep_two_cards (v : View) (a b : LoggedCall) (r s : LoggedResult)
     (n : Nat) (attempts : List (List String)) (w : View)
     (steps : a.step ≠ b.step)
     (hr : (r.turn,r.step,r.payload.id) = (a.turn,a.step,a.id))
@@ -79,18 +81,18 @@ theorem recovered_steps_keep_two_cards (v : View) (a b : Call) (r s : Result)
   obtain ⟨_, rfl⟩ := ok
   simp [pair]
 
-inductive Scenario | rejected | split deriving FromJson, DecidableEq
-structure Trace where
-  before : List Turn
-  cold : List Turn
-  after : List Turn
+inductive CallRestartScenario | rejected | split deriving FromJson, DecidableEq
+structure CallRestartTrace where
+  before : List RestartedTurn
+  cold : List RestartedTurn
+  after : List RestartedTurn
   warmCards : List Card
   coldCards : List Card
   refreshed : List Card
   finalCards : List Card
   deriving FromJson
 
-def judge (s : Scenario) (o : Trace) : Option String := Id.run do
+def judge (s : CallRestartScenario) (o : CallRestartTrace) : Option String := Id.run do
   if o.before != o.cold then return some "cold history changed"
   let [t] := o.cold | return some "expected one pre-crash turn"
   let some v := recover o.cold | return some "unrecoverable history"
@@ -110,35 +112,44 @@ def judge (s : Scenario) (o : Trace) : Option String := Id.run do
         a.arg != "ARG_ALPHA" || b.arg != "ARG_BETA" || o.after != o.cold then return some "wrong split history"
   let some final := recover o.after | return some "unrecoverable final history"
   let expected : List Card := match s with
-    | .rejected => [⟨2,"unit32_probe","ok",id,["RESULT_FRESH"]⟩]
-    | .split => [⟨1,"unit32_probe","ok",id,["RESULT_ALPHA"]⟩,⟨1,"unit32_probe","error",id,["RESULT_BETA"]⟩]
+    | .rejected => [⟨⟨2, id, "ok", ["RESULT_FRESH"]⟩, "unit32_probe"⟩]
+    | .split => [⟨⟨1, id, "ok", ["RESULT_ALPHA"]⟩, "unit32_probe"⟩,⟨⟨1, id, "error", ["RESULT_BETA"]⟩, "unit32_probe"⟩]
   if final.cards != expected || o.finalCards != expected then return some "wrong final results"
   return none
 /-- The fixture numbers calls by their positions in its own journal. The browser
     comparison uses turn and call ownership, independently of Host sequence allocation. -/
-private def exampleJournals (scenario : Scenario) : List (List Turn) :=
+private def exampleJournals (scenario : CallRestartScenario) : List (List RestartedTurn) :=
   let id := "u32-reused"
-  let call := fun n step seq arg => Call.mk seq n step id "unit32_probe" arg
-  let result := fun (c : Call) failed value => Result.mk (c.seq+1) c.turn c.step [c.seq] ⟨id,failed,[value]⟩
+  let call := fun n step seq arg => LoggedCall.mk seq n step id "unit32_probe" arg
+  let result := fun (c : LoggedCall) failed value => LoggedResult.mk (c.seq+1) c.turn c.step [c.seq] ⟨id,failed,[value]⟩
   let single := fun n =>
     let c := call n 1 2 "ARG_FRESH"
-    Turn.mk n "completed" [] [c] [result c false "RESULT_FRESH"]
+    RestartedTurn.mk n "completed" [] [c] [result c false "RESULT_FRESH"]
   let a := call 1 1 2 "ARG_ALPHA"
   let b := call 1 2 6 "ARG_BETA"
-  let first : Turn := match scenario with
+  let first : RestartedTurn := match scenario with
     | .rejected => ⟨1,"INVALID_RESPONSE",[[id,id]],[],[]⟩
     | .split => ⟨1,"completed",[],[a,b],[result a false "RESULT_ALPHA",result b true "RESULT_BETA"]⟩
   let after := if scenario == .rejected then [first,single 2] else [first]
   [[first],after]
 
-def predictedCards (scenario : Scenario) :=
+def predictedCards (scenario : CallRestartScenario) :=
   (exampleJournals scenario).map fun journal => (recover journal).map View.cards
 
-def restartSteps (scenario : Scenario) : List Json := Id.run do
+def restartSteps (scenario : CallRestartScenario) : List Json := Id.run do
   let [before, after] := exampleJournals scenario | return []
-  let frame := fun (ts : List Turn) => Json.mkObj [
-    ("ends", toJson (ts.map Turn.terminal)), ("effects", toJson ((ts.flatMap Turn.calls).map Call.arg)),
+  let frame := fun (ts : List RestartedTurn) => Json.mkObj [
+    ("ends", toJson (ts.map RestartedTurn.terminal)), ("effects", toJson ((ts.flatMap RestartedTurn.calls).map LoggedCall.arg)),
     ("rounds", toJson (ts.map fun t => 1 + t.calls.length).sum)]
   return List.replicate 5 (frame before) ++ (if scenario == .rejected then [frame after] else [])
+
+/-- Cold recovery stops at the first rejected journal transition. -/
+def sharedRefinement : Smh.FnRefinement
+    (Model.replayClosed applyTurn ⟨1, []⟩) (recover) where
+  input := id
+  output := id
+  agrees := by
+    intro x
+    rfl
 
 end Unit32

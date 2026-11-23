@@ -5,6 +5,10 @@ defaultTargets = ["unit32-judge"]
 name = "unit31"
 path = "../../../agents/unit31-same-turn-calls/lean"
 
+[[require]]
+name = "model"
+path = "../../../model"
+
 [[lean_lib]]
 name = "Unit32"
 

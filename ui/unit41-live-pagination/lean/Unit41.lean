@@ -1,3 +1,4 @@
+import Model
 import Lean.Data.Json
 open Lean
 namespace Unit41
@@ -14,24 +15,24 @@ theorem page_live_length (older tail live : List α) :
 
 /-- A page is contiguous with one edge of the visible window. Sequence
     coordinates distinguish equal messages at different positions. -/
-structure Window (α : Type) where
+structure SequenceWindow (α : Type) where
   first : Nat
   items : List α
   deriving DecidableEq
 
-def olderPage (w : Window α) (first : Nat) (xs : List α) : Window α :=
+def olderPage (w : SequenceWindow α) (first : Nat) (xs : List α) : SequenceWindow α :=
   if first + xs.length = w.first then ⟨first, xs ++ w.items⟩ else w
 
-def livePage (w : Window α) (first : Nat) (xs : List α) : Window α :=
+def livePage (w : SequenceWindow α) (first : Nat) (xs : List α) : SequenceWindow α :=
   if first = w.first + w.items.length then {w with items := w.items ++ xs} else w
 
-theorem indexed_page_and_live_commute (w : Window α) (p : Nat) (old live : List α)
+theorem indexed_page_and_live_commute (w : SequenceWindow α) (p : Nat) (old live : List α)
     (adjacent : p + old.length = w.first) :
     let cursor := w.first + w.items.length
     livePage (olderPage w p old) cursor live = olderPage (livePage w cursor live) p old := by
   simp [olderPage, livePage, adjacent, List.length_append, ← Nat.add_assoc, List.append_assoc]
 
-theorem rereading_page_is_inert (w : Window α) (p : Nat) (old : List α)
+theorem rereading_page_is_inert (w : SequenceWindow α) (p : Nat) (old : List α)
     (adjacent : p + old.length = w.first) (nonempty : old ≠ []) :
     olderPage (olderPage w p old) p old = olderPage w p old := by
   have positive := List.length_pos_iff.mpr nonempty
@@ -50,7 +51,7 @@ theorem splitting_history_preserves_produced_messages (turns cut : Nat) :
     (producerMessages turns).take cut ++ (producerMessages turns).drop cut = producerMessages turns :=
   List.take_append_drop ..
 
-structure Trace where
+structure PaginationTrace where
   older : List String
   tail : List String
   live : List String
@@ -58,13 +59,13 @@ structure Trace where
   disk : List String
   deriving FromJson
 
-def judge (mode : String) (t : Trace) : Option String := Id.run do
+def judge (mode : String) (t : PaginationTrace) : Option String := Id.run do
   if !["page-first","live-first"].contains mode then return some "mode"
   if t.older.isEmpty || t.tail.isEmpty || t.live.isEmpty then return some "missing interval"
   let history := producerMessages 28
   let delta := (producerMessages 29).drop history.length
   if t.older ++ t.tail != history || t.live != delta then return some "producer input"
-  let tail : Window String := ⟨t.older.length, t.tail⟩
+  let tail : SequenceWindow String := ⟨t.older.length, t.tail⟩
   let cursor := tail.first + t.tail.length
   let view := if mode == "live-first" then olderPage (livePage tail cursor t.live) 0 t.older
               else livePage (olderPage tail 0 t.older) cursor t.live
@@ -85,7 +86,7 @@ structure Script where
   deriving FromJson
 
 def windows (s : Script) : List (List String) :=
-  let w : Window String := ⟨s.opening.first,s.opening.values⟩
+  let w : SequenceWindow String := ⟨s.opening.first,s.opening.values⟩
   let older := fun v => olderPage v s.history.first s.history.values
   let live := fun v => livePage v s.arrival.first s.arrival.values
   if s.liveFirst then [w.items,(live w).items,(older (live w)).items]
@@ -104,7 +105,7 @@ theorem windows_end_at_same_messages (base history newPage : Page)
 def deliveryTrace (s : Script) : List (List (String × String)) := Id.run do
   let rows := fun (p : Page) => p.values.zipIdx.map fun (text, offset) =>
     ("message-" ++ toString (p.first + offset), text)
-  let w : Window (String × String) := ⟨s.opening.first, rows s.opening⟩
+  let w : SequenceWindow (String × String) := ⟨s.opening.first, rows s.opening⟩
   let history := fun v => olderPage v s.history.first (rows s.history)
   let live := fun v => livePage v s.arrival.first (rows s.arrival)
   let first := if s.liveFirst then live w else history w
@@ -124,5 +125,14 @@ def webPages (i : WebPages) : List (List String) :=
   let s : Script := ⟨⟨i.olderCount, past.drop i.olderCount⟩, ⟨0, past.take i.olderCount⟩,
     ⟨past.length, next.drop past.length⟩, i.liveFirst⟩
   windows s ++ [next]
+
+/-- Only a contiguous live page extends a loaded window. -/
+def sharedRefinement (w : SequenceWindow α) (first : Nat) : Smh.FnRefinement
+    (Model.contiguousPage w.first first w.items) (fun xs => (livePage w first xs).items) where
+  input := id
+  output := id
+  agrees := by
+    intro x
+    by_cases h : first = w.first + w.items.length <;> simp [livePage, Model.contiguousPage, h]
 
 end Unit41

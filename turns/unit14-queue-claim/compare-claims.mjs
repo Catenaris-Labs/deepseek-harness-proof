@@ -2,7 +2,7 @@ import { SessionCommandController } from '../../upstream/packages/api/session-co
 import { ReactLoopInbox, inboxProjectionDefinition as projection } from '../../upstream/packages/core/agent-loop/src/inbox.ts'
 import { compareInputs, words } from '../../test-support/compare-predictions.mjs'
 
-function claim({ steered, ordinary, turnBoundary }) {
+function claim({ steered, ordinary, turnBoundary }, afterClaim) {
   let state = projection.init()
   let seq = 0
   const session = { append(type, data) {
@@ -14,7 +14,11 @@ function claim({ steered, ordinary, turnBoundary }) {
   for (const id of steered) inbox.append('next-step', { id })
   for (const id of ordinary) inbox.append('next-turn', { id })
   const ids = messages => messages.map(m => m.id)
-  const batches = turnBoundary.map((turn, n) => ids(inbox.claim(turn ? 'next-turn' : 'next-step', n + 1)))
+  const batches = turnBoundary.map((turn, n) => {
+    const batch = ids(inbox.claim(turn ? 'next-turn' : 'next-step', n + 1))
+    afterClaim?.({ batch, steered: ids(inbox.nextStep), ordinary: ids(inbox.nextTurn) })
+    return batch
+  })
   return [batches, [ids(inbox.nextStep), ids(inbox.nextTurn)]]
 }
 
@@ -27,7 +31,24 @@ for (let s = 0; s <= 3; s++) {
     }
   }
 }
-await compareInputs(new URL('./lean/.lake/build/bin/unit14-judge', import.meta.url), '--claims', inputs, claim)
+if (process.argv.includes('--record')) {
+  for (const input of inputs) {
+    const steps = []
+    claim(input, snapshot => steps.push(snapshot))
+    const { steered, ordinary, turnBoundary } = input
+    process.stdout.write(JSON.stringify({
+      input: { steered, ordinary, steps: turnBoundary }, output: { steps },
+    }) + '\n')
+  }
+} else {
+  await compareClaims()
+}
+
+async function compareClaims() {
+  await compareInputs(new URL('./lean/.lake/build/bin/unit14-judge', import.meta.url), '--claims', inputs, claim)
+  await compareInputs(new URL('./lean/.lake/build/bin/unit14-judge', import.meta.url), '--changes',
+    words(['edit', 'remove', 'steer', 'turn', 'step'], 4), changes)
+}
 
 // Run the command controller and the consumer against the same production inbox.
 // The surrounding session supplies storage and claim notifications only.
@@ -77,6 +98,3 @@ async function changes(ops) {
   }
   return snapshots
 }
-
-await compareInputs(new URL('./lean/.lake/build/bin/unit14-judge', import.meta.url), '--changes',
-  words(['edit', 'remove', 'steer', 'turn', 'step'], 4), changes)

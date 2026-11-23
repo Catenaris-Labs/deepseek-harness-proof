@@ -1,115 +1,115 @@
+import Model
 import Lean.Data.Json
 
 open Lean
 
 namespace Unit23
 
-inductive Status | pending | allowed | rejected | cancelled | unavailable
-  deriving DecidableEq
+abbrev JournalDecision := Option Model.ApprovalOutcome
 
-structure Approval where
+structure HostApproval where
   host : Nat
   stream : String
-  id : String
-  status : Status
+  id : Model.ApprovalId
+  status : JournalDecision
   deriving DecidableEq
 
 structure Answer where
   host : Nat
   stream : String
-  id : String
+  id : Model.ApprovalId
   allow : Bool
 
-def deliver (approval : Approval) (answer : Answer) : Approval :=
+def deliver (approval : HostApproval) (answer : Answer) : HostApproval :=
   if approval.host = answer.host ∧ approval.stream = answer.stream ∧
-     approval.id = answer.id ∧ approval.status = .pending then
-    { approval with status := if answer.allow then .allowed else .rejected }
+     approval.id = answer.id ∧ approval.status = none then
+    { approval with status := if answer.allow then some (.decided .allowed) else some (.decided .rejected) }
   else approval
 
-def close (approval : Approval) : Approval :=
-  if approval.status = .pending then { approval with status := .cancelled } else approval
+def close (approval : HostApproval) : HostApproval :=
+  if approval.status = none then { approval with status := some (.decided .cancelled) } else approval
 
-def mayDispatch (activeHost : Nat) (approval : Approval) : Prop :=
-  approval.host = activeHost ∧ approval.status = .allowed
+def mayDispatch (activeHost : Nat) (approval : HostApproval) : Prop :=
+  approval.host = activeHost ∧ approval.status = some (.decided .allowed)
 
-theorem interrupted_pending_is_cancelled (approval : Approval) (pending : approval.status = .pending) :
-    (close approval).status = .cancelled := by simp [close, pending]
+theorem interrupted_pending_is_cancelled (approval : HostApproval) (pending : approval.status = none) :
+    (close approval).status = some (.decided .cancelled) := by simp [close, pending]
 
-theorem existing_decision_is_preserved (approval : Approval) (closed : approval.status ≠ .pending) :
+theorem existing_decision_is_preserved (approval : HostApproval) (closed : approval.status ≠ none) :
     close approval = approval := by simp [close, closed]
 
-theorem recovery_is_idempotent (approval : Approval) : close (close approval) = close approval := by
-  by_cases h : approval.status = .pending <;> simp [close, h]
+theorem recovery_is_idempotent (approval : HostApproval) : close (close approval) = close approval := by
+  by_cases h : approval.status = none <;> simp [close, h]
 
 theorem delivery_cannot_reopen_a_cancelled_approval
-    (approval : Approval) (answer : Answer) (cancelled : approval.status = .cancelled) :
+    (approval : HostApproval) (answer : Answer) (cancelled : approval.status = some (.decided .cancelled)) :
     deliver approval answer = approval := by simp [deliver, cancelled]
 
 theorem old_host_reply_does_not_settle_new_request
-    (approval : Approval) (answer : Answer) (different : approval.host ≠ answer.host) :
+    (approval : HostApproval) (answer : Answer) (different : approval.host ≠ answer.host) :
     deliver approval answer = approval := by simp [deliver, different]
 
 theorem old_stream_reply_does_not_settle_new_request
-    (approval : Approval) (answer : Answer) (different : approval.stream ≠ answer.stream) :
+    (approval : HostApproval) (answer : Answer) (different : approval.stream ≠ answer.stream) :
     deliver approval answer = approval := by simp [deliver, different]
 
 theorem reply_does_not_settle_another_request
-    (approval : Approval) (answer : Answer) (different : approval.id ≠ answer.id) :
+    (approval : HostApproval) (answer : Answer) (different : approval.id ≠ answer.id) :
     deliver approval answer = approval := by simp [deliver, different]
 
-theorem cancelled_approval_never_authorizes_dispatch (activeHost : Nat) (approval : Approval)
-    (cancelled : approval.status = .cancelled) : ¬ mayDispatch activeHost approval := by
+theorem cancelled_approval_never_authorizes_dispatch (activeHost : Nat) (approval : HostApproval)
+    (cancelled : approval.status = some (.decided .cancelled)) : ¬ mayDispatch activeHost approval := by
   simp [mayDispatch, cancelled]
 
-theorem retired_host_grant_never_authorizes_dispatch (activeHost : Nat) (approval : Approval)
+theorem retired_host_grant_never_authorizes_dispatch (activeHost : Nat) (approval : HostApproval)
     (different : approval.host ≠ activeHost) : ¬ mayDispatch activeHost approval := by
   simp [mayDispatch, different]
 
-theorem new_matching_allow_authorizes_dispatch (approval : Approval) (pending : approval.status = .pending) :
+theorem new_matching_allow_authorizes_dispatch (approval : HostApproval) (pending : approval.status = none) :
     mayDispatch approval.host (deliver approval ⟨approval.host, approval.stream, approval.id, true⟩) := by
   simp [deliver, mayDispatch, pending]
 
-inductive AuditEvent | asked (id : String) | decided (id : String) (status : Status)
+inductive AuditEvent | asked (id : Model.ApprovalId) | decided (id : Model.ApprovalId) (status : Model.ApprovalOutcome)
 
-def asked (id : String) (log : List AuditEvent) : Bool :=
+def asked (id : Model.ApprovalId) (log : List AuditEvent) : Bool :=
   log.any fun event => match event with
     | .asked candidate => candidate == id
     | .decided _ _ => false
 
-def decisionFor (id : String) (log : List AuditEvent) : List Status :=
+def decisionFor (id : Model.ApprovalId) (log : List AuditEvent) : List Model.ApprovalOutcome :=
   log.filterMap fun event => match event with
     | .asked _ => none
     | .decided candidate status => if candidate = id then some status else none
 
-def closeAudit (id : String) (log : List AuditEvent) : List AuditEvent :=
-  if asked id log && (decisionFor id log).isEmpty then log ++ [.decided id .cancelled]
+def closeAudit (id : Model.ApprovalId) (log : List AuditEvent) : List AuditEvent :=
+  if asked id log && (decisionFor id log).isEmpty then log ++ [.decided id (.decided .cancelled)]
   else log
 
 theorem missing_audit_decision_is_appended_once_with_the_original_id
-    (id : String) (log : List AuditEvent) (hasAsk : asked id log = true)
+    (id : Model.ApprovalId) (log : List AuditEvent) (hasAsk : asked id log = true)
     (missing : decisionFor id log = []) :
-    closeAudit id log = log ++ [.decided id .cancelled] ∧
-    decisionFor id (closeAudit id log) = [.cancelled] := by
-  have repair : closeAudit id log = log ++ [.decided id .cancelled] := by
+    closeAudit id log = log ++ [.decided id (.decided .cancelled)] ∧
+    decisionFor id (closeAudit id log) = [.decided .cancelled] := by
+  have repair : closeAudit id log = log ++ [.decided id (.decided .cancelled)] := by
     simp [closeAudit, hasAsk, missing]
-  have appended : decisionFor id (log ++ [.decided id .cancelled]) = decisionFor id log ++ [.cancelled] := by
+  have appended : decisionFor id (log ++ [.decided id (.decided .cancelled)]) = decisionFor id log ++ [.decided .cancelled] := by
     simp [decisionFor, List.filterMap_append]
   exact ⟨repair, by rw [repair, appended, missing]; rfl⟩
 
 theorem durable_audit_decision_is_left_intact
-    (id : String) (log : List AuditEvent) (decided : decisionFor id log ≠ []) :
+    (id : Model.ApprovalId) (log : List AuditEvent) (decided : decisionFor id log ≠ []) :
     closeAudit id log = log := by
   cases hasDecision : decisionFor id log with
   | nil => exact (decided hasDecision).elim
   | cons status rest => simp [closeAudit, hasDecision]
 
 theorem closing_one_approval_preserves_every_other_ids_decisions
-    (id other : String) (log : List AuditEvent) (different : id ≠ other) :
+    (id other : Model.ApprovalId) (log : List AuditEvent) (different : id ≠ other) :
     decisionFor other (closeAudit id log) = decisionFor other log := by
   unfold closeAudit
   split <;> simp [decisionFor, List.filterMap_append, different]
 
-theorem repeated_restart_does_not_append_another_audit_decision (id : String) (log : List AuditEvent) :
+theorem repeated_restart_does_not_append_another_audit_decision (id : Model.ApprovalId) (log : List AuditEvent) :
     closeAudit id (closeAudit id log) = closeAudit id log := by
   by_cases missing : decisionFor id log = []
   · cases hasAsk : asked id log with
@@ -125,20 +125,20 @@ theorem repeated_restart_does_not_append_another_audit_decision (id : String) (l
 /-- A restart scans the durable asks in journal order. On the old Host the
     audit projection receives no recovery events. Each repaired append is
     visible when processing later asks, including repeated IDs. -/
-def settleAsks (ids : List String) (log : List AuditEvent) : List AuditEvent :=
+def settleAsks (ids : List Model.ApprovalId) (log : List AuditEvent) : List AuditEvent :=
   ids.foldl (fun journal id => closeAudit id journal) log
 
 def restartAudit (repair : Bool) (log : List AuditEvent) : List AuditEvent :=
   if repair then settleAsks (log.filterMap fun | .asked id => some id | _ => none) log else log
 
-private theorem asked_after_close (target id : String) (log : List AuditEvent) :
+private theorem asked_after_close (target id : Model.ApprovalId) (log : List AuditEvent) :
     asked target (closeAudit id log) = asked target log := by
   unfold closeAudit
   split <;> simp [asked, List.any_append]
 
-theorem settleAsks_decisions (ids : List String) (log : List AuditEvent) (id : String) :
+theorem settleAsks_decisions (ids : List Model.ApprovalId) (log : List AuditEvent) (id : Model.ApprovalId) :
     decisionFor id (settleAsks ids log) =
-      if id ∈ ids ∧ asked id log ∧ decisionFor id log = [] then [.cancelled] else decisionFor id log := by
+      if id ∈ ids ∧ asked id log ∧ decisionFor id log = [] then [.decided .cancelled] else decisionFor id log := by
   induction ids generalizing log with
   | nil => simp [settleAsks]
   | cons x xs ih =>
@@ -156,18 +156,18 @@ theorem settleAsks_decisions (ids : List String) (log : List AuditEvent) (id : S
     · rw [closing_one_approval_preserves_every_other_ids_decisions x id log eq]
       simp [Ne.symm eq]
 
-theorem restart_resolves_each_pending_ask (log : List AuditEvent) (id : String)
+theorem restart_resolves_each_pending_ask (log : List AuditEvent) (id : Model.ApprovalId)
     (present : AuditEvent.asked id ∈ log) (pending : decisionFor id log = []) :
     decisionFor id (restartAudit false log) = [] ∧
-    decisionFor id (restartAudit true log) = [.cancelled] := by
+    decisionFor id (restartAudit true log) = [.decided .cancelled] := by
   have seen : asked id log = true := List.any_eq_true.mpr ⟨_, present, by simp⟩
   exact ⟨pending, by simp [restartAudit, settleAsks_decisions, List.mem_filterMap, seen, pending];
                      exact ⟨_, present, rfl⟩⟩
 
-inductive Scenario | noNewRequest | newRequestPending
+inductive ApprovalRecoveryScenario | noNewRequest | newRequestPending
   deriving FromJson, DecidableEq
 
-structure Observation where
+structure ApprovalRecoveryObservation where
   originalAsked : Nat
   originalDecisions : List String
   recoveredViewDecisions : List String
@@ -197,18 +197,18 @@ structure Observation where
   finalTurnEnds : List String
   deriving FromJson
 
-def approvalPending (host : Nat) (stream id : String) : Approval := ⟨host, stream, id, .pending⟩
+def approvalPending (host : Nat) (stream : String) (id : Model.ApprovalId) : HostApproval := ⟨host, stream, id, none⟩
 
-def verdictName : Status → String
-  | .pending => "pending"
-  | .allowed => "allowed-once"
-  | .rejected => "rejected"
-  | .cancelled => "cancelled"
-  | .unavailable => "unavailable"
+def verdictName : JournalDecision → String
+  | none => "pending"
+  | some (.decided .allowed) => "allowed-once"
+  | some (.decided .rejected) => "rejected"
+  | some (.decided .cancelled) => "cancelled"
+  | some .unavailable => "unavailable"
 
 def missingTerminalReason := "durable approval/asked has no terminal approval/decided after cold recovery"
 
-def judge (scenario : Scenario) (out : Observation) : Option String := do
+def judge (scenario : ApprovalRecoveryScenario) (out : ApprovalRecoveryObservation) : Option String := do
   let old := approvalPending 1 "old-stream" "old-id"
   let fresh := approvalPending 2 "new-stream" "new-id"
   let late : Answer := ⟨old.host, old.stream, old.id, true⟩
@@ -234,24 +234,24 @@ def judge (scenario : Scenario) (out : Observation) : Option String := do
     if out.priorEffects != 0 || out.freshAsked != 0 || out.finalFreshEffects != 0 || out.finalTurnEnds != ["interrupted"] then
       return "new work appeared without a new prompt"
   let repaired := restartAudit true [.asked old.id]
-  let expected := (decisionFor old.id repaired).map verdictName
-  let restarted := (decisionFor old.id (restartAudit true repaired)).map verdictName
+  let expected := (decisionFor old.id repaired).map (verdictName ∘ some)
+  let restarted := (decisionFor old.id (restartAudit true repaired)).map (verdictName ∘ some)
   if out.recoveredViewDecisions != expected || out.recoveredDiskDecisions != expected ||
       out.secondRestartDecisions != restarted then
     return missingTerminalReason
   none
 
 structure AuditOp where
-  id : String
+  id : Model.ApprovalId
   answer : Option Bool
   deriving FromJson
 
-def recoveredDecisions (ops : List AuditOp) : List (String × String) :=
+def recoveredDecisions (ops : List AuditOp) : List (Model.ApprovalId × String) :=
   let log := ops.map fun op => match op.answer with
     | none => AuditEvent.asked op.id
-    | some allow => .decided op.id (if allow then .allowed else .rejected)
+    | some allow => .decided op.id (.decided (if allow then .allowed else .rejected))
   (restartAudit true log).drop log.length |>.filterMap fun
-    | .decided id .cancelled => some (id, "cancelled")
+    | .decided id (.decided .cancelled) => some (id, "cancelled")
     | _ => none
 
 inductive HostOp | cut | restart | adopt | newAsk | late | newAllow
@@ -266,7 +266,7 @@ def hostFrames (i : HostScript) : List Json := Id.run do
   let old := approvalPending 1 "old" "old"
   let mut fresh := approvalPending 2 "new" "fresh"
   let mut hasFresh := false
-  let mut log : List AuditEvent := (if i.fresh then [.asked "prior", .decided "prior" .allowed] else []) ++ [.asked old.id]
+  let mut log : List AuditEvent := (if i.fresh then [.asked "prior", .decided "prior" (.decided .allowed)] else []) ++ [.asked old.id]
   let mut frames := []
   for op in i.ops do
     match op with
@@ -275,12 +275,13 @@ def hostFrames (i : HostScript) : List Json := Id.run do
     | .late => fresh := deliver fresh ⟨old.host,old.stream,old.id,true⟩
     | .newAllow =>
       fresh := deliver fresh ⟨fresh.host,fresh.stream,fresh.id,true⟩
-      log := log ++ [.decided fresh.id fresh.status]
+      if let some decision := fresh.status then
+        log := log ++ [.decided fresh.id decision]
     | _ => pure ()
-    let row := fun id => (decide (asked id log), (decisionFor id log).map verdictName)
+    let row := fun id => (decide (asked id log), (decisionFor id log).map (verdictName ∘ some))
     frames := frames ++ [Json.mkObj [("prior",toJson (row "prior")), ("old",toJson (row "old")),
       ("fresh",toJson (row "fresh")), ("effects",toJson [if i.fresh then 1 else 0,0,
-        if hasFresh && fresh.status == .allowed then 1 else 0])]]
+        if hasFresh && fresh.status == some (.decided .allowed) then 1 else 0])]]
   return frames
 
 inductive WindowOp | renew | savedB | allowA | allowB
@@ -303,7 +304,16 @@ def windowDecisions (ops : List WindowOp) : List (Bool × Bool) := Id.run do
         (if op == .allowA then "a" else "b") true
       a := deliver a reply
       b := deliver b reply
-    rows := rows.push (a.status == .allowed, b.status == .allowed)
+    rows := rows.push (a.status == some (.decided .allowed), b.status == some (.decided .allowed))
   return rows.toList
+
+/-- Closing a host cancels pending approvals and preserves existing decisions. -/
+def sharedRefinement : Smh.FnRefinement
+    (fun p => Model.terminalChoice (decide (p = none)) p (some (.decided .cancelled) : JournalDecision)) (fun a => (close a).status) where
+  input := HostApproval.status
+  output := id
+  agrees := by
+    intro x
+    by_cases h : x.status = none <;> simp [close, Model.terminalChoice, h]
 
 end Unit23

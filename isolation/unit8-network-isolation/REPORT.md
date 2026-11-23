@@ -24,7 +24,7 @@
 
 ## 复现
 
-准备根目录 README 中的固定上游版本、smh 和 Lean 4.36.0。需在能启动 Seatbelt 且能绑定本机回环端口的 macOS 环境中运行。这里使用 smh `ebb170b`。从仓库根目录执行：
+准备根目录 README 中的固定上游版本、smh 和 Lean 4.36.0。需在能启动 Seatbelt 且能绑定本机回环端口的 macOS 环境中运行。初次检查使用 smh `ebb170b`。从仓库根目录执行：
 
 ```sh
 (

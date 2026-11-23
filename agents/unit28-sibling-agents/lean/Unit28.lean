@@ -1,130 +1,128 @@
+import Model
 import Lean.Data.Json
 
 open Lean
 namespace Unit28
 
-structure Key where
-  child : String
-  callId : String
-  deriving FromJson, DecidableEq
+local instance : FromJson Model.InvocationKey := ⟨Model.decodeInvocationKey "child"⟩
 
-structure Result where
-  key : Key
+structure ChildCallResult where
+  key : Model.InvocationKey
   value : String
-  failed : Bool
+  failed : Model.ToolResultFailed
   deriving FromJson, DecidableEq
 
 /-- Pair a tool result with the invocation in its originating child's log. -/
-def matching (k : Key) (log : List Result) := log.filter (fun r => decide (r.key = k))
+def matching (k : Model.InvocationKey) (log : List ChildCallResult) := log.filter (fun r => decide (r.key = k))
 
-theorem siblings_have_distinct_keys (a b callId : String) (h : a ≠ b) :
-    (Key.mk a callId) ≠ ⟨b, callId⟩ := fun eq => h (congrArg Key.child eq)
+theorem siblings_have_distinct_keys (a b : Model.SessionId) (callId : Model.ToolCallId) (h : a ≠ b) :
+    (Model.InvocationKey.mk a callId) ≠ ⟨b, callId⟩ := fun eq => h (congrArg Model.InvocationKey.sessionId eq)
 
-theorem sibling_result_does_not_change_history (k : Key) (r : Result)
-    (h : r.key.child ≠ k.child) (before after : List Result) :
+theorem sibling_result_does_not_change_history (k : Model.InvocationKey) (r : ChildCallResult)
+    (h : r.key.sessionId ≠ k.sessionId) (before after : List ChildCallResult) :
     matching k (before ++ r :: after) = matching k (before ++ after) := by
-  have hk : r.key ≠ k := fun eq => h (congrArg Key.child eq)
+  have hk : r.key ≠ k := fun eq => h (congrArg Model.InvocationKey.sessionId eq)
   simp [matching, List.filter_append, hk]
 
 structure Notice where
-  sender : String
+  sender : Model.SessionId
   value : String
   deriving FromJson, DecidableEq, ToJson
 
-def notice (r : Result) : Notice := ⟨r.key.child, r.value⟩
+def notice (r : ChildCallResult) : Notice := ⟨r.key.sessionId, r.value⟩
 
-theorem notice_keeps_sender_after_reordering (a b : Result) (h : a.key.child ≠ b.key.child) :
-    [notice b, notice a].filter (fun n => decide (n.sender = a.key.child)) = [notice a] := by
+theorem notice_keeps_sender_after_reordering (a b : ChildCallResult) (h : a.key.sessionId ≠ b.key.sessionId) :
+    [notice b, notice a].filter (fun n => decide (n.sender = a.key.sessionId)) = [notice a] := by
   simp [notice, Ne.symm h]
 
 /-- Replay completion events in arrival order. A child reads its own journal;
     its parent is notified of every completion with the original sender. -/
 structure Mailbox where
-  results : List Result := []
+  results : List ChildCallResult := []
   notices : List Notice := []
 
-def receive (s : Mailbox) (r : Result) : Mailbox :=
+def receive (s : Mailbox) (r : ChildCallResult) : Mailbox :=
   ⟨s.results ++ [r], s.notices ++ [notice r]⟩
 
-theorem mailbox_replay (s : Mailbox) (events : List Result) :
+theorem mailbox_replay (s : Mailbox) (events : List ChildCallResult) :
     events.foldl receive s = ⟨s.results ++ events, s.notices ++ events.map notice⟩ := by
   induction events generalizing s with
   | nil => cases s; simp
   | cons r rest ih => simp [ih, receive, List.append_assoc]
 
-theorem replay_routes_to_child (events : List Result) (key : Key) :
+theorem replay_routes_to_child (events : List ChildCallResult) (key : Model.InvocationKey) :
     matching key (events.foldl receive {}).results = events.filter (fun r => decide (r.key = key)) := by
   simp [mailbox_replay, matching]
 
 structure Child where
-  session : String
-  parent : String
-  guard : Key
-  body : Result
-  auditCall : Key
-  auditResult : Result
-  modelResult : Result
+  session : Model.SessionId
+  parent : Model.SessionId
+  guard : Model.InvocationKey
+  body : ChildCallResult
+  auditCall : Model.InvocationKey
+  auditResult : ChildCallResult
+  modelResult : ChildCallResult
   deriving FromJson
 
 inductive Case | bothSuccess | mixed deriving FromJson, DecidableEq
 def shared := "unit28-same"
-def expected (c : Child) (label : String) (failed : Bool) : Result :=
+def expected (c : Child) (label : String) (failed : Bool) : ChildCallResult :=
   ⟨⟨c.session, shared⟩, "VALUE_" ++ label ++ (if failed then "_ERROR" else "_OK"), failed⟩
 
-def childOK (p : String) (c : Child) (r : Result) : Prop :=
+def childOK (p : Model.SessionId) (c : Child) (r : ChildCallResult) : Prop :=
   c.session ≠ p ∧ c.parent = p ∧ c.guard = r.key ∧ c.auditCall = r.key ∧
   c.body = r ∧ c.auditResult = r ∧ c.modelResult = r
-instance (p : String) (c : Child) (r : Result) : Decidable (childOK p c r) := by
+instance (p : Model.SessionId) (c : Child) (r : ChildCallResult) : Decidable (childOK p c r) := by
   unfold childOK; infer_instance
 
-structure Observation where
-  parent : String
+structure SiblingCallObservation where
+  parent : Model.SessionId
   a : Child
   b : Child
-  entered : List String
-  finished : List String
+  entered : List Model.SessionId
+  finished : List Model.SessionId
   diskNotices : List Notice
   parentModelNotices : List Notice
   deriving FromJson
 
-def valid (s : Case) (o : Observation) : Bool :=
+def valid (s : Case) (o : SiblingCallObservation) : Bool :=
   let a := expected o.a "ALPHA" false
   let b := expected o.b "BRAVO" (s = .mixed)
   let order := if s = .bothSuccess then [b,a] else [a,b]
   decide (o.a.session ≠ o.b.session ∧ childOK o.parent o.a a ∧ childOK o.parent o.b b ∧
-    o.entered = [o.a.session,o.b.session] ∧ o.finished = order.map (·.key.child) ∧
+    o.entered = [o.a.session,o.b.session] ∧ o.finished = order.map (·.key.sessionId) ∧
     o.diskNotices = (order.foldl receive {}).notices ∧ o.parentModelNotices = o.diskNotices)
 
-theorem accepted_child_has_one_owner (p : String) (c : Child) (label : String) (failed : Bool)
+theorem accepted_child_has_one_owner (p : Model.SessionId) (c : Child) (label : String) (failed : Bool)
     (h : childOK p c (expected c label failed)) :
     c.parent = p ∧ c.guard = ⟨c.session, shared⟩ ∧ c.auditCall = c.guard ∧
     c.auditResult = c.body ∧ c.modelResult = c.auditResult := by
   obtain ⟨_, hp, hg, hc, hb, ha, hm⟩ := h
   exact ⟨hp, hg, hc.trans hg.symm, ha.trans hb.symm, hm.trans ha.symm⟩
 
-theorem accepted_siblings_route_shared_call (s : Case) (o : Observation) (h : valid s o = true) :
+theorem accepted_siblings_route_shared_call (s : Case) (o : SiblingCallObservation) (h : valid s o = true) :
     o.a.parent = o.b.parent ∧ o.a.auditCall.callId = o.b.auditCall.callId ∧
-    o.a.auditCall.child ≠ o.b.auditCall.child ∧ o.parentModelNotices = o.diskNotices := by
+    o.a.auditCall.sessionId ≠ o.b.auditCall.sessionId ∧ o.parentModelNotices = o.diskNotices := by
   simp only [valid, decide_eq_true_eq] at h
   obtain ⟨hd, ha, hb, _, _, _, hn⟩ := h
   obtain ⟨_, pa, _, ca, _⟩ := ha
   obtain ⟨_, pb, _, cb, _⟩ := hb
   exact ⟨pa.trans pb.symm, by simp [ca, cb, expected], by simpa [ca, cb, expected] using hd, hn⟩
 
-def judge (s : Case) (o : Observation) : Option String :=
+def judge (s : Case) (o : SiblingCallObservation) : Option String :=
   if valid s o then none else some "sibling identity, result ownership, or parent delivery mismatch"
 def predict (s : Case) : List Notice :=
-  let a : Result := ⟨⟨"ALPHA", shared⟩, "VALUE_ALPHA_OK", false⟩
+  let a : ChildCallResult := ⟨⟨"ALPHA", shared⟩, "VALUE_ALPHA_OK", false⟩
   let failed := s == .mixed
-  let b : Result := ⟨⟨"BRAVO", shared⟩, if failed then "VALUE_BRAVO_ERROR" else "VALUE_BRAVO_OK", failed⟩
+  let b : ChildCallResult := ⟨⟨"BRAVO", shared⟩, if failed then "VALUE_BRAVO_ERROR" else "VALUE_BRAVO_OK", failed⟩
   let order := if failed then [a,b] else [b,a]
   (order.foldl receive {}).notices
 
 structure Settlement where
-  sender : String
-  callId : String
+  sender : Model.SessionId
+  callId : Model.ToolCallId
   text : String
-  failed : Bool
+  failed : Model.ToolResultFailed
   deriving FromJson
 
 /-- Results may share a call ID. Each notification retains its sender after
@@ -142,10 +140,19 @@ def laneSteps (s : Case) : List Json :=
   ([(0,false),(1,false),(2,false)] : List (Nat × Bool)).map fun (n, _) =>
     let notified := order.take n
     let lane := fun (label : String) =>
-      let own := notified.filter (fun x => x.sender == label)
+      let own := notified.filter (fun x => x.sender == (label : Model.SessionId))
       Json.mkObj [("starts",toJson ["unit28-same"]), ("results",toJson (own.map fun _ => "unit28-same")),
         ("values",toJson (own.map Notice.value))]
     Json.mkObj [("lanes",toJson (["ALPHA","BRAVO"].map lane)), ("notices",toJson notified),
       ("signals",toJson (([] : List String)))]
+
+/-- A child sees only the results owned by its invocation key. -/
+def sharedRefinement (k : Model.InvocationKey) : Smh.FnRefinement
+    (Model.scopedRows ChildCallResult.key k) (matching k) where
+  input := id
+  output := id
+  agrees := by
+    intro x
+    rfl
 
 end Unit28

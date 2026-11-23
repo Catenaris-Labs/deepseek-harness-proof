@@ -1,12 +1,13 @@
+import Model
 import Lean.Data.Json
 open Lean
 namespace Unit42
 
-inductive Phase where | active | stopped | failed (code : String) | completed
+inductive RetryPhase where | active | stopped | failed (code : String) | completed
   deriving DecidableEq, FromJson
 
-def settle (p ending : Phase) := if p = .active then ending else p
-def manual : Phase → Bool
+def settle (p ending : RetryPhase) := if p = .active then ending else p
+def manual : RetryPhase → Bool
   | .failed code => ["RATE_LIMIT","SERVER","TIMEOUT","TRANSPORT","EMPTY_RESPONSE","STREAM_CLOSED"].contains code
   | _ => false
 
@@ -21,7 +22,7 @@ theorem timeout_eligible : manual (.failed "TIMEOUT") = true := by decide
 inductive JournalEvent
   | turnStart | stepStart | assistantMessage | attempt
   | message (kind : String) (appended nonempty : Bool)
-  | endTurn (phase : Phase)
+  | endTurn (phase : RetryPhase)
   | unrelated
   deriving FromJson
 
@@ -42,13 +43,13 @@ def applyJournal (s : Facts) (seq : Nat) : JournalEvent → Facts
     {ending := if s.admitted && s.failedAttempt && manual phase then some seq else none}
   | .unrelated => s
 
-theorem retry_ending_iff (s : Facts) (seq : Nat) (phase : Phase) :
+theorem retry_ending_iff (s : Facts) (seq : Nat) (phase : RetryPhase) :
     (applyJournal s seq (.endTurn phase)).ending = some seq ↔
       s.admitted = true ∧ s.failedAttempt = true ∧ manual phase = true := by
   cases a : s.admitted <;> cases b : s.failedAttempt <;> cases c : manual phase <;>
     simp [applyJournal, a, b, c]
 
-theorem new_step_invalidates_old_failure (s : Facts) (seq : Nat) (phase : Phase) :
+theorem new_step_invalidates_old_failure (s : Facts) (seq : Nat) (phase : RetryPhase) :
     (applyJournal (applyJournal s seq .stepStart) (seq + 1) (.endTurn phase)).ending = none := by simp [applyJournal]
 
 def replayJournal (events : List JournalEvent) : Facts :=
@@ -57,7 +58,7 @@ def replayJournal (events : List JournalEvent) : Facts :=
 /-- A manual retry starts a fresh attempt only from an eligible terminal.
     Retrying while active or after success cannot admit another input. -/
 structure Session where
-  phase : Phase
+  phase : RetryPhase
   turns : Nat
   users : List String
   deriving DecidableEq
@@ -75,28 +76,28 @@ theorem duplicate_retry_admits_at_most_once (s : Session) (a b : String) :
     has settled. Keep the receipt independently of eligibility of the turn. -/
 structure RetryLog where
   session : Session
-  receipts : List String
+  receipts : List Model.PromptRequestId
 
-def submit (s : RetryLog) (id : String) : RetryLog × Bool :=
+def submit (s : RetryLog) (id : Model.PromptRequestId) : RetryLog × Bool :=
   if id ∈ s.receipts then (s, true)
   else if manual s.session.phase then
     (⟨requestRetry s.session "retry", id :: s.receipts⟩, true)
   else (s, false)
 
-theorem recorded_retry_is_read_only_in_any_phase (s : RetryLog) (id : String) (phase : Phase)
+theorem recorded_retry_is_read_only_in_any_phase (s : RetryLog) (id : Model.PromptRequestId) (phase : RetryPhase)
     (recorded : id ∈ s.receipts) :
     let later := { s with session.phase := phase }
     submit later id = (later, true) := by simp [submit, recorded]
 
-structure Trace where
+structure ManualRetryTrace where
   endings : List String
   users : List String
-  requests : Nat
+  requests : Model.ModelRequestCount
   retryAdmitted : Bool
   finalRefused : Bool
   deriving FromJson
 
-def judge (mode : String) (t : Trace) : Option String := Id.run do
+def judge (mode : String) (t : ManualRetryTrace) : Option String := Id.run do
   let stopped := mode == "stop-first"
   if !["stop-first","server-first","timeout"].contains mode then return some "mode"
   let code := if mode == "timeout" then "TIMEOUT" else "SERVER"
@@ -104,7 +105,7 @@ def judge (mode : String) (t : Trace) : Option String := Id.run do
   let facts := replayJournal [.turnStart, .message "user" true true, .stepStart, .attempt, .endTurn phase]
   if t.retryAdmitted != facts.ending.isSome then return some "admission"
   let (after, accepted) := submit ⟨⟨phase, 1, ["user"]⟩, []⟩ "retry-id"
-  let lastPhase := if accepted then Phase.completed else phase
+  let lastPhase := if accepted then RetryPhase.completed else phase
   let closed := {after with session.phase := lastPhase}
   let (again, _) := submit closed "retry-id"
   if t.retryAdmitted != accepted || t.finalRefused == (submit again "fresh-id").2 then return some "admission"
@@ -130,7 +131,7 @@ def rpcSteps (ops : List RpcStep) : List Json := Id.run do
     | .admitted => receipt := some true
     | _ =>
       let ending := match op with
-        | .cancel => Phase.stopped
+        | .cancel => RetryPhase.stopped
         | .timeout => .failed "TIMEOUT"
         | .server => .failed "SERVER"
         | _ => .completed
@@ -142,5 +143,14 @@ def rpcSteps (ops : List RpcStep) : List Json := Id.run do
     rows := rows ++ [Json.mkObj [("receipt", toJson receipt), ("users", toJson log.session.users),
       ("endings", toJson endings), ("requests", toJson log.session.turns)]]
   return rows
+
+/-- A terminal turn ignores later attempts to resettle it. -/
+def sharedRefinement (p : RetryPhase) : Smh.FnRefinement
+    (Model.terminalChoice (decide (p = .active)) p) (settle p) where
+  input := id
+  output := id
+  agrees := by
+    intro x
+    simp [settle, Model.terminalChoice]
 
 end Unit42

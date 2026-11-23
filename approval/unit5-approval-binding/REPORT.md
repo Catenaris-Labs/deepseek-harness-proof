@@ -34,4 +34,4 @@
 ../semantic-modeling-harness/bin/smh trace check approval/unit5-approval-binding/trace.json --root upstream
 ```
 
-本次检查用 smh 提交 `ebb170b`。原始 JSON 报告可在本地重新生成。
+初次检查用 smh 提交 `ebb170b`。原始 JSON 报告可在本地重新生成。

@@ -2,7 +2,7 @@ import Smh
 import Unit40
 
 private structure RingInput where
-  cap : Nat
+  cap : Model.ByteCount
   chunks : List String
   cursor : Nat
   deriving Lean.FromJson

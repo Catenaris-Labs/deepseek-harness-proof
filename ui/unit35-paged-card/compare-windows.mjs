@@ -62,6 +62,31 @@ function occurrence(seq, turn, step, id, label, started, recovery) {
       payload: { id, failed: recovery !== null, values: ['value-' + label] } } } }]
 }
 
+// Capture two complete journal prefixes from the production chat assembler.
+// Inputs identify settlements; the renderer supplies row order, ownership and values.
+function recordCardPrefixes() {
+  for (const crossTurn of [false, true]) {
+    for (const reuse of [false, true]) {
+      for (const firstFailed of [false, true]) {
+        for (const secondFailed of [false, true]) {
+          const first = occurrence(1, 1, 1, 'a', 'first', true, null)
+          const second = occurrence(4, crossTurn ? 2 : 1, crossTurn ? 1 : 2,
+            reuse ? 'a' : 'b', 'second', true, null)
+          first.at(-1).finish.result.payload.failed = firstFailed
+          second.at(-1).finish.result.payload.failed = secondFailed
+          const steps = [first, second].map(events => {
+            const { turn, step, payload } = events.at(-1).finish.result
+            return { key: { turn, step, callId: payload.id }, failed: payload.failed, values: payload.values }
+          })
+          const snapshots = [first, [...first, ...second]].map(prefix =>
+            observe([prefix])[0].map(({ turn, id, state, values }) => ({ turn, id, state, values })))
+          process.stdout.write(JSON.stringify({ input: { steps }, output: { steps: snapshots } }) + '\n')
+        }
+      }
+    }
+  }
+}
+
 const inputs = []
 for (const crossTurn of [false, true]) {
   for (const reuse of [false, true]) {
@@ -95,4 +120,5 @@ for (const code of [null, 'TOOL_OUTCOME_UNKNOWN']) {
       [[result], [decl], prior], [[start, result], [...prior, decl]])
   }
 }
-await compareInputs(new URL('./lean/.lake/build/bin/unit35-judge', import.meta.url), '--windows', inputs, observe)
+if (process.argv.includes('--record')) recordCardPrefixes()
+else await compareInputs(new URL('./lean/.lake/build/bin/unit35-judge', import.meta.url), '--windows', inputs, observe)

@@ -1,14 +1,15 @@
+import Model
 import Unit1
 import Unit2
 import Unit37
 namespace Unit49
 
 /-- The pinned Native path resolves an unknown name at dispatch. -/
-theorem ghost_no_body (i : Unit1.Input) (h : i.tool = .ghost) :
+theorem ghost_no_body (i : Unit1.GateInput) (h : i.tool = .ghost) :
     (Unit1.semantics .late i).runs = false := Unit1.unknown_never_runs _ _ h
 
 theorem ghost_can_be_asked :
-    let i : Unit1.Input := ⟨.ghost,.ask,some .allowedOnce,true,[],.none,.next⟩
+    let i : Unit1.GateInput := ⟨.ghost,.ask,some (.decided .allowed),true,[],.none,.next⟩
     (Unit1.semantics .late i).asked = true ∧ (Unit1.semantics .late i).err = some .unknownTool := by decide
 
 /-- A preset's own entry can remain visible there and disappear for its child. -/
@@ -21,8 +22,8 @@ theorem preset_boundary (s : Unit2.St) (n : Unit2.Nm) (r : Unit2.Reg)
 structure Invocation where
   identity : Unit37.Identity
   parentToken : Option Nat
-  root : String
-  name : String
+  root : Model.ToolCallId
+  name : Model.ToolName
   args : String -- canonical content in this abstract model
   deriving DecidableEq, Lean.FromJson
 
@@ -64,7 +65,7 @@ open Unit1
 /-- The normal Native gate after a real grant. "echo" means the lookup in this
     two-tool model resolved a registered body. The abort field is the phase of
     cancellation, so "body" and "after" do not preclude entry. -/
-theorem granted_entry_iff (i : Input) (asked : (semantics .late i).asked = true)
+theorem granted_entry_iff (i : GateInput) (asked : (semantics .late i).asked = true)
     (grant : decision i = (.allow, true)) :
     (semantics .late i).runs = true ↔
       i.tool = .echo ∧ i.guards.any id = false ∧ i.wrapper = .next ∧ i.abort ≠ .wrapper := by
@@ -77,23 +78,23 @@ theorem granted_entry_iff (i : Input) (asked : (semantics .late i).asked = true)
       simp [decision, pre, answer, agent, stopped] at grant
   simp [runs_iff, pastEntry, pastPre, grant]
 
-private def approved (wrapper : Wrapper) : Input :=
-  ⟨.echo, .ask, some .allowedOnce, true, [], .none, wrapper⟩
+private def approved (wrapper : Wrapper) : GateInput :=
+  ⟨.echo, .ask, some (.decided .allowed), true, [], .none, wrapper⟩
 
 /-- This projection includes the answer and the guard count in addition to
     success/failure. Two ordinary approved evaluations still collide. -/
-def settlementView (i : Input) :=
+def settlementView (i : GateInput) :=
   let o := semantics .late i
   (o.asked, if o.asked then i.approval else none, o.guardsCalled, o.err)
 
 theorem approved_success_both_paths :
-    settlementView (approved .next) = (true, some .allowedOnce, 0, none) ∧
+    settlementView (approved .next) = (true, some (.decided .allowed), 0, none) ∧
     settlementView (approved .short) = settlementView (approved .next) ∧
     (semantics .late (approved .next)).runs = true ∧
     (semantics .late (approved .short)).runs = false := by decide
 
 theorem settlement_cannot_decide_entry :
-    ¬ ∃ f : (Bool × Option Answer × Nat × Option Err) → Bool,
+    ¬ ∃ f : (Bool × Option Model.ApprovalOutcome × Nat × Option Err) → Bool,
       ∀ i, f (settlementView i) = (semantics .late i).runs := by
   rintro ⟨f, correct⟩
   obtain ⟨_, equalViews, entered, skipped⟩ := approved_success_both_paths
@@ -111,22 +112,22 @@ namespace NativeLineage
     distinguish opaque parent token references, not their descriptions. -/
 structure Lineage where
   parent : Option Nat
-  root : String
+  root : Model.ToolCallId
   deriving DecidableEq
 
-def prepare (id : String) (parent : Option Nat) (root : Option String) : Lineage :=
+def prepare (id : Model.ToolCallId) (parent : Option Nat) (root : Option Model.ToolCallId) : Lineage :=
   ⟨parent, root.getD id⟩
 
 /-- Projection of the existing native gate onto the identity seen by an
     entered body. This refinement assumes every participant preserves the
     lineage of the prepared invocation throughout dispatch. -/
-def body (gate : Unit1.Input) (prepared : Lineage) : Option Lineage :=
+def body (gate : Unit1.GateInput) (prepared : Lineage) : Option Lineage :=
   if (Unit1.semantics .late gate).runs then some prepared else none
 
 open Unit1 in
-theorem approved_body_iff (gate : Input) (asked : (semantics .late gate).asked = true)
-    (allowed : decision gate = (.allow, true)) (id : String) (parent : Option Nat)
-    (root : Option String) (seen : Lineage) :
+theorem approved_body_iff (gate : GateInput) (asked : (semantics .late gate).asked = true)
+    (allowed : decision gate = (.allow, true)) (id : Model.ToolCallId) (parent : Option Nat)
+    (root : Option Model.ToolCallId) (seen : Lineage) :
     body gate (prepare id parent root) = some seen ↔
       (gate.tool = .echo ∧ gate.guards.any _root_.id = false ∧ gate.wrapper = .next ∧
         gate.abort ≠ .wrapper) ∧ seen.parent = parent ∧ seen.root = root.getD id := by
@@ -147,27 +148,27 @@ namespace ApprovalAudit
 /-- The projected fields of an asked/decided pair for an allowed call with
     a call ID. The enclosing session is retained as well. -/
 structure AllowedPair where
-  session : String
-  askedId : String
+  session : Model.SessionId
+  askedId : Model.ApprovalId
   toolName : String
-  callId : String
+  callId : Model.ToolCallId
   reason : Option String
-  decidedId : String
-  outcome : String
+  decidedId : Model.ApprovalId
+  outcome : Model.ApprovalOutcomeText
   deriving DecidableEq
 
-def project (requestId : String) (reason : Option String) (i : Invocation) : AllowedPair :=
+def project (requestId : Model.ApprovalId) (reason : Option String) (i : Invocation) : AllowedPair :=
   ⟨i.identity.session, requestId, i.name, i.identity.callId, reason, requestId, "allowed-once"⟩
 
 /-- Compare two candidate bodies against the very same recorded approval. -/
 theorem parent_only (a : Invocation) (parent : Option Nat) (changed : a.parentToken ≠ parent)
-    (requestId : String) (reason : Option String) :
+    (requestId : Model.ApprovalId) (reason : Option String) :
     let b := {a with parentToken := parent}
     project requestId reason a = project requestId reason b ∧ bound true a b = false :=
   ⟨rfl, changed_parent_requires_new_binding a _ changed⟩
 
-theorem root_only (a : Invocation) (root : String) (changed : a.root ≠ root)
-    (requestId : String) (reason : Option String) :
+theorem root_only (a : Invocation) (root : Model.ToolCallId) (changed : a.root ≠ root)
+    (requestId : Model.ApprovalId) (reason : Option String) :
     let b := {a with root := root}
     project requestId reason a = project requestId reason b ∧ bound true a b = false :=
   ⟨rfl, changed_root_requires_new_binding a _ changed⟩
@@ -190,7 +191,7 @@ inductive EntryEvidence where
   | entered (actual : Invocation)
   deriving Lean.FromJson
 
-structure Input where
+structure BindingInput where
   checkpoints : Checkpoints
   entry : EntryEvidence
   deriving Lean.FromJson
@@ -204,7 +205,7 @@ structure Verdict where
   bodyMatchesDispatch : Option Bool
   deriving Lean.ToJson
 
-def check (input : Input) : Verdict :=
+def check (input : BindingInput) : Verdict :=
   let a := input.checkpoints.approved
   let d := input.checkpoints.dispatched
   let base : Verdict := ⟨decide (a.parentToken = d.parentToken), decide (a.root = d.root),
@@ -261,13 +262,13 @@ namespace AfterGrant
 /-- Branches of the batch/native path after serviceAsk returns allowed-once.
     Callback inputs describe only the path up to first body entry. In
     particular, a wrapper that throws *after* forwarding has forwarded. -/
-inductive Stage
+inductive DispatchStage
   | guards | callerSignal | scheduler | aroundDispatch | fusedSignal | toolLookup
   deriving DecidableEq, Repr
 
 inductive Flow
-  | needs (input : Stage)
-  | stopped (atStage : Stage)
+  | needs (input : DispatchStage)
+  | stopped (atStage : DispatchStage)
   | execute
   deriving DecidableEq, Repr
 
@@ -282,7 +283,7 @@ structure Branches where
   fusedSignalLive : Option Bool := none
   registeredToolResolved : Option Bool := none
 
-def branch (stage : Stage) (answer : Option Bool) (next : Flow) : Flow :=
+def branch (stage : DispatchStage) (answer : Option Bool) (next : Flow) : Flow :=
   match answer with
   | none => .needs stage
   | some false => .stopped stage
@@ -303,7 +304,7 @@ theorem execute_iff (b : Branches) :
     run b = .execute ↔ b.guardsPass = some true ∧ b.callerLive = some true ∧
       b.schedulerHealthy = some true ∧ b.wrapperForwards = some true ∧
       b.fusedSignalLive = some true ∧ b.registeredToolResolved = some true := by
-  have pass (s : Stage) (a : Option Bool) (f : Flow) :
+  have pass (s : DispatchStage) (a : Option Bool) (f : Flow) :
       branch s a f = .execute ↔ a = some true ∧ f = .execute := by
     cases a with
     | none => simp [branch]
@@ -319,11 +320,11 @@ def parentOnly (env : Environment) (a : Invocation) (p : Option Nat)
     (_changed : a.parentToken ≠ p) : Flow :=
   run (env ⟨a, {a with parentToken := p}⟩)
 
-def rootOnly (env : Environment) (a : Invocation) (r : String)
+def rootOnly (env : Environment) (a : Invocation) (r : Model.ToolCallId)
     (_changed : a.root ≠ r) : Flow :=
   run (env ⟨a, {a with root := r}⟩)
 
-theorem first_unspecified_after_grant (a : Invocation) (p : Option Nat) (r : String)
+theorem first_unspecified_after_grant (a : Invocation) (p : Option Nat) (r : Model.ToolCallId)
     (hp : a.parentToken ≠ p) (hr : a.root ≠ r) :
     parentOnly (fun _ => {}) a p hp = .needs .guards ∧
     rootOnly (fun _ => {}) a r hr = .needs .guards := ⟨rfl, rfl⟩
@@ -355,11 +356,11 @@ def resolve : Selection → Except Unit (Option Nat)
   | .lookupException => .error ()
 
 /-- First Host action after the lookup. A tool may itself fail after entry. -/
-inductive Action
+inductive DispatchAction
   | requestApproval | callTool (definition : Nat) | unknownTool | lookupError
   deriving DecidableEq
 
-def nextAction (s : Selection) : Action :=
+def nextAction (s : Selection) : DispatchAction :=
   match resolve s with
   | .error _ => .lookupError
   | .ok none => .unknownTool
@@ -413,7 +414,7 @@ theorem fixed_view_parent_only (view : ToolView) (a : Invocation) (originalDefin
 
 theorem fixed_view_root_only (view : ToolView) (a : Invocation) (originalDefinition : Nat)
     (available : resolve (selectionFor view a) = .ok (some originalDefinition))
-    (root : String) (changed : a.root ≠ root) :
+    (root : Model.ToolCallId) (changed : a.root ≠ root) :
     FixedViewBinding view ⟨a, {a with root := root}⟩ originalDefinition := by
   refine ⟨resolver_does_not_request_approval _, (enters_selected_definition_iff _ _).2 available, ?_⟩
   exact DispatchBinding.native_entry_after_change a _ (.inr changed)
@@ -453,7 +454,7 @@ def contractSteps (i : ListedCall) : List String := Id.run do
   let registered := (Unit2.step .chain {} 0 (.reg .G .x)).1
   let catalog := if i.hide then (Unit2.step .chain registered 1 (.restrict .B (some .none_) none)).1 else registered
   if (Unit2.visible .chain catalog .B .x).isNone then return ["hidden"]
-  let input : Unit1.Input := ⟨.echo, .ask, some (if i.grant then .allowedOnce else .rejected), true,
+  let input : Unit1.GateInput := ⟨.echo, .ask, some (.decided (if i.grant then .allowed else .rejected)), true,
     [i.guardDenies], .none, if i.short then .short else .next⟩
   let out := Unit1.semantics .late input
   return ["listed","prepare"] ++ (if out.asked then ["approval"] else []) ++ List.replicate out.guardsCalled "guard" ++
@@ -462,18 +463,28 @@ def contractSteps (i : ListedCall) : List String := Id.run do
 
 structure LineageInput where
   parent : Nat
-  root : String
+  root : Model.ToolCallId
   deriving Lean.FromJson
 
 /-- Two independently prepared calls can reuse a call ID. Their lineage fields
 are compared here without treating the first call's decision as a transferable grant. -/
 def lineagePair (second : LineageInput) : Lean.Json :=
-  let call := fun (p : Nat) (root : String) =>
+  let call := fun (p : Nat) (root : Model.ToolCallId) =>
     Invocation.mk ⟨"session","probe",0,0⟩ (some p) root "probe" "{}"
   let first := call 0 "root-a"
   let other := call second.parent second.root
   let pair := fun (e : Invocation) => Lean.toJson (e.parentToken, e.root)
   Lean.Json.mkObj [("visits", Lean.toJson [pair first, pair first, pair other, pair other]),
     ("sameLineage", Lean.toJson (bound true first other))]
+
+/-- Approval binding includes the complete invocation. -/
+def sharedRefinement (grant : Bool) (approved : Invocation) : Smh.FnRefinement
+    (Model.boundTo grant approved) (bound grant approved) where
+  input := id
+  output := id
+  agrees := by
+    intro x
+    apply Bool.eq_iff_iff.mpr
+    simp [Model.boundTo, binding_requires_same_invocation]
 
 end Unit49

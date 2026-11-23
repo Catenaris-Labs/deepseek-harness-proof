@@ -1,15 +1,13 @@
+import Model
 import Lean.Data.Json
 
 open Lean
 
 namespace Unit24
 
-inductive Principal
-  | owner
-  | viewer (subject : String)
-  deriving DecidableEq
+abbrev LoginPrincipal := Model.SessionPrincipal String
 
-structure Approval where
+structure PeerApproval where
   peer : String
   event : String
   allowed : Bool := false
@@ -17,39 +15,39 @@ structure Approval where
   deriving DecidableEq
 
 structure Reply where
-  principal : Principal
+  principal : LoginPrincipal
   mayAnswer : Bool
   peer : String
   event : String
 
-def allowOnce (pending : Approval) (reply : Reply) : Approval :=
+def allowOnce (pending : PeerApproval) (reply : Reply) : PeerApproval :=
   if reply.principal = .owner ∧ reply.mayAnswer = true ∧
     pending.peer = reply.peer ∧ pending.event = reply.event ∧ pending.allowed = false then
     { pending with allowed := true, executions := pending.executions + 1 }
   else pending
 
 theorem viewer_reply_leaves_approval_and_executions_unchanged
-    (pending : Approval) (subject peer event : String) (mayAnswer : Bool) :
+    (pending : PeerApproval) (subject peer event : String) (mayAnswer : Bool) :
     allowOnce pending ⟨.viewer subject, mayAnswer, peer, event⟩ = pending := by
   simp [allowOnce]
 
-theorem approval_reply_needs_interaction_authority (pending : Approval) (peer event : String) :
+theorem approval_reply_needs_interaction_authority (pending : PeerApproval) (peer event : String) :
     allowOnce pending ⟨.owner, false, peer, event⟩ = pending := by
   simp [allowOnce]
 
 theorem owner_reply_is_bound_to_the_issuing_peer
-    (pending : Approval) (peer event : String) (other : pending.peer ≠ peer) :
+    (pending : PeerApproval) (peer event : String) (other : pending.peer ≠ peer) :
     allowOnce pending ⟨.owner, true, peer, event⟩ = pending := by
   simp [allowOnce, other]
 
 theorem owner_reply_is_bound_to_the_issuing_event
-    (pending : Approval) (peer event : String) (other : pending.event ≠ event) :
+    (pending : PeerApproval) (peer event : String) (other : pending.event ≠ event) :
     allowOnce pending ⟨.owner, true, peer, event⟩ = pending := by
   simp [allowOnce, other]
 
-def ownerReply (pending : Approval) : Reply := ⟨.owner, true, pending.peer, pending.event⟩
+def ownerReply (pending : PeerApproval) : Reply := ⟨.owner, true, pending.peer, pending.event⟩
 
-theorem bound_owner_reply_runs_once (pending : Approval) (waiting : pending.allowed = false) :
+theorem bound_owner_reply_runs_once (pending : PeerApproval) (waiting : pending.allowed = false) :
     let settled := allowOnce pending (ownerReply pending)
     settled.allowed = true ∧ settled.executions = pending.executions + 1 ∧
       allowOnce settled (ownerReply pending) = settled := by
@@ -59,7 +57,7 @@ structure FileDelivery where
   bytes : String
   timelineShared : Bool
 
-def mayReadTimeline (caller : Principal) (file : FileDelivery) : Bool :=
+def mayReadTimeline (caller : LoginPrincipal) (file : FileDelivery) : Bool :=
   match caller with
   | .owner => true
   | .viewer _ => file.timelineShared
@@ -70,7 +68,7 @@ inductive FileRoute | stat | read | readBytes | media
 inductive FileResponse | denied | metadata | contents (bytes : String)
   deriving DecidableEq
 
-def fileResponse (route : FileRoute) (caller : Principal) (file : FileDelivery) : FileResponse :=
+def fileResponse (route : FileRoute) (caller : LoginPrincipal) (file : FileDelivery) : FileResponse :=
   match caller, route with
   | .owner, .stat => .metadata
   | .owner, _ => .contents file.bytes
@@ -95,7 +93,7 @@ theorem owner_download_returns_the_original_bytes (file : FileDelivery) :
       fileResponse .media .owner file = .contents file.bytes := by
   exact ⟨rfl, rfl⟩
 
-inductive Scenario | approval | download
+inductive IdentityBoundaryScenario | approval | download
   deriving FromJson
 
 structure ApprovalObservation where
@@ -117,11 +115,11 @@ structure DownloadObservation where
   viewerReceivedBytes : Bool
   deriving FromJson
 
-def decisions (state : Approval) : List String :=
+def decisions (state : PeerApproval) : List String :=
   if state.allowed then ["allowed-once"] else []
 
 def checkApproval (out : ApprovalObservation) : Option String := do
-  let pending : Approval := { peer := "owner", event := "pending" }
+  let pending : PeerApproval := { peer := "owner", event := "pending" }
   let afterViewer := allowOnce pending ⟨.viewer "viewer", true, pending.peer, pending.event⟩
   let afterOwner := allowOnce afterViewer (ownerReply pending)
   if !out.viewerSessionReadable || out.viewerHasApprovalAction || out.viewerReplyAccepted then
@@ -139,7 +137,7 @@ def responseKind : FileResponse → String
 
 def checkDownload (out : DownloadObservation) : Option String := do
   let file : FileDelivery := ⟨"Unit 24 original delivery bytes\n", true⟩
-  let viewer := Principal.viewer "viewer"
+  let viewer := Model.SessionPrincipal.viewer "viewer"
   let routes : List FileRoute := [.stat, .read, .readBytes, .media, .media, .media, .media]
   if out.viewerSessionReadable != mayReadTimeline viewer file then
     return "the admitted viewer could not read the shared timeline"
@@ -151,7 +149,7 @@ def checkDownload (out : DownloadObservation) : Option String := do
     return "the viewer obtained file metadata or content"
   none
 
-def judge (scenario : Scenario) (output : Json) : Option String :=
+def judge (scenario : IdentityBoundaryScenario) (output : Json) : Option String :=
   match scenario with
   | .approval =>
     match fromJson? output with
@@ -168,9 +166,9 @@ structure PolicyInput where
   deriving FromJson
 
 def policyView (i : PolicyInput) : Json :=
-  let who := if i.owner then Principal.owner else .viewer "reader"
+  let who := if i.owner then Model.SessionPrincipal.owner else .viewer "reader"
   let f : FileDelivery := ⟨"bytes",i.shared⟩
-  let a : Approval := ⟨"peer","event",false,0⟩
+  let a : PeerApproval := ⟨"peer","event",false,0⟩
   let reply := allowOnce a ⟨who,true,"peer","event"⟩
   Json.mkObj [("timeline", toJson (mayReadTimeline who f)), ("answer",toJson reply.allowed),
     ("files",toJson ([FileRoute.stat,.read,.readBytes].map fun r => fileResponse r who f != .denied))]
@@ -178,7 +176,7 @@ def policyView (i : PolicyInput) : Json :=
 
 /-- A timeline grant and observing it do not deliver an approval decision. -/
 def ownerStages (actions : List Bool) : List Json := Id.run do
-  let mut state : Approval := ⟨"owner","original",false,0⟩
+  let mut state : PeerApproval := ⟨"owner","original",false,0⟩
   let mut rows := #[]
   for answer in actions do
     if answer then state := allowOnce state (ownerReply state)
@@ -200,7 +198,7 @@ def routeSteps (ops : List RequestOp) : List Json := Id.run do
     | .unshare => shared := false
     | _ => pure ()
     let owner := match op with | .inspectOwner => true | _ => false
-    let actor := if owner then Principal.owner else .viewer "reader"
+    let actor := if owner then Model.SessionPrincipal.owner else .viewer "reader"
     let file : FileDelivery := ⟨"sample",shared⟩
     let allowFile := fileResponse .media actor file == .contents "sample"
     let status := if allowFile then 200 else 403
@@ -219,7 +217,7 @@ inductive InteractionOp | inspectReader | approveOriginal
   deriving FromJson
 
 def interactionSteps (ops : List InteractionOp) : List Json := Id.run do
-  let mut a : Approval := ⟨"owner","original",false,0⟩
+  let mut a : PeerApproval := ⟨"owner","original",false,0⟩
   let mut rows := #[]
   for op in ops do
     let previous := a
@@ -232,7 +230,7 @@ def interactionSteps (ops : List InteractionOp) : List Json := Id.run do
 
 def webFiles (bytes : String) : Json :=
   let f := FileDelivery.mk bytes true
-  let reader := Principal.viewer "reader"
+  let reader := Model.SessionPrincipal.viewer "reader"
   let routes := [FileRoute.stat, .read, .readBytes, .media, .media, .media, .media]
   let content := fun r => match fileResponse r .owner f with
     | .contents text => some text | _ => none
@@ -244,8 +242,8 @@ inductive PeerOp | passive | otherPeer | first | second
   deriving FromJson, DecidableEq
 
 def peerDecisions (ops : List PeerOp) : List Json := Id.run do
-  let mut first : Approval := ⟨"owner", "first", false, 0⟩
-  let mut second : Approval := ⟨"owner", "second", false, 0⟩
+  let mut first : PeerApproval := ⟨"owner", "first", false, 0⟩
+  let mut second : PeerApproval := ⟨"owner", "second", false, 0⟩
   let mut rows := #[]
   for op in ops do
     let reply := Reply.mk .owner (op != .passive)
@@ -256,5 +254,14 @@ def peerDecisions (ops : List PeerOp) : List Json := Id.run do
     rows := rows.push <| Json.mkObj [("receipt",toJson (op != .passive && op != .otherPeer)),
       ("decisions",toJson [decisions first, decisions second])]
   return rows.toList
+
+/-- An owner sees its timeline; viewer access follows the share. -/
+def sharedRefinement (f : FileDelivery) : Smh.FnRefinement
+    (fun owner => Model.readShared owner f.timelineShared) (fun p => mayReadTimeline p f) where
+  input := fun p => match p with | .owner => true | .viewer _ => false
+  output := id
+  agrees := by
+    intro x
+    cases x <;> rfl
 
 end Unit24

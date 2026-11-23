@@ -1,103 +1,89 @@
+import Model
 import Lean.Data.Json
 
 open Lean
 namespace Unit29
 
-structure Key where
-  session : String
-  callId : String
-  deriving FromJson, DecidableEq
+local instance : FromJson Model.InvocationKey := ⟨Model.decodeInvocationKey "session"⟩
 
-inductive Phase | running | stopping | aborted | completed (value : String)
-  deriving DecidableEq
-abbrev State := Key → Phase
+abbrev Children := Model.InvocationKey → Model.ChildPhase
 
-def requestStop (s : State) (target : Key) : State := fun k =>
+def requestStop (s : Children) (target : Model.InvocationKey) : Children := fun k =>
   if k = target ∧ s k = .running then .stopping else s k
 
-def finish (s : State) (owner : Key) (value : String) : State := fun k =>
+def finish (s : Children) (owner : Model.InvocationKey) (value : String) : Children := fun k =>
   if k ≠ owner then s k else
     match s k with
     | .running => .completed value
     | .stopping => .aborted
     | p => p
 
-theorem stop_is_scoped (s : State) (a b : Key) (h : a.session ≠ b.session) :
+theorem stop_is_scoped (s : Children) (a b : Model.InvocationKey) (h : a.sessionId ≠ b.sessionId) :
     requestStop s a b = s b := by
-  have hba : b ≠ a := fun e => h (congrArg Key.session e.symm)
+  have hba : b ≠ a := fun e => h (congrArg Model.InvocationKey.sessionId e.symm)
   simp [requestStop, hba]
 
-theorem late_value_is_discarded (s : State) (a : Key) (v : String) (h : s a = .running) :
+theorem late_value_is_discarded (s : Children) (a : Model.InvocationKey) (v : String) (h : s a = .running) :
     finish (requestStop s a) a v a = .aborted := by simp [finish, requestStop, h]
 
-theorem finishes_commute (s : State) (a b : Key) (va vb : String) (h : a ≠ b) :
+theorem finishes_commute (s : Children) (a b : Model.InvocationKey) (va vb : String) (h : a ≠ b) :
     finish (finish s a va) b vb = finish (finish s b vb) a va := by
   funext k
   by_cases ha : k = a <;> by_cases hb : k = b <;> simp_all [finish]
 
-theorem sibling_completes_with_own_value (s : State) (a b : Key) (late ok : String)
-    (h : a.session ≠ b.session) (hb : s b = .running) :
+theorem sibling_completes_with_own_value (s : Children) (a b : Model.InvocationKey) (late ok : String)
+    (h : a.sessionId ≠ b.sessionId) (hb : s b = .running) :
     finish (finish (requestStop s a) a late) b ok b = .completed ok := by
-  have hba : b ≠ a := fun e => h (congrArg Key.session e.symm)
+  have hba : b ≠ a := fun e => h (congrArg Model.InvocationKey.sessionId e.symm)
   simp [finish, requestStop, hba, hb]
 
-structure Notice where
-  sender : String
-  reason : String
-  values : List String
-  deriving DecidableEq, FromJson, ToJson
 
-def notice (k : Key) : Phase → Option Notice
-  | .aborted => some ⟨k.session, "aborted", []⟩
-  | .completed v => some ⟨k.session, "completed", [v]⟩
+def notice (k : Model.InvocationKey) : Model.ChildPhase → Option Model.ChildNotice
+  | .aborted => some ⟨k.sessionId, "aborted", []⟩
+  | .completed v => some ⟨k.sessionId, "completed", [v]⟩
   | _ => none
 
-theorem late_value_absent_from_notice (s : State) (k : Key) (v : String) (h : s k = .running) :
-    notice k (finish (requestStop s k) k v k) = some ⟨k.session, "aborted", []⟩ := by
+theorem late_value_absent_from_notice (s : Children) (k : Model.InvocationKey) (v : String) (h : s k = .running) :
+    notice k (finish (requestStop s k) k v k) = some ⟨k.sessionId, "aborted", []⟩ := by
   rw [late_value_is_discarded _ _ _ h]; rfl
 
-theorem both_schedules_report_only_sibling_value (a b : Key) (late ok : String)
-    (h : a.session ≠ b.session) (lateFirst : Bool) :
+theorem both_schedules_report_only_sibling_value (a b : Model.InvocationKey) (late ok : String)
+    (h : a.sessionId ≠ b.sessionId) (lateFirst : Bool) :
     let pending := requestStop (fun _ => .running) a
     let finalState := if lateFirst then finish (finish pending a late) b ok else finish (finish pending b ok) a late
-    notice a (finalState a) = some ⟨a.session, "aborted", []⟩ ∧
-      notice b (finalState b) = some ⟨b.session, "completed", [ok]⟩ := by
-  have hab : a ≠ b := fun e => h (congrArg Key.session e)
+    notice a (finalState a) = some ⟨a.sessionId, "aborted", []⟩ ∧
+      notice b (finalState b) = some ⟨b.sessionId, "completed", [ok]⟩ := by
+  have hab : a ≠ b := fun e => h (congrArg Model.InvocationKey.sessionId e)
   cases lateFirst <;> simp [finish, requestStop, notice, hab, Ne.symm hab]
 
-structure Audit where
-  key : Key
-  failed : Bool
-  code : Option String
-  values : List String
-  deriving DecidableEq, FromJson
+abbrev ChildAudit := Model.ToolAudit Model.InvocationKey
 
 structure Child where
-  parent : String
-  call : Key
+  parent : Model.SessionId
+  call : Model.InvocationKey
   valueReturned : String
   abortedAtReturn : Bool
-  audit : Audit
-  modelResults : List Audit
-  turnEnd : String
+  audit : ChildAudit
+  modelResults : List ChildAudit
+  turnEnd : Model.TurnEndKind
   deriving FromJson
 
-structure Observation where
-  parent : String
+structure SiblingStopObservation where
+  parent : Model.SessionId
   target : Child
   sibling : Child
-  abortSignals : List Key
-  returns : List Key
-  diskNotices : List Notice
-  modelNotices : List Notice
+  abortSignals : List Model.InvocationKey
+  returns : List Model.InvocationKey
+  diskNotices : List Model.ChildNotice
+  modelNotices : List Model.ChildNotice
   deriving FromJson
 
-structure Schedule where
+structure SiblingSchedule where
   lateFirst : Bool
   targetLabel : String
   deriving FromJson
 
-def verdict (i : Schedule) (o : Observation) : Bool := Id.run do
+def verdict (i : SiblingSchedule) (o : SiblingStopObservation) : Bool := Id.run do
   let a := o.target.call
   let b := o.sibling.call
   let late := "VALUE_" ++ i.targetLabel ++ "_LATE"
@@ -106,10 +92,10 @@ def verdict (i : Schedule) (o : Observation) : Bool := Id.run do
   let order := if i.lateFirst then [a,b] else [b,a]
   let ended := if i.lateFirst then finish (finish pending a late) b ok else finish (finish pending b ok) a late
   let notices := order.filterMap fun k => notice k (ended k)
-  let accepted : Audit := ⟨b, false, none, [ok]⟩
-  return decide (i.targetLabel ∈ ["ALPHA","BRAVO"] ∧ a.session ≠ b.session ∧
+  let accepted : ChildAudit := ⟨b, false, none, [ok]⟩
+  return decide (i.targetLabel ∈ ["ALPHA","BRAVO"] ∧ a.sessionId ≠ b.sessionId ∧
     a.callId = "unit29-same" ∧ b.callId = a.callId ∧
-    o.target.parent = o.parent ∧ o.sibling.parent = o.parent ∧ a.session ≠ o.parent ∧ b.session ≠ o.parent ∧
+    o.target.parent = o.parent ∧ o.sibling.parent = o.parent ∧ a.sessionId ≠ o.parent ∧ b.sessionId ≠ o.parent ∧
     o.abortSignals = [a] ∧ o.returns = order ∧
     o.target.abortedAtReturn = true ∧ o.target.valueReturned = late ∧
     o.sibling.abortedAtReturn = false ∧ o.sibling.valueReturned = ok ∧
@@ -117,16 +103,16 @@ def verdict (i : Schedule) (o : Observation) : Bool := Id.run do
     o.sibling.audit = accepted ∧ o.sibling.modelResults = [accepted] ∧ o.sibling.turnEnd = "completed" ∧
     o.diskNotices = notices ∧ o.modelNotices = notices)
 
-def judge (i : Schedule) (o : Observation) : Option String :=
+def judge (i : SiblingSchedule) (o : SiblingStopObservation) : Option String :=
   if verdict i o then none else some "signal, late return, session audit, or settlement ownership mismatch"
-def predict (s : Schedule) : List Notice :=
+def predict (s : SiblingSchedule) : List Model.ChildNotice :=
   let other := if s.targetLabel == "ALPHA" then "BRAVO" else "ALPHA"
-  let a : Key := ⟨s.targetLabel,"unit29-same"⟩
-  let b : Key := ⟨other,"unit29-same"⟩
+  let a : Model.InvocationKey := ⟨s.targetLabel,"unit29-same"⟩
+  let b : Model.InvocationKey := ⟨other,"unit29-same"⟩
   let pending := requestStop (fun _ => .running) a
   let order := if s.lateFirst then [a,b] else [b,a]
   let final := order.foldl (fun state k =>
-    finish state k ("VALUE_" ++ k.session ++ (if k == a then "_LATE" else "_OK"))) pending
+    finish state k ("VALUE_" ++ k.sessionId.raw ++ (if k == a then "_LATE" else "_OK"))) pending
   order.filterMap fun k => notice k (final k)
 
 inductive SiblingAction | stop | finish
@@ -139,28 +125,94 @@ structure SiblingOp where
 
 /-- Both executions are already in their tool bodies. Public results are
     projected once drain finishes, including the owner of each aborted call. -/
-def siblingSteps (ops : List SiblingOp) : List (List Notice) :=
+def siblingSteps (ops : List SiblingOp) : List (List Model.ChildNotice) :=
   go (fun _ => .running) [] ops
 where
-  go (s : State) (completed : List Notice) : List SiblingOp → List (List Notice)
+  go (s : Children) (completed : List Model.ChildNotice) : List SiblingOp → List (List Model.ChildNotice)
     | [] => []
     | e :: rest =>
-      let k : Key := ⟨e.label,"shared"⟩
+      let k : Model.InvocationKey := ⟨e.label,"shared"⟩
       let next := match e.action with
         | .stop => requestStop s k
         | .finish => finish s k e.value
       let notices := if (notice k (s k)).isSome then completed else completed ++ (notice k (next k)).toList
       notices :: go next notices rest
 
-def laneSteps (s : Schedule) : List Json :=
+def laneSteps (s : SiblingSchedule) : List Json :=
   let order := predict s
   ([(0,false),(0,true),(1,true),(2,true)] : List (Nat × Bool)).map fun (n, stopping) =>
     let notified := order.take n
     let lane := fun (label : String) =>
-      let own := notified.filter (fun x => x.sender == label)
+      let own := notified.filter (fun x => x.sender == (label : Model.SessionId))
       Json.mkObj [("starts",toJson ["unit29-same"]), ("results",toJson (own.map fun _ => "unit29-same")),
-        ("values",toJson (own.flatMap Notice.values))]
+        ("values",toJson (own.flatMap Model.ChildNotice.values))]
     Json.mkObj [("lanes",toJson (["ALPHA","BRAVO"].map lane)), ("notices",toJson notified),
       ("signals",toJson (if stopping then [s.targetLabel] else []))]
+
+/-- Stopping an invocation is local to the selected running child. -/
+def sharedRefinement (s : Children) (k : Model.InvocationKey) : Smh.FnRefinement
+    (fun target => Model.terminalChoice (decide (k = target ∧ s k = .running)) (s k) .stopping) (fun target => requestStop s target k) where
+  input := id
+  output := id
+  agrees := by
+    intro x
+    simp [requestStop, Model.terminalChoice]
+
+/-- The completing child observes the same terminal choice in either scheduler. -/
+def completionRefinement (s : Children) (owner : Model.InvocationKey) : Smh.FnRefinement
+    (fun value => Model.finishChild value (s owner)) (fun value => finish s owner value owner) where
+  input := id
+  output := id
+  agrees v := by cases h : s owner <;> simp [finish, Model.finishChild, h]
+
+def noticeRefinement (k : Model.InvocationKey) : Smh.FnRefinement (Model.childNotice k.sessionId) (notice k) where
+  input := id
+  output := id
+  agrees p := by cases p <;> rfl
+
+inductive ChildOp | stop (k : Model.InvocationKey) | finish (k : Model.InvocationKey) (value : String)
+
+def childMachine (initial : Children) : Smh.Machine Children ChildOp where
+  init := initial
+  step s
+    | .stop k => requestStop s k
+    | .finish k v => finish s k v
+
+def systemRefinement (initial : Model.SystemState α) : Smh.Refinement (Model.system initial)
+    (childMachine initial.children) where
+  state s := s.children
+  event
+    | .stop k => some (.stop k)
+    | .finish k v => some (.finish k v)
+    | _ => none
+  init := rfl
+  step s e := by
+    funext k
+    cases e with
+    | answer | claim => rfl
+    | stop target =>
+      by_cases h : k = target
+      · subst k
+        cases hp : s.children target <;> simp [Model.system, Model.putAt, Model.stopChild,
+          childMachine, requestStop, hp]
+      · simp [Model.system, Model.putAt, childMachine, requestStop, h]
+    | finish target value =>
+      by_cases h : k = target
+      · subst k
+        cases hp : s.children target <;> simp [Model.system, Model.putAt, Model.finishChild,
+          childMachine, finish, hp]
+      · simp [Model.system, Model.putAt, childMachine, finish, h]
+
+theorem cancelled_approval_has_no_success_notice (s : Model.SystemState α) (k : Model.InvocationKey)
+    (pending : s.decisions k = none) (running : s.children k = .running)
+    (events : List Model.SystemEvent) :
+    let stopped := (Model.system s).step s (.stop k)
+    let final := (Model.system stopped).run events
+    final.decisions k = some .cancelled ∧
+      (notice k (final.children k) = none ∨
+       notice k (final.children k) = some ⟨k.sessionId, "aborted", []⟩) := by
+  obtain ⟨hd, h | h⟩ := Model.stopped_child_rejects_late_results s k pending running events
+  · exact ⟨hd, Or.inl (by simp only [Model.childView] at h; rw [h]; rfl)⟩
+  · exact ⟨hd, Or.inr (by simp only [Model.childView] at h; rw [h]; rfl)⟩
 
 end Unit29

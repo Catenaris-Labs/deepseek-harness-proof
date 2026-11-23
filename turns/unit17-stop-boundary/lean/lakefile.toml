@@ -5,6 +5,10 @@ defaultTargets = ["unit17-judge"]
 name = "smh"
 path = "../../../smh-lean"
 
+[[require]]
+name = "model"
+path = "../../../model"
+
 [[lean_lib]]
 name = "Unit17"
 

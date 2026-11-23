@@ -1,38 +1,39 @@
+import Model
 import Lean.Data.Json
 
 open Lean
 
 namespace Unit17
 
-inductive Turn | live | stopping | stopped
+inductive TurnPhase | live | stopping | stopped
   deriving DecidableEq
 
-inductive Approval | none | pending | allowed | cancelled
+inductive StopBoundaryApproval | none | pending | allowed | cancelled
   deriving DecidableEq
 
-inductive Tool | absent | waiting | ready | running | skipped | aborted
+inductive ToolPhase | absent | waiting | ready | running | skipped | aborted
   deriving DecidableEq
 
-structure State where
-  turn : Turn := .live
-  approval : Approval := .none
-  tool : Tool := .absent
+structure StopBoundaryState where
+  turn : TurnPhase := .live
+  approval : StopBoundaryApproval := .none
+  tool : ToolPhase := .absent
   writes : Nat := 0
   text : List String := []
   endings : Nat := 0
   deriving DecidableEq
 
-inductive Event
+inductive StopBoundaryEvent
   | approval | output (text : String) | toolRequest | dispatch | write
   | stop | drained | close
 
-def stop (state : State) : State :=
+def stop (state : StopBoundaryState) : StopBoundaryState :=
   { state with
     turn := .stopping
     approval := if state.approval = .pending then .cancelled else state.approval
     tool := if state.tool = .waiting ∨ state.tool = .ready then .skipped else state.tool }
 
-def liveStep (state : State) : Event → State
+def liveStep (state : StopBoundaryState) : StopBoundaryEvent → StopBoundaryState
   | .approval =>
     if state.approval = .pending ∧ state.tool = .waiting then
       { state with approval := .allowed, tool := .ready }
@@ -45,61 +46,61 @@ def liveStep (state : State) : Event → State
   | .stop => stop state
   | .drained | .close => state
 
-def drainingStep (state : State) : Event → State
+def drainingStep (state : StopBoundaryState) : StopBoundaryEvent → StopBoundaryState
   | .drained => if state.tool = .running then { state with tool := .aborted } else state
   | .close =>
     if state.tool = .running then state
     else { state with turn := .stopped, endings := state.endings + 1 }
   | _ => state
 
-def step (state : State) (event : Event) : State :=
+def step (state : StopBoundaryState) (event : StopBoundaryEvent) : StopBoundaryState :=
   match state.turn with
   | .live => liveStep state event
   | .stopping => drainingStep state event
   | .stopped => state
 
-theorem approved_but_undispatched_call_is_skipped (state : State)
+theorem approved_but_undispatched_call_is_skipped (state : StopBoundaryState)
     (live : state.turn = .live) (ready : state.tool = .ready) :
     (step state .stop).tool = .skipped := by
   simp [step, live, liveStep, stop, ready]
 
-theorem stopping_cancels_pending_approval (state : State)
+theorem stopping_cancels_pending_approval (state : StopBoundaryState)
     (live : state.turn = .live) (pending : state.approval = .pending) :
     (step state .stop).approval = .cancelled := by
   simp [step, live, liveStep, stop, pending]
 
-theorem stopping_preserves_settled_approval (state : State)
+theorem stopping_preserves_settled_approval (state : StopBoundaryState)
     (live : state.turn = .live) (allowed : state.approval = .allowed) :
     (step state .stop).approval = .allowed := by
   simp [step, live, liveStep, stop, allowed]
 
-theorem stopping_preserves_existing_text_and_writes (state : State) :
+theorem stopping_preserves_existing_text_and_writes (state : StopBoundaryState) :
     (step state .stop).text = state.text ∧ (step state .stop).writes = state.writes := by
   cases h : state.turn <;> simp [step, h, liveStep, drainingStep, stop]
 
-theorem late_events_cannot_dispatch_or_extend_output (state : State) (late : String)
+theorem late_events_cannot_dispatch_or_extend_output (state : StopBoundaryState) (late : String)
     (stopping : state.turn ≠ .live) :
-    [Event.approval, .output late, .toolRequest, .dispatch].foldl step state = state := by
+    [StopBoundaryEvent.approval, .output late, .toolRequest, .dispatch].foldl step state = state := by
   cases h : state.turn <;> simp_all [List.foldl, step, drainingStep]
 
-theorem active_tool_must_drain_before_close (state : State)
+theorem active_tool_must_drain_before_close (state : StopBoundaryState)
     (stopping : state.turn = .stopping) (running : state.tool = .running) :
     step state .close = state ∧ (step state .drained).tool = .aborted := by
   simp [step, stopping, drainingStep, running]
 
-theorem a_drained_turn_closes_once (state : State)
+theorem a_drained_turn_closes_once (state : StopBoundaryState)
     (stopping : state.turn = .stopping) (drained : state.tool ≠ .running) :
     (step state .close).turn = .stopped ∧
     (step (step state .close) .close).endings = state.endings + 1 := by
   simp [step, stopping, drainingStep, drained]
 
-theorem stopped_is_terminal (state : State) (events : List Event) (stopped : state.turn = .stopped) :
+theorem stopped_is_terminal (state : StopBoundaryState) (events : List StopBoundaryEvent) (stopped : state.turn = .stopped) :
     events.foldl step state = state := by
   induction events with
   | nil => rfl
   | cons event rest ih => simpa [List.foldl_cons, step, stopped] using ih
 
-theorem stop_never_goes_live_again (state : State) (events : List Event) (stopping : state.turn ≠ .live) :
+theorem stop_never_goes_live_again (state : StopBoundaryState) (events : List StopBoundaryEvent) (stopping : state.turn ≠ .live) :
     (events.foldl step state).turn ≠ .live := by
   induction events generalizing state with
   | nil => exact stopping
@@ -111,7 +112,7 @@ theorem stop_never_goes_live_again (state : State) (events : List Event) (stoppi
       cases event <;> simp [step, h, drainingStep] <;> split <;> simp_all
     | stopped => simp [step, h]
 
-theorem stopped_trace_preserves_delivered_prefix (state : State) (events : List Event)
+theorem stopped_trace_preserves_delivered_prefix (state : StopBoundaryState) (events : List StopBoundaryEvent)
     (stopping : state.turn ≠ .live) :
     (events.foldl step state).text = state.text ∧ (events.foldl step state).writes = state.writes := by
   induction events generalizing state with
@@ -126,28 +127,28 @@ theorem stopped_trace_preserves_delivered_prefix (state : State) (events : List 
       | stopped => simp [step, h]
     exact ⟨next.1.trans preserves.1, next.2.trans preserves.2⟩
 
-inductive Scenario | pendingApproval | beforeDispatch | running | lateText | lateTool
+inductive TurnStopScenario | pendingApproval | beforeDispatch | running | lateText | lateTool
   deriving DecidableEq, FromJson
 
-def setup (scenario : Scenario) : State :=
-  let initial : State := { text := ["UNIT17_ALREADY_VISIBLE"] }
+def setup (scenario : TurnStopScenario) : StopBoundaryState :=
+  let initial : StopBoundaryState := { text := ["UNIT17_ALREADY_VISIBLE"] }
   match scenario with
   | .lateText | .lateTool => initial
   | .pendingApproval => step initial .toolRequest
   | .beforeDispatch => step (step initial .toolRequest) .approval
-  | .running => [Event.toolRequest, .approval, .dispatch, .write].foldl step initial
+  | .running => [StopBoundaryEvent.toolRequest, .approval, .dispatch, .write].foldl step initial
 
-def approvalLog : Approval → List String
+def approvalLog : StopBoundaryApproval → List String
   | .allowed => ["allowed-once"]
   | .cancelled => ["cancelled"]
   | .pending | .none => []
 
-def resultCode : Tool → Option String
+def resultCode : ToolPhase → Option String
   | .skipped => some "ABORTED_BEFORE_DISPATCH"
   | .aborted => some "ABORTED"
   | _ => none
 
-structure Output where
+structure TurnStopOutput where
   beforeApproval : List String
   afterApproval : List String
   baselineBefore : List String
@@ -172,10 +173,10 @@ structure Output where
   endings : Nat
   deriving FromJson
 
-def judge (scenario : Scenario) (out : Output) : Option String := do
+def judge (scenario : TurnStopScenario) (out : TurnStopOutput) : Option String := do
   let initial := setup scenario
-  let finished := [Event.stop, .approval, .drained, .close].foldl step initial
-  let writing := fun (state : State) => if state.writes = 0 then [] else ["started"]
+  let finished := [StopBoundaryEvent.stop, .approval, .drained, .close].foldl step initial
+  let writing := fun (state : StopBoundaryState) => if state.writes = 0 then [] else ["started"]
   let modelCase := scenario = .lateText ∨ scenario = .lateTool
   if out.beforeApproval != approvalLog initial.approval || out.afterApproval != approvalLog finished.approval
       || out.lateApprovalDelivered != !decide modelCase then
@@ -199,9 +200,9 @@ inductive Boundary | prefixShown | request | allow | dispatchWrite | stopHeld | 
   | lateReply | releaseWrapper | lateText | lateTool
   deriving FromJson
 
-private def drainAndClose (s : State) := step (step s .drained) .close
+private def drainAndClose (s : StopBoundaryState) := step (step s .drained) .close
 
-private def applyBoundary (s : State) : Boundary → State
+private def applyBoundary (s : StopBoundaryState) : Boundary → StopBoundaryState
   | .prefixShown => step s (.output "UNIT17_ALREADY_VISIBLE")
   | .request => step s .toolRequest
   | .allow | .lateReply => step s .approval
@@ -213,7 +214,7 @@ private def applyBoundary (s : State) : Boundary → State
   | .lateTool => drainAndClose (step (step s .toolRequest) .dispatch)
 
 def traceSteps (ops : List Boundary) : List Json := Id.run do
-  let mut s : State := {}
+  let mut s : StopBoundaryState := {}
   let mut rows := #[]
   for op in ops do
     s := applyBoundary s op
@@ -250,5 +251,14 @@ def pipelineSteps (ops : List PipelineOp) : List Json := Id.run do
     rows := rows.push <| Json.mkObj [("wrapper", toJson wrapper), ("writes", toJson s.writes),
       ("aborted", toJson (decide (s.turn ≠ .live))), ("result", toJson result)]
   return rows.toList
+
+/-- Pending approval is settled as cancelled on stop; existing decisions survive. -/
+def sharedRefinement : Smh.FnRefinement
+    (fun p => Model.terminalChoice (decide (p = .pending)) p StopBoundaryApproval.cancelled) (fun s => (stop s).approval) where
+  input := StopBoundaryState.approval
+  output := id
+  agrees := by
+    intro x
+    simp [stop, Model.terminalChoice]
 
 end Unit17

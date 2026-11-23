@@ -1,3 +1,4 @@
+import Model
 import Lean.Data.Json
 open Lean
 namespace Unit51
@@ -52,14 +53,14 @@ theorem duplicate_release_is_inert (pending : List Reservation) (id : Nat) :
 theorem release_preserves_other_reservations (r : Reservation) (pending : List Reservation) (id : Nat)
     (other : r.id ≠ id) : r ∈ release pending id ↔ r ∈ pending := by simp [release, other]
 
-structure Trace where
+structure PtcAdmissionTrace where
   spawns : Nat
   calls : List String
   outcome : String
   wireBytes : Option (Nat × Nat) := none
   deriving FromJson
 
-def judge (mode : String) (t : Trace) : Option String := Id.run do
+def judge (mode : String) (t : PtcAdmissionTrace) : Option String := Id.run do
   let byteCase := ["exact-bytes","over-bytes","released-bytes"].contains mode
   if !byteCase && !["unavailable","one","two"].contains mode then return some "mode"
   let starts := canStart true (mode != "unavailable")
@@ -128,5 +129,14 @@ theorem release_absent_changes_no_accounting (pending : List Reservation) (id : 
     intro r member
     simp [absent r member]
   simp [same]
+
+/-- Admission checks the slot and aggregate byte ceilings together. -/
+def sharedRefinement (count cap used bytes : Nat) : Smh.FnRefinement
+    (Model.admitCallback count cap used bytes) (belowLimits count cap used bytes) where
+  input := id
+  output := id
+  agrees := by
+    intro x
+    rfl
 
 end Unit51

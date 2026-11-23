@@ -37,7 +37,7 @@
 ```sh
 (
   (cd isolation/unit6-sandbox-failure/lean && lake build) &&
-  cd upstream &&
-  TSX_TSCONFIG_PATH=tsconfig.json node --import tsx --test fail-closed.test.ts
+  TSX_TSCONFIG_PATH=upstream/tsconfig.json node --import ./upstream/node_modules/tsx/dist/loader.mjs \
+    --test isolation/unit6-sandbox-failure/fail-closed.test.ts
 )
 ```

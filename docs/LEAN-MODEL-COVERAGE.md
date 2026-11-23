@@ -4,6 +4,167 @@
 
 **如何读结论。** 例如单元 31 的模型接收两份输入：批内声明序列和结果完成序列。写入器产生事件，读取器独立重放。Lean 证明，对任意长度的批次，只要完成序列是声明序列的排列，回读成功就等价于批内 ID 唯一。Chrome 回归检查具体 Host 产生的日志和工具卡。另一个测试将有限域里的每对输入分别送给 Lean 和生产 TypeScript 的日志关系校验器，包含缺少结果和多出结果的输入。
 
+## smh 升级后的共享模型与回放
+
+smh 锁定到 `a2fdf59`。52 个编号单元和 side-lookup 共通过 64 条精化。**56 条是函数级对齐**，许多等式由定义直接成立。**8 条是状态机精化**，分布在单元 5（2 条）、14（2 条）、21（3 条）和 29（1 条）。组合状态可投影到审批、队列、子调用，单元 5、14、21 通过精化的传递性接入各自已有的状态机。其余单元的证明与实现证据按下文的具体操作解读。[共享模型](../model/Model.lean) · [统一检查](../check.sh)
+
+| 规格 | 共享模型现在能推出什么 | 适用范围与实现对照 |
+| --- | --- | --- |
+| 取消后迟到的答复或工具结果 | 一次停止同时结算待批审批并将运行中的子调用转入停止流程。对任意后续答复、领取、停止和完成事件序列，审批始终为 cancelled，父通知的观测值只能是空，或不含结果的 aborted 通知。证明将子调用不变量沿精化投回组合状态。 | 前提为同一个会话与调用组合键，停止前正在运行且待批。模型允许兄弟调用的事件交错，期间没有为该键新建生命周期。真实 Web Host 的联合录制核对审批与子调用。队列另有独立录制。三者任意交错的结论来自 Lean。[组合证明](../model/Model/System.lean) · [单元 29 的父通知定理](../agents/unit29-sibling-cancel/lean/Unit29.lean) |
+| #2 已领取的请求在冷恢复时丢失 | 原策略在“受理、领取、重启、重发”后仍保留去重信息，队列与用户日志都找不到原消息。修复策略对任意后续重试、领取、落盘和重启，都能在队列、未落盘的领取记录或用户历史中定位原 requestId 和 messageId。 | 共享证明跟踪单个请求。多消息在步／轮边界的领取顺序另由队列精化覆盖。下表的恢复录制比较两项 ID 与落盘状态；真实杀进程另见单元 21。[单请求状态机](../model/Model/Recovery.lean) · [单元 21 的具体日志投影](../recovery/unit21-host-crash-recovery/lean/Unit21.lean) |
+| #4 两次复用 callId 的卡片 | 原策略把后一次结果写进第一张卡。按轮次、步骤和 callId 定位后，两张卡各保留自己的结果；其他调用的更新序列保持该卡不变。单元 30 将定理接到跨轮的取消与成功，31 接到同轮分步的两个结果。 | 同一会话中的两个不同调用位置，均有声明和结果。生产组件录制检查每个完整调用后的界面行；实时显示与刷新由 Chrome 用例覆盖。同批重复 ID 的拒绝和分页缺帧有各自的规格。[卡片状态机](../model/Model/Cards.lean) · [跨轮](../agents/unit30-child-rewake/lean/Unit30.lean) · [分步](../agents/unit31-same-turn-calls/lean/Unit31.lean) |
+| #5 校验、执行与审计 | 单元 4 的单项函数精化只涉及已选工具的参数校验。另有定理证明，通过 judge 的观测中，工具体及结果所报的名字和参数符合审计绑定判据；任一绑定不符都会被拒绝。 | 该定理描述 judge 能检出什么。可信插件运行中改写身份后 Host 的实际分派仍需相应的实现证据。单元 49 的父 token／根 ID 沿用固定工具视图的组件证据，Issue #2 的插件全链路单列。[单元 4 的绑定定理](../gate/unit4-args/lean/Unit4.lean) |
+
+| 录制来源（`2e39e70` 加修复序列） | 输入与观测位置 | 本轮 smh 回放 |
+| --- | --- | --- |
+| 组合系统，真实 Web Host 的本地 spawn、Native 工具和审批服务 | 八条序列使用 `ask`，另一条保留委派默认的 `never`。并行工具控制子轮次结束时间。每步读取审批决定、子轮次信号或终态及父通知的发送方、原因和值 | 9 条序列，29 个检查点一致。待批时连续停止，迟到的批准不能让工具启动。批准后连续停止，工具只进入一次。成功完成后再停，父会话保留成功值；中止完成后再停，父会话保留无结果的 aborted 通知。四种新增时序都只有一个审批决定和一条最终通知。九种时序另用全新 Host 独立复跑三遍，每次都在父会话空闲后复核最后一次观测。[Host 驱动](../test-support/system-stop.e2e.ts) |
+| 单元 5，SDK transport 和会话日志 | 两条待批请求的会话、位置、答复、取消及交错。每次操作后按两个组合键读取完整决定列表 | 576 条序列，2,304 个检查点，4,608 份按键观测一致 |
+| 单元 14，生产 `ReactLoopInbox` | 两队列各 0–3 条消息，枚举长度 0–4 的步／轮边界序列。逐次核对领取批次及剩余队列顺序 | 496 条序列，1,568 个检查点一致 |
+| 单元 21，生产命令控制器、inbox 投影及 `openTurnClosers` | 两种投递目标，分别在入队、领取、写入 user/message 后开始恢复，各恢复两次，随后从空回执缓存经 `SessionCommandController.prompt` 重提同一 requestId。记录回执、本次提交新增日志数、队列与用户历史里的双 ID | 6 条序列，30 个检查点一致。六次重提均返回 accepted 并新增 0 条日志，原消息按崩溃位置留在队列或用户历史。原版 Lean 策略恰在两条已领取但尚未写入 user/message 的序列上出现差异 |
+| 单元 30、31，生产聊天卡片组装器 | 同轮分步或跨轮，复用或区分 ID，两次结果分别成功或失败。每个完整调用后重建窗口，读取可见卡片的顺序、归属、状态和值 | 16 条序列，32 个检查点一致；仅用 callId 的原版 Lean 策略恰在 8 条复用 ID 的序列上出现差异 |
+
+以上五组共 1,103 条序列、3,963 个检查点。组合用例在各操作完成后的观测点比较状态，使用受控审批应答器。审批结算与子轮次取消之间的原子性、真实浏览器答复的传输时序、与队列领取同时发生的调度，均超出这组录制的范围。恢复录制使用内存事件日志和重建的命令控制器，真实进程重启另见单元 21。卡片与恢复的反向检查用同一份修复版 TypeScript 录制比较两种 Lean 策略，并核对出现差异的具体用例集合。本轮没有重新运行零补丁 TypeScript。生产组件录制、Lean 回放和系统测试的入口彼此独立。[录制与反向检查](../test-support/check-recorded-cases.py) · [Lean 回放入口](../model/Main.lean)
+
+**跨单元类型核对。** 同一版 smh 的跨单元重名类型提示从 41 组降至 0 组，当时的重复字段提示从 39 组降至 29 组。下节记录这 29 组的复核结果。两类提示按名字和结构统计，不能衡量证明覆盖率。
+
+| 原来重名的例子 | 处理及适用范围 |
+| --- | --- |
+| `Status` | SDK 决定、调用门控和恢复日志共用批准、拒绝、取消三种决定。门控和日志另可表示服务不可用，待批用 `none` 表示。单元 9 的 Web 状态还跟踪工具是否执行，19 的后台任务还可被终止，两者保留各自的状态机。 |
+| `WebOp`、`CallObservation`、`Snapshot` | 10、11、12、16 共享按槽位发起和批准工具调用的事件，各自声明可用槽位和特有事件。切换模式、重载插件、移除工具和审核故障仍由对应单元解释。10、11、12 共用执行结果字段，5、9 共用双请求快照。 |
+| `Identity`、`Visit`、`Key`、`Audit`、`Card` | 26、37、49 共用工具执行身份。5、28、29 共用会话与调用组合键，29、30 的审计行保留各自的键精度。30、31 共用卡片展示字段，跨轮及同轮分步仍按各自的调用位置匹配。35、36 共用三段分页窗口的数据结构。 |
+| `Variant`、`Endpoint`、`Principal`、`Job`、`Action` | 1、3 共用工具查找时机，8、50 共用端点，24、25 共用所有者与读者的角色，19、25 共用任务输出字段，33、34 共用分派和追加结果的恢复操作。端点的地址类型、任务状态和调用数据由各规格给定。 |
+| `Input`、`Output`、`Observation`、`Scenario`、`Trace` 等 | 对表达不同协议的类型按用途命名。例如卡片分页轨迹与后台任务崩溃轨迹仍有各自的输入和判据。共享状态机的精化条数仍为 8 条。 |
+
+共享类型及其使用点见[基础状态](../model/Model/Core.lean)、[组件类型](../model/Model/Types.lean)和[卡片模型](../model/Model/Cards.lean)。`stop_twice` 证明同键连续停止两次等于停止一次。`stop_after_settlement` 证明已有审批决定且子调用已成功或中止时，再停止会保持整个组合状态。[停止定理](../model/Model/System.lean)
+
+### 29 组重复字段的语义核对
+
+同一版 smh 在类型整理前报告 29 组，现在报告 4 组，分别是 `mode : String`、`text : String`、`value : String` 和 `code : String`。smh 以“至少三个单元出现同名同型字段”为阈值，使用共享类型的字段会跳过。下表也列出退出提示后仍保留局部含义的字段。
+
+**身份字段。** 六种 ID 按所指对象区分。Lean 可以把原始字符串装入指定种类的 ID，两种 ID 之间没有隐式转换。`identifier_json_roundtrip` 对任意种类和字符串证明编码后解码得到原值，线上字段仍是单个 JSON 字符串。上游在会话、审批、工具调用和任务接口中也分别声明了这些身份。[Lean 标识类型及定理](../model/Model/Identifiers.lean) · [TypeScript 会话与审批](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/core/session/src/types.ts) · [工具调用 ID](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/llm/llm/src/brand.ts) · [任务 ID](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/jobs/jobs/src/brand.ts)
+
+| 原字段 | TypeScript 里的对象与作用域 | Lean 中的处理和单元 |
+| --- | --- | --- |
+| `callId` | 一次工具调用携带的公开 ID。同一值可以出现在兄弟会话、后续轮次或同轮的后续步骤。 | 4、22、26、27、28、30、39、49 使用 `ToolCallId`。5、28、29 的待批或运行中调用按 `(SessionId, ToolCallId)` 区分；30、31 的会话内卡片另用轮次与步骤定位。31、34 的来源边还指向日志序号。[调用键](../model/Model/Core.lean) · [卡片与来源边](../model/Model/Cards.lean) |
+| `session` | 承载调用、消息或文件交付的会话。22 需要同时知道轮次才能找回交付记录，13 还需要提交请求号才能判定重试。 | 13、22、26、27、28、30、37、49 使用 `SessionId`。父子会话及通知发送方同用这个类型。28 的 `child`、29 的 `session` 和 SDK 的 `sessionId` 保留各自的 JSON 字段名。插件访问中的 `agent` 和 `toolSet` 是实例引用的编号，另行比较。[共享观测类型](../model/Model/Types.lean) |
+| `id` | 4、12、19 的批次结果、26、31、34、37 的探针或日志行标识工具调用；23 的 asked/decided 标识一次审批；25、38 标识已注册的后台任务。 | 前者用 `ToolCallId`，审批用 `ApprovalId`，任务用 `JobId`。19 同时检查工具结果归属与任务注册、读取、结束，两个域在同一个模型里也不能混用。[并行工具与任务](../recovery/unit19-tool-job-results/lean/Unit19.lean) · [审批审计](../approval/unit23-approval-host-crash/lean/Unit23.lean) |
+| `root`、相关的 `requestId` / `messageId` | 4、27、49 的根 ID 指向调用树根部的工具调用；26 的日志还可记录父调用 ID。49 的父 token 标识运行中的引用。13、21、42 的 prompt RPC 以请求 ID 去重，21 的消息 ID 跟踪原消息。 | 根与父**调用 ID**使用 `ToolCallId`，父 token 保留引用编号。提交用 `PromptRequestId`，消息用 `MessageId`；37、49 的审批请求 ID 使用 `ApprovalId`。这些选择不要求不同域的字符串值彼此不同。[提交去重](../turns/unit13-prompt-dedup/lean/Unit13.lean) · [恢复双 ID](../model/Model/Recovery.lean) |
+
+**其余原始提示。** 表中单元号对应整理前的扫描。两个同名的 `calls`、两个 `code` 按原始字段类型分别核对。
+
+| 原字段 | 适用单元和处理理由 |
+| --- | --- |
+| `name`；`turn` | 4、26、27、31、49 的工具名共用 `ToolName`；14、22、30、31、34 的会话内轮号共用 `TurnNumber`。同名工具可重复执行，同号轮次可出现在不同会话。 |
+| `seq`、`sources`、`lastSeq`；`next` | 20、31、33、34、36、37、39 的相关位置共用 `JournalSeq`。来源列表指向同一会话的事件；崩溃截点记录当时最后的序号。20、34 的下一日志位置也用它，40 的 `next` 是输出环的绝对 UTF-8 字节偏移。 |
+| `calls : List LoggedCall`、`before : List LoggedResult`、`terminal`、`newEffects` | 31–36 从共享卡片模型读取同一调用行和结果行。33、34、36 共用 `ToolCrashObservation`，记录已启动调用、崩溃前已落盘的结果、最后序号、终态与新 Host 的效果。36 的分页窗口仍只含该页可见的调用。[共享记录结构](../model/Model/Cards.lean) |
+| `failed`、`isError`、`code : Option String` | 16、19、26、28、31、37 的结果失败位共用 `ToolResultFailed`。3、4、side-lookup 共享 `ToolResultStatus`，保留独立失败位及可选错误码。3 的守卫拒绝可以没有错误码。[组件类型](../model/Model/Types.lean) |
+| `decisions`、`outcome`、`turnEnd` | 9、39、52 的决定列表和 37、49 的审批结果都是审批日志中的 outcome 文本。51 的 outcome 描述 PTC 协议或运行结果。12、29、43 的 turnEnd 均取自 `turn/end.reason.kind`。线上的开放文本使用语义别名，保留 judge 对异常字符串的检查。 |
+| `cap`；`requests` | 40 的输出环、44 的 JSON 输出预算、45 的文件下载上限都以字节计，共用 `ByteCount`，各自的截断或拒绝规则保留。42、43 统计模型请求次数；8 统计受控服务收到的请求。 |
+| `calls : List String`；`label` | 18 的调用和结果按工具调用 ID 关联，使用 `ToolCallId`。44、51 收集测试回调的标签。26 的输入 label 直接用作模拟会话 ID；29 的 label 选择兄弟调用，19 的 A/B 等标签对应任务夹具，真实任务身份另取注册返回的 `JobId`。 |
+| `effects` | 14、21、43 都按顺序比较外部效果标记，复用 `EffectMarkers`。标记的来源和预期顺序由各单元决定；单独读取效果文件可以检验工具是否确实执行过。 |
+| `mode : String`（保留） | 7 是文件访问策略，36 是分页加载顺序，38 是崩溃时的任务情景，44 是预算或超时情景。四者的合法值和对应操作不同。 |
+| `text : String`（保留） | 14 是排队消息正文，19 是追加到任务输出的文字，28 是子调用结算内容，44 是预算计量的输入或输出文本。各单元按原样比较、追加或计算编码长度。 |
+| `value : String`（保留） | 19、28、29 使用工具返回或通知中的业务值，40 保存输出环里的文本块。工具返回值可进入通知，单个文本块还带有字节位置。 |
+| `code : String`（保留三处） | 7 取 `ok` 或文件系统拒绝码，8 记录网络实验的准入或运行结果，43 取工具错误码或成功哨兵 `success`。34 的合成失败行只记录工具错误码，已用 `ToolErrorCode`。 |
+
+`JournalSeq`、`ByteCount` 等是 Lean 原有标量的透明别名。六种 ID 才具有编译期的域隔离。统一检查让每种 ID 分别赋给其余五种类型，30 个方向全部由 Lean 拒绝，同类赋值全部通过。另跑单元 19、31、33、34、36 的真实回归，分别通过 4、7、1、1、3 例，共 16/16，覆盖 Node PTC 后台任务、工具结果归属和冷恢复显示。[类型回归](../test-support/check-lean-models.py)
+
+统一入口审计了 53 个单元工程的 3,462 个定理常量及共享模型的 292 个，共 3,754 个（含 Lean 生成项）。传递公理限于 `propext`、`Classical.choice`、`Quot.sound`。上一轮同名类型整理另跑了四个审批单元的 22 条真实 Web 回放，以及单元 23、26、28、29、30、31、35、36 的 2、2、4、8、5、7、2、3 条回归，合计 55/55。单元 1 的 `late` 语义与 TypeScript 在全部 21,000 组输入上一致。此前 smh 升级期间的独立运行记录如下。
+
+| 独立运行 | 结果 |
+| --- | --- |
+| 单元 1、2、3 的有限域 | 1 的 strict 基线 21,000 组，8,820 个已登记差异，新增 0 个。2 的 chain 归整后 89,063 组一致。3 的 late 7,488 组一致。 |
+| 单元 4、5、6、7、8 | 4 的普通调用身份 16 组、5 的完整 SDK 观测 576 组、6 的故障与对照 21 例、7 的文件操作 24 组、8 的 Seatbelt 连接 80 组均通过。 |
+| 单元 4 的生成变异 | 隔离的原版源码副本和身份输入域，检出 9/19。10 个存活中有 6 个运行到了变异位置，4 个未到达。其余变异组的续跑结果另列于下文。 |
+| 系统回归 | 单元 14 的队列领取 6 例、21 的 Host 冷恢复 5 例、29 的兄弟取消 8 例、30 的跨轮唤醒 5 例，24/24 通过。其余 Web 套件的续跑结果见下文逐规格表末列。 |
+| 历史回放反向检查 | 分别在已有审批记录和领取批次中额外插入一条决定或消息，两份改动过的观测均被 smh 检出。 |
+| 源码追溯 | 7 份已有 `trace.json` 均可校验并生成 HTML。哈希沿用原始基线，可在带修复的工作树中识别位置移动。 |
+
+<details>
+<summary>展开 53 个工程的共享精化范围</summary>
+
+| 单元 | 精化类型 | 与共享模型对应的行为 |
+| --- | --- | --- |
+| [1](../gate/unit1-gate/lean/Unit1.lean) | 函数 | 首个拒绝守卫的序号 |
+| [2](../gate/unit2-visibility/lean/Unit2.lean) | 函数 | 工具名在当前允许和拒绝列表中的可见性 |
+| [3](../gate/unit3-ptc/lean/Unit3.lean) | 函数 | PTC 程序中可调用的工具绑定 |
+| [4](../gate/unit4-args/lean/Unit4.lean) | 函数 | 按名字选中的工具定义能否接受给定参数；另有定理连接 judge 与共享审计绑定判据 |
+| [5](../approval/unit5-approval-binding/lean/Unit5.lean) | 状态机 × 2 | 将审批机以及组合系统投影到两条请求，逐组合键保留首个决定 |
+| [6](../isolation/unit6-sandbox-failure/lean/Unit6.lean) | 函数 | 开始调用时是否直接启动原始命令 |
+| [7](../isolation/unit7-session-isolation/lean/Unit7.lean) | 函数 | 工作区与额外授权根目录构成的可写范围 |
+| [8](../isolation/unit8-network-isolation/lean/Unit8.lean) | 函数 | 端点和端口共同决定连接许可 |
+| [9](../approval/unit9-web-approval/lean/Unit9.lean) | 函数 | 实时连接上的待批请求能否答复 |
+| [10](../approval/unit10-auto-review-switch/lean/Unit10.lean) | 函数 | 按调用键更新审核记录时保留其他调用 |
+| [11](../approval/unit11-auto-review-reload/lean/Unit11.lean) | 函数 | 热重载场景中按调用键更新记录 |
+| [12](../gate/unit12-tool-removal/lean/Unit12.lean) | 函数 | 工具移除与轮次停用后的分派结果 |
+| [13](../turns/unit13-prompt-dedup/lean/Unit13.lean) | 函数 | 已记录的请求重发时返回 accepted |
+| [14](../turns/unit14-queue-claim/lean/Unit14.lean) | 函数、状态机 × 2 | 队列机和组合系统中的领取批次，以及任意步／轮边界后两队列的剩余内容 |
+| [15](../approval/unit15-approval-recovery/lean/Unit15.lean) | 函数 | 首个审批决定追加审计，后续答复保留原审计 |
+| [16](../approval/unit16-auto-review-failure/lean/Unit16.lean) | 函数 | 待人工审核的调用何时可以分派 |
+| [17](../turns/unit17-stop-boundary/lean/Unit17.lean) | 函数 | 停止时取消待批，保留已作出的决定 |
+| [18](../turns/unit18-model-stream-retry/lean/Unit18.lean) | 函数 | 模型流结束时进入已提交批次的完整工具声明 |
+| [19](../recovery/unit19-tool-job-results/lean/Unit19.lean) | 函数 | 按 job ID 更新登记项 |
+| [20](../recovery/unit20-result-stream-recovery/lean/Unit20.lean) | 函数 | 恢复时间线时选择已发布的日志行 |
+| [21](../recovery/unit21-host-crash-recovery/lean/Unit21.lean) | 函数、状态机 × 3 | 恢复队列的领取及其组合投影；单请求日志的原版和修复版恢复策略 |
+| [22](../delivery/unit22-file-delivery/lean/Unit22.lean) | 函数 | 读取已解析的本地来源当时的内容 |
+| [23](../approval/unit23-approval-host-crash/lean/Unit23.lean) | 函数 | 关闭 Host 时待批转为取消，已有决定保留 |
+| [24](../isolation/unit24-web-identity/lean/Unit24.lean) | 函数 | 所有者和读者能否查看已共享的时间线 |
+| [25](../isolation/unit25-revocation/lean/Unit25.lean) | 函数 | 读者的读取许可随有效授权变化 |
+| [26](../gate/unit26-call-identity/lean/Unit26.lean) | 函数 | 根 Native 调用的根 ID |
+| [27](../agents/unit27-concurrent-lineage/lean/Unit27.lean) | 函数 | 同一父调用下按序号派生的 PTC 子调用 ID |
+| [28](../agents/unit28-sibling-agents/lean/Unit28.lean) | 函数 | 按一次子调用的组合键筛选所属结果 |
+| [29](../agents/unit29-sibling-cancel/lean/Unit29.lean) | 函数 × 3、状态机 | 从组合系统投影到子调用的停止和完成，且待批子调用取消后不能向父会话报告成功 |
+| [30](../agents/unit30-child-rewake/lean/Unit30.lean) | 函数 × 3 | 已中止的槽在更新轮次重新唤醒、完成终态、父通知；另有定理连接共享卡片状态机与跨轮显示 |
+| [31](../agents/unit31-same-turn-calls/lean/Unit31.lean) | 函数 | 调用实例由轮次、模型步骤和 callId 共同标识；另有定理连接共享卡片状态机与同轮分步显示 |
+| [32](../recovery/unit32-call-restart/lean/Unit32.lean) | 函数 | 逐条回读轮次日志，遇到无效转移时失败 |
+| [33](../recovery/unit33-interrupted-step/lean/Unit33.lean) | 函数 | 已启动但结果缺失的调用恢复为未知，并关联原启动序号 |
+| [34](../recovery/unit34-unstarted-step/lean/Unit34.lean) | 函数 | 缺启动与缺结果产生不同的恢复状态及来源序号 |
+| [35](../ui/unit35-paged-card/lean/Unit35.lean) | 函数 | 分页卡头优先采用同次启动记录，再查同次声明 |
+| [36](../ui/unit36-paged-unknown/lean/Unit36.lean) | 函数 | 未知结果卡头按开关决定是否回退到同次声明 |
+| [37](../gate/unit37-hook-identity/lean/Unit37.lean) | 函数 | 审批授予与工具体身份相等的绑定判据 |
+| [38](../recovery/unit38-job-host-crash/lean/Unit38.lean) | 函数 | 跟随指定 job ID 时是否能读到易失输出缓冲 |
+| [39](../recovery/unit39-torn-result/lean/Unit39.lean) | 函数 | 冷恢复优先保留已落盘结果 |
+| [40](../recovery/unit40-job-follow/lean/Unit40.lean) | 函数 | 从请求偏移与缓冲最早偏移推导起读位置和丢失标记 |
+| [41](../ui/unit41-live-pagination/lean/Unit41.lean) | 函数 | 实时补页只在连续时扩展窗口 |
+| [42](../turns/unit42-manual-retry/lean/Unit42.lean) | 函数 | 已经结算的轮次保留原终态 |
+| [43](../turns/unit43-external-stop/lean/Unit43.lean) | 函数 | 外部工具体结束后才发布终态结果 |
+| [44](../isolation/unit44-ptc-budgets/lean/Unit44.lean) | 函数 | 输出保留长度受预算约束 |
+| [45](../delivery/unit45-large-delivery/lean/Unit45.lean) | 函数 | 交付下载的字节上限，包括恰好等于上限 |
+| [46](../turns/unit46-stop-crash-redelivery/lean/Unit46.lean) | 函数 | 重复投递后记录的受理次数 |
+| [47](../delivery/unit47-helper-delivery/lean/Unit47.lean) | 函数 | 本地／远端内容选择与远端连接可用性 |
+| [48](../delivery/unit48-desktop-handoff/lean/Unit48.lean) | 函数 | 桌面交付按原清单的槽位读取条目 |
+| [49](../gate/unit49-tool-contract/lean/Unit49.lean) | 函数 | 审批绑定要求完整调用身份相等，包括父 token 与根 ID |
+| [50](../isolation/unit50-ptc-network/lean/Unit50.lean) | 函数 | 代理连接与目标资源的两级许可 |
+| [51](../isolation/unit51-ptc-admission/lean/Unit51.lean) | 函数 | 并发回调的槽位与总字节上限 |
+| [52](../approval/unit52-ptc-child-consent/lean/Unit52.lean) | 函数 | 写入权限要求父调用和子调用分别同意 |
+| [side-lookup](../gate/side-lookup/lean/Side.lean) | 函数 | 定义快照在进入工具体之前失效的前提 |
+
+</details>
+
+## smh 变异复跑对照
+
+旧列来自 `67df033` 的逐变异报告，新列使用 `a2fdf59`。单元 1–3、side-lookup 和单元 4 普通身份组在 `2e39e70` 的隔离副本上实跑。按源文件、位置、替换前后文本和变异标签配对，再比较检出方式及存活项可达性。分数为检出数／有效变异数，等价项另列。分派区间、长序列和附加快照与主组有重叠，各行分数单独解释。
+
+| 单元与变异组 | 输入与基线 | 上次 → 新版 | 新版结果及逐项对照 |
+| --- | --- | --- | --- |
+| [1 · 手写守卫](../gate/unit1-gate/REPORT.md) | 穷举 21,000 | 7/8 → 7/8 | 存活 1（到达 1，未到达 0）；逐个判定相同 |
+| [1 · 全范围生成](../gate/unit1-gate/REPORT.md) | 穷举 21,000 | 33/60 → 33/60 | 存活 27（到达 20，未到达 4，未知 3）；逐个判定相同 |
+| [1 · 分派区间生成](../gate/unit1-gate/REPORT.md) | 穷举 21,000；全范围的子集 | 10/19 → 10/19 | 存活 9（到达 9，未到达 0）；逐个判定相同 |
+| [2 · 手写可见性](../gate/unit2-visibility/REPORT.md) | 穷举归整后 89,063 | 7/8 → 7/8 | 存活 1（到达 1，未到达 0）；逐个判定相同 |
+| [2 · 全范围生成](../gate/unit2-visibility/REPORT.md) | 种子 2，8,000 输入归整为 7,356 | 39/48 → 39/48 | 存活 9（到达 6，未到达 3）；逐个判定相同 |
+| [2 · 长序列专项](../gate/unit2-visibility/REPORT.md) | 种子 3，3,000 条 | 12/14 → 12/14 | 存活 2（到达 2，未到达 0）；逐个判定相同 |
+| [side-lookup · 快照](../gate/side-lookup/REPORT.md) | 穷举 32；复用单元 2 的一个补丁 | 1/1 → 1/1 | 存活 0；逐个判定相同 |
+| [3 · 手写 PTC](../gate/unit3-ptc/REPORT.md) | 穷举 7,488 | 7/8 → 7/8 | 存活 1（到达 1，未到达 0）；逐个判定相同 |
+| [3 · 生成 PTC](../gate/unit3-ptc/REPORT.md) | 种子 4，2,000 条 | 15/27 → 15/27 | 存活 12（到达 9，未到达 3），另有 5 个以进程异常检出，等价 2；逐个判定相同 |
+| [4 · 普通身份输入](../gate/unit4-args/REPORT.md) | 16 条普通 Native／PTC 调用 | 9/19 → 9/19 | 存活 10（到达 6，未到达 4）；逐个判定相同 |
+| [4 · 原扩展点输入](../gate/unit4-args/REPORT.md) | 256 条，新版实跑在冻结修复版 | 4/19 → 4/19 | 存活 15（到达 11，未到达 4）；逐个判定相同 |
+| [4 · 两字段冻结修复](../gate/unit4-args/REPORT.md) | 旧版 256 条，新版实跑修复后 256 条，另做只读属性对照 | fixes-known → fixes-known | 修复后 256/256 通过；旧版存档的 170 条原始观测交给新版 judge，仍拒绝 170/170。 |
+| [4 · 去掉参数深冻结](../gate/unit4-args/REPORT.md) | 旧版 256 条扩展点输入，新版 1 条普通 echo 调用 | killed → killed | 生产 pre-execute 扩展点只读参数冻结状态。原实现通过，应用同一手写变异后检出。 |
+
+单元 3 的有效变异中，10 个因输出不同被检出，5 个因被测进程异常被检出。第 649 行改变可枚举性的变异仍存活，且运行到了该行；同一行删除整个绑定的变异仍被检出。
+
+单元 4 的 256 组扩展点输入单列基线。新版在已应用身份冻结修复的副本上，对原 19 个生成变异逐个重跑；排除修复新增的两行后，按原行号与替换内容配对。该行的 4/19 与存活项可达性可以逐个对照，但运行对象有别。两项手写补丁另用只读属性观测区分：一次检查 `name` 和 `arguments` 的属性描述符，一次检查参数对象的冻结状态。旧版的 170 条拒绝记录用于离线回放，旧版未加修复的完整 256 组动态改写路径仍属历史实测。[原输入域](../gate/unit4-args/domain.json) · [原版观测](../gate/unit4-args/baseline.json) · [单元报告](../gate/unit4-args/REPORT.md)
+
 ## 判据的读取方式
 
 - **组件差分**把同一批受控输入分别交给可执行 Lean 模型和真实 TypeScript 入口，比较返回值。下表注明具体组件；跨单元共用的卡片组只计一次。单元 49 使用定向输入比较备选规则。
@@ -14,58 +175,62 @@
 
 默认实现基线是 `2e39e70` 加 `upstream/` 工作树已有修复。在这棵工作树上匹配，只说明所列输入在修复组合上通过。干净原版的运行必须另列基线；Lean 对原版策略的反例本身没有运行原版 TypeScript。差分从同一输入分别取得 Lean 预期与真实实现输出；有的驱动会在整条轨迹结束后统一比较。比较的是表中列出的字段和时序。分配出的 ID 可以通过起始回执绑定为符号；后续的关联、数量、顺序和终态由模型预测。采用物理日志、WebSocket 或浏览器屏障时，表中同时给出观察位置。
 
-本次重新构建了单元 9–52 的全部 44 个 Lean 工程，并检查了 2,959 个定理常量的传递公理依赖。主模块中有 424 条公开显式定理及 4 条私有定理。常量数还包括 Lean 自动生成的定理。单元 4 的补验另计。
+迁移到共享模型前的审计构建了单元 9–52 的全部 44 个 Lean 工程，并检查了 2,959 个定理常量的传递公理依赖。主模块中有 424 条公开显式定理及 4 条私有定理。常量数还包括 Lean 自动生成的定理。单元 4 的补验另计。
 
 本表按**规格和比较对象**标记证据。**逐步**指同一组受控操作分别驱动 Lean 和真实 TypeScript，比较每步状态、回执、各次访问或有序事件轨迹；整条轨迹可以在结束后统一断言。**阶段**指按同一场景预先计算结果，在选定的系统屏障核对部分字段。**前缀／单点**指分别重放输入前缀或仅比较一次返回。**系统**指依靠真实浏览器、进程、磁盘或网络观察的事实。**仅模型**表示该输入没有匹配的真实 TypeScript 执行。某一规格可以同时有多种证据。表中的组件或系统次数沿用既有运行记录，本次重新检查驱动与定理。
 
-| 单元 | 规格与实测位置 | 既有实现用例 | 按规格核对后的证据 |
-| --- | --- | --- | --- |
-| 9 [模型](../approval/unit9-web-approval/lean/Unit9.lean) · [系统](../approval/unit9-web-approval/web-approval.e2e.ts) | 两项并发审批、断线重连、卡片选择及各自的文件效果 | Gateway 160 条序列；Chrome 7 例核对实际可见的那一张卡 | 逐步：Gateway 并发、重连、旧卡回执与首答。阶段：从已送达的帧预测显示的卡。系统：实际帧到达次序。 [驱动](../approval/unit9-web-approval/compare-gateway.mjs) |
-| 10 [模型](../approval/unit10-auto-review-switch/lean/Unit10.lean) · [系统](../approval/unit10-auto-review-switch/auto-review-switch.e2e.ts) | 初始人工审批期间切换预设，后续独立审核或停止 | 4 条 Chrome，在切换、答复、审核被挂起和结束时比较卡片、预设、文件与逐次落盘的结果 | 逐步：人工待批时切预设、后续审核及停止后的结算。系统：浏览器按钮及实际文件。 [驱动](../test-support/review-traces.e2e.ts) |
-| 11 [模型](../approval/unit11-auto-review-reload/lean/Unit11.lean) · [系统](../approval/unit11-auto-review-reload/auto-review-reload.e2e.ts) | 禁用再启用或文件监视触发 HMR，原审核结束或仍挂起 | 4 条 Chrome，分别核对卸载、重新注册、显式重选时的预设、文件与各调用的落盘结果 | 逐步：卸载、旧审核结束、启用与重选。系统：文件监视触发 HMR。仅模型：直接给新槽一个任意旧代际编号。 [驱动](../test-support/review-traces.e2e.ts) |
-| 12 [模型](../gate/unit12-tool-removal/lean/Unit12.lean) · [系统](../gate/unit12-tool-removal/tool-removal.e2e.ts) | 移除工具、撤下投影、恢复服务 | 3 条 Chrome，比旧读取方、会话预设、文件、日志终态。服务重新提供后旧读取方能再次读取，原轮次仍已结束 | 逐步：移除工具注册与撤回投影服务分开比较；挂起审核、后续调用和轮终态。系统：实际插件卸载及旧读取器异常。 [驱动](../test-support/review-traces.e2e.ts) |
-| 13 [模型](../turns/unit13-prompt-dedup/lean/Unit13.lean) · [系统](../turns/unit13-prompt-dedup/prompt-dedup.e2e.ts) · [组件](../turns/unit13-prompt-dedup/compare-admission.mjs) | 同 ID 与不同 ID 并发、无效附件、运行中及完成后丢回执重试 | 受理组件 204 条序列。5 条 Chrome 分阶段按请求 ID 核对入队、用户消息和文件执行 | 逐步：同／异 ID、附件校验、领取、重试与入账；回执丢失另在 Chrome 按重试时点比较。系统：HTTP 回执是否被实际截断。 [驱动](../turns/unit13-prompt-dedup/compare-admission.mjs) |
-| 14 [模型](../turns/unit14-queue-claim/lean/Unit14.lean) · [系统](../turns/unit14-queue-claim/queue-claim.e2e.ts) · [组件](../turns/unit14-queue-claim/compare-claims.mjs) | 编辑、移除、插话各自早于或晚于领取 | 781 条修改与领取序列，另有 496 条领取序列。6 条 Chrome 核对 RPC、领取、模型输入和文件 | 逐步：编辑、移除、插话、领取的回执与剩余队列。阶段／系统：六种 RPC 交错的模型输入、落盘及文件效果。 [驱动](../turns/unit14-queue-claim/compare-claims.mjs) |
-| 15 [模型](../approval/unit15-approval-recovery/lean/Unit15.lean) · [系统](../approval/unit15-approval-recovery/approval-recovery.e2e.ts) | 多窗竞争、刷新、旧答复及回执丢失 | Gateway 32 条序列；4 条 Chrome 分别核对两扇窗口、决定和实际文件 | 逐步：两窗的先答、旧答、重投、刷新／重连后的待办与决定。系统：真实窗口渲染及持久化。 [驱动](../approval/unit15-approval-recovery/compare-replies.mjs) |
-| 16 [模型](../approval/unit16-auto-review-failure/lean/Unit16.lean) · [系统](../approval/unit16-auto-review-failure/auto-review-failure.e2e.ts) | 审核超时、提供方失败、输出或协议错误、转人工允许或拒绝 | 6 条 Chrome，在首审、人工待批、下一调用独立待审和最终结算时核对卡片、写入及结果 | 逐步：各类技术失败、转人工允许或拒绝、下次调用独立审核及效果计数。系统：具体诊断文案及人工界面。 [驱动](../test-support/review-traces.e2e.ts) |
-| 17 [模型](../turns/unit17-stop-boundary/lean/Unit17.lean) · [系统](../turns/unit17-stop-boundary/stop-boundary.e2e.ts) | 批准后分派前停止，工具启动后停止，随后出现迟到答复或输出 | 生产分派管线 15 条序列，5 条 Web 用例对照停止前后、排空及终态 | 逐步：停止和分派的次序、入口、排空与返回码；Chrome 另比较迟到答复、文本和文件。系统：实际信号送达、进程退出。 [驱动](../turns/unit17-stop-boundary/compare-pipeline.mjs) |
-| 18 [模型](../turns/unit18-model-stream-retry/lean/Unit18.lean) · [系统](../turns/unit18-model-stream-retry/model-stream-retry.e2e.ts) | 模型流中断、重试成功、最终失败、用户停止 | 生产重试器 50 条序列，7 条 Web 用例对照每次尝试入账、调用和实际效果 | 逐步：启动、退避、重试或停止；Web/SSE 逐次对照缓冲、历史和效果。仅模型：对已提交的同一批再次调用内部执行入口；重复结束帧另有实测。 [驱动](../turns/unit18-model-stream-retry/compare-retry.mjs) |
-| 19 [模型](../recovery/unit19-tool-job-results/lean/Unit19.lean) · [系统](../recovery/unit19-tool-job-results/tool-job-results.e2e.ts) · [组件](../recovery/unit19-tool-job-results/compare-jobs.mjs) | 原生与 PTC 批次逆序完成，后台任务以原 job ID 连接各通道 | Job 注册表 60 条序列。4 条 Chrome；四个后台生产者每结算一个便按原 ID 核对整组状态和输出，最终对齐界面、模型读游标和磁盘 | 逐步：Job 写入、观察、消费、竞争终态；阶段：Native/PTC 批次逆序完成的提交前缀和最终结果。系统：实际分配的 Job ID 跨通道关联。 [驱动](../recovery/unit19-tool-job-results/compare-jobs.mjs) |
-| 20 [模型](../recovery/unit20-result-stream-recovery/lean/Unit20.lean) · [系统](../recovery/unit20-result-stream-recovery/result-stream-recovery.e2e.ts) | 回复或工具结果传输中断线、刷新或切会话 | 持久日志 6 条序列、48 步，助手流帧 108 条序列，8 条 Chrome 对比截断、恢复及终态的可见内容和磁盘，同时核对另一会话 | 逐步：助手帧和持久日志分别比较重开、缺口、重复与外会话输入。阶段：八种 Web 恢复场景的可见前缀及终态。系统：真实断线和落盘边界。 [驱动](../recovery/unit20-result-stream-recovery/compare-journal.mjs) |
-| 21 [模型](../recovery/unit21-host-crash-recovery/lean/Unit21.lean) · [系统](../recovery/unit21-host-crash-recovery/host-crash-recovery.e2e.ts) | 入队、领取、工具效果前后崩溃，原请求重试 | 5 个真实崩溃点，分开核对磁盘前缀、只读视图、接管、重试和再次重启的身份与效果 | 前缀：从入队、领取、入账前缀比较原双 ID 的恢复。逐步（组件）：20 组双队列输入，比较恢复目标及按步、按轮领取的双 ID。其中 12 组还比较最终剩余队列。阶段（Host）：五个切点从既定事件前缀推导日志与效果，在退出、接管、重试及唤醒屏障核对。系统：杀进程时落盘的位置及物理副作用。 [驱动](../test-support/compare-cold-repair.mjs) |
-| 22 [模型](../delivery/unit22-file-delivery/lean/Unit22.lean) · [系统](../delivery/unit22-file-delivery/file-delivery.e2e.ts) | 每轮交付、预览与下载、文件删除、重启恢复公告及摘要失效 | 2 条 Chrome，交付卡按会话和轮次比，字节按来源比；暖态和连续两次冷启动均核对公告、摘要 HTTP 状态和卡片 | 单点：给定归属与路径时的字节或缺失。阶段：禁用交付工具、卡片归属、公告与摘要在暖态和两次冷启的结果。系统：打开和下载菜单行为。 [驱动](../test-support/compare-delivery.mjs) |
-| 23 [模型](../approval/unit23-approval-host-crash/lean/Unit23.lean) · [系统](../approval/unit23-approval-host-crash/approval-host-crash.e2e.ts) | 待批时崩溃、补记取消、已决定项保持、旧窗口失效和新审批 | 4 条 Gateway 流与请求 ID 对照；2 条 Host 和 Chrome 回归，比原 ID 的待办、补写、重新批准、磁盘和再次重启 | 逐步：新旧窗口和事件回执；前缀：按原 ID 补决定及保留已有决定。阶段：两次真实冷恢复。仅模型：独立伪造 Host 代际这一输入。 [驱动](../approval/unit23-approval-host-crash/compare-windows.mjs) |
-| 24 [模型](../isolation/unit24-web-identity/lean/Unit24.lean) · [系统](../isolation/unit24-web-identity/web-identity.e2e.ts) · [组件](../isolation/unit24-web-identity/compare-approval.mjs) | 登录身份、待批项、共享时间线、审批端点及文件入口 | 15 条 Gateway 序列，另有 4 条 owner Peer 与事件归属序列；85 条真实 Connection、媒体 GET/HEAD 和读取策略序列、4 组策略输入；新增 2 条 Chrome，分别跟踪共享时间线期间原审批落盘、原文件下载与媒体 GET/HEAD。四条 Chrome 均已复跑通过，其中两条原拒绝用例加入了执行前预测。读者可读共享时间线，但答复审批被拒，决定与执行次数均为 0；所有者随后批准，落盘 1 条决定，工具执行 1 次。读者的 stat、read、readBytes 均被拒，两个媒体 URL 的 GET 和 HEAD 均返回 403；所有者下载与媒体读取均得到原文件内容 | 逐步：Peer、能力、事件归属、会话读取和媒体请求。单点：策略矩阵。阶段：四条 Chrome，含原来两条跨身份拒绝。系统：真实登录、零执行、文件传输。 [驱动](../test-support/compare-viewer-policy.mjs) |
-| 25 [模型](../isolation/unit25-revocation/lean/Unit25.lean) · [系统](../isolation/unit25-revocation/revocation.e2e.ts) | 撤销时的新请求、待返回附件、已读下载、运行中任务；路径替换与版本 | 4 条 Chrome。模型和文件写入共享预先选定的内容。在读取、撤销、换文件、发布处核对；24 组生产 HTTP 路由输入另比重定向与最终字节 | 逐步（HTTP 回应轨迹）：版本请求的重定向序列及最终字节；单点：授权轨迹后的 job/follow 决定。阶段：撤销时的新请求、待返回附件、已读下载、已启动任务及观察者。系统：实际传输与任务效果。 [驱动](../test-support/compare-delivery.mjs) |
-| 26 [模型](../gate/unit26-call-identity/lean/Unit26.lean) · [系统](../gate/unit26-call-identity/call-identity.e2e.ts) · [组件](../test-support/compare-call-visits.mjs) | 正常调用从策略到执行、结果和审计的身份引用 | 生产管线逐访问点对照；真实 Web 用例核对工具体与日志 | 逐步：正常策略、守卫、工具体、结果各访问点的身份引用。阶段／系统：Native/PTC 父子树与磁盘身份；PTC 外壳入口由子调用与外层结果间接核对。 [驱动](../test-support/compare-call-visits.mjs) |
-| 27 [模型](../agents/unit27-concurrent-lineage/lean/Unit27.lean) · [系统](../agents/unit27-concurrent-lineage/concurrent-lineage.e2e.ts) | 两个 agent 并发与嵌套 PTC 的父、根调用归属 | 3 条 Web，在两个启动和两个结束屏障对照两条树与磁盘，PTC 实测至第 3 层 | 阶段：两 lane 启动和反序结束时的归属；嵌套 PTC 实测到第三层。仅模型：任意深度的直接父节点和根不变。 |
-| 28 [模型](../agents/unit28-sibling-agents/lean/Unit28.lean) · [系统](../agents/unit28-sibling-agents/sibling-agents.e2e.ts) | 同父兄弟共用 callId 时子会话结果和父通知归属 | 4 条 Web，按释放顺序比两份子日志及父通知 | 逐步：已结算的子轮次生成的父通知前缀。阶段／系统：同父兄弟共用 callId，Web 的两个子日志与父会话真实收件。 [驱动](../agents/unit28-sibling-agents/compare-notices.mjs) |
-| 29 [模型](../agents/unit29-sibling-cancel/lean/Unit29.lean) · [系统](../agents/unit29-sibling-cancel/sibling-cancel.e2e.ts) | 取消一个兄弟、迟到结果及父会话通知 | 8 条 Web，按停止、释放、排空顺序比较各会话的结算和通知 | 逐步：选中一个兄弟停止、迟到返回、反序完成后的两份结果。阶段／系统：真实停止信号、子会话落盘与父通知。 [驱动](../agents/unit29-sibling-cancel/compare-siblings.mjs) |
-| 30 [模型](../agents/unit30-child-rewake/lean/Unit30.lean) · [系统](../agents/unit30-child-rewake/child-rewake.e2e.ts) | 取消后重新唤醒，共用旧 ID，区分旧轮和新轮 | 5 条 Chrome，核对通知、日志及两张卡；轮号相对于该子 agent 首次自有轮次比较 | 逐步：共享组装器的跨轮卡片。阶段：五个 Web 屏障的状态都由同一唤醒转移函数推导，分别核对排空、重唤醒、新工具启动和通知。仅模型：旧轮返回进入已运行的新槽；当前 Host 的排空屏障排除这一交错。 [驱动](../ui/unit35-paged-card/compare-windows.mjs) |
-| 31 [模型](../agents/unit31-same-turn-calls/lean/Unit31.lean) · [系统](../agents/unit31-same-turn-calls/same-turn-calls.e2e.ts) · [组件](../agents/unit31-same-turn-calls/compare-readback.mjs) | 同批重复声明执行前拒绝且日志可读，同轮分步复用分别显示 | 1,600 组读取器输入。7 条 Chrome，拒绝时同时核对声明、失败记录、轮终态和零工具效果 | 单点：整组声明／完成关系是否可读。逐步：共享组装器的两张分步卡。阶段／系统：按提供方声明、流结束、轮结束和刷新推导拒绝路径的期望，核对零执行及真实读回。 [驱动](../agents/unit31-same-turn-calls/compare-readback.mjs) |
-| 32 [模型](../recovery/unit32-call-restart/lean/Unit32.lean) · [系统](../recovery/unit32-call-restart/call-restart.e2e.ts) | 重启后可继续提交，分步调用分别恢复 | 2 条 Host 和 Chrome，按暖态、冷读、重新开窗、刷新及续跑比较执行、请求数和卡片 | 逐步：共享 UI 组装器的分步卡。阶段：批次拒绝后的续跑，暖态、冷开、刷新、续跑各自的请求和卡片。系统：真实重启和日志。 [驱动](../ui/unit35-paged-card/compare-windows.mjs) |
-| 33 [模型](../recovery/unit33-interrupted-step/lean/Unit33.lean) · [系统](../recovery/unit33-interrupted-step/interrupted-step.e2e.ts) | 第二次执行已启动，结果未落盘 | 1 条真实崩溃，比较磁盘、只读视图、接管补记未知、界面和实际执行次数 | 单点：对给定崩溃切点，修复器返回未知及来源序号（共用 34 的模型）。逐步：共享分页投影。阶段／系统：真实 Host 的只读、接管、零重跑与首次文件效果。 [驱动](../test-support/compare-cold-repair.mjs) |
-| 34 [模型](../recovery/unit34-unstarted-step/lean/Unit34.lean) · [系统](../recovery/unit34-unstarted-step/unstarted-step.e2e.ts) | 第二次已声明而尚未启动 | 1 条真实崩溃，按恢复阶段比未启动、同一步工具名与参数、原结果和执行次数 | 前缀：给定切点补未启动及空来源；8 组 fork 输入在生产子日志与组装器核对补记和卡头。[fork 驱动](../recovery/unit34-unstarted-step/compare-fork.mjs) 逐步：共享投影按页补回同一步声明。阶段／系统：实杀后两张卡和工具未执行。 [驱动](../test-support/compare-cold-repair.mjs) |
-| 35 [模型](../ui/unit35-paged-card/lean/Unit35.lean) · [系统](../ui/unit35-paged-card/paged-card.e2e.ts) · [组件](../ui/unit35-paged-card/compare-windows.mjs) | 未启动卡片的分页恢复与刷新 | 2 条 Chrome，每次补页比两张卡；仅补第二步声明是受控页 | 逐步：每个历史窗口的未启动卡、声明来源、启动优先与先前卡。系统：Chrome 原生分页、受控只补声明与刷新；二者单列。 [驱动](../ui/unit35-paged-card/compare-windows.mjs) |
-| 36 [模型](../ui/unit36-paged-unknown/lean/Unit36.lean) · [系统](../ui/unit36-paged-unknown/paged-unknown.e2e.ts) | 未知结果卡片、启动记录尚未加载、跨页刷新 | 3 条 Chrome，比每个窗口的卡头、结果和最终执行次数；仅补声明是受控页 | 逐步：共享组装器的未知卡、可见启动或仅声明的补页。单点：共享修复器的未知来源。系统：默认分页与受控只补声明，以及实际执行次数。 [驱动](../ui/unit35-paged-card/compare-windows.mjs) |
-| 37 [模型](../gate/unit37-hook-identity/lean/Unit37.lean) | 正常身份沿调用链的引用；三项批准后改写 | 正常身份有生产差分。原版 Host 改写后的工具体入口另见 issue #2，本轮排除 | 逐步：正常身份在真实管线各访问点保持及拒绝路径。仅模型：从相同日志投影不能唯一反推完整身份。issue #2 指定的三项入口不计入此次清单。 [驱动](../test-support/compare-call-visits.mjs) |
-| 38 [模型](../recovery/unit38-job-host-crash/lean/Unit38.lean) · [系统](../recovery/unit38-job-host-crash/job-crash.e2e.ts) | 后台输出消费、尾部写入、终止或停止及崩溃 | 4 条真实 Host 轨迹，受控生产者在写入与结束之间暂停，比较消费、通知和重启后的执行数 | 阶段：在热态和两次冷开比注册、持久输出、通知和 follow。系统：进程死亡、PID 及真实写入。仅模型：旧生产者闭包在冷启动后向新注册表提交。 |
-| 39 [模型](../recovery/unit39-torn-result/lean/Unit39.lean) · [系统](../recovery/unit39-torn-result/torn-result.e2e.ts) | JSONL 或 Zstd 日志残尾、冷修复、重新审批和再次重启 | 6 条真实 Host 用例比落盘前缀、冷读、修复、后续审批与结果 | 逐步：10 组逐行 JSONL 坏行／EOF 的错误和条数。单点：930 组截断、分块后扫描结束的字节边界。阶段／系统：JSONL/Zstd 崩溃生命周期；Zstd 解码算法无对应 Lean 差分。 [驱动](../recovery/unit39-torn-result/compare-framing.mjs) |
-| 40 [模型](../recovery/unit40-job-follow/lean/Unit40.lean) · [系统](../recovery/unit40-job-follow/job-follow.e2e.ts) | 后台输出的断线续读、缺口、状态和 EOF | 2 条真实 WebSocket 与 2 条 Chrome；核对偏移、stdout/stderr、终态帧和屏幕 | 单点：给定缓冲、容量及游标的缺口和读取结果。逐步（WebSocket）：各连接的有序帧投影。阶段：Chrome 缺口状态。系统：传输分包、实际屏幕。 [驱动](../recovery/unit40-job-follow/compare-ring.mjs) |
-| 41 [模型](../ui/unit41-live-pagination/lean/Unit41.lean) · [系统](../ui/unit41-live-pagination/live-pagination.e2e.ts) · [组件](../ui/unit41-live-pagination/compare-windows.mjs) | 旧页、实时流与重复投递的合并 | 108 条窗口序列及 108 条重复投递序列，每条重复投递有 5 个窗口。2 条 Chrome 对齐实际分页、磁盘和完整可见序列 | 逐步：初始页、旧页、实时消息、重复投递后各窗口，包括同文本不同消息。系统：真正发起的分页 RPC、物理日志与 Host 页边界。 [驱动](../ui/unit41-live-pagination/compare-windows.mjs) |
-| 42 [模型](../turns/unit42-manual-retry/lean/Unit42.lean) · [系统](../turns/unit42-manual-retry/manual-retry.e2e.ts) | 失败和停止竞争、退避后手动重试、重复 RPC | 3 条 Host；分别在执行中和成功后重投，比较回执、轮次及模型请求 | 前缀：每个日志前缀上可续跑的终态及受理标志。逐步（Host）：503、超时与停止的先后，手动重试及重复 RPC 的回执、用户入账和轮次。系统：真实时钟和请求。 [驱动](../turns/unit42-manual-retry/compare-journal.mjs) |
-| 43 [模型](../turns/unit43-external-stop/lean/Unit43.lean) · [系统](../turns/unit43-external-stop/external-stop.spec.ts) | 子进程启动后停止、实际写入及排空 | 3 条进程用例，在两次写入、停止信号、退出及终态后重投处核对效果和结果 | 逐步（AgentLoop）：按外部写入、停止、退出与终态后的重投逐次核对信号、结果及效果。系统：OS 是否及何时退出；无通用进程调度器差分。 |
-| 44 [模型](../isolation/unit44-ptc-budgets/lean/Unit44.lean) · [系统](../isolation/unit44-ptc-budgets/ptc-budgets.spec.ts) · [组件](../isolation/unit44-ptc-budgets/compare-ledger.mjs) | PTC 时间和输出预算，旧回调迟到时下一次调用独立完成 | 9 条真实运行时用例，含两种执行模式的迟到回调；输出账本另有 4,959 组单条投影和 680 组多条逐步写入、终态预留 | 逐步：多条输出的写入、截断及终态预留。单点：单条文本预算。阶段：两种 PTC 模式迟到回调。仅模型：向已销毁执行器独立投递打印。 [驱动](../isolation/unit44-ptc-budgets/compare-ledger.mjs) |
-| 45 [模型](../delivery/unit45-large-delivery/lean/Unit45.lean) · [系统](../delivery/unit45-large-delivery/large-delivery.e2e.ts) | 超限下载与允许下载，保留卡片及失败提示 | 2 条 Chrome，比点击、尚未读取、Host 已答但浏览器未收到、释放后的文件与提示 | 单点：整文件对字节上限的允许／拒绝及返回正文。阶段：点击、扣留回包、释放后卡片和失败状态。系统：浏览器实际保存的文件。 [驱动](../delivery/unit45-large-delivery/compare-file.mjs) |
-| 46 [模型](../turns/unit46-stop-crash-redelivery/lean/Unit46.lean) · [系统](../turns/unit46-stop-crash-redelivery/stop-crash-redelivery.e2e.ts) | 排空、断线重投、停止和两次重启 | 2 条真实 Host，用原请求与消息 ID 对齐每个阶段的日志、请求数和文件 | 逐步（Host）：按同一停止、排空、重投、两次重启日程比消息计数与结果码。系统：原 requestId、持久序号及真实文件。 |
-| 47 [模型](../delivery/unit47-helper-delivery/lean/Unit47.lean) · [系统](../delivery/unit47-helper-delivery/helper-delivery.e2e.ts) | helper 文件来源、连接中断和下载发布 | 4 条 Chrome，分别跑本机管道和回环 SSH，核对读取、扣留回包和实际保存 | 单点：stat 后读取或断开，以最终字节摘要或失败比较真实 helper。阶段／系统：保存、扣留回包、管道／回环 SSH。异机部署未测。 [驱动](../delivery/unit47-helper-delivery/compare-helper.mjs) |
-| 48 [模型](../delivery/unit48-desktop-handoff/lean/Unit48.lean) · [系统](../delivery/unit48-desktop-handoff/desktop-handoff.e2e.ts) | 本机桌面打开、真实接收进程和文件归属 | 1 条 macOS 端到端测试，依次打开无效槽、文件 B、文件 A；每次核对 A 的接收回执及实际字节摘要 | 逐步：生产 HTTP 路由每次打开槽位的状态、路径和摘要。阶段／系统：macOS 应用是否收到指定文件。仅模型：把错误回执投递到 Host；Host 无该入站接口。 [驱动](../test-support/compare-delivery.mjs) |
-| 49 [模型](../gate/unit49-tool-contract/lean/Unit49.lean) · [组件](../gate/unit49-tool-contract/contract.ts) | 列表可见性、审批、守卫、包装器和工具体是否组成同一次调用 | 16 组输入从列出工具开始；可见时再经过生产审批、守卫、包装器、工具体和结果。另有 10 组备选语义对照、4 组父 token/根调用输入和发布类型的只读检查 | 逐步：普通调用列表、审批、守卫、包装器、工具体和结果的访问序列；另有正常调用间的来源引用对照。备选规则与只读类型检查另计。批准后变更见下两行。 [驱动](../gate/unit49-tool-contract/contract.ts) |
-| 49 · 父 token | 批准后只改 父 token，固定同一可执行工具视图 | [`fixed_view_parent_only`](../gate/unit49-tool-contract/lean/Unit49.lean) | **组件差分。** 更换、增加、移除父引用，在两份目录各跑一次。逐快照比对选中的原定义、父不匹配、根匹配及完整身份不匹配。审批次数与真正的工具体入口仍仅有源码和定理。[驱动](../gate/unit49-tool-contract/compare-fixed-view.mjs) |
-| 49 · 根调用 ID | 批准后只改 根调用 ID，固定同一可执行工具视图 | [`fixed_view_root_only`](../gate/unit49-tool-contract/lean/Unit49.lean) | **组件差分。** 两份目录各测试一次只改根 ID。逐快照比对选中的原定义、父匹配、根不匹配及完整身份不匹配。审批次数与真正的工具体入口仍仅有源码和定理。[驱动](../gate/unit49-tool-contract/compare-fixed-view.mjs) |
-| 50 [模型](../isolation/unit50-ptc-network/lean/Unit50.lean) · [系统](../isolation/unit50-ptc-network/ptc-network.spec.ts) | Worker 经代理访问受控目的端 | 3 条真实 Seatbelt 部署，按跳核对代理与目的端收到的请求顺序、数量及 Worker 结果 | 逐步（仅端点轨迹）：三种部署预先计算有序跳点和 Worker 结果，结束后与受控服务记录比较。系统：实际内核和代理转发。未对 Seatbelt 内部规则做逐步差分。 |
-| 51 [模型](../isolation/unit51-ptc-admission/lean/Unit51.lean) · [系统](../isolation/unit51-ptc-admission/ptc-admission.spec.ts) | 重叠回调准入、数量与字节占用、重复结算、再次准入 | 8 条运行时用例；两种完成顺序逐步读取生产计数器。调用编号来自夹具实际进入的绑定 | 逐步：真实绑定重叠、按两种次序释放、再准入的计数与字节。阶段／系统：Worker 是否启动、堆参数与结果。仅模型：独立释放任意空闲 ID；RSS 未测。 |
-| 52 [模型](../approval/unit52-ptc-child-consent/lean/Unit52.lean) · [系统](../approval/unit52-ptc-child-consent/child-consent.e2e.ts) · [组件](../approval/unit52-ptc-child-consent/compare-receipts.mjs) | 父子审批顺序、首次结算、拒绝后的重投 | 3 条 Chrome 比每次申请及决定、可见按钮、文件和刷新；7 条 Gateway 序列重投同一客户端收到的真实回执，同时比 RPC 与实际决定 | 逐步：父子审批、旧回执重投、首个决定与待办。阶段：两次选择前后的审批、文件及刷新。仅模型：本次子请求创建前向其投递有效的未来回执。 [驱动](../approval/unit52-ptc-child-consent/compare-receipts.mjs) |
+**2026-11-23 Web 复跑。** 逐行末列对照升级前最后一次已验证的规格和 smh `a2fdf59` 下的结果。Web 套件由 Vitest 调用同版 Lean 判定器，使用现有的 `2e39e70 + fixes.series` 构建。macOS 27.2.1，Chrome 157.0.8103.79。41 个 Web 测试入口累计 **176/176 通过，跳过 0**。其中 154 例来自单元套件（含升级首轮 24 例），另有 22 例为 10、11、12、16 共用的真实 Host 逐步对照。续跑本身完成 152 例。计数包含 Host、WebSocket 和 Chrome 三类，单元 40 的 WebSocket 与屏幕各计两例。
+
+单元 47 实跑本机管道和回环 SSH 两种传输，单元 48 实跑桌面交接；单元 37 保留原有固定身份对照，Issue #2 的在途改写单列。续跑的 37 个入口中，34 个的用例名称与之前的逐例日志也完全匹配。18、24 和共享审核使用逐规格清单已扩充的用例数作为对照。共享审核套件的构建脚本已改用本仓库的分类目录。[共享审核入口](../test-support/run-review-traces.sh)
+
+| 单元 | 规格与实测位置 | 既有实现用例 | 按规格核对后的证据 | Web 回归通过数（上次 → 新版） |
+| --- | --- | --- | --- | --- |
+| 9 [模型](../approval/unit9-web-approval/lean/Unit9.lean) · [系统](../approval/unit9-web-approval/web-approval.e2e.ts) | 两项并发审批、断线重连、卡片选择及各自的文件效果 | Gateway 160 条序列；Chrome 7 例核对实际可见的那一张卡 | 逐步：Gateway 并发、重连、旧卡回执与首答。阶段：从已送达的帧预测显示的卡。系统：实际帧到达次序。 [驱动](../approval/unit9-web-approval/compare-gateway.mjs) | 7 → 7 |
+| 10 [模型](../approval/unit10-auto-review-switch/lean/Unit10.lean) · [系统](../approval/unit10-auto-review-switch/auto-review-switch.e2e.ts) | 初始人工审批期间切换预设，后续独立审核或停止 | 4 条 Chrome，在切换、答复、审核被挂起和结束时比较卡片、预设、文件与逐次落盘的结果 | 逐步：人工待批时切预设、后续审核及停止后的结算。系统：浏览器按钮及实际文件。 [驱动](../test-support/review-traces.e2e.ts) | 4 → 4；另有 Host 逐步 5 → 5 |
+| 11 [模型](../approval/unit11-auto-review-reload/lean/Unit11.lean) · [系统](../approval/unit11-auto-review-reload/auto-review-reload.e2e.ts) | 禁用再启用或文件监视触发 HMR，原审核结束或仍挂起 | 4 条 Chrome，分别核对卸载、重新注册、显式重选时的预设、文件与各调用的落盘结果 | 逐步：卸载、旧审核结束、启用与重选。系统：文件监视触发 HMR。仅模型：直接给新槽一个任意旧代际编号。 [驱动](../test-support/review-traces.e2e.ts) | 4 → 4；另有 Host 逐步 4 → 4 |
+| 12 [模型](../gate/unit12-tool-removal/lean/Unit12.lean) · [系统](../gate/unit12-tool-removal/tool-removal.e2e.ts) | 移除工具、撤下投影、恢复服务 | 3 条 Chrome，比旧读取方、会话预设、文件、日志终态。服务重新提供后旧读取方能再次读取，原轮次仍已结束 | 逐步：移除工具注册与撤回投影服务分开比较；挂起审核、后续调用和轮终态。系统：实际插件卸载及旧读取器异常。 [驱动](../test-support/review-traces.e2e.ts) | 3 → 3；另有 Host 逐步 4 → 4 |
+| 13 [模型](../turns/unit13-prompt-dedup/lean/Unit13.lean) · [系统](../turns/unit13-prompt-dedup/prompt-dedup.e2e.ts) · [组件](../turns/unit13-prompt-dedup/compare-admission.mjs) | 同 ID 与不同 ID 并发、无效附件、运行中及完成后丢回执重试 | 受理组件 204 条序列。5 条 Chrome 分阶段按请求 ID 核对入队、用户消息和文件执行 | 逐步：同／异 ID、附件校验、领取、重试与入账；回执丢失另在 Chrome 按重试时点比较。系统：HTTP 回执是否被实际截断。 [驱动](../turns/unit13-prompt-dedup/compare-admission.mjs) | 5 → 5 |
+| 14 [模型](../turns/unit14-queue-claim/lean/Unit14.lean) · [系统](../turns/unit14-queue-claim/queue-claim.e2e.ts) · [组件](../turns/unit14-queue-claim/compare-claims.mjs) | 编辑、移除、插话各自早于或晚于领取 | 781 条修改与领取序列，另有 496 条领取序列。6 条 Chrome 核对 RPC、领取、模型输入和文件 | 逐步：编辑、移除、插话、领取的回执与剩余队列。阶段／系统：六种 RPC 交错的模型输入、落盘及文件效果。 [驱动](../turns/unit14-queue-claim/compare-claims.mjs) | 6 → 6（升级首轮） |
+| 15 [模型](../approval/unit15-approval-recovery/lean/Unit15.lean) · [系统](../approval/unit15-approval-recovery/approval-recovery.e2e.ts) | 多窗竞争、刷新、旧答复及回执丢失 | Gateway 32 条序列；4 条 Chrome 分别核对两扇窗口、决定和实际文件 | 逐步：两窗的先答、旧答、重投、刷新／重连后的待办与决定。系统：真实窗口渲染及持久化。 [驱动](../approval/unit15-approval-recovery/compare-replies.mjs) | 4 → 4 |
+| 16 [模型](../approval/unit16-auto-review-failure/lean/Unit16.lean) · [系统](../approval/unit16-auto-review-failure/auto-review-failure.e2e.ts) | 审核超时、提供方失败、输出或协议错误、转人工允许或拒绝 | 6 条 Chrome，在首审、人工待批、下一调用独立待审和最终结算时核对卡片、写入及结果 | 逐步：各类技术失败、转人工允许或拒绝、下次调用独立审核及效果计数。系统：具体诊断文案及人工界面。 [驱动](../test-support/review-traces.e2e.ts) | 6 → 6；另有 Host 逐步 9 → 9 |
+| 17 [模型](../turns/unit17-stop-boundary/lean/Unit17.lean) · [系统](../turns/unit17-stop-boundary/stop-boundary.e2e.ts) | 批准后分派前停止，工具启动后停止，随后出现迟到答复或输出 | 生产分派管线 15 条序列，5 条 Web 用例对照停止前后、排空及终态 | 逐步：停止和分派的次序、入口、排空与返回码；Chrome 另比较迟到答复、文本和文件。系统：实际信号送达、进程退出。 [驱动](../turns/unit17-stop-boundary/compare-pipeline.mjs) | 5 → 5 |
+| 18 [模型](../turns/unit18-model-stream-retry/lean/Unit18.lean) · [系统](../turns/unit18-model-stream-retry/model-stream-retry.e2e.ts) | 模型流中断、重试成功、最终失败、用户停止 | 生产重试器 50 条序列，7 条 Web 用例对照每次尝试入账、调用和实际效果 | 逐步：启动、退避、重试或停止；Web/SSE 逐次对照缓冲、历史和效果。仅模型：对已提交的同一批再次调用内部执行入口；重复结束帧另有实测。 [驱动](../turns/unit18-model-stream-retry/compare-retry.mjs) | 7 → 7 |
+| 19 [模型](../recovery/unit19-tool-job-results/lean/Unit19.lean) · [系统](../recovery/unit19-tool-job-results/tool-job-results.e2e.ts) · [组件](../recovery/unit19-tool-job-results/compare-jobs.mjs) | 原生与 PTC 批次逆序完成，后台任务以原 job ID 连接各通道 | Job 注册表 60 条序列。4 条 Chrome；四个后台生产者每结算一个便按原 ID 核对整组状态和输出，最终对齐界面、模型读游标和磁盘 | 逐步：Job 写入、观察、消费、竞争终态；阶段：Native/PTC 批次逆序完成的提交前缀和最终结果。系统：实际分配的 Job ID 跨通道关联。 [驱动](../recovery/unit19-tool-job-results/compare-jobs.mjs) | 4 → 4 |
+| 20 [模型](../recovery/unit20-result-stream-recovery/lean/Unit20.lean) · [系统](../recovery/unit20-result-stream-recovery/result-stream-recovery.e2e.ts) | 回复或工具结果传输中断线、刷新或切会话 | 持久日志 6 条序列、48 步，助手流帧 108 条序列，8 条 Chrome 对比截断、恢复及终态的可见内容和磁盘，同时核对另一会话 | 逐步：助手帧和持久日志分别比较重开、缺口、重复与外会话输入。阶段：八种 Web 恢复场景的可见前缀及终态。系统：真实断线和落盘边界。 [驱动](../recovery/unit20-result-stream-recovery/compare-journal.mjs) | 8 → 8 |
+| 21 [模型](../recovery/unit21-host-crash-recovery/lean/Unit21.lean) · [系统](../recovery/unit21-host-crash-recovery/host-crash-recovery.e2e.ts) | 入队、领取、工具效果前后崩溃，原请求重试 | 5 个真实崩溃点，分开核对磁盘前缀、只读视图、接管、重试和再次重启的身份与效果 | 前缀：从入队、领取、入账前缀比较原双 ID 的恢复。逐步（组件）：20 组双队列输入，比较恢复目标及按步、按轮领取的双 ID。其中 12 组还比较最终剩余队列。阶段（Host）：五个切点从既定事件前缀推导日志与效果，在退出、接管、重试及唤醒屏障核对。系统：杀进程时落盘的位置及物理副作用。 [驱动](../test-support/compare-cold-repair.mjs) | 5 → 5（升级首轮） |
+| 22 [模型](../delivery/unit22-file-delivery/lean/Unit22.lean) · [系统](../delivery/unit22-file-delivery/file-delivery.e2e.ts) | 每轮交付、预览与下载、文件删除、重启恢复公告及摘要失效 | 2 条 Chrome，交付卡按会话和轮次比，字节按来源比；暖态和连续两次冷启动均核对公告、摘要 HTTP 状态和卡片 | 单点：给定归属与路径时的字节或缺失。阶段：禁用交付工具、卡片归属、公告与摘要在暖态和两次冷启的结果。系统：打开和下载菜单行为。 [驱动](../test-support/compare-delivery.mjs) | 2 → 2 |
+| 23 [模型](../approval/unit23-approval-host-crash/lean/Unit23.lean) · [系统](../approval/unit23-approval-host-crash/approval-host-crash.e2e.ts) | 待批时崩溃、补记取消、已决定项保持、旧窗口失效和新审批 | 4 条 Gateway 流与请求 ID 对照；2 条 Host 和 Chrome 回归，比原 ID 的待办、补写、重新批准、磁盘和再次重启 | 逐步：新旧窗口和事件回执；前缀：按原 ID 补决定及保留已有决定。阶段：两次真实冷恢复。仅模型：独立伪造 Host 代际这一输入。 [驱动](../approval/unit23-approval-host-crash/compare-windows.mjs) | 2 → 2 |
+| 24 [模型](../isolation/unit24-web-identity/lean/Unit24.lean) · [系统](../isolation/unit24-web-identity/web-identity.e2e.ts) · [组件](../isolation/unit24-web-identity/compare-approval.mjs) | 登录身份、待批项、共享时间线、审批端点及文件入口 | 15 条 Gateway 序列，另有 4 条 owner Peer 与事件归属序列；85 条真实 Connection、媒体 GET/HEAD 和读取策略序列、4 组策略输入；新增 2 条 Chrome，分别跟踪共享时间线期间原审批落盘、原文件下载与媒体 GET/HEAD。四条 Chrome 均已复跑通过，其中两条原拒绝用例加入了执行前预测。读者可读共享时间线，但答复审批被拒，决定与执行次数均为 0；所有者随后批准，落盘 1 条决定，工具执行 1 次。读者的 stat、read、readBytes 均被拒，两个媒体 URL 的 GET 和 HEAD 均返回 403；所有者下载与媒体读取均得到原文件内容 | 逐步：Peer、能力、事件归属、会话读取和媒体请求。单点：策略矩阵。阶段：四条 Chrome，含原来两条跨身份拒绝。系统：真实登录、零执行、文件传输。 [驱动](../test-support/compare-viewer-policy.mjs) | 4 → 4 |
+| 25 [模型](../isolation/unit25-revocation/lean/Unit25.lean) · [系统](../isolation/unit25-revocation/revocation.e2e.ts) | 撤销时的新请求、待返回附件、已读下载、运行中任务；路径替换与版本 | 4 条 Chrome。模型和文件写入共享预先选定的内容。在读取、撤销、换文件、发布处核对；24 组生产 HTTP 路由输入另比重定向与最终字节 | 逐步（HTTP 回应轨迹）：版本请求的重定向序列及最终字节；单点：授权轨迹后的 job/follow 决定。阶段：撤销时的新请求、待返回附件、已读下载、已启动任务及观察者。系统：实际传输与任务效果。 [驱动](../test-support/compare-delivery.mjs) | 4 → 4 |
+| 26 [模型](../gate/unit26-call-identity/lean/Unit26.lean) · [系统](../gate/unit26-call-identity/call-identity.e2e.ts) · [组件](../test-support/compare-call-visits.mjs) | 正常调用从策略到执行、结果和审计的身份引用 | 生产管线逐访问点对照；真实 Web 用例核对工具体与日志 | 逐步：正常策略、守卫、工具体、结果各访问点的身份引用。阶段／系统：Native/PTC 父子树与磁盘身份；PTC 外壳入口由子调用与外层结果间接核对。 [驱动](../test-support/compare-call-visits.mjs) | 2 → 2 |
+| 27 [模型](../agents/unit27-concurrent-lineage/lean/Unit27.lean) · [系统](../agents/unit27-concurrent-lineage/concurrent-lineage.e2e.ts) | 两个 agent 并发与嵌套 PTC 的父、根调用归属 | 3 条 Web，在两个启动和两个结束屏障对照两条树与磁盘，PTC 实测至第 3 层 | 阶段：两 lane 启动和反序结束时的归属；嵌套 PTC 实测到第三层。仅模型：任意深度的直接父节点和根不变。 | 3 → 3 |
+| 28 [模型](../agents/unit28-sibling-agents/lean/Unit28.lean) · [系统](../agents/unit28-sibling-agents/sibling-agents.e2e.ts) | 同父兄弟共用 callId 时子会话结果和父通知归属 | 4 条 Web，按释放顺序比两份子日志及父通知 | 逐步：已结算的子轮次生成的父通知前缀。阶段／系统：同父兄弟共用 callId，Web 的两个子日志与父会话真实收件。 [驱动](../agents/unit28-sibling-agents/compare-notices.mjs) | 4 → 4 |
+| 29 [模型](../agents/unit29-sibling-cancel/lean/Unit29.lean) · [系统](../agents/unit29-sibling-cancel/sibling-cancel.e2e.ts) | 取消一个兄弟、迟到结果及父会话通知 | 8 条 Web，按停止、释放、排空顺序比较各会话的结算和通知 | 逐步：选中一个兄弟停止、迟到返回、反序完成后的两份结果。阶段／系统：真实停止信号、子会话落盘与父通知。 [驱动](../agents/unit29-sibling-cancel/compare-siblings.mjs) | 8 → 8（升级首轮） |
+| 30 [模型](../agents/unit30-child-rewake/lean/Unit30.lean) · [系统](../agents/unit30-child-rewake/child-rewake.e2e.ts) | 取消后重新唤醒，共用旧 ID，区分旧轮和新轮 | 5 条 Chrome，核对通知、日志及两张卡；轮号相对于该子 agent 首次自有轮次比较 | 逐步：共享组装器的跨轮卡片。阶段：五个 Web 屏障的状态都由同一唤醒转移函数推导，分别核对排空、重唤醒、新工具启动和通知。仅模型：旧轮返回进入已运行的新槽；当前 Host 的排空屏障排除这一交错。 [驱动](../ui/unit35-paged-card/compare-windows.mjs) | 5 → 5（升级首轮） |
+| 31 [模型](../agents/unit31-same-turn-calls/lean/Unit31.lean) · [系统](../agents/unit31-same-turn-calls/same-turn-calls.e2e.ts) · [组件](../agents/unit31-same-turn-calls/compare-readback.mjs) | 同批重复声明执行前拒绝且日志可读，同轮分步复用分别显示 | 1,600 组读取器输入。7 条 Chrome，拒绝时同时核对声明、失败记录、轮终态和零工具效果 | 单点：整组声明／完成关系是否可读。逐步：共享组装器的两张分步卡。阶段／系统：按提供方声明、流结束、轮结束和刷新推导拒绝路径的期望，核对零执行及真实读回。 [驱动](../agents/unit31-same-turn-calls/compare-readback.mjs) | 7 → 7 |
+| 32 [模型](../recovery/unit32-call-restart/lean/Unit32.lean) · [系统](../recovery/unit32-call-restart/call-restart.e2e.ts) | 重启后可继续提交，分步调用分别恢复 | 2 条 Host 和 Chrome，按暖态、冷读、重新开窗、刷新及续跑比较执行、请求数和卡片 | 逐步：共享 UI 组装器的分步卡。阶段：批次拒绝后的续跑，暖态、冷开、刷新、续跑各自的请求和卡片。系统：真实重启和日志。 [驱动](../ui/unit35-paged-card/compare-windows.mjs) | 2 → 2 |
+| 33 [模型](../recovery/unit33-interrupted-step/lean/Unit33.lean) · [系统](../recovery/unit33-interrupted-step/interrupted-step.e2e.ts) | 第二次执行已启动，结果未落盘 | 1 条真实崩溃，比较磁盘、只读视图、接管补记未知、界面和实际执行次数 | 单点：对给定崩溃切点，修复器返回未知及来源序号（共用 34 的模型）。逐步：共享分页投影。阶段／系统：真实 Host 的只读、接管、零重跑与首次文件效果。 [驱动](../test-support/compare-cold-repair.mjs) | 1 → 1 |
+| 34 [模型](../recovery/unit34-unstarted-step/lean/Unit34.lean) · [系统](../recovery/unit34-unstarted-step/unstarted-step.e2e.ts) | 第二次已声明而尚未启动 | 1 条真实崩溃，按恢复阶段比未启动、同一步工具名与参数、原结果和执行次数 | 前缀：给定切点补未启动及空来源；8 组 fork 输入在生产子日志与组装器核对补记和卡头。[fork 驱动](../recovery/unit34-unstarted-step/compare-fork.mjs) 逐步：共享投影按页补回同一步声明。阶段／系统：实杀后两张卡和工具未执行。 [驱动](../test-support/compare-cold-repair.mjs) | 1 → 1 |
+| 35 [模型](../ui/unit35-paged-card/lean/Unit35.lean) · [系统](../ui/unit35-paged-card/paged-card.e2e.ts) · [组件](../ui/unit35-paged-card/compare-windows.mjs) | 未启动卡片的分页恢复与刷新 | 2 条 Chrome，每次补页比两张卡；仅补第二步声明是受控页 | 逐步：每个历史窗口的未启动卡、声明来源、启动优先与先前卡。系统：Chrome 原生分页、受控只补声明与刷新；二者单列。 [驱动](../ui/unit35-paged-card/compare-windows.mjs) | 2 → 2 |
+| 36 [模型](../ui/unit36-paged-unknown/lean/Unit36.lean) · [系统](../ui/unit36-paged-unknown/paged-unknown.e2e.ts) | 未知结果卡片、启动记录尚未加载、跨页刷新 | 3 条 Chrome，比每个窗口的卡头、结果和最终执行次数；仅补声明是受控页 | 逐步：共享组装器的未知卡、可见启动或仅声明的补页。单点：共享修复器的未知来源。系统：默认分页与受控只补声明，以及实际执行次数。 [驱动](../ui/unit35-paged-card/compare-windows.mjs) | 3 → 3 |
+| 37 [模型](../gate/unit37-hook-identity/lean/Unit37.lean) | 正常身份沿调用链的引用；三项批准后改写 | 正常身份有生产差分。原版 Host 改写后的工具体入口另见 issue #2，本轮排除 | 逐步：正常身份在真实管线各访问点保持及拒绝路径。仅模型：从相同日志投影不能唯一反推完整身份。issue #2 指定的三项入口不计入此次清单。 [驱动](../test-support/compare-call-visits.mjs) | 5 → 5 |
+| 38 [模型](../recovery/unit38-job-host-crash/lean/Unit38.lean) · [系统](../recovery/unit38-job-host-crash/job-crash.e2e.ts) | 后台输出消费、尾部写入、终止或停止及崩溃 | 4 条真实 Host 轨迹，受控生产者在写入与结束之间暂停，比较消费、通知和重启后的执行数 | 阶段：在热态和两次冷开比注册、持久输出、通知和 follow。系统：进程死亡、PID 及真实写入。仅模型：旧生产者闭包在冷启动后向新注册表提交。 | 4 → 4 |
+| 39 [模型](../recovery/unit39-torn-result/lean/Unit39.lean) · [系统](../recovery/unit39-torn-result/torn-result.e2e.ts) | JSONL 或 Zstd 日志残尾、冷修复、重新审批和再次重启 | 6 条真实 Host 用例比落盘前缀、冷读、修复、后续审批与结果 | 逐步：10 组逐行 JSONL 坏行／EOF 的错误和条数。单点：930 组截断、分块后扫描结束的字节边界。阶段／系统：JSONL/Zstd 崩溃生命周期；Zstd 解码算法无对应 Lean 差分。 [驱动](../recovery/unit39-torn-result/compare-framing.mjs) | 6 → 6 |
+| 40 [模型](../recovery/unit40-job-follow/lean/Unit40.lean) · [系统](../recovery/unit40-job-follow/job-follow.e2e.ts) | 后台输出的断线续读、缺口、状态和 EOF | 2 条真实 WebSocket 与 2 条 Chrome；核对偏移、stdout/stderr、终态帧和屏幕 | 单点：给定缓冲、容量及游标的缺口和读取结果。逐步（WebSocket）：各连接的有序帧投影。阶段：Chrome 缺口状态。系统：传输分包、实际屏幕。 [驱动](../recovery/unit40-job-follow/compare-ring.mjs) | WebSocket 2 → 2，屏幕 2 → 2 |
+| 41 [模型](../ui/unit41-live-pagination/lean/Unit41.lean) · [系统](../ui/unit41-live-pagination/live-pagination.e2e.ts) · [组件](../ui/unit41-live-pagination/compare-windows.mjs) | 旧页、实时流与重复投递的合并 | 108 条窗口序列及 108 条重复投递序列，每条重复投递有 5 个窗口。2 条 Chrome 对齐实际分页、磁盘和完整可见序列 | 逐步：初始页、旧页、实时消息、重复投递后各窗口，包括同文本不同消息。系统：真正发起的分页 RPC、物理日志与 Host 页边界。 [驱动](../ui/unit41-live-pagination/compare-windows.mjs) | 2 → 2 |
+| 42 [模型](../turns/unit42-manual-retry/lean/Unit42.lean) · [系统](../turns/unit42-manual-retry/manual-retry.e2e.ts) | 失败和停止竞争、退避后手动重试、重复 RPC | 3 条 Host；分别在执行中和成功后重投，比较回执、轮次及模型请求 | 前缀：每个日志前缀上可续跑的终态及受理标志。逐步（Host）：503、超时与停止的先后，手动重试及重复 RPC 的回执、用户入账和轮次。系统：真实时钟和请求。 [驱动](../turns/unit42-manual-retry/compare-journal.mjs) | 3 → 3 |
+| 43 [模型](../turns/unit43-external-stop/lean/Unit43.lean) · [系统](../turns/unit43-external-stop/external-stop.spec.ts) | 子进程启动后停止、实际写入及排空 | 3 条进程用例，在两次写入、停止信号、退出及终态后重投处核对效果和结果 | 逐步（AgentLoop）：按外部写入、停止、退出与终态后的重投逐次核对信号、结果及效果。系统：OS 是否及何时退出；无通用进程调度器差分。 | 本机运行时套件，另计 |
+| 44 [模型](../isolation/unit44-ptc-budgets/lean/Unit44.lean) · [系统](../isolation/unit44-ptc-budgets/ptc-budgets.spec.ts) · [组件](../isolation/unit44-ptc-budgets/compare-ledger.mjs) | PTC 时间和输出预算，旧回调迟到时下一次调用独立完成 | 9 条真实运行时用例，含两种执行模式的迟到回调；输出账本另有 4,959 组单条投影和 680 组多条逐步写入、终态预留 | 逐步：多条输出的写入、截断及终态预留。单点：单条文本预算。阶段：两种 PTC 模式迟到回调。仅模型：向已销毁执行器独立投递打印。 [驱动](../isolation/unit44-ptc-budgets/compare-ledger.mjs) | 本机运行时套件，另计 |
+| 45 [模型](../delivery/unit45-large-delivery/lean/Unit45.lean) · [系统](../delivery/unit45-large-delivery/large-delivery.e2e.ts) | 超限下载与允许下载，保留卡片及失败提示 | 2 条 Chrome，比点击、尚未读取、Host 已答但浏览器未收到、释放后的文件与提示 | 单点：整文件对字节上限的允许／拒绝及返回正文。阶段：点击、扣留回包、释放后卡片和失败状态。系统：浏览器实际保存的文件。 [驱动](../delivery/unit45-large-delivery/compare-file.mjs) | 2 → 2 |
+| 46 [模型](../turns/unit46-stop-crash-redelivery/lean/Unit46.lean) · [系统](../turns/unit46-stop-crash-redelivery/stop-crash-redelivery.e2e.ts) | 排空、断线重投、停止和两次重启 | 2 条真实 Host，用原请求与消息 ID 对齐每个阶段的日志、请求数和文件 | 逐步（Host）：按同一停止、排空、重投、两次重启日程比消息计数与结果码。系统：原 requestId、持久序号及真实文件。 | 2 → 2 |
+| 47 [模型](../delivery/unit47-helper-delivery/lean/Unit47.lean) · [系统](../delivery/unit47-helper-delivery/helper-delivery.e2e.ts) | helper 文件来源、连接中断和下载发布 | 4 条 Chrome，分别跑本机管道和回环 SSH，核对读取、扣留回包和实际保存 | 单点：stat 后读取或断开，以最终字节摘要或失败比较真实 helper。阶段／系统：保存、扣留回包、管道／回环 SSH。异机部署未测。 [驱动](../delivery/unit47-helper-delivery/compare-helper.mjs) | 4 → 4 |
+| 48 [模型](../delivery/unit48-desktop-handoff/lean/Unit48.lean) · [系统](../delivery/unit48-desktop-handoff/desktop-handoff.e2e.ts) | 本机桌面打开、真实接收进程和文件归属 | 1 条 macOS 端到端测试，依次打开无效槽、文件 B、文件 A；每次核对 A 的接收回执及实际字节摘要 | 逐步：生产 HTTP 路由每次打开槽位的状态、路径和摘要。阶段／系统：macOS 应用是否收到指定文件。仅模型：把错误回执投递到 Host；Host 无该入站接口。 [驱动](../test-support/compare-delivery.mjs) | 1 → 1 |
+| 49 [模型](../gate/unit49-tool-contract/lean/Unit49.lean) · [组件](../gate/unit49-tool-contract/contract.ts) | 列表可见性、审批、守卫、包装器和工具体是否组成同一次调用 | 16 组输入从列出工具开始；可见时再经过生产审批、守卫、包装器、工具体和结果。另有 10 组备选语义对照、4 组父 token/根调用输入和发布类型的只读检查 | 逐步：普通调用列表、审批、守卫、包装器、工具体和结果的访问序列；另有正常调用间的来源引用对照。备选规则与只读类型检查另计。批准后变更见下两行。 [驱动](../gate/unit49-tool-contract/contract.ts) | 固定结果的 Web 轨迹计入 37 |
+| 49 · 父 token | 批准后只改 父 token，固定同一可执行工具视图 | [`fixed_view_parent_only`](../gate/unit49-tool-contract/lean/Unit49.lean) | **组件差分。** 更换、增加、移除父引用，在两份目录各跑一次。逐快照比对选中的原定义、父不匹配、根匹配及完整身份不匹配。审批次数与真正的工具体入口仍仅有源码和定理。[驱动](../gate/unit49-tool-contract/compare-fixed-view.mjs) | 固定工具视图的组件对照，未计入 Web |
+| 49 · 根调用 ID | 批准后只改 根调用 ID，固定同一可执行工具视图 | [`fixed_view_root_only`](../gate/unit49-tool-contract/lean/Unit49.lean) | **组件差分。** 两份目录各测试一次只改根 ID。逐快照比对选中的原定义、父匹配、根不匹配及完整身份不匹配。审批次数与真正的工具体入口仍仅有源码和定理。[驱动](../gate/unit49-tool-contract/compare-fixed-view.mjs) | 固定工具视图的组件对照，未计入 Web |
+| 50 [模型](../isolation/unit50-ptc-network/lean/Unit50.lean) · [系统](../isolation/unit50-ptc-network/ptc-network.spec.ts) | Worker 经代理访问受控目的端 | 3 条真实 Seatbelt 部署，按跳核对代理与目的端收到的请求顺序、数量及 Worker 结果 | 逐步（仅端点轨迹）：三种部署预先计算有序跳点和 Worker 结果，结束后与受控服务记录比较。系统：实际内核和代理转发。未对 Seatbelt 内部规则做逐步差分。 | 本机运行时套件，另计 |
+| 51 [模型](../isolation/unit51-ptc-admission/lean/Unit51.lean) · [系统](../isolation/unit51-ptc-admission/ptc-admission.spec.ts) | 重叠回调准入、数量与字节占用、重复结算、再次准入 | 8 条运行时用例；两种完成顺序逐步读取生产计数器。调用编号来自夹具实际进入的绑定 | 逐步：真实绑定重叠、按两种次序释放、再准入的计数与字节。阶段／系统：Worker 是否启动、堆参数与结果。仅模型：独立释放任意空闲 ID；RSS 未测。 | 本机运行时套件，另计 |
+| 52 [模型](../approval/unit52-ptc-child-consent/lean/Unit52.lean) · [系统](../approval/unit52-ptc-child-consent/child-consent.e2e.ts) · [组件](../approval/unit52-ptc-child-consent/compare-receipts.mjs) | 父子审批顺序、首次结算、拒绝后的重投 | 3 条 Chrome 比每次申请及决定、可见按钮、文件和刷新；7 条 Gateway 序列重投同一客户端收到的真实回执，同时比 RPC 与实际决定 | 逐步：父子审批、旧回执重投、首个决定与待办。阶段：两次选择前后的审批、文件及刷新。仅模型：本次子请求创建前向其投递有效的未来回执。 [驱动](../approval/unit52-ptc-child-consent/compare-receipts.mjs) | 3 → 3 |
 
 ## 七项实现问题的模型与复核基线
 

@@ -1,7 +1,7 @@
 import Smh
 import Unit37
 
-private def runJudge : IO Unit := Smh.serveJudge fun (mode : String) (trace : Unit37.Trace) =>
+private def runJudge : IO Unit := Smh.serveJudge fun (mode : String) (trace : Unit37.HookIdentityTrace) =>
   if mode.startsWith "direct/" then Unit37.Attribution.directEvidence (mode.drop 7).toString trace
   else Unit37.judge mode trace
 

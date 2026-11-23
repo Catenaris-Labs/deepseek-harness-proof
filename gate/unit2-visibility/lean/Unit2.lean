@@ -10,6 +10,7 @@ Semantic model of tool visibility (unit 2): rules V1-V9 in ../RULES.md.
 * `flat` (Q4, glossary): scoped registrations and restrictions do not reach
   a child scope at all.
 -/
+import Model
 import Lean.Data.Json
 import Smh
 
@@ -85,7 +86,7 @@ instance : FromJson Op where
     | "close" => return .close
     | s => throw s!"bad op {s}"
 
-structure Input where
+structure VisibilityInput where
   steps : List Op
   deriving FromJson
 
@@ -182,7 +183,7 @@ def snapView (v : Variant) (s : St) (adm : List (Nm × Reg)) (n : Nm) : Option R
   | some r => if visible v s .B n == some r then some r else none
   | none => none
 
-/-! Output -/
+/-! VisibilityOutput -/
 
 def Reg.label (r : Reg) : String := r.sc.str ++ toString r.defId
 
@@ -218,13 +219,13 @@ def replay (v : Variant) : St → Nat → List Op → List Json
     let (s', err) := step v s i op
     stateJson v s' err :: replay v s' (i + 1) rest
 
-structure Output where
+structure VisibilityOutput where
   steps : List Json
 
-instance : ToJson Output where
+instance : ToJson VisibilityOutput where
   toJson o := Json.mkObj [("steps", Json.arr o.steps.toArray)]
 
-def semantics (v : Variant) (i : Input) : Output := ⟨replay v {} 0 i.steps⟩
+def semantics (v : Variant) (i : VisibilityInput) : VisibilityOutput := ⟨replay v {} 0 i.steps⟩
 
 /-! Precondition: `undo k` names an earlier, successful, not yet undone
 `reg`, `rereg` or `restrict`; `rereg k` names an earlier `reg`. The state is the model state, the step index, and the
@@ -249,7 +250,7 @@ def nextP : PState → Op → PState
       | _, _ => live
     (s', i + 1, live')
 
-def precondition (i : Input) : Option Smh.Invalid :=
+def precondition (i : VisibilityInput) : Option Smh.Invalid :=
   Smh.firstForbidden (({} : St), 0, ([] : List Nat)) allowed nextP i.steps
 
 /-! Theorems -/
@@ -320,5 +321,14 @@ theorem snap_admitted (v : Variant) (s : St) (adm : List (Nm × Reg)) (n : Nm) (
     · simp_all
     · contradiction
   · contradiction
+
+/-- Scoped allow and deny lists decide visibility of a tool name. -/
+def sharedRefinement (r : Rst) : Smh.FnRefinement
+    (Model.scopeAllows r.allow r.deny) (r.admits) where
+  input := id
+  output := id
+  agrees := by
+    intro name
+    cases h : r.allow <;> simp [Rst.admits, Model.scopeAllows, h]
 
 end Unit2

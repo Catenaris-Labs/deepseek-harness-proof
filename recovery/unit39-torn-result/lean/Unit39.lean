@@ -1,3 +1,4 @@
+import Model
 import Lean.Data.Json
 open Lean
 namespace Unit39
@@ -49,60 +50,60 @@ theorem torn_tail (xs : List α) (rest : List (Record α)) :
   | nil => rfl
   | cons a xs ih => simpa [prefixRows] using ih
 
-inductive Outcome where | unknown | success
+inductive RecoveredOutcome where | unknown | success
   deriving DecidableEq, FromJson
 structure Stored where
-  callId : String
-  source : Nat
-  outcome : Outcome
+  callId : Model.ToolCallId
+  source : Model.JournalSeq
+  outcome : RecoveredOutcome
   deriving DecidableEq, FromJson
 
-def recover (id : String) (seq : Nat) (saved : Option Stored) : Stored :=
+def recover (id : Model.ToolCallId) (seq : Nat) (saved : Option Stored) : Stored :=
   saved.getD ⟨id,seq,.unknown⟩
 
-theorem missing_result_is_unknown (id : String) (seq : Nat) :
+theorem missing_result_is_unknown (id : Model.ToolCallId) (seq : Nat) :
     recover id seq none = ⟨id,seq,.unknown⟩ := rfl
-theorem complete_result_preserved (id : String) (seq : Nat) (saved : Stored) :
+theorem complete_result_preserved (id : Model.ToolCallId) (seq : Nat) (saved : Stored) :
     recover id seq (some saved) = saved := rfl
-theorem recover_twice (id : String) (seq : Nat) (s : Option Stored) :
+theorem recover_twice (id : Model.ToolCallId) (seq : Nat) (s : Option Stored) :
     recover id seq (some (recover id seq s)) = recover id seq s := rfl
 
 /-- For an operation whose policy asks on every invocation, only the grant for
     the new request can authorize execution. -/
-def mayRun (current : String) (grants : List String) := grants.contains current
-theorem old_grant_does_not_authorize (old fresh : String) (h : fresh ≠ old) :
+def mayRun (current : Model.ApprovalId) (grants : List Model.ApprovalId) := grants.contains current
+theorem old_grant_does_not_authorize (old fresh : Model.ApprovalId) (h : fresh ≠ old) :
     mayRun fresh [old] = false := by simp [mayRun, h]
-theorem fresh_grant_authorizes (fresh : String) (gs : List String) :
+theorem fresh_grant_authorizes (fresh : Model.ApprovalId) (gs : List Model.ApprovalId) :
     mayRun fresh (fresh :: gs) = true := by simp [mayRun]
 
 /-- The durable result slot is obtained by decoding the complete prefix for
     this call. A torn tail cannot supply a later successful result. -/
-def recoverRows (id : String) (source : Nat) (rows : List (Record Stored)) :=
+def recoverRows (id : Model.ToolCallId) (source : Model.JournalSeq) (rows : List (Record Stored)) :=
   recover id source ((prefixRows rows).find? (fun r => r.callId == id && r.source == source))
 
-theorem fragment_hides_arbitrary_later_rows (id : String) (seq : Nat) (rows : List Stored)
+theorem fragment_hides_arbitrary_later_rows (id : Model.ToolCallId) (seq : Nat) (rows : List Stored)
     (tail : List (Record Stored)) :
     recoverRows id seq (rows.map Record.complete ++ .fragment :: tail) =
       recover id seq (rows.find? (fun r => r.callId == id && r.source == seq)) := by
   simp [recoverRows, torn_tail]
 
-structure Trace where
-  oldId : String
-  seq : Nat
+structure TornResultTrace where
+  oldId : Model.ToolCallId
+  seq : Model.JournalSeq
   saved : Option Stored
   passive : Stored
   persisted : Stored
   lastBoot : Stored
-  oldGrant : String
-  freshAsk : String
-  decisions : List String
+  oldGrant : Model.ApprovalId
+  freshAsk : Model.ApprovalId
+  decisions : List Model.ApprovalOutcomeText
   beforeWake : Nat
   beforeAnswer : Nat
   executions : List String
   sawUnknown : Bool
   deriving FromJson
 
-def judge (mode : String) (t : Trace) : Option String := Id.run do
+def judge (mode : String) (t : TornResultTrace) : Option String := Id.run do
   if !["allow","deny","preserve"].contains mode then return some "mode"
   let known := mode == "preserve"
   if t.oldId != "u39-old" || t.saved != (if known then some ⟨t.oldId,t.seq,.success⟩ else none) then return some "boundary"
@@ -110,10 +111,10 @@ def judge (mode : String) (t : Trace) : Option String := Id.run do
   let r := recoverRows t.oldId t.seq rows
   if [t.passive,t.persisted,t.lastBoot] != [r,r,r] then return some "wrong recovery"
   if t.beforeWake != 1 || t.beforeAnswer != 1 then return some "premature execution"
-  if t.oldGrant.isEmpty || t.sawUnknown == known then return some "model history"
+  if t.oldGrant.raw.isEmpty || t.sawUnknown == known then return some "model history"
   if known then
-    if !t.freshAsk.isEmpty || t.decisions != ["allowed-once"] then return some "unexpected proposal"
-  else if t.freshAsk.isEmpty || mayRun t.freshAsk [t.oldGrant] then return some "inherited grant"
+    if !t.freshAsk.raw.isEmpty || t.decisions != ["allowed-once"] then return some "unexpected proposal"
+  else if t.freshAsk.raw.isEmpty || mayRun t.freshAsk [t.oldGrant] then return some "inherited grant"
   else if t.decisions != ["allowed-once", if mode == "allow" then "allowed-once" else "rejected"] then return some "decision"
   if t.executions != (if mode == "allow" then ["u39-old","u39-new"] else ["u39-old"]) then return some "wrong effects"
   return none
@@ -182,5 +183,14 @@ def physicalPrefix (i : PhysicalInput) : List (Bool × Nat) := Id.run do
       frames := frames.push (true, n)
       break
   return frames.toList
+
+/-- A durable result wins over the interrupted outcome on replay. -/
+def sharedRefinement (id : Model.ToolCallId) (seq : Nat) : Smh.FnRefinement
+    (fun saved => Model.resumedValue saved (Stored.mk id seq .unknown)) (recover id seq) where
+  input := _root_.id
+  output := _root_.id
+  agrees := by
+    intro x
+    rfl
 
 end Unit39

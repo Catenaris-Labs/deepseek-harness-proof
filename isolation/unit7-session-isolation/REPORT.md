@@ -38,4 +38,4 @@
 ../semantic-modeling-harness/bin/smh trace check isolation/unit7-session-isolation/trace.json --root upstream
 ```
 
-本次使用 smh `ebb170b`。如果仓库本身位于系统临时目录，可以通过 `DSH_UNIT7_FIXTURE_PARENT` 指定一个在默认临时写权限之外、已有且可写的目录。probe 会检查测试目录的位置，并在每个用例结束后清理。
+初次检查使用 smh `ebb170b`。如果仓库本身位于系统临时目录，可以通过 `DSH_UNIT7_FIXTURE_PARENT` 指定一个在默认临时写权限之外、已有且可写的目录。probe 会检查测试目录的位置，并在每个用例结束后清理。

@@ -1,3 +1,4 @@
+import Model
 import Lean.Data.Json
 open Lean
 namespace Unit44
@@ -157,7 +158,7 @@ theorem sealed_ledger_ignores_further_prints (s : TextLedger) (entries : List St
   | cons e rest ih => simpa [offerText,closed] using ih
 
 structure LedgerPlan where
-  cap : Nat
+  cap : Model.ByteCount
   entries : List String
   diagnostic : Option String
   deriving FromJson
@@ -173,5 +174,14 @@ def ledgerStages (i : LedgerPlan) : List Json := Id.run do
   let cropped := i.diagnostic.any fun msg => (msg.toList.map jsonWeight).sum + 2 > charge
   let terminal := s.entries.foldl offerText ⟨i.cap-2-charge,[],false⟩
   return (rows.push (row terminal.entries (s.truncated || cropped || terminal.truncated))).toList
+
+/-- The retained output length is bounded by the configured budget. -/
+def sharedRefinement (limit : Nat) : Smh.FnRefinement
+    (Model.clipBudget limit) (fun n => retained n limit) where
+  input := id
+  output := id
+  agrees := by
+    intro x
+    rfl
 
 end Unit44

@@ -1,11 +1,12 @@
+import Model
 import Lean.Data.Json
 open Lean
 namespace Unit43
 
 inductive Body where | waiting | done deriving DecidableEq
-inductive Result where | pending | aborted | success deriving DecidableEq
+inductive ExternalResult where | pending | aborted | success deriving DecidableEq
 
-def result : Body → Bool → Result
+def result : Body → Bool → ExternalResult
   | .waiting, _ => .pending
   | .done, true => .aborted
   | .done, false => .success
@@ -17,22 +18,22 @@ theorem finished_normally : result .done false = .success := rfl
 def settle (effects : List α) (b : Body) (cancel : Bool) := (effects, result b cancel)
 theorem committed_effects_survive (xs : List α) (b : Body) (c : Bool) : (settle xs b c).1 = xs := rfl
 
-inductive Event | cancel | externalWrite (text : String) | exit
+inductive ExternalEvent | cancel | externalWrite (text : String) | exit
   deriving FromJson
 structure Run where
   body : Body := .waiting
   cancelled : Bool := false
-  effects : List String := []
+  effects : Model.EffectMarkers := []
   deriving DecidableEq
 
-def step (s : Run) (e : Event) : Run :=
+def step (s : Run) (e : ExternalEvent) : Run :=
   if s.body = .done then s else
     match e with
     | .cancel => {s with cancelled := true}
     | .externalWrite x => {s with effects := s.effects ++ [x]}
     | .exit => {s with body := .done}
 
-theorem drained_run_ignores_late_events (s : Run) (events : List Event) (done : s.body = .done) :
+theorem drained_run_ignores_late_events (s : Run) (events : List ExternalEvent) (done : s.body = .done) :
     events.foldl step s = s := by
   induction events with
   | nil => rfl
@@ -42,16 +43,16 @@ theorem cancellation_does_not_undo_external_write (s : Run) (x : String) (waitin
     let next := [.cancel, .externalWrite x, .exit].foldl step s
     next.effects = s.effects ++ [x] ∧ result next.body next.cancelled = .aborted := by
   simp [step, waiting, result]
-structure Trace where
+structure ExternalStopTrace where
   pendingEnds : Nat
   pendingResults : Nat
   external : List String
   code : String
-  turnEnd : String
-  requests : Nat
+  turnEnd : Model.TurnEndKind
+  requests : Model.ModelRequestCount
   deriving FromJson
 
-def judge (mode : String) (t : Trace) : Option String := Id.run do
+def judge (mode : String) (t : ExternalStopTrace) : Option String := Id.run do
   if !["stop","finish"].contains mode then return some "mode"
   let stopped := mode == "stop"
   if t.pendingEnds != 0 || t.pendingResults != 0 then return some "closed before drain"
@@ -71,7 +72,7 @@ def predict (stop : Bool) : Json :=
   Json.mkObj [("aborted", toJson middle.cancelled), ("pending", toJson (result middle.body middle.cancelled == .pending)),
     ("effects", toJson final.effects), ("code", toJson (if result final.body final.cancelled == .aborted then "ABORTED" else "success"))]
 
-def trace (events : List Event) : List Json := Id.run do
+def trace (events : List ExternalEvent) : List Json := Id.run do
   let mut run : Run := {}
   let mut rows := []
   for e in events do
@@ -88,5 +89,14 @@ def trace (events : List Event) : List Json := Id.run do
     rows := rows ++ [Json.mkObj [("aborted", toJson run.cancelled), ("writes", toJson run.effects),
       ("codes", toJson codes), ("ends", toJson ends)]]
   return rows
+
+/-- The external body must finish before its terminal result is visible. -/
+def sharedRefinement (b : Body) : Smh.FnRefinement
+    (Model.drainResult (decide (b = .done))) (result b) where
+  input := id
+  output := fun r => match r with | none => .pending | some true => .success | some false => .aborted
+  agrees := by
+    intro x
+    cases b <;> cases x <;> rfl
 
 end Unit43

@@ -1,3 +1,4 @@
+import Model
 import Lean.Data.Json
 open Lean
 namespace Unit40
@@ -56,7 +57,7 @@ structure Frame where
   next : Nat
   lossy : Bool
   deriving FromJson
-structure Trace where
+structure JobFollowTrace where
   cursor : Nat
   earliest : Nat
   frames : List Frame
@@ -64,7 +65,7 @@ structure Trace where
   eofFrames : Nat
   deriving FromJson
 
-def judge (mode : String) (t : Trace) : Option String := Id.run do
+def judge (mode : String) (t : JobFollowTrace) : Option String := Id.run do
   if !["retained","evicted"].contains mode then return some "mode"
   let gap := mode == "evicted"
   if t.cursor != "头\n".utf8ByteSize || t.earliest != (reconnectRing (if gap then 12 else 64)).1 then return some "anchor"
@@ -126,5 +127,14 @@ def screenStages (cap : Nat) : List Json :=
   let (base, kept) := reconnectRing cap
   let frame := fun (xs : List String) (gap : Bool) => Json.mkObj [("text",toJson xs), ("notice",toJson gap)]
   [frame ["头"] false, frame ["头"] false, frame (["头"] ++ readChunks 4 base kept) (lost 4 base)]
+
+/-- Read resumes at the later of the requested and earliest retained offset. -/
+def sharedRefinement (cursor : Nat) : Smh.FnRefinement
+    (Model.byteWindow cursor) (fun earliest => (start cursor earliest, lost cursor earliest)) where
+  input := id
+  output := id
+  agrees := by
+    intro x
+    rfl
 
 end Unit40

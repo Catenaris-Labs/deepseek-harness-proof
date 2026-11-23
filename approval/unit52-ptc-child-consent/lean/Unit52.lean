@@ -1,3 +1,4 @@
+import Model
 import Lean.Data.Json
 open Lean
 
@@ -16,12 +17,12 @@ theorem parent_grant_alone : canWrite ⟨true, false⟩ = false := rfl
 
 theorem parent_refusal (child : Bool) : canWrite ⟨false, child⟩ = false := rfl
 
-inductive Stage | parentPending | childPending | denied | ready | written
+inductive ConsentStage | parentPending | childPending | denied | ready | written
   deriving DecidableEq
-inductive Event | parentReply (allowed : Bool) | childReply (allowed : Bool) | write
+inductive ConsentEvent | parentReply (allowed : Bool) | childReply (allowed : Bool) | write
   deriving DecidableEq
 
-def step (s : Stage) (e : Event) : Stage :=
+def step (s : ConsentStage) (e : ConsentEvent) : ConsentStage :=
   match s, e with
   | .parentPending, .parentReply true => .childPending
   | .childPending, .childReply true => .ready
@@ -29,7 +30,7 @@ def step (s : Stage) (e : Event) : Stage :=
   | .ready, .write => .written
   | _, _ => s
 
-theorem denial_absorbs_arbitrary_suffix (events : List Event) :
+theorem denial_absorbs_arbitrary_suffix (events : List ConsentEvent) :
     events.foldl step .denied = .denied := by
   induction events with
   | nil => rfl
@@ -42,14 +43,14 @@ theorem write_requires_ordered_consent (p c : Bool) :
 theorem early_child_grant_is_not_banked :
     [.childReply true, .parentReply true, .write].foldl step .parentPending = .childPending := rfl
 
-structure Trace where
+structure ChildConsentTrace where
   asked : List String
-  decisions : List String
+  decisions : List Model.ApprovalOutcomeText
   presentBeforeAnswer : List Bool
   content : Option String
   deriving FromJson
 
-def judge (mode : String) (t : Trace) : Option String := Id.run do
+def judge (mode : String) (t : ChildConsentTrace) : Option String := Id.run do
   if !["deny-root", "deny-child", "allow-child"].contains mode then return some "scenario"
   let c := Consent.mk (mode != "deny-root") (mode == "allow-child")
   let afterParent := step .parentPending (.parentReply c.parent)
@@ -90,10 +91,10 @@ def journalSteps (answers : Bool × Bool) : List Json := Id.run do
 
 
 def visibleControls (answers : Bool × Bool) : List (Bool × Bool) :=
-  let parent := Stage.parentPending
+  let parent := ConsentStage.parentPending
   let child := step parent (.parentReply answers.1)
   let terminal := step (step child (.childReply answers.2)) .write
-  let controls := fun (s : Stage) => (decide (s = .parentPending),decide (s = .childPending))
+  let controls := fun (s : ConsentStage) => (decide (s = .parentPending),decide (s = .childPending))
   [controls parent] ++ (if child == .childPending then [controls child] else []) ++
     [controls terminal,controls terminal]
 
@@ -101,14 +102,14 @@ def visibleControls (answers : Bool × Bool) : List (Bool × Bool) :=
 inductive ResponseOp | retiredChild | parentAllow | parentDeny | childAllow | childDeny
   deriving FromJson
 def replySteps (ops : List ResponseOp) : List Json := Id.run do
-  let mut s := Stage.parentPending
-  let mut prior := Stage.written
+  let mut s := ConsentStage.parentPending
+  let mut prior := ConsentStage.written
   let mut decisions : List (String × Bool) := []
   let mut rows := #[]
   for op in ops do
     let (slot,choice,event) := match op with
-      | .retiredChild => ("retired",true,Event.childReply true)
-      | .parentAllow => ("parent",true,Event.parentReply true)
+      | .retiredChild => ("retired",true,ConsentEvent.childReply true)
+      | .parentAllow => ("parent",true,ConsentEvent.parentReply true)
       | .parentDeny => ("parent",false,.parentReply false)
       | .childAllow => ("child",true,.childReply true)
       | .childDeny => ("child",false,.childReply false)
@@ -122,5 +123,14 @@ def replySteps (ops : List ResponseOp) : List Json := Id.run do
       ("pending",toJson (if s == .parentPending || s == .childPending then 1 else 0)),
       ("decisions",toJson decisions)]
   return rows.toList
+
+/-- Writing requires independent consent from parent and child. -/
+def sharedRefinement : Smh.FnRefinement
+    (fun p : Bool × Bool => Model.consent p.1 p.2) (canWrite) where
+  input := fun c => (c.parent, c.child)
+  output := id
+  agrees := by
+    intro x
+    rfl
 
 end Unit52

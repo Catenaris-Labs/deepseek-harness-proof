@@ -1,3 +1,4 @@
+import Model
 import Lean.Data.Json
 
 open Lean
@@ -7,9 +8,9 @@ namespace Unit20
 inductive Session | a | b
   deriving DecidableEq
 
-structure Entry where
+structure TimelineEntry where
   owner : Session
-  seq : Nat
+  seq : Model.JournalSeq
   payload : String
   visible : Bool := true
   deriving DecidableEq
@@ -21,13 +22,13 @@ structure Live where
 
 structure Journal where
   owner : Session
-  next : Nat := 0
-  rows : List Entry := []
+  next : Model.JournalSeq := 0
+  rows : List TimelineEntry := []
   gap : Bool := false
   live : Option Live := none
   deriving DecidableEq
 
-def append (client : Journal) (entry : Entry) : Journal :=
+def append (client : Journal) (entry : TimelineEntry) : Journal :=
   if entry.owner ≠ client.owner ∨ entry.seq < client.next then client
   else if entry.seq = client.next then
     { client with next := client.next + 1, rows := client.rows ++ [entry] }
@@ -35,64 +36,64 @@ def append (client : Journal) (entry : Entry) : Journal :=
 
 /-- A Web opening replaces the window at the server cursor and rehydrates the
 active attempt separately from durable entries. -/
-def openAt (owner : Session) (disk : List Entry) (next : Nat) (active : Option Live) : Journal :=
+def openAt (owner : Session) (disk : List TimelineEntry) (next : Model.JournalSeq) (active : Option Live) : Journal :=
   ⟨owner, next, disk.filter (fun entry => decide (entry.owner = owner)), false, active⟩
 
-def recover (client : Journal) (disk : List Entry) (next : Nat) (active : Option Live) : Journal :=
+def recover (client : Journal) (disk : List TimelineEntry) (next : Model.JournalSeq) (active : Option Live) : Journal :=
   openAt client.owner disk next active
 
-theorem another_session_cannot_append (client : Journal) (entry : Entry)
+theorem another_session_cannot_append (client : Journal) (entry : TimelineEntry)
     (different : entry.owner ≠ client.owner) : append client entry = client := by
   simp [append, different]
 
-theorem repeated_or_late_entry_is_ignored (client : Journal) (entry : Entry)
+theorem repeated_or_late_entry_is_ignored (client : Journal) (entry : TimelineEntry)
     (older : entry.seq < client.next) : append client entry = client := by
   simp [append, older]
 
-theorem forward_gap_does_not_skip_records (client : Journal) (entry : Entry)
+theorem forward_gap_does_not_skip_records (client : Journal) (entry : TimelineEntry)
     (owner : entry.owner = client.owner) (later : client.next < entry.seq) :
     append client entry = { client with gap := true } := by
-  have notOlder : ¬ entry.seq < client.next := by omega
-  have notNext : entry.seq ≠ client.next := by omega
+  have notOlder : ¬ entry.seq < client.next := Nat.not_lt_of_gt later
+  have notNext : entry.seq ≠ client.next := Nat.ne_of_gt later
   simp [append, owner, notOlder, notNext]
 
-theorem accepting_next_entry_is_idempotent (client : Journal) (entry : Entry)
+theorem accepting_next_entry_is_idempotent (client : Journal) (entry : TimelineEntry)
     (owner : entry.owner = client.owner) (next : entry.seq = client.next) :
     append (append client entry) entry = append client entry := by
   simp [append, owner, next]
 
-theorem opening_filters_other_sessions (owner : Session) (disk : List Entry)
-    (next : Nat) (active : Option Live) (record : Entry)
+theorem opening_filters_other_sessions (owner : Session) (disk : List TimelineEntry)
+    (next : Model.JournalSeq) (active : Option Live) (record : TimelineEntry)
     (onScreen : record ∈ (openAt owner disk next active).rows) : record.owner = owner := by
   simpa [openAt] using (List.mem_filter.mp onScreen).2
 
-theorem repeated_recovery_does_not_duplicate (client : Journal) (disk : List Entry)
-    (next : Nat) (active : Option Live) :
+theorem repeated_recovery_does_not_duplicate (client : Journal) (disk : List TimelineEntry)
+    (next : Model.JournalSeq) (active : Option Live) :
     recover (recover client disk next active) disk next active = recover client disk next active := by
   rfl
 
 theorem reconnect_recovers_the_same_disk_view_as_reload (client : Journal)
-    (disk : List Entry) (next : Nat) (active : Option Live) :
+    (disk : List TimelineEntry) (next : Model.JournalSeq) (active : Option Live) :
     recover client disk next active = openAt client.owner disk next active := by
   rfl
 
 theorem switching_replaces_previous_private_state (current : Journal) (selected : Session)
-    (disk : List Entry) (next : Nat) :
+    (disk : List TimelineEntry) (next : Model.JournalSeq) :
     openAt selected disk next none = recover { current with owner := selected } disk next none := by
   rfl
 
-theorem recovered_journal_ignores_already_covered_event (client : Journal) (disk : List Entry)
-    (next : Nat) (active : Option Live) (entry : Entry) (covered : entry.seq < next) :
+theorem recovered_journal_ignores_already_covered_event (client : Journal) (disk : List TimelineEntry)
+    (next : Model.JournalSeq) (active : Option Live) (entry : TimelineEntry) (covered : entry.seq < next) :
     append (recover client disk next active) entry = recover client disk next active := by
   apply repeated_or_late_entry_is_ignored
   exact covered
 
-def Consecutive (owner : Session) : Nat → List Entry → Prop
+def Consecutive (owner : Session) : Nat → List TimelineEntry → Prop
   | _, [] => True
   | next, entry :: rest =>
     entry.owner = owner ∧ entry.seq = next ∧ Consecutive owner (next + 1) rest
 
-theorem contiguous_tail_converges_without_loss_or_duplication (client : Journal) (tail : List Entry)
+theorem contiguous_tail_converges_without_loss_or_duplication (client : Journal) (tail : List TimelineEntry)
     (ordered : Consecutive client.owner client.next tail) :
     let repaired := tail.foldl append client
     repaired.rows = client.rows ++ tail ∧ repaired.next = client.next + tail.length := by
@@ -106,36 +107,36 @@ theorem contiguous_tail_converges_without_loss_or_duplication (client : Journal)
     refine ⟨?_, ?_⟩
     · simpa [List.foldl_cons, advance, advanced, List.append_assoc] using rows
     · simp only [List.foldl_cons, advance, cursor, advanced, List.length_cons]
-      omega
+      exact Nat.add_right_comm _ 1 _
 
-inductive Outcome | completed | failed | cancelled
+inductive StreamOutcome | completed | failed | cancelled
 
 def displayedLive (client : Journal) : List String :=
   client.live.map Live.fragments |>.getD []
 
-theorem opening_recovers_the_active_prefix (client : Journal) (disk : List Entry)
-    (next : Nat) (active : Live) :
+theorem opening_recovers_the_active_prefix (client : Journal) (disk : List TimelineEntry)
+    (next : Model.JournalSeq) (active : Live) :
     displayedLive (recover client disk next (some active)) = active.fragments := by rfl
 
-def displayedRows (client : Journal) : List Entry := client.rows.filter Entry.visible
+def displayedRows (client : Journal) : List TimelineEntry := client.rows.filter TimelineEntry.visible
 
-def settle (client : Journal) (outcome : Outcome) (nextEntry : Entry) : Journal :=
+def settle (client : Journal) (outcome : StreamOutcome) (nextEntry : TimelineEntry) : Journal :=
   let client := { client with live := none }
   match outcome with
   | .completed | .cancelled => append client nextEntry
   | .failed => append client { nextEntry with visible := false }
 
-theorem settled_view_has_no_transient_attempt (client : Journal) (outcome : Outcome)
-    (entry : Entry) : displayedLive (settle client outcome entry) = [] := by
+theorem settled_view_has_no_transient_attempt (client : Journal) (outcome : StreamOutcome)
+    (entry : TimelineEntry) : displayedLive (settle client outcome entry) = [] := by
   cases outcome <;> simp [displayedLive, settle, append] <;> split <;> simp_all <;> split <;> simp_all
 
-theorem failed_live_reply_does_not_enter_display_history (client : Journal) (entry : Entry) :
+theorem failed_live_reply_does_not_enter_display_history (client : Journal) (entry : TimelineEntry) :
     displayedRows (settle client .failed entry) = displayedRows client := by
   by_cases owner : entry.owner = client.owner <;> by_cases past : entry.seq < client.next <;>
     by_cases next : entry.seq = client.next <;>
     simp [displayedRows, settle, append, owner, past, next]
 
-theorem cancelled_reply_can_durably_keep_its_prefix (client : Journal) (entry : Entry)
+theorem cancelled_reply_can_durably_keep_its_prefix (client : Journal) (entry : TimelineEntry)
     (owner : entry.owner = client.owner) (next : entry.seq = client.next) :
     (settle client .cancelled entry).rows = client.rows ++ [entry] := by
   simp [settle, append, owner, next]
@@ -149,13 +150,13 @@ inductive Transition | reconnect | reload | switchSession
 inductive Ending | complete | fail | cancel
   deriving DecidableEq, FromJson
 
-structure Input where
+structure ResultStreamInput where
   lane : Lane
   transition : Transition
   ending : Ending
   deriving FromJson
 
-structure Observation where
+structure ResultStreamObservation where
   diskMarkers : List String
   shownMarkers : List String
   diskSeqs : List Nat
@@ -166,16 +167,16 @@ structure Observation where
   endReason : String
   deriving FromJson
 
-structure Output where
-  a : Observation
-  b : Observation
+structure ResultStreamOutput where
+  a : ResultStreamObservation
+  b : ResultStreamObservation
   targetHeld : Bool
   recoveryAtRightBoundary : Bool
   stayedInOtherSession : Bool
   terminalView : Bool
   deriving FromJson
 
-def agrees (observation : Observation) : Bool :=
+def agrees (observation : ResultStreamObservation) : Bool :=
   observation.diskMarkers == observation.shownMarkers &&
   observation.diskSeqs == observation.wireSeqs &&
   (match observation.diskSeqs with
@@ -186,7 +187,7 @@ def agrees (observation : Observation) : Bool :=
 
 /-- One committed assistant row can contain several observed text markers.
     Settle the attempt once and project its fragments only if that row is visible. -/
-def projectedReply (sid : Session) (fragments : List String) (ending : Outcome) : List String :=
+def projectedReply (sid : Session) (fragments : List String) (ending : StreamOutcome) : List String :=
   let active := openAt sid [] 0 (some ⟨0, fragments⟩)
   let final := settle active ending ⟨sid, 0, "assistant/message", true⟩
   if (displayedRows final).isEmpty then [] else displayedLive active
@@ -196,7 +197,7 @@ theorem projected_reply_at_settlement (sid : Session) (fragments : List String) 
     projectedReply sid fragments .cancelled = fragments ∧ projectedReply sid fragments .failed = [] := by
   simp [projectedReply, openAt, settle, append, displayedRows, displayedLive]
 
-def judge (i : Input) (out : Output) : Option String := do
+def judge (i : ResultStreamInput) (out : ResultStreamOutput) : Option String := do
   if !out.targetHeld || !out.recoveryAtRightBoundary || !out.stayedInOtherSession then
     return "the selected browser transition or the exact interrupted transmission was not exercised"
   if !agrees out.a || !agrees out.b then
@@ -204,9 +205,9 @@ def judge (i : Input) (out : Output) : Option String := do
   let tools := if i.lane = .tool then ["u20-a-tool1", "u20-a-tool2"] else ["u20-a-tool1"]
   let results := if i.lane = .tool then ["U20_A_RESULT_1", "U20_A_RESULT_2"] else ["U20_A_RESULT_1"]
   let (fragments, terminal, ending) := match i.ending with
-    | .complete => (["U20_A_HEAD", "U20_A_MIDDLE", "U20_A_TAIL"], Outcome.completed, "completed")
-    | .fail => (["U20_A_HEAD", "U20_A_MIDDLE"], Outcome.failed, "error:AUTH")
-    | .cancel => (["U20_A_HEAD", "U20_A_MIDDLE"], Outcome.cancelled, "aborted:user")
+    | .complete => (["U20_A_HEAD", "U20_A_MIDDLE", "U20_A_TAIL"], StreamOutcome.completed, "completed")
+    | .fail => (["U20_A_HEAD", "U20_A_MIDDLE"], StreamOutcome.failed, "error:AUTH")
+    | .cancel => (["U20_A_HEAD", "U20_A_MIDDLE"], StreamOutcome.cancelled, "aborted:user")
   if out.a.diskMarkers != ("U20_A_USER" :: results) ++ projectedReply .a fragments terminal || out.a.diskTools != tools
       || out.b.diskMarkers != ["U20_B_USER", "U20_B_RESULT_1", "U20_B_FINAL"] || out.b.diskTools != ["u20-b-tool1"] then
     return "a fixture message or tool result was lost or attached to a different session"
@@ -214,13 +215,13 @@ def judge (i : Input) (out : Output) : Option String := do
     return "the browser or durable log did not settle to the expected terminal state"
   none
 
-def predict (i : Input) : Json := Id.run do
+def predict (i : ResultStreamInput) : Json := Id.run do
   let tools := if i.lane = .tool then ["u20-a-tool1", "u20-a-tool2"] else ["u20-a-tool1"]
   let results := if i.lane = .tool then ["U20_A_RESULT_1", "U20_A_RESULT_2"] else ["U20_A_RESULT_1"]
   let (fragments, terminal, ending) := match i.ending with
-    | .complete => (["U20_A_HEAD", "U20_A_MIDDLE", "U20_A_TAIL"], Outcome.completed, "completed")
-    | .fail => (["U20_A_HEAD", "U20_A_MIDDLE"], Outcome.failed, "error:AUTH")
-    | .cancel => (["U20_A_HEAD", "U20_A_MIDDLE"], Outcome.cancelled, "aborted:user")
+    | .complete => (["U20_A_HEAD", "U20_A_MIDDLE", "U20_A_TAIL"], StreamOutcome.completed, "completed")
+    | .fail => (["U20_A_HEAD", "U20_A_MIDDLE"], StreamOutcome.failed, "error:AUTH")
+    | .cancel => (["U20_A_HEAD", "U20_A_MIDDLE"], StreamOutcome.cancelled, "aborted:user")
 
   return Json.mkObj [("markers", toJson (("U20_A_USER" :: results) ++ projectedReply .a fragments terminal)),
     ("tools", toJson tools), ("end", toJson ending)]
@@ -228,7 +229,7 @@ def predict (i : Input) : Json := Id.run do
 /-- Dense frame indices address one live attempt. The fixture can reopen at a
     supplied dense cursor, or drop the attempt entirely when switching away. -/
 inductive FrameOp
-  | openAt (next : Nat) | switchAway | fragment (ours : Bool) (index : Nat)
+  | openAt (next : Model.JournalSeq) | switchAway | fragment (ours : Bool) (index : Nat)
   | durable (ending : Ending) | finish (ending : Ending) (index : Nat) | closeStep
   deriving FromJson
 structure StreamCursor where
@@ -276,9 +277,9 @@ theorem reopened_cursor_accepts_next_fragment (s : StreamCursor) (n : Nat) :
 
 /-- Count the target on screen, and in A's committed history. The held
 reply is transient; a held tool result already belongs to the journal. -/
-def cutStages (i : Input) : List (Nat × Nat) :=
+def cutStages (i : ResultStreamInput) : List (Nat × Nat) :=
   let isTool := decide (i.lane = .tool)
-  let disk := if isTool then [Entry.mk .a 0 "target" true] else []
+  let disk := if isTool then [TimelineEntry.mk .a 0 "target" true] else []
   let live : Option Live := if isTool then none else some ⟨0,["target"]⟩
   let a := recover (openAt .a [] 0 none) disk disk.length live
   let b := openAt .b disk 0 none
@@ -292,7 +293,7 @@ def otherSession (finalText : String) : List String :=
 /-- The wire address selects the journal. Gap repair is held until the input releases its page. -/
 structure WireEntry where
   channel : String
-  seq : Nat
+  seq : Model.JournalSeq
   deriving FromJson
 
 def durableSteps (ops : List WireEntry) : List Json := Id.run do
@@ -301,14 +302,23 @@ def durableSteps (ops : List WireEntry) : List Json := Id.run do
   let mut rows := #[]
   for op in ops do
     if op.channel == "repair" then
-      let disk := (List.range (op.seq + 1)).map fun seq => (⟨.a, seq, toString seq, true⟩ : Entry)
+      let disk := (List.range (op.seq + 1)).map fun seq => (⟨.a, seq, toString seq, true⟩ : TimelineEntry)
       journal := recover journal disk disk.length none
     else
       let owner := if op.channel == "a" then Session.a else Session.b
       let before := journal.gap
       journal := append journal ⟨owner, op.seq, toString op.seq, true⟩
       if !before && journal.gap then repairs := repairs ++ [op.seq]
-    rows := rows.push <| Json.mkObj [("entries", toJson (journal.rows.map Entry.seq)), ("repairs", toJson repairs)]
+    rows := rows.push <| Json.mkObj [("entries", toJson (journal.rows.map TimelineEntry.seq)), ("repairs", toJson repairs)]
   return rows.toList
+
+/-- Only published journal rows appear in the restored timeline. -/
+def sharedRefinement : Smh.FnRefinement
+    (Model.published TimelineEntry.visible) (displayedRows) where
+  input := Journal.rows
+  output := id
+  agrees := by
+    intro x
+    rfl
 
 end Unit20

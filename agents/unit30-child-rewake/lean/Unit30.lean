@@ -1,119 +1,104 @@
+import Model
 import Lean.Data.Json
 
 open Lean
 namespace Unit30
 
 inductive Timing | draining | settled deriving FromJson, DecidableEq
-inductive Phase | running | stopping | aborted | completed (value : String)
-  deriving DecidableEq
-structure Key where
-  session : String
-  turn : Nat
-  callId : String
+structure TurnCallKey where
+  session : Model.SessionId
+  turn : Model.TurnNumber
+  callId : Model.ToolCallId
   deriving FromJson, DecidableEq
 
-structure Slot where
-  key : Key
-  phase : Phase
+structure ChildRun where
+  key : TurnCallKey
+  phase : Model.ChildPhase
   deriving DecidableEq
 
-def finish (s : Slot) (source : Key) (value : String) : Slot :=
+def finish (s : ChildRun) (source : TurnCallKey) (value : String) : ChildRun :=
   if source ≠ s.key then s else { s with phase := match s.phase with
     | .running => .completed value
     | .stopping => .aborted
     | other => other }
 
-def wake (s : Slot) (turn : Nat) (id : String) : Option Slot :=
+def wake (s : ChildRun) (turn : Nat) (id : Model.ToolCallId) : Option ChildRun :=
   if s.phase = .aborted ∧ s.key.turn < turn then some ⟨{s.key with turn, callId := id}, .running⟩ else none
 
-theorem stopped_body_discards_value (k : Key) (v : String) :
+theorem stopped_body_discards_value (k : TurnCallKey) (v : String) :
     finish ⟨k,.stopping⟩ k v = ⟨k,.aborted⟩ := by simp [finish]
 
-theorem outstanding_body_blocks_new_call (k : Key) (t : Nat) :
+theorem outstanding_body_blocks_new_call (k : TurnCallKey) (t : Nat) :
     wake ⟨k,.stopping⟩ t k.callId = none := by simp [wake]
 
-theorem wake_reuses_id_in_fresh_turn (k : Key) (t : Nat) (h : k.turn < t) :
+theorem wake_reuses_id_in_fresh_turn (k : TurnCallKey) (t : Nat) (h : k.turn < t) :
     wake ⟨k,.aborted⟩ t k.callId = some ⟨{k with turn := t}, .running⟩ := by simp [wake, h]
 
-theorem stale_return_preserves_new_slot (s : Slot) (old : Key) (v : String)
+theorem stale_return_preserves_new_slot (s : ChildRun) (old : TurnCallKey) (v : String)
     (h : old.turn ≠ s.key.turn) : finish s old v = s := by
-  have ne : old ≠ s.key := fun eq => h (congrArg Key.turn eq)
+  have ne : old ≠ s.key := fun eq => h (congrArg TurnCallKey.turn eq)
   simp [finish, ne]
 
-structure Notice where
-  sender : String
-  reason : String
-  values : List String
-  deriving FromJson, DecidableEq, ToJson
 
-def publish (s : Slot) : List Notice := match s.phase with
+def publish (s : ChildRun) : List Model.ChildNotice := match s.phase with
   | .aborted => [⟨s.key.session, "aborted", []⟩]
   | .completed v => [⟨s.key.session, "completed", [v]⟩]
   | _ => []
 
-theorem stale_return_cannot_change_notice (s : Slot) (old : Key) (v : String)
+theorem stale_return_cannot_change_notice (s : ChildRun) (old : TurnCallKey) (v : String)
     (h : old.turn ≠ s.key.turn) : publish (finish s old v) = publish s := by
   rw [stale_return_preserves_new_slot _ _ _ h]
 
-structure Audit where
-  key : Key
-  failed : Bool
-  code : Option String
-  values : List String
-  deriving FromJson, DecidableEq
+abbrev ChildAudit := Model.ToolAudit TurnCallKey
 
 /-- Visible fields of one expanded card in the selected session. -/
-structure Card where
-  turn : Nat
-  id : String
-  state : String
+structure CancellationCard extends Model.ToolCardDisplay where
   cancelled : Bool
-  values : List String
   deriving FromJson, DecidableEq
 
-def cardOf (a : Audit) : Card :=
-  ⟨a.key.turn, a.key.callId, if a.failed then "error" else "ok",
-    a.failed && a.code == some "ABORTED", a.values⟩
+def cardOf (a : ChildAudit) : CancellationCard :=
+  ⟨⟨a.key.turn, a.key.callId, if a.failed then "error" else "ok", a.values⟩,
+    a.failed && a.code == some "ABORTED"⟩
 
-abbrev Cards := Key → Option Card
+abbrev Cards := TurnCallKey → Option CancellationCard
 
-def recordResult (cards : Cards) (a : Audit) : Cards :=
+def recordResult (cards : Cards) (a : ChildAudit) : Cards :=
   fun key => if key = a.key then some (cardOf a) else cards key
 
-theorem distinct_turns_keep_both_cards (cards : Cards) (old newResult : Audit)
+theorem distinct_turns_keep_both_cards (cards : Cards) (old newResult : ChildAudit)
     (turns : old.key.turn ≠ newResult.key.turn) :
     let shown := recordResult (recordResult cards old) newResult
     shown old.key = some (cardOf old) ∧ shown newResult.key = some (cardOf newResult) := by
-  have different : old.key ≠ newResult.key := fun eq => turns (congrArg Key.turn eq)
+  have different : old.key ≠ newResult.key := fun eq => turns (congrArg TurnCallKey.turn eq)
   simp [recordResult, different]
 
-def render (calls : List Key) (results : List Audit) : List Card :=
+def render (calls : List TurnCallKey) (results : List ChildAudit) : List CancellationCard :=
   calls.filterMap (results.foldl recordResult (fun _ => none))
 
-theorem reused_call_renders_cancel_then_success (session id value : String) (t u : Nat)
+theorem reused_call_renders_cancel_then_success (session : Model.SessionId) (id : Model.ToolCallId) (value : String) (t u : Nat)
     (later : t < u) :
-    let a : Key := ⟨session, t, id⟩
-    let b : Key := ⟨session, u, id⟩
+    let a : TurnCallKey := ⟨session, t, id⟩
+    let b : TurnCallKey := ⟨session, u, id⟩
     render [a, b] [⟨a, true, some "ABORTED", []⟩, ⟨b, false, none, [value]⟩] =
-      [⟨t, id, "error", true, []⟩, ⟨u, id, "ok", false, [value]⟩] := by
-  have different : (Key.mk session t id) ≠ (Key.mk session u id) :=
-    fun eq => (Nat.ne_of_lt later) (congrArg Key.turn eq)
+      [⟨⟨t, id, "error", []⟩, true⟩, ⟨⟨u, id, "ok", [value]⟩, false⟩] := by
+  have different : (TurnCallKey.mk session t id) ≠ (TurnCallKey.mk session u id) :=
+    fun eq => (Nat.ne_of_lt later) (congrArg TurnCallKey.turn eq)
   simp [render, recordResult, cardOf, different]
 
-structure Observation where
-  oldCall : Key
-  newCall : Key
-  audit : List Audit
-  shown : List Card
-  reloaded : List Card
+structure ChildWakeObservation where
+  oldCall : TurnCallKey
+  newCall : TurnCallKey
+  audit : List ChildAudit
+  shown : List CancellationCard
+  reloaded : List CancellationCard
   modelValues : List String
   ends : List String
-  diskNotices : List Notice
-  modelNotices : List Notice
+  diskNotices : List Model.ChildNotice
+  modelNotices : List Model.ChildNotice
   order : List String
   deriving FromJson
 
-structure Schedule where
+structure WakeSchedule where
   timing : Timing
   reuse : Bool
   deriving FromJson
@@ -122,13 +107,13 @@ inductive WakeEvent | stop | requestWake | oldReturn | oldEnd | newStart | newRe
   deriving DecidableEq, ToJson
 
 structure WakeState where
-  slot : Slot
+  slot : ChildRun
   requested : Bool := false
-  calls : List Key
-  results : List Key := []
+  calls : List TurnCallKey
+  results : List TurnCallKey := []
   returned : List String := []
-  notices : List Notice := []
-  audit : List Audit := []
+  notices : List Model.ChildNotice := []
+  audit : List ChildAudit := []
   ends : List String := []
 
 def wakeEvent (nextTurn : Nat) (reuse : Bool) (s : WakeState) : WakeEvent → WakeState
@@ -156,29 +141,29 @@ def wakeEvent (nextTurn : Nat) (reuse : Bool) (s : WakeState) : WakeEvent → Wa
       ends := s.ends ++ ["completed"]
       returned := s.returned ++ ["NEW_GOOD_VALUE"]
       notices := s.notices ++ notices
-      audit := s.audit ++ [⟨done.key,false,none,notices.flatMap Notice.values⟩] }
+      audit := s.audit ++ [⟨done.key,false,none,notices.flatMap Model.ChildNotice.values⟩] }
 
 private def phases (timing : Timing) : List (List WakeEvent) :=
   match timing with
   | .draining => [[], [.stop], [.requestWake], [.oldReturn,.oldEnd,.newStart], [.newReturn]]
   | .settled => [[], [.stop], [.oldReturn,.oldEnd], [.requestWake,.newStart], [.newReturn]]
 
-private def replay (s : Schedule) (old : Key) (nextTurn : Nat) : List WakeState :=
+private def replay (s : WakeSchedule) (old : TurnCallKey) (nextTurn : Nat) : List WakeState :=
   let initial : WakeState := { slot := ⟨old,.running⟩, calls := [old] }
   ((phases s.timing).scanl (fun state ops => ops.foldl (wakeEvent nextTurn s.reuse) state) initial).tail
 
-private def fixtureStates (s : Schedule) := replay s ⟨"child",1,"unit30-reused"⟩ 2
+private def fixtureStates (s : WakeSchedule) := replay s ⟨"child",1,"unit30-reused"⟩ 2
 
-def predict (s : Schedule) : List Notice :=
+def predict (s : WakeSchedule) : List Model.ChildNotice :=
   ((fixtureStates s).getLast?).toList.flatMap WakeState.notices
 
-def wakeSteps (s : Schedule) : List Json :=
-  let keyView := fun (k : Key) => (k.turn, k.callId)
+def wakeSteps (s : WakeSchedule) : List Json :=
+  let keyView := fun (k : TurnCallKey) => (k.turn, k.callId)
   (fixtureStates s).map fun state => Json.mkObj [
     ("calls", toJson (state.calls.map keyView)), ("results", toJson (state.results.map keyView)),
     ("returned", toJson state.returned), ("notices", toJson state.notices)]
 
-def judge (schedule : Schedule) (o : Observation) : Option String := Id.run do
+def judge (schedule : WakeSchedule) (o : ChildWakeObservation) : Option String := Id.run do
   let a := o.oldCall
   let b := o.newCall
   let some final := (replay schedule a b.turn).getLast? | return some "missing wake schedule"
@@ -187,7 +172,7 @@ def judge (schedule : Schedule) (o : Observation) : Option String := Id.run do
     if e == .requestWake then "wake" else (toJson e).getStr?.toOption.getD ""
   if a.callId ≠ "unit30-reused" || o.order ≠ order then
     return some "invocation did not exercise the requested schedule"
-  if o.audit ≠ final.audit || o.ends ≠ final.ends || o.modelValues ≠ (publish final.slot).flatMap Notice.values then
+  if o.audit ≠ final.audit || o.ends ≠ final.ends || o.modelValues ≠ (publish final.slot).flatMap Model.ChildNotice.values then
     return some "the new model input or the persisted turn results are misattributed"
   if o.diskNotices ≠ final.notices || o.modelNotices ≠ final.notices then
     return some "unexpected parent settlement count, sender, reason or result"
@@ -195,5 +180,49 @@ def judge (schedule : Schedule) (o : Observation) : Option String := Id.run do
   if o.shown ≠ expected then return some "live cards differ from the turn results"
   if o.reloaded ≠ expected then return some "reloaded cards differ from the turn results"
   return none
+
+/-- Only an aborted slot can wake in a later turn. -/
+def sharedRefinement (s : ChildRun) (id : Model.ToolCallId) : Smh.FnRefinement
+    (fun turn => Model.acceptedValue (decide (s.phase = .aborted ∧ s.key.turn < turn)) (ChildRun.mk {s.key with turn, callId := id} .running)) (fun turn => wake s turn id) where
+  input := _root_.id
+  output := _root_.id
+  agrees := by
+    intro x
+    simp [wake, Model.acceptedValue]
+
+def completionRefinement (s : ChildRun) : Smh.FnRefinement
+    (fun value => Model.finishChild value s.phase) (fun value => (finish s s.key value).phase) where
+  input := id
+  output := id
+  agrees v := by cases h : s.phase <;> simp [finish, Model.finishChild, h]
+
+def noticeRefinement (session : Model.SessionId) (turn : Nat) (callId : Model.ToolCallId) : Smh.FnRefinement
+    (Model.childNotice session) (fun p => publish ⟨⟨session, turn, callId⟩, p⟩) where
+  input := id
+  output := Option.toList
+  agrees p := by cases p <;> rfl
+
+/-- Compare the unit's actual renderer with the two shared card policies on
+    the same cancellation and re-wake trace, for any later turn and value. -/
+theorem shared_cross_turn_cards (session : Model.SessionId) (id : Model.ToolCallId) (value : String) (t u : Nat) (later : t < u) :
+    let a : Model.CardOccurrence := ⟨t, 1, id⟩
+    let b : Model.CardOccurrence := ⟨u, 1, id⟩
+    let old : ChildAudit := ⟨⟨session,t,id⟩, true, some "ABORTED", []⟩
+    let fresh : ChildAudit := ⟨⟨session,u,id⟩, false, none, [value]⟩
+    let events := Model.cardHistory a b (cardOf old) (cardOf fresh)
+    Model.visibleRows [a,b] Model.CardOccurrence.callId
+        ((Model.cards Model.CardOccurrence.callId CancellationCard).run events) = [(a,cardOf fresh)] ∧
+      (Model.visibleRows [a,b] _root_.id ((Model.cards _root_.id CancellationCard).run events)).map Prod.snd =
+        render [old.key, fresh.key] [old, fresh] := by
+  dsimp only
+  have ne : (Model.CardOccurrence.mk t 1 id) ≠ ⟨u,1,id⟩ :=
+    fun eq => (Nat.ne_of_lt later) (congrArg Model.CardOccurrence.turn eq)
+  let x := cardOf ⟨⟨session,t,id⟩, true, some "ABORTED", []⟩
+  let y := cardOf ⟨⟨session,u,id⟩, false, none, [value]⟩
+  obtain ⟨oldPolicy, fixedPolicy⟩ := Model.reused_card_rows ⟨t,1,id⟩ ⟨u,1,id⟩ x y rfl ne
+  constructor
+  · exact oldPolicy
+  · rw [fixedPolicy, reused_call_renders_cancel_then_success session id value t u later]
+    rfl
 
 end Unit30

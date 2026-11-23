@@ -3,12 +3,13 @@ Semantic model of tool calls under the PTC executor (unit 3): rules P1-P7 in
 ../RULES.md, on top of unit 1's gate (policy, approval, guards).
 
 `semantics v` is what `smh check` runs and what the theorems are about.
-`Variant.strict` (default): a call naming a tool that cannot execute (not
+`Model.LookupTiming.strict` (default): a call naming a tool that cannot execute (not
 `run_code` at the root, or not executable for a sub-call) fails before any
-policy, approval or guard. `Variant.late`: as unit 1 found (Q1), a call naming
+policy, approval or guard. `Model.LookupTiming.late`: as unit 1 found (Q1), a call naming
 no executable registration still passes policy, approval and guards first;
 a visible tool that only the PTC presentation refuses is still refused first.
 -/
+import Model
 import Lean.Data.Json
 import Smh
 
@@ -16,9 +17,6 @@ open Lean
 
 namespace Unit3
 
-inductive Variant where
-  | strict | late
-  deriving DecidableEq, Repr
 
 inductive Direct where
   | runCode | echo | ghost
@@ -48,7 +46,7 @@ instance : FromJson Pre := ⟨strEnum [("next", .next), ("deny", .deny), ("ask",
 instance : FromJson Mid := ⟨strEnum [("none", .none_), ("hideEcho", .hideEcho), ("shadowEcho", .shadowEcho), ("abort", .abort)]⟩
 
 /-- `approval`: true is `allowed-once`, false is `rejected`. -/
-structure Input where
+structure PtcInput where
   direct : Direct
   program : List PT
   secretHidden : Bool
@@ -58,7 +56,7 @@ structure Input where
   guardEcho : Bool
   midway : Mid
 
-instance : FromJson Input where
+instance : FromJson PtcInput where
   fromJson? j := do
     return {
       direct := ← fromJson? (← j.getObjVal? "direct")
@@ -72,7 +70,7 @@ instance : FromJson Input where
     }
 
 /-- How one call through the gate ends. -/
-inductive Outcome where
+inductive PtcGateOutcome where
   | ran
   | unknownTool
   | policyDenied
@@ -80,14 +78,14 @@ inductive Outcome where
   | guardDenied
   deriving DecidableEq, Repr
 
-def Outcome.code : Outcome → Option String
+def PtcGateOutcome.code : PtcGateOutcome → Option String
   | .ran | .guardDenied => none
   | .unknownTool => some "UNKNOWN_TOOL"
   | .policyDenied => some "POLICY_DENIED"
   | .approvalRejected => some "APPROVAL_REJECTED"
 
 /-- What the listeners saw, in order. -/
-structure Trace where
+structure PtcTrace where
   policy : List String := []
   guard : List String := []
   asked : List String := []
@@ -97,16 +95,16 @@ structure Trace where
 def mark (name : String) (nested : Bool) : String := if nested then name ++ "*" else name
 
 /-- The policy decision for a call name. -/
-def decision (i : Input) (name : String) : Pre :=
+def decision (i : PtcInput) (name : String) : Pre :=
   if name == "echo" then i.preEcho else if name == "run_code" then i.preRunCode else .next
 
 /-- Unit 1's gate (R1-R8) for one call that the executor did not refuse.
 `executable` is whether a registration can run under this name. -/
-def gate (v : Variant) (i : Input) (name : String) (nested executable : Bool) (t : Trace) : Outcome × Trace :=
+def gate (v : Model.LookupTiming) (i : PtcInput) (name : String) (nested executable : Bool) (t : PtcTrace) : PtcGateOutcome × PtcTrace :=
   if !executable && v == .strict then (.unknownTool, t) else
   let m := mark name nested
   let t := { t with policy := t.policy ++ [m] }
-  let afterPolicy : Option Outcome × Trace :=
+  let afterPolicy : Option PtcGateOutcome × PtcTrace :=
     match decision i name with
     | .deny => (some .policyDenied, t)
     | .ask =>
@@ -125,7 +123,7 @@ def PT.name : PT → String
   | .echo => "echo" | .secret => "secret" | .ghost => "ghost"
 
 /-- P4: the program has a binding for the tool (built when the program starts). -/
-def bound (i : Input) : PT → Bool
+def bound (i : PtcInput) : PT → Bool
   | .echo => true
   | .secret => !i.secretHidden
   | .ghost => false
@@ -137,7 +135,7 @@ structure Sub where
 
 /-- One program call, given whether `echo` was restricted and whether the run
 was aborted before it (P3-P7). -/
-def sub (v : Variant) (i : Input) (echoHidden aborted : Bool) (p : PT) (t : Trace) : Sub × Trace :=
+def sub (v : Model.LookupTiming) (i : PtcInput) (echoHidden aborted : Bool) (p : PT) (t : PtcTrace) : Sub × PtcTrace :=
   if !bound i p then (⟨"unbound", false⟩, t)
   else if aborted then (⟨"error", false⟩, t)
   else
@@ -148,7 +146,7 @@ def sub (v : Variant) (i : Input) (echoHidden aborted : Bool) (p : PT) (t : Trac
     (if o == .ran then ⟨"ok", true⟩ else ⟨"error", false⟩, t)
 
 /-- Run the program; `midway` acts before the call at index 1. -/
-def runProgram (v : Variant) (i : Input) : Nat → Bool → Bool → List PT → Trace → List Sub × Trace × Bool
+def runProgram (v : Model.LookupTiming) (i : PtcInput) : Nat → Bool → Bool → List PT → PtcTrace → List Sub × PtcTrace × Bool
   | _, _, aborted, [], t => ([], t, aborted)
   | k, echoHidden, aborted, p :: rest, t =>
     -- P5: a restriction or a same-name replacement ends the admitted registration.
@@ -158,14 +156,12 @@ def runProgram (v : Variant) (i : Input) : Nat → Bool → Bool → List PT →
     let (ss, t, a) := runProgram v i (k + 1) echoHidden aborted rest t
     (s :: ss, t, a)
 
-structure Output where
-  isError : Bool
-  code : Option String
+structure PtcOutput extends Model.ToolResultStatus where
   programRan : Bool
   subs : List Sub
-  trace : Trace
+  trace : PtcTrace
 
-instance : ToJson Output where
+instance : ToJson PtcOutput where
   toJson o := Json.mkObj [
     ("isError", toJson o.isError),
     ("code", match o.code with | none => Json.null | some c => Json.str c),
@@ -179,9 +175,9 @@ instance : ToJson Output where
       Json.mkObj [("name", Json.str n), ("code", match c with | none => Json.null | some c => Json.str c)]).toArray),
   ]
 
-def failed (o : Outcome) (t : Trace) : Output := ⟨true, o.code, false, [], t⟩
+def failed (o : PtcGateOutcome) (t : PtcTrace) : PtcOutput := ⟨⟨true, o.code⟩, false, [], t⟩
 
-def semantics (v : Variant) (i : Input) : Output :=
+def semantics (v : Model.LookupTiming) (i : PtcInput) : PtcOutput :=
   match i.direct with
   -- P1: a visible tool other than `run_code` is refused by the executor before policy.
   | .echo => failed .unknownTool {}
@@ -193,23 +189,23 @@ def semantics (v : Variant) (i : Input) : Output :=
     | (.ran, t) =>
       let (subs, t, aborted) := runProgram v i 0 false false i.program t
       -- P7: a cancelled run reports `abort`, and `run_code` returns ABORTED.
-      if aborted then ⟨true, some "ABORTED", true, subs, t⟩ else ⟨false, none, true, subs, t⟩
+      if aborted then ⟨⟨true, some "ABORTED"⟩, true, subs, t⟩ else ⟨⟨false, none⟩, true, subs, t⟩
     | (o, t) => failed o t
 
 /-! Theorems -/
 
 /-- P1: no call other than `run_code` starts a program. -/
-theorem only_run_code_runs_programs (v : Variant) (i : Input) (h : i.direct ≠ .runCode) :
+theorem only_run_code_runs_programs (v : Model.LookupTiming) (i : PtcInput) (h : i.direct ≠ .runCode) :
     (semantics v i).programRan = false ∧ (semantics v i).isError = true := by
   cases hd : i.direct <;> simp_all [semantics, failed]
 
 /-- P1 (strict): a direct call to another tool never reaches policy. -/
-theorem strict_direct_not_seen (i : Input) (h : i.direct ≠ .runCode) :
+theorem strict_direct_not_seen (i : PtcInput) (h : i.direct ≠ .runCode) :
     (semantics .strict i).trace.policy = [] := by
   cases hd : i.direct <;> simp_all [semantics, failed, gate]
 
 /-- A call with no executable registration never runs. -/
-theorem gate_not_executable (v : Variant) (i : Input) (name : String) (nested : Bool) (t : Trace) :
+theorem gate_not_executable (v : Model.LookupTiming) (i : PtcInput) (name : String) (nested : Bool) (t : PtcTrace) :
     (gate v i name nested false t).1 ≠ .ran := by
   unfold gate
   cases v <;> simp only [Bool.not_false, ne_eq, Bool.true_and, ↓reduceIte] <;>
@@ -217,7 +213,7 @@ theorem gate_not_executable (v : Variant) (i : Input) (name : String) (nested : 
 
 /-- P3: a call runs only if policy let it through, approval granted any ask,
 and no guard denied it. -/
-theorem gate_ran (v : Variant) (i : Input) (name : String) (nested ex : Bool) (t : Trace)
+theorem gate_ran (v : Model.LookupTiming) (i : PtcInput) (name : String) (nested ex : Bool) (t : PtcTrace)
     (h : (gate v i name nested ex t).1 = .ran) :
     ex = true ∧ decision i name ≠ .deny ∧ (decision i name = .ask → i.approval = true)
       ∧ ¬(i.guardEcho = true ∧ name = "echo") := by
@@ -229,7 +225,7 @@ theorem gate_ran (v : Variant) (i : Input) (name : String) (nested ex : Bool) (t
     cases hge : i.guardEcho <;> by_cases hn : name = "echo" <;> simp_all
 
 /-- P3: a call that runs was seen by policy and by the guards. -/
-theorem gate_ran_seen (v : Variant) (i : Input) (name : String) (nested ex : Bool) (t : Trace)
+theorem gate_ran_seen (v : Model.LookupTiming) (i : PtcInput) (name : String) (nested ex : Bool) (t : PtcTrace)
     (h : (gate v i name nested ex t).1 = .ran) :
     (gate v i name nested ex t).2.policy = t.policy ++ [mark name nested]
       ∧ (gate v i name nested ex t).2.guard = t.guard ++ [mark name nested] := by
@@ -240,12 +236,12 @@ theorem gate_ran_seen (v : Variant) (i : Input) (name : String) (nested ex : Boo
     cases hge : i.guardEcho <;> by_cases hn : name = "echo" <;> simp_all
 
 /-- P4: a program call to a tool without a binding never runs and is never logged. -/
-theorem unbound_never_runs (v : Variant) (i : Input) (eh ab : Bool) (p : PT) (t : Trace)
+theorem unbound_never_runs (v : Model.LookupTiming) (i : PtcInput) (eh ab : Bool) (p : PT) (t : PtcTrace)
     (h : bound i p = false) : sub v i eh ab p t = (⟨"unbound", false⟩, t) := by
   simp [sub, h]
 
 /-- P5: after `echo` is restricted, a program call to it never runs. -/
-theorem hidden_echo_never_runs (v : Variant) (i : Input) (ab : Bool) (t : Trace) :
+theorem hidden_echo_never_runs (v : Model.LookupTiming) (i : PtcInput) (ab : Bool) (t : PtcTrace) :
     (sub v i true ab .echo t).1.ran = false := by
   unfold sub
   simp only [bound, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
@@ -257,9 +253,18 @@ theorem hidden_echo_never_runs (v : Variant) (i : Input) (ab : Bool) (t : Trace)
     split <;> simp_all
 
 /-- P7: after the run is aborted, a program call never runs and is never logged. -/
-theorem aborted_never_runs (v : Variant) (i : Input) (eh : Bool) (p : PT) (t : Trace) :
+theorem aborted_never_runs (v : Model.LookupTiming) (i : PtcInput) (eh : Bool) (p : PT) (t : PtcTrace) :
     (sub v i eh true p t).1.ran = false ∧ (sub v i eh true p t).2 = t := by
   unfold sub
   by_cases hb : bound i p <;> simp [hb]
+
+/-- Hidden tools have no callable binding inside the PTC program. -/
+def sharedRefinement (i : PtcInput) : Smh.FnRefinement
+    (fun p : Bool × Bool => Model.snapshotGate p.1 p.2 ()) (bound i) where
+  input := fun t => match t with | .echo => (true,true) | .secret => (true,!i.secretHidden) | .ghost => (false,true)
+  output := Option.isSome
+  agrees := by
+    intro x
+    cases x <;> cases h : i.secretHidden <;> simp_all [bound, Model.snapshotGate, Model.acceptedValue]
 
 end Unit3

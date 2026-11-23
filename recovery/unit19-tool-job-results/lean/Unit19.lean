@@ -1,10 +1,11 @@
+import Model
 import Lean.Data.Json
 
 open Lean
 
 namespace Unit19
 
-def updateAt (items : String → α) (key : String) (value : α) : String → α :=
+def updateAt [DecidableEq κ] (items : κ → α) (key : κ) (value : α) : κ → α :=
   fun id => if id = key then value else items id
 
 theorem update_preserves_other_identity (items : String → α) (key other : String) (value : α)
@@ -19,28 +20,28 @@ theorem distinct_completions_commute (items : String → α) (a b : String) (x y
 
 structure Payload where
   value : String
-  failed : Bool
+  failed : Model.ToolResultFailed
   deriving DecidableEq, FromJson, ToJson
 
-structure Result where
-  id : String
+structure BatchResult where
+  id : Model.ToolCallId
   payload : Payload
   deriving DecidableEq, FromJson, ToJson
 
-abbrev Ready := String → Option Payload
+abbrev Ready := Model.ToolCallId → Option Payload
 
 /-- Commit contiguous ready slots in model order (native) or submission order (PTC). -/
-def commit (ready : Ready) : List String → List Result
+def commit (ready : Ready) : List Model.ToolCallId → List BatchResult
   | [] => []
   | id :: rest => match ready id with
     | none => []
     | some payload => ⟨id, payload⟩ :: commit ready rest
 
-theorem unfinished_head_blocks_later_results (ready : Ready) (id : String) (rest : List String)
+theorem unfinished_head_blocks_later_results (ready : Ready) (id : Model.ToolCallId) (rest : List Model.ToolCallId)
     (missing : ready id = none) : commit ready (id :: rest) = [] := by
   simp [commit, missing]
 
-theorem each_result_uses_its_own_slot (ready : Ready) (ids : List String) (result : Result)
+theorem each_result_uses_its_own_slot (ready : Ready) (ids : List Model.ToolCallId) (result : BatchResult)
     (present : result ∈ commit ready ids) : ready result.id = some result.payload := by
   induction ids with
   | nil => simp [commit] at present
@@ -53,8 +54,8 @@ theorem each_result_uses_its_own_slot (ready : Ready) (ids : List String) (resul
       · exact h
       · exact ih later
 
-theorem committed_ids_are_a_prefix (ready : Ready) (ids : List String) :
-    ∃ suffix, (commit ready ids).map Result.id ++ suffix = ids := by
+theorem committed_ids_are_a_prefix (ready : Ready) (ids : List Model.ToolCallId) :
+    ∃ suffix, (commit ready ids).map BatchResult.id ++ suffix = ids := by
   induction ids with
   | nil => exact ⟨[], rfl⟩
   | cons id rest ih =>
@@ -64,9 +65,9 @@ theorem committed_ids_are_a_prefix (ready : Ready) (ids : List String) :
       obtain ⟨suffix, eq⟩ := ih
       exact ⟨suffix, by simp [commit, h, eq]⟩
 
-theorem all_completed_results_follow_submission_order (ready : Ready) (ids : List String)
+theorem all_completed_results_follow_submission_order (ready : Ready) (ids : List Model.ToolCallId)
     (done : ∀ id ∈ ids, (ready id).isSome = true) :
-    (commit ready ids).map Result.id = ids := by
+    (commit ready ids).map BatchResult.id = ids := by
   induction ids with
   | nil => rfl
   | cons id rest ih =>
@@ -74,83 +75,82 @@ theorem all_completed_results_follow_submission_order (ready : Ready) (ids : Lis
     have tail := ih fun key mem => done key (by simp [mem])
     cases h : ready id <;> simp_all [commit]
 
-inductive Status | running | completed | failed | killed
+inductive JobPhase | running | completed | failed | killed
   deriving DecidableEq
 
-structure Job where
-  status : Status := .running
-  output : List String := []
+structure BufferedJob extends Model.JobOutput JobPhase where
+  status := .running
   cursor : Nat := 0
   deriving DecidableEq
 
-abbrev Registry := String → Job
+abbrev Registry := Model.JobId → BufferedJob
 
-def finishJob (jobs : Registry) (id : String) (status : Status) : Registry :=
+def finishJob (jobs : Registry) (id : Model.JobId) (status : JobPhase) : Registry :=
   if (jobs id).status = .running then updateAt jobs id { jobs id with status }
   else jobs
 
-def writeJob (jobs : Registry) (id : String) (text : String) : Registry :=
+def writeJob (jobs : Registry) (id : Model.JobId) (text : String) : Registry :=
   if (jobs id).status = .running then updateAt jobs id { jobs id with output := (jobs id).output ++ [text] }
   else jobs
 
-def view (jobs : Registry) (id : String) : List String × Registry := ((jobs id).output, jobs)
+def view (jobs : Registry) (id : Model.JobId) : List String × Registry := ((jobs id).output, jobs)
 
-def consume (jobs : Registry) (id : String) : List String × Registry :=
+def consume (jobs : Registry) (id : Model.JobId) : List String × Registry :=
   let job := jobs id
   (job.output.drop job.cursor, updateAt jobs id { job with cursor := job.output.length })
 
-theorem job_settlement_is_keyed (jobs : Registry) (id other : String) (status : Status)
+theorem job_settlement_is_keyed (jobs : Registry) (id other : Model.JobId) (status : JobPhase)
     (apart : other ≠ id) : finishJob jobs id status other = jobs other := by
   unfold finishJob
   split <;> simp [updateAt, apart]
 
-theorem terminal_job_cannot_change_status (jobs : Registry) (id : String) (status : Status)
+theorem terminal_job_cannot_change_status (jobs : Registry) (id : Model.JobId) (status : JobPhase)
     (terminal : (jobs id).status ≠ .running) : finishJob jobs id status = jobs := by
   simp [finishJob, terminal]
 
-theorem terminal_job_cannot_append_output (jobs : Registry) (id : String) (text : String)
+theorem terminal_job_cannot_append_output (jobs : Registry) (id : Model.JobId) (text : String)
     (terminal : (jobs id).status ≠ .running) : writeJob jobs id text = jobs := by
   simp [writeJob, terminal]
 
-theorem output_is_keyed (jobs : Registry) (id other : String) (text : String)
+theorem output_is_keyed (jobs : Registry) (id other : Model.JobId) (text : String)
     (apart : other ≠ id) : writeJob jobs id text other = jobs other := by
   unfold writeJob
   split <;> simp [updateAt, apart]
 
-theorem observing_does_not_advance_model_cursor (jobs : Registry) (id : String) :
+theorem observing_does_not_advance_model_cursor (jobs : Registry) (id : Model.JobId) :
     consume (view jobs id).2 id = consume jobs id := by rfl
 
-theorem consuming_one_job_preserves_other_jobs (jobs : Registry) (id other : String)
+theorem consuming_one_job_preserves_other_jobs (jobs : Registry) (id other : Model.JobId)
     (apart : other ≠ id) : (consume jobs id).2 other = jobs other := by
   simp [consume, updateAt, apart]
 
-theorem second_read_without_new_output_is_empty (jobs : Registry) (id : String) :
+theorem second_read_without_new_output_is_empty (jobs : Registry) (id : Model.JobId) :
     (consume (consume jobs id).2 id).1 = [] := by
   simp [consume, updateAt]
 
-theorem later_read_returns_only_the_new_suffix (jobs : Registry) (id : String) (text : String)
+theorem later_read_returns_only_the_new_suffix (jobs : Registry) (id : Model.JobId) (text : String)
     (running : (jobs id).status = .running) :
     (consume (writeJob (consume jobs id).2 id text) id).1 = [text] := by
   simp [consume, writeJob, updateAt, running]
 
-inductive Scenario | nativeReads | ptcReads | nativeJobs | ptcJobs
+inductive ToolBatchScenario | nativeReads | ptcReads | nativeJobs | ptcJobs
   deriving DecidableEq, FromJson
 
 structure ParallelObservation where
-  starts : List String
-  physicalCompletion : List String
-  beforeHead : List String
-  commits : List Result
-  received : List Result
+  starts : List Model.ToolCallId
+  physicalCompletion : List Model.ToolCallId
+  beforeHead : List Model.ToolCallId
+  commits : List BatchResult
+  received : List BatchResult
   deriving FromJson
 
 structure JobObservation where
   label : String
-  startedId : String
-  registeredId : String
-  runningId : String
-  finalId : String
-  observedId : String
+  startedId : Model.JobId
+  registeredId : Model.JobId
+  runningId : Model.JobId
+  finalId : Model.JobId
+  observedId : Model.JobId
   runningStatus : String
   terminalStatus : String
   modelStatus : String
@@ -165,16 +165,16 @@ structure JobObservation where
   nestedOwner : Bool
   deriving FromJson
 
-structure Output where
+structure ToolBatchOutput where
   parallel : Option ParallelObservation
   jobs : Option (List JobObservation)
   deriving FromJson
 
 def judgeParallel (out : ParallelObservation) : Option String := do
-  let ids := ["a", "b", "c"]
+  let ids : List Model.ToolCallId := ["a", "b", "c"]
   let ready : Ready := fun id =>
     if id = "b" then some ⟨"MISSING_B", true⟩
-    else some ⟨"READ_" ++ id.toUpper, false⟩
+    else some ⟨"READ_" ++ id.raw.toUpper, false⟩
   let expected := commit ready ids
   if out.starts != ids || out.physicalCompletion != ids.reverse || out.beforeHead != [] then
     return "body overlap, reverse completion, or the ordered commit barrier was not observed"
@@ -182,7 +182,7 @@ def judgeParallel (out : ParallelObservation) : Option String := do
     return "the durable records or receiving caller associated a result with the wrong call"
   none
 
-def statusText : Status → String
+def statusText : JobPhase → String
   | .running => "running"
   | .completed => "completed"
   | .failed => "failed"
@@ -195,14 +195,14 @@ def judgeJobs (nested : Bool) (out : List JobObservation) : Option String := do
     return "two jobs shared an identity"
   for job in out do
     let id := job.startedId
-    if id.isEmpty || job.registeredId != id || job.runningId != id || job.finalId != id || job.observedId != id
+    if id.raw.isEmpty || job.registeredId != id || job.runningId != id || job.finalId != id || job.observedId != id
         || job.nestedOwner != nested then
       return "identity changed between the tool, owner log, model read, and Web output"
     let (terminal, detail, tail) :=
-      if job.label = "A" then (Status.completed, "exit code: 0", ["A_END"])
-      else if job.label = "B" then (Status.completed, "exit code: 7", ["B_END"])
-      else if job.label = "C" then (Status.killed, "cancelled by the user", [])
-      else (Status.failed, "UNIT19_PRODUCER_FAILED", ["F_END"])
+      if job.label = "A" then (JobPhase.completed, "exit code: 0", ["A_END"])
+      else if job.label = "B" then (JobPhase.completed, "exit code: 7", ["B_END"])
+      else if job.label = "C" then (JobPhase.killed, "cancelled by the user", [])
+      else (JobPhase.failed, "UNIT19_PRODUCER_FAILED", ["F_END"])
     let running := writeJob (fun _ => {}) id (job.label ++ "_RUN")
     let (early, cursor) := consume (view running id).2 id
     let withTail := tail.foldl (fun registry line => writeJob registry id line) cursor
@@ -218,7 +218,7 @@ def judgeJobs (nested : Bool) (out : List JobObservation) : Option String := do
       return "a cursor consumed another job's output, duplicated output, or advanced on a browser observation"
   none
 
-def judge (scenario : Scenario) (out : Output) : Option String :=
+def judge (scenario : ToolBatchScenario) (out : ToolBatchOutput) : Option String :=
   match scenario, out.parallel, out.jobs with
   | .nativeReads, some checks, none | .ptcReads, some checks, none => judgeParallel checks
   | .nativeJobs, none, some checks => judgeJobs false checks
@@ -226,11 +226,11 @@ def judge (scenario : Scenario) (out : Output) : Option String :=
   | _, _, _ => some "missing observations for this scenario"
 
 /-- Each release makes its slot ready. A missing head blocks the entire suffix. -/
-def predict (releases : List String) : List (List Result) := Id.run do
+def predict (releases : List Model.ToolCallId) : List (List BatchResult) := Id.run do
   let mut ready : Ready := fun _ => none
   let mut rows := []
   for id in releases do
-    let value := if id == "b" then "MISSING_B" else "READ_" ++ id.toUpper
+    let value := if id == "b" then "MISSING_B" else "READ_" ++ id.raw.toUpper
     ready := updateAt ready id (some ⟨value, id == "b"⟩)
     rows := rows ++ [commit ready ["a", "b", "c"]]
   return rows
@@ -266,12 +266,21 @@ after each release, including the producers which are still running. -/
 def webJobs (labels : List String) : List Json := Id.run do
   let mut jobs : Registry := fun _ => {}
   for label in labels do jobs := writeJob jobs label (label ++ "_RUN")
-  let row := fun (r : Registry) => toJson (labels.map fun k => (statusText (r k).status,(view r k).1))
+  let row := fun (r : Registry) => toJson (labels.map fun (k : String) => (statusText (r k).status,(view r k).1))
   let mut rows := #[row jobs]
-  for (label,status) in [("B",Status.completed),("F",.failed),("A",.completed),("C",.killed)] do
+  for (label,status) in [("B",JobPhase.completed),("F",.failed),("A",.completed),("C",.killed)] do
     if status != .killed then jobs := writeJob jobs label (label ++ "_END")
     jobs := finishJob jobs label status
     rows := rows.push (row jobs)
   return rows.toList
+
+/-- BufferedJob registration replaces only the named entry. -/
+def sharedRefinement (items : String → α) (k : String) : Smh.FnRefinement
+    (Model.putAt items k) (updateAt items k) where
+  input := id
+  output := id
+  agrees := by
+    intro x
+    rfl
 
 end Unit19

@@ -1,0 +1,151 @@
+// Runs inside the upstream Web Host composition. A parallel tool holds the
+// turn open so a pending approval can be cancelled before the child drains.
+import { appendFile } from 'node:fs/promises'
+import { setImmediate as drain } from 'node:timers/promises'
+import { expect, it } from 'vitest'
+import { brandString } from '@deepseek-ai/dsh-brand'
+import type { StreamChunk } from '@deepseek-ai/dsh-llm'
+import type { SessionId } from '@deepseek-ai/dsh-session'
+import { defineTool } from '@deepseek-ai/dsh-tools'
+import type {} from '@deepseek-ai/dsh-subagent'
+import { setApprovalPolicy } from '@deepseek-ai/dsh-user-approval'
+import { MockAdapter, textResponse, toolCallResponse } from '../../../packages/core/agent-loop/tests/mock-adapter.ts'
+import { launchWebScaffold } from './scaffold.ts'
+
+const probe = 'system_approval_probe'
+const hold = 'system_drain_probe'
+const callId = 'approval-call'
+const value = 'VALUE_DRAIN'
+const schedules = [
+  ['stop', 'answer', 'finish'],
+  ['stop', 'finish', 'answer'],
+  ['answer', 'stop', 'finish'],
+  ['answer', 'finish'],
+  ['policyReject', 'stop', 'finish'],
+  ['stop', 'stop', 'answer', 'finish'],
+  ['answer', 'stop', 'stop', 'finish'],
+  ['answer', 'finish', 'stop'],
+  ['stop', 'answer', 'finish', 'stop'],
+] as const
+
+function batch(): StreamChunk[] {
+  const first = toolCallResponse('held-call', hold, {}).filter(c => c.type !== 'usage' && c.type !== 'finish')
+  const second = toolCallResponse(callId, probe, {}).map(c => 'index' in c ? { ...c, index: 1 } : c)
+  return [...first, ...second]
+}
+
+for (const steps of schedules) it(steps.join(' → '), async () => {
+  const defaultPolicy = steps[0] === 'policyReject'
+  const host = await launchWebScaffold({ compareReplaySession: false })
+  const reply = Promise.withResolvers<'allowed-once'>()
+  const returned = Promise.withResolvers<void>()
+  const gate = Promise.withResolvers<void>()
+  let pending = false
+  const turnSignals = new Map<SessionId, AbortSignal>()
+  let entered = false
+  let allowedEntries = 0
+  try {
+    const ctx = host.ctx
+    const parentId = brandString<SessionId>('system-stop-parent')
+    const provider = 'system-stop'
+    const model = new MockAdapter([batch(), options => {
+      if (options.sessionId === parentId) return textResponse('Received')
+      const result = options.messages.find(m => m.role === 'tool' && m.toolCallId === 'held-call')
+      const actual = result?.content.find(b => b.type === 'text')?.text
+      if (!actual?.includes(value)) throw new Error('Child did not receive the drain result')
+      return textResponse(value)
+    }, textResponse('Received')])
+    ctx.effect(() => ctx.llm.registerAdapter([provider], model), 'system-stop model')
+    ctx.tools.register(defineTool({ name: hold, description: 'Wait for the test to release the batch.',
+      parameters: {}, isConcurrencySafe: () => true,
+      output: { schema: { type: 'string' }, render: (_args, v) => [{ type: 'text', text: v }] },
+      async execute() { entered = true; await gate.promise; return value },
+    }))
+    ctx.tools.register(defineTool({ name: probe, description: 'Record whether approval permitted entry.',
+      parameters: {}, isConcurrencySafe: () => true,
+      async execute() { allowedEntries++; return 'Approved' },
+      output: { schema: { type: 'string' }, render: (_args, v) => [{ type: 'text', text: v }] },
+    }))
+    ctx.on('agent/request', (req, next) => {
+      if (req.agent.id !== parentId && req.step === 1) {
+        turnSignals.set(req.agent.id, req.signal)
+        expect(ctx.approval.overrideOf(req.agent.session)).toBe('never')
+        if (!defaultPolicy) setApprovalPolicy(req.agent.session, 'ask')
+      }
+      return next()
+    })
+    ctx.on('tools/pre-execute', (e, next) => e.name === probe
+      ? Promise.resolve({ kind: 'ask' as const }) : next(), { prepend: true })
+    ctx.on('approval/request', async (req, next) => {
+      if (req.toolName !== probe) return next()
+      pending = true
+      const result = await reply.promise
+      returned.resolve()
+      return result
+    }, { prepend: true })
+    const parent = (await ctx.agents.create({ sessionId: parentId, meta: { cwd: host.workspaceCwd },
+      agentOptions: { provider, model: 'fixture' } })).agent
+    const child = await ctx.subagents.startActivation({
+      provider: 'spawn', parent, delivery: 'parent', label: 'Check approval', signal: new AbortController().signal,
+      agentOptions: { provider, model: 'fixture' }, prompt: [{ type: 'text', text: 'Run both checks.' }],
+    })
+    const session = ctx.agents.get(child.childId)!.session
+    await expect.poll(() => entered, { timeout: 5000 }).toBe(true)
+    if (defaultPolicy) {
+      await expect.poll(() => session.ownEvents().some(e => e.type === 'approval/decided'),
+        { timeout: 5000 }).toBe(true)
+    } else {
+      await expect.poll(() => turnSignals.has(child.childId) && pending, { timeout: 5000 }).toBe(true)
+    }
+    const signal = turnSignals.get(child.childId)
+    if (!signal) throw new Error('Child turn signal missing')
+    const asks = session.ownEvents().filter(e => e.type === 'approval/asked')
+    expect(asks.map(e => e.data.callId)).toEqual([callId])
+    const key = { sessionId: child.childId, callId }
+    function observe() {
+      const events = session.ownEvents()
+      const decisions = events.flatMap(e => e.type === 'approval/decided' ? [e.data] : [])
+      for (const d of decisions) expect(d.id).toBe(asks[0]!.data.id)
+      const ends = events.flatMap(e => e.type === 'turn/end' ? [e.data.reason.kind] : [])
+      expect(ends.length).toBeLessThanOrEqual(1)
+      const phase = ends[0] ?? (signal.aborted ? 'stopping' : 'running')
+      const notices = parent.session.ownEvents().flatMap(e =>
+        e.type === 'user/message' && e.data.source.kind === 'subagent-settled'
+          ? [{ sender: e.data.source.senderSessionId, reason: e.data.source.stopReason,
+            values: e.data.content.flatMap(c => c.type === 'text' ? c.text.match(/VALUE_\w+/g) ?? [] : []) }] : [])
+      return { decisions: decisions.map(d => d.outcome), phase, notices }
+    }
+    if (!defaultPolicy) expect(observe()).toEqual({ decisions: [], phase: 'running', notices: [] })
+    const snapshots = []
+    for (const op of steps) {
+      if (op === 'stop') expect(ctx.subagents.interruptByUser(child.childId).accepted).toBe(true)
+      if (op === 'answer') {
+        reply.resolve('allowed-once')
+        await returned.promise
+        // In the allow-first controls, dispatch has started before the next
+        // scheduled operation. A later answer has no body entry to wait for.
+        if (steps[0] === 'answer') await expect.poll(() => allowedEntries, { timeout: 5000 }).toBe(1)
+      }
+      if (op === 'finish') {
+        gate.resolve()
+        await child.result
+        await expect.poll(() => observe().notices.length, { timeout: 5000 }).toBe(1)
+      }
+      // Sample after the operation's continuations have had an event-loop turn.
+      await drain()
+      snapshots.push(observe())
+    }
+    expect(pending).toBe(!defaultPolicy)
+    await parent.whenIdle()
+    await drain()
+    expect(observe()).toEqual(snapshots.at(-1))
+    expect(allowedEntries).toBe(steps[0] === 'answer' ? 1 : 0)
+    await appendFile(process.env.DSH_SYSTEM_RECORDING!, JSON.stringify({
+      name: steps.join('-'), input: { key, value, steps }, output: { steps: snapshots },
+    }) + '\n')
+  } finally {
+    reply.resolve('allowed-once')
+    gate.resolve()
+    await host.close()
+  }
+}, 30_000)

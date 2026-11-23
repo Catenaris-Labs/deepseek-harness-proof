@@ -5,6 +5,10 @@ defaultTargets = ["unit36-judge"]
 name = "unit35"
 path = "../../unit35-paged-card/lean"
 
+[[require]]
+name = "model"
+path = "../../../model"
+
 [[lean_lib]]
 name = "Unit36"
 

@@ -1,3 +1,4 @@
+import Model
 import Lean.Data.Json
 
 open Lean
@@ -10,24 +11,24 @@ inductive CallState | requested | recorded | result (value : String)
 inductive End | openTurn | interrupted | completed
   deriving DecidableEq
 
-inductive Result | notStarted | unknown | saved (value : String)
+inductive RecoveredResult | notStarted | unknown | saved (value : String)
   deriving DecidableEq
 
-def outcome : CallState → Result
+def outcome : CallState → RecoveredResult
   | .requested => .notStarted
   | .recorded => .unknown
   | .result value => .saved value
 
-structure Turn where
+structure DurableTurn where
   ending : End := .openTurn
   openStep : Bool := true
-  calls : List (String × CallState) := []
-  effects : List String := []
+  calls : List (Model.ToolCallId × CallState) := []
+  effects : Model.EffectMarkers := []
   users : List String := []
-  repairs : List (String × Result) := []
+  repairs : List (Model.ToolCallId × RecoveredResult) := []
   deriving DecidableEq
 
-def closeInterrupted (turn : Turn) : Turn :=
+def closeInterrupted (turn : DurableTurn) : DurableTurn :=
   if turn.ending = .openTurn then
     { turn with
       ending := .interrupted
@@ -44,45 +45,45 @@ theorem proposed_without_record_is_not_started : outcome .requested = .notStarte
 
 theorem recovery_keeps_durable_result (value : String) : outcome (.result value) = .saved value := by rfl
 
-theorem recovery_keeps_calls_and_users (turn : Turn) :
+theorem recovery_keeps_calls_and_users (turn : DurableTurn) :
     (closeInterrupted turn).calls = turn.calls ∧ (closeInterrupted turn).users = turn.users := by
   by_cases h : turn.ending = .openTurn <;> simp [closeInterrupted, h]
 
-theorem recovery_has_no_tool_side_effect (turn : Turn) :
+theorem recovery_has_no_tool_side_effect (turn : DurableTurn) :
     (closeInterrupted turn).effects = turn.effects := by
   by_cases h : turn.ending = .openTurn <;> simp [closeInterrupted, h]
 
-theorem crash_closes_open_turn_and_step (turn : Turn) (openEnd : turn.ending = .openTurn) :
+theorem crash_closes_open_turn_and_step (turn : DurableTurn) (openEnd : turn.ending = .openTurn) :
     (closeInterrupted turn).ending = .interrupted ∧ (closeInterrupted turn).openStep = false := by
   simp [closeInterrupted, openEnd]
 
-theorem recovery_does_not_modify_completed_turn (turn : Turn) (closed : turn.ending = .completed) :
+theorem recovery_does_not_modify_completed_turn (turn : DurableTurn) (closed : turn.ending = .completed) :
     closeInterrupted turn = turn := by simp [closeInterrupted, closed]
 
-theorem repeating_recovery_is_idempotent (turn : Turn) :
+theorem repeating_recovery_is_idempotent (turn : DurableTurn) :
     closeInterrupted (closeInterrupted turn) = closeInterrupted turn := by
   by_cases h : turn.ending = .openTurn <;> simp [closeInterrupted, h]
 
-theorem repair_never_fabricates_a_successful_tool_result (turn : Turn)
-    (openEnd : turn.ending = .openTurn) (id value : String) :
-    (id, Result.saved value) ∉ (closeInterrupted turn).repairs := by
+theorem repair_never_fabricates_a_successful_tool_result (turn : DurableTurn)
+    (openEnd : turn.ending = .openTurn) (id : Model.ToolCallId) (value : String) :
+    (id, RecoveredResult.saved value) ∉ (closeInterrupted turn).repairs := by
   simp only [closeInterrupted, openEnd, ite_true, List.mem_filterMap]
   rintro ⟨⟨key, state⟩, _, repair⟩
   cases state <;> simp [outcome] at repair
 
 theorem same_durable_call_has_same_unknown_result_before_and_after_effect
-    (first second : Turn) (sameEnd : first.ending = second.ending) (sameCalls : first.calls = second.calls) :
+    (first second : DurableTurn) (sameEnd : first.ending = second.ending) (sameCalls : first.calls = second.calls) :
     (closeInterrupted first).repairs = (closeInterrupted second).repairs ∨ first.ending ≠ .openTurn := by
   by_cases h : first.ending = .openTurn
   · simp [closeInterrupted, h, ← sameEnd, sameCalls]
   · exact Or.inr h
 
-inductive Admission | queued | claimed | admitted
+inductive InboxAdmission | queued | claimed | admitted
   deriving DecidableEq
 
 /-- A recorded claim is still recoverable work until the consuming user
 message is committed. Its request and message identities remain the same. -/
-def restoreAdmission : Admission → Admission
+def restoreAdmission : InboxAdmission → InboxAdmission
   | .claimed => .queued
   | state => state
 
@@ -95,10 +96,7 @@ theorem admitted_input_is_not_requeued : restoreAdmission .admitted = .admitted 
 
 /-- Projection of one prompt in an unfinished turn. The original insertion
     remains in the deduplication index after a claim removes it from the queue. -/
-structure Prompt where
-  requestId : String
-  messageId : String
-  deriving DecidableEq
+abbrev Prompt := Model.PromptIdentity
 
 inductive InboxEvent
   | inserted (msg : Prompt)
@@ -228,8 +226,8 @@ structure TargetSchedule where
   boundaries : List Bool
   deriving FromJson
 
-def targetFrames (i : TargetSchedule) : List (List (String × String)) := Id.run do
-  let message := fun (tag : String) => Prompt.mk ("rpc-" ++ tag) ("message-" ++ tag)
+def targetFrames (i : TargetSchedule) : List (List (Model.PromptRequestId × Model.MessageId)) := Id.run do
+  let message := fun (tag : String) => Model.PromptIdentity.mk ("rpc-" ++ tag) ("message-" ++ tag)
   let extras := fun (tag : String) (count : Nat) =>
     (List.range count).map fun n => message (tag ++ toString n)
   let steps := (message "s", i.admittedStep) :: (extras "s" (i.extraSteps.getD 0)).map (·, false)
@@ -239,19 +237,19 @@ def targetFrames (i : TargetSchedule) : List (List (String × String)) := Id.run
   let tail := if i.observeRemaining.getD false then [remaining.step, remaining.turn] else []
   return (q.step :: q.turn :: (batches ++ tail)).map fun xs => xs.map fun m => (m.requestId, m.messageId)
 
-inductive Scenario | queued | claimed | beforeEffect | afterEffect | afterResult
+inductive InboxRecoveryScenario | queued | claimed | beforeEffect | afterEffect | afterResult
   deriving DecidableEq, FromJson
 
-structure Observation where
+structure InboxRecoveryObservation where
   beforeEffects : List String
   recoveredEffects : List String
   afterWakeEffects : List String
   beforeUsers : List String
   lastUsers : List String
   recoveredQueue : List String
-  recoveredResults : List (String × String)
+  recoveredResults : List (Model.ToolCallId × String)
   nextModelUsers : List String
-  nextModelResults : List (String × String)
+  nextModelResults : List (Model.ToolCallId × String)
   repairEnds : List String
   passiveReadPreservedDisk : Bool
   prefixUnchanged : Bool
@@ -261,23 +259,23 @@ structure Observation where
   crashes : Nat
   deriving FromJson
 
-def encodeResult : Result → String
+def encodeResult : RecoveredResult → String
   | .notStarted => "TOOL_NOT_STARTED"
   | .unknown => "TOOL_OUTCOME_UNKNOWN"
   | .saved result => result
 
 private inductive CutEvent
-  | user (text : String) | declare (id : String) | start (id : String)
-  | write (text : String) | result (id value : String)
+  | user (text : String) | declare (id : Model.ToolCallId) | start (id : Model.ToolCallId)
+  | write (text : String) | result (id : Model.ToolCallId) (value : String)
 
-private def cutEvent (s : Turn) : CutEvent → Turn
+private def cutEvent (s : DurableTurn) : CutEvent → DurableTurn
   | .user text => { s with users := s.users ++ [text] }
   | .declare id => { s with calls := s.calls ++ [(id,.requested)] }
   | .start id => { s with calls := s.calls.map fun c => if c.1 = id then (id,.recorded) else c }
   | .write text => { s with effects := s.effects ++ [text] }
   | .result id v => { s with calls := s.calls.map fun c => if c.1 = id then (id,.result v) else c }
 
-private def cutState (scenario : Scenario) : Turn :=
+private def cutState (scenario : InboxRecoveryScenario) : DurableTurn :=
   let started : List CutEvent := [.user "U21_TOOL", .declare "u21-prior", .declare "u21-target",
     .declare "u21-tail", .start "u21-prior", .write "prior", .result "u21-prior" "prior", .start "u21-target"]
   let events : List CutEvent := match scenario with
@@ -289,14 +287,14 @@ private def cutState (scenario : Scenario) : Turn :=
         .start "u21-tail", .write "tail", .result "u21-tail" "tail"]
   events.foldl cutEvent {}
 
-private def crashCut (scenario : Scenario) :=
+private def crashCut (scenario : InboxRecoveryScenario) :=
   let s := cutState scenario
   (s.effects, s.users, s.calls.map fun (id, call) => (id, encodeResult (outcome call)))
 
 inductive HostAction | cut | crash | cold | retry | wake
   deriving FromJson
 structure RecoveryInput where
-  scenario : Scenario
+  scenario : InboxRecoveryScenario
   restore : Bool
   ops : List HostAction
   deriving FromJson
@@ -304,7 +302,7 @@ structure RecoveryInput where
 def hostSteps (i : RecoveryInput) : List Json := Id.run do
   let prompt : Prompt := ⟨"original", "original-message"⟩
   let mut state : InboxView := {}
-  let mut journal : Turn := {}
+  let mut journal : DurableTurn := {}
   let mut online := true
   let mut seeded := false
   let mut frames := []
@@ -335,7 +333,7 @@ def hostSteps (i : RecoveryInput) : List Json := Id.run do
       ("results",toJson results)]]
   return frames
 
-def judge (scenario : Scenario) (out : Observation) : Option String := do
+def judge (scenario : InboxRecoveryScenario) (out : InboxRecoveryObservation) : Option String := do
   let (effects, users, expected) := crashCut scenario
   if !out.passiveReadPreservedDisk || !out.prefixUnchanged || !out.repairIdempotent
       || !out.sameRequestAccepted || out.crashes != 2 || out.repairEnds != ["interrupted"] then
@@ -350,7 +348,7 @@ def judge (scenario : Scenario) (out : Observation) : Option String := do
     | .claimed => [.inserted ⟨"request", "U21_CLAIMED"⟩, .claimed]
     | _ => []
   let recovered := recoverInbox true (inbox.foldl inboxStep {})
-  let pending := recovered.queued.toList.map Prompt.messageId
+  let pending := recovered.queued.toList.map (fun m => m.messageId.raw)
   if out.recoveredQueue != pending || out.lastUsers != users ++ pending ++ ["U21_WAKE"]
       || out.nextModelUsers != users ++ pending ++ ["U21_WAKE"] then
     return "a durably accepted prompt without a user/message must remain recoverable"
@@ -361,7 +359,7 @@ inductive PromptOp | insert | claim | admit | remove | closeStep
 
 /-- The original fixture message has two distinct identifiers. Only an unconsumed
     claim contributes a synthetic insertion at the crash boundary. -/
-def restoredPrompts (ops : List PromptOp) : List (String × String) :=
+def restoredPrompts (ops : List PromptOp) : List (Model.PromptRequestId × Model.MessageId) :=
   let msg : Prompt := ⟨"rpc-A", "message-A"⟩
   let events := ops.map fun
     | .insert => InboxEvent.inserted msg
@@ -373,5 +371,69 @@ def restoredPrompts (ops : List PromptOp) : List (String × String) :=
   if s.unconsumed.isSome then
     (recoverInbox true s).queued.toList.map fun p => (p.requestId, p.messageId)
   else []
+
+/-- A restored inbox retains the same step/turn claim rule as the live queue. -/
+def sharedRefinement (q : RestoredQueues) : Smh.FnRefinement
+    (fun b => Model.claimInbox b q.step q.turn) (takeRestored q) where
+  input := id
+  output := fun p => (p.1, ⟨[], p.2⟩)
+  agrees := by
+    intro x
+    cases x <;> rfl
+
+/-- Cold-restored queues preserve step/turn ownership across any claim sequence. -/
+def claimsRefinement (initial : RestoredQueues) : Smh.Refinement
+    (Model.inboxClaims initial.step initial.turn)
+    (Smh.Machine.mk initial (fun q atTurn => (takeRestored q atTurn).2)) where
+  state := fun q => ⟨q.1, q.2⟩
+  event := some
+  init := rfl
+  step := by intro q b; cases b <;> rfl
+
+def systemRefinement (q : RestoredQueues) : Smh.Refinement
+    (Model.system (Model.initialSystem q.step q.turn))
+    (Smh.Machine.mk q (fun s b => (takeRestored s b).2)) :=
+  (Model.queueProjection q.step q.turn).trans (claimsRefinement q)
+
+/-- Replay a single request using the unit's actual deduplication, inbox, and repair rules. -/
+def requestMachine (restore : Bool) (msg : Prompt) : Smh.Machine InboxView Model.ClaimRecoveryOp where
+  init := {}
+  step s
+    | .submit => (retryEvents s msg).foldl inboxStep s
+    | .claim => inboxStep s .claimed
+    | .recordUser => inboxStep s .userMessage
+    | .restart => recoverInbox restore s
+
+def promptView (msg : Prompt) : Model.PromptLocation → InboxView
+  | .unseen => {}
+  | .queued => { seen := true, queued := some msg }
+  | .claimed => { seen := true, unconsumed := some msg }
+  | .recorded => { seen := true, user := some msg }
+  | .lost => { seen := true }
+
+def journalRefinement (restore : Bool) (msg : Prompt) : Smh.Refinement
+    (Model.promptJournal restore) (requestMachine restore msg) where
+  state := promptView msg
+  event := some
+  init := rfl
+  step p op := by cases restore <;> cases p <;> cases op <;> rfl
+
+theorem original_retry_keeps_lost_view (msg : Prompt) :
+    let lost := (requestMachine false msg).run [.submit, .claim, .restart, .submit]
+    lost.seen = true ∧ lost.queued = none ∧ lost.unconsumed = none ∧ lost.user = none := by
+  have eqn := (journalRefinement false msg).run [.submit, .claim, .restart, .submit]
+  change promptView msg ((Model.promptJournal false).run [.submit, .claim, .restart, .submit]) =
+    (requestMachine false msg).run [.submit, .claim, .restart, .submit] at eqn
+  rw [← eqn, Model.original_loses_claim_on_retry]
+  exact ⟨rfl, rfl, rfl, rfl⟩
+
+theorem accepted_prompt_survives_any_suffix (msg : Prompt) (ops : List Model.ClaimRecoveryOp) :
+    let view := (requestMachine true msg).run (.submit :: ops)
+    view.queued = some msg ∨ view.unconsumed = some msg ∨ view.user = some msg := by
+  have eqn := (journalRefinement true msg).run (.submit :: ops)
+  change promptView msg _ = (requestMachine true msg).run ((Model.ClaimRecoveryOp.submit :: ops).filterMap some) at eqn
+  simp only [List.filterMap_some] at eqn
+  rw [← eqn]
+  rcases Model.repaired_preserves_prompt ops with h | h | h <;> simp [h, promptView]
 
 end Unit21

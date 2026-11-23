@@ -1,3 +1,4 @@
+import Model
 import Lean.Data.Json
 
 open Lean
@@ -16,22 +17,22 @@ inductive Policy | ask | never
 inductive Answer | allow | deny
   deriving DecidableEq
 
-inductive Phase
+inductive ReviewPhase
   | reviewing | waitingForHuman | dispatchable | completed
   | reviewFailed (fault : Fault) | reviewerDenied | humanDenied
   deriving DecidableEq
 
-structure Call where
-  phase : Phase := .reviewing
+structure ReviewedCall where
+  phase : ReviewPhase := .reviewing
   writes : Nat := 0
   deriving DecidableEq
 
-inductive Action
+inductive ReviewAction
   | review (decision : Review)
   | answer (answer : Answer)
   | dispatch
 
-def step (policy : Policy) (call : Call) (action : Action) : Call :=
+def step (policy : Policy) (call : ReviewedCall) (action : ReviewAction) : ReviewedCall :=
   match call.phase, action with
   | .reviewing, .review (.failed fault) => { call with phase := .reviewFailed fault }
   | .reviewing, .review .denied =>
@@ -46,7 +47,7 @@ theorem technical_failure_never_asks_or_dispatches (policy : Policy) (fault : Fa
     step policy {} (.review (.failed fault)) = ⟨.reviewFailed fault, 0⟩ := by
   rfl
 
-theorem failed_call_ignores_later_actions (policy : Policy) (actions : List Action) (fault : Fault) :
+theorem failed_call_ignores_later_actions (policy : Policy) (actions : List ReviewAction) (fault : Fault) :
     actions.foldl (step policy) ⟨.reviewFailed fault, 0⟩ = ⟨.reviewFailed fault, 0⟩ := by
   induction actions with
   | nil => rfl
@@ -61,11 +62,11 @@ theorem denial_under_never_does_not_ask :
   rfl
 
 theorem human_grant_allows_exactly_one_dispatch :
-    [Action.review .denied, .answer .allow, .dispatch, .dispatch].foldl (step .ask) {} =
+    [ReviewAction.review .denied, .answer .allow, .dispatch, .dispatch].foldl (step .ask) {} =
       ⟨.completed, 1⟩ := by
   rfl
 
-theorem human_denial_is_final (policy : Policy) (actions : List Action) :
+theorem human_denial_is_final (policy : Policy) (actions : List ReviewAction) :
     actions.foldl (step policy) (step policy ⟨.waitingForHuman, 0⟩ (.answer .deny)) =
       ⟨.humanDenied, 0⟩ := by
   change actions.foldl (step policy) ⟨.humanDenied, 0⟩ = ⟨.humanDenied, 0⟩
@@ -73,10 +74,10 @@ theorem human_denial_is_final (policy : Policy) (actions : List Action) :
   | nil => rfl
   | cons action rest ih => cases action <;> simpa [List.foldl_cons, step] using ih
 
-def consistent (call : Call) : Prop :=
+def consistent (call : ReviewedCall) : Prop :=
   call.writes = if call.phase = .completed then 1 else 0
 
-theorem step_preserves_write_count (policy : Policy) (call : Call) (action : Action)
+theorem step_preserves_write_count (policy : Policy) (call : ReviewedCall) (action : ReviewAction)
     (valid : consistent call) : consistent (step policy call action) := by
   cases call with
   | mk phase writes =>
@@ -85,8 +86,8 @@ theorem step_preserves_write_count (policy : Policy) (call : Call) (action : Act
     | answer answer => cases phase <;> cases answer <;> simp_all [consistent, step]
     | dispatch => cases phase <;> simp_all [consistent, step]
 
-theorem arbitrary_actions_execute_at_most_once (policy : Policy) (actions : List Action)
-    (call : Call) (valid : consistent call) :
+theorem arbitrary_actions_execute_at_most_once (policy : Policy) (actions : List ReviewAction)
+    (call : ReviewedCall) (valid : consistent call) :
     (actions.foldl (step policy) call).writes ≤ 1 := by
   induction actions generalizing call with
   | nil =>
@@ -95,22 +96,22 @@ theorem arbitrary_actions_execute_at_most_once (policy : Policy) (actions : List
     split at valid <;> omega
   | cons action rest ih => exact ih (step policy call action) (step_preserves_write_count policy call action valid)
 
-inductive Slot | first | next
+inductive ReviewCallSlot | first | next
 
-abbrev Turn := Slot → Call
+abbrev ReviewCalls := ReviewCallSlot → ReviewedCall
 
-def atCall (policy : Policy) (turn : Turn) (slot : Slot) (action : Action) : Turn :=
+def atCall (policy : Policy) (turn : ReviewCalls) (slot : ReviewCallSlot) (action : ReviewAction) : ReviewCalls :=
   fun key => match slot, key with
   | .first, .first | .next, .next => step policy (turn key) action
   | _, _ => turn key
 
-theorem decisions_do_not_cross_calls (policy : Policy) (turn : Turn) (action : Action) :
+theorem decisions_do_not_cross_calls (policy : Policy) (turn : ReviewCalls) (action : ReviewAction) :
     atCall policy turn .first action .next = turn .next ∧
     atCall policy turn .next action .first = turn .first := by
   exact ⟨rfl, rfl⟩
 
 theorem failed_call_leaves_later_review_and_dispatch_available (fault : Fault) :
-    let turn : Turn := fun _ => {}
+    let turn : ReviewCalls := fun _ => {}
     let afterFault := atCall .ask turn .first (.review (.failed fault))
     let afterReview := atCall .ask afterFault .next (.review .allowed)
     let afterDispatch := atCall .ask afterReview .next .dispatch
@@ -119,10 +120,10 @@ theorem failed_call_leaves_later_review_and_dispatch_available (fault : Fault) :
     afterDispatch .next = ⟨.completed, 1⟩ := by
   exact ⟨rfl, rfl, rfl⟩
 
-inductive Scenario | timeout | provider | malformed | invalidProtocol | manualAllow | manualDeny
+inductive ReviewFailureScenario | timeout | provider | malformed | invalidProtocol | manualAllow | manualDeny
   deriving FromJson
 
-def stimulus : Scenario → Review × Option Answer
+def stimulus : ReviewFailureScenario → Review × Option Answer
   | .timeout => (.failed .timeout, none)
   | .provider => (.failed .provider, none)
   | .malformed | .invalidProtocol => (.failed .invalidOutput, none)
@@ -132,12 +133,12 @@ def stimulus : Scenario → Review × Option Answer
 structure CallObservation where
   writes : Nat
   approvalAsked : Nat
-  approvalOutcomes : List String
+  approvalOutcomes : List Model.ApprovalOutcomeText
   errorCode : Option String
-  failed : Bool
+  failed : Model.ToolResultFailed
   deriving FromJson, DecidableEq
 
-structure Output where
+structure ReviewFailureOutput where
   reviewed : List String
   firstWritesBeforeReview : Nat
   approvalBeforeReview : Nat
@@ -148,7 +149,7 @@ structure Output where
   next : CallObservation
   deriving FromJson
 
-def judge (scenario : Scenario) (out : Output) : Option String := do
+def judge (scenario : ReviewFailureScenario) (out : ReviewFailureOutput) : Option String := do
   let (verdict, human) := stimulus scenario
   let reviewed := step .ask {} (.review verdict)
   let answered := human.map (fun answer => step .ask reviewed (.answer answer)) |>.getD reviewed
@@ -173,20 +174,23 @@ def judge (scenario : Scenario) (out : Output) : Option String := do
     return "the subsequent call failed to undergo an independent review or ran before it was approved"
   none
 
-inductive WebOp | never | callA | callB | allowA | allowB | denyA | denyB
-  | timeoutA | providerA | malformedA | protocolA | humanAllowA | humanDenyA | humanAllowB
+inductive ReviewFailureEvent | never | denyA | denyB | timeoutA | providerA | malformedA | protocolA | humanAllowA | humanDenyA | humanAllowB
   deriving FromJson
 
-private def observedCall (call : Call) (started : Bool) : Json :=
+abbrev ReviewFailureEventStep := Model.ReviewWebStep (ReviewCallSlot) ReviewFailureEvent
+
+instance : FromJson ReviewFailureEventStep := ⟨Model.decodeReviewStep [("A", .first), ("B", .next)]⟩
+
+private def observedCall (call : ReviewedCall) (started : Bool) : Json :=
   let status := if !started then "idle" else match call.phase with
     | .reviewing => "review" | .waitingForHuman => "human" | .completed => "ok"
     | .reviewFailed _ => "AUTO_REVIEW_FAILED" | .reviewerDenied => "AUTO_REVIEW_DENIED"
     | .humanDenied => "APPROVAL_REJECTED" | .dispatchable => "ready"
   toJson status
 
-def traceSteps (ops : List WebOp) : List Json := Id.run do
+def traceSteps (ops : List ReviewFailureEventStep) : List Json := Id.run do
   let mut policy := Policy.ask
-  let mut calls : Turn := fun _ => {}
+  let mut calls : ReviewCalls := fun _ => {}
   let mut reviewed : List String := []
   let mut results : List String := []
   let mut asks : List String := []
@@ -194,21 +198,22 @@ def traceSteps (ops : List WebOp) : List Json := Id.run do
   let mut rows := #[]
   for op in ops do
     let slot := match op with
-      | .callB | .allowB | .denyB | .humanAllowB => Slot.next
-      | _ => Slot.first
+      | .start slot | .allow slot => slot
+      | .other .denyB | .other .humanAllowB => ReviewCallSlot.next
+      | _ => ReviewCallSlot.first
     let label := match slot with | .first => "A" | .next => "B"
-    let action : Option Action := match op with
-      | .allowA | .allowB => some (.review .allowed)
-      | .denyA | .denyB => some (.review .denied)
-      | .timeoutA => some (.review (.failed .timeout))
-      | .providerA => some (.review (.failed .provider))
-      | .malformedA | .protocolA => some (.review (.failed .invalidOutput))
-      | .humanAllowA | .humanAllowB => some (.answer .allow)
-      | .humanDenyA => some (.answer .deny)
+    let action : Option ReviewAction := match op with
+      | .allow _ => some (.review .allowed)
+      | .other .denyA | .other .denyB => some (.review .denied)
+      | .other .timeoutA => some (.review (.failed .timeout))
+      | .other .providerA => some (.review (.failed .provider))
+      | .other .malformedA | .other .protocolA => some (.review (.failed .invalidOutput))
+      | .other .humanAllowA | .other .humanAllowB => some (.answer .allow)
+      | .other .humanDenyA => some (.answer .deny)
       | _ => none
     match op with
-    | .never => policy := .never
-    | .callA | .callB => reviewed := reviewed ++ [label]
+    | .other .never => policy := .never
+    | .start _ => reviewed := reviewed ++ [label]
     | _ => pure ()
     if let some a := action then
       let prior := (calls slot).phase
@@ -230,14 +235,23 @@ def traceSteps (ops : List WebOp) : List Json := Id.run do
   return rows.toList
 
 
-def browserStages (scenario : Scenario) : List Json :=
+def browserStages (scenario : ReviewFailureScenario) : List Json :=
   let (decision,human) := stimulus scenario
   let reviewed := step .ask {} (.review decision)
-  let settled := step .ask (human.map (step .ask reviewed ∘ Action.answer) |>.getD reviewed) .dispatch
-  let row := fun (first next : Call) (finished : Nat) =>
+  let settled := step .ask (human.map (step .ask reviewed ∘ ReviewAction.answer) |>.getD reviewed) .dispatch
+  let row := fun (first next : ReviewedCall) (finished : Nat) =>
     Json.mkObj [("writes",toJson [first.writes,next.writes]),
       ("card",toJson (decide (first.phase = .waitingForHuman))),("results",toJson finished)]
   [row {} {} 0] ++ (if human.isSome then [row reviewed {} 0] else []) ++
     [row settled {} 1, row settled (step .ask (step .ask {} (.review .allowed)) .dispatch) 2]
+
+/-- A human answer can release a pending manual review. -/
+def sharedRefinement (policy : Policy) (c : ReviewedCall) (pending : c.phase = .waitingForHuman) : Smh.FnRefinement
+    (fun allowed => Model.acceptedValue allowed ()) (fun a => decide ((step policy c (.answer a)).phase = .dispatchable)) where
+  input := fun a => decide (a = .allow)
+  output := Option.isSome
+  agrees := by
+    intro x
+    cases x <;> simp [step, pending, Model.acceptedValue]
 
 end Unit16

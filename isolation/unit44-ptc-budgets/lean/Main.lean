@@ -2,7 +2,7 @@ import Smh
 import Unit44
 
 private structure LedgerInput where
-  cap : Nat
+  cap : Model.ByteCount
   text : String
   diagnostic : Option String
   deriving Lean.FromJson

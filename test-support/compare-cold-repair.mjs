@@ -1,7 +1,7 @@
 // Use the log closer itself, including its real synthetic source edges and
 // event ordering. All sequences and crash cuts originate in this driver.
 import assert from 'node:assert/strict'
-import { ReactLoopInbox, inboxProjectionDefinition as inboxProjection } from '../upstream/packages/core/agent-loop/src/inbox.ts'
+import { journalInbox } from './record-inbox-recovery.mjs'
 import { openTurnClosers } from '../upstream/packages/core/session/src/repair.ts'
 import { compareInputs, judgeBinary } from './compare-predictions.mjs'
 
@@ -112,17 +112,7 @@ for (const admittedStep of [false, true]) for (const admittedTurn of [false, tru
   }
 }
 await compareInputs(unit('host-crash-recovery', 21), '--targets', schedules, input => {
-  let state = inboxProjection.init()
-  const events = []
-  const session = { append(type, data) {
-    const event = { seq: events.length, time: 0, type, data }
-    events.push(event)
-    state = inboxProjection.apply(state, event)
-    return event
-  } }
-  session.append('turn/start', {turn:1})
-  session.append('step/start', {turn:1,step:1})
-  const inbox = new ReactLoopInbox(() => state, session, { emit() {} })
+  const { events, session, inbox } = journalInbox()
   const createMessage = tag => ({ ...message, id: 'message-' + tag, source: { kind: 'user', rpcId: 'rpc-' + tag } })
   const steered = createMessage('s')
   const ordinary = createMessage('t')

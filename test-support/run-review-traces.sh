@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
-for n in 10 11 12 16; do (cd "$root"/unit"$n"-*/lean && lake build); done
+for n in 10 11 12 16; do (cd "$root"/*/unit"$n"-*/lean && lake build); done
 cd "$root/upstream"
 stage=$(mktemp -d apps/web/tests/review-traces.XXXXXX)
 trap 'rm -f -- "$stage/review.e2e.ts" "$stage/compare-predictions.mjs"; rmdir -- "$stage"' EXIT

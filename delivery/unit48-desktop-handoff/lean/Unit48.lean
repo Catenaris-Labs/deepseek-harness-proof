@@ -1,3 +1,4 @@
+import Model
 import Lean.Data.Json
 open Lean
 namespace Unit48
@@ -39,7 +40,7 @@ theorem offered_file_comes_from_its_slot (files : List (String × String)) (slot
     (file : String × String) (found : dispatch files slot = some file) :
     offers ⟨files, [slot]⟩ = [(204, some file)] := by simp [offers, openSlot, found, Option.elim]
 
-structure Trace where
+structure DesktopHandoffTrace where
   target : String
   received : String
   sentHash : String
@@ -49,7 +50,7 @@ structure Trace where
   handlerListed : Bool
   deriving FromJson
 
-def judge (_ : String) (t : Trace) : Option String := Id.run do
+def judge (_ : String) (t : DesktopHandoffTrace) : Option String := Id.run do
   if !t.handlerListed || t.opened != 204 || t.missing != 404 then return some "admission"
   if t.target.isEmpty || receive (openSlot [t.target] 0) t.received != .received t.target then return some "receiver path"
   if t.sentHash.length != 64 || t.sentHash != t.receivedHash then return some "receiver bytes"
@@ -64,5 +65,14 @@ def receiverChecks (i : OpenRequest) : List Bool := Id.run do
     if let some file := dispatch i.files slot then state := receive state file
     rows := rows.push (match state with | .received _ => true | _ => false)
   return rows.toList
+
+/-- A handoff selects the declared slot in the original manifest. -/
+def sharedRefinement (files : List α) : Smh.FnRefinement
+    (Model.readSlot files) (dispatch files) where
+  input := id
+  output := id
+  agrees := by
+    intro x
+    rfl
 
 end Unit48

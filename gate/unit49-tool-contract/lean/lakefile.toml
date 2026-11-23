@@ -13,6 +13,10 @@ path = "../../unit2-visibility/lean"
 name = "unit37"
 path = "../../unit37-hook-identity/lean"
 
+[[require]]
+name = "model"
+path = "../../../model"
+
 [[lean_lib]]
 name = "Unit49"
 

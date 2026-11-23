@@ -10,7 +10,7 @@ private instance : Lean.ToJson UInt8 where
   toJson b := Lean.toJson b.toNat
 
 private structure FileInput where
-  cap : Nat
+  cap : Model.ByteCount
   bytes : List UInt8
   deriving Lean.FromJson
 

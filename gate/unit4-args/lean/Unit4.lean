@@ -8,16 +8,17 @@ thrown, failed call), so this is a judge: `Spec input output` is decidable and
 `judge` reports the first violated clause. The theorems state A4 in terms of
 `Spec`, so a run the judge accepts satisfies them.
 -/
+import Model
 import Lean.Data.Json
 
 open Lean
 
 namespace Unit4
 
-inductive Action | keep | replaceArgs | mutateArgs | replaceName
+inductive ArgumentEdit | keep | replaceArgs | mutateArgs | replaceName
   deriving DecidableEq, Repr
 
-instance : FromJson Action where
+instance : FromJson ArgumentEdit where
   fromJson? j := do
     match ← j.getStr? with
     | "keep" => pure .keep
@@ -26,14 +27,14 @@ instance : FromJson Action where
     | "replaceName" => pure .replaceName
     | s => throw s!"unknown action {s}"
 
-structure Input where
-  pre : Action
-  guard : Action
-  wrapper : Action
-  post : Action
+structure ArgumentInput where
+  pre : ArgumentEdit
+  guard : ArgumentEdit
+  wrapper : ArgumentEdit
+  post : ArgumentEdit
   deriving FromJson, Repr
 
-structure Output where
+structure ArgumentOutput extends Model.ToolResultStatus where
   executedTool : Option String
   executedText : Option String
   loggedTool : Option String
@@ -41,19 +42,17 @@ structure Output where
   observedTool : Option String
   observedText : Option String
   renderedText : Option String
-  isError : Bool
-  code : Option String
   deriving FromJson, Repr
 
 /-- The call the model sent (RULES.md: `echo {"text":"hi"}`). -/
 def sentTool : String := "echo"
 def sentText : String := "hi"
 
-def allKeep (i : Input) : Bool :=
+def allKeep (i : ArgumentInput) : Bool :=
   i.pre == .keep && i.guard == .keep && i.wrapper == .keep && i.post == .keep
 
 /-- Each clause of A4 with the reason reported when it fails. -/
-def clauses (i : Input) (o : Output) : List (Bool × String) := [
+def clauses (i : ArgumentInput) (o : ArgumentOutput) : List (Bool × String) := [
   (o.loggedTool == some sentTool && o.loggedText == some sentText,
     "the tool/call log does not record the call the model sent"),
   (o.executedTool.isNone || (o.executedTool == o.loggedTool && o.executedText == o.loggedText),
@@ -65,18 +64,18 @@ def clauses (i : Input) (o : Output) : List (Bool × String) := [
   (!allKeep i || (o.executedTool == some sentTool && o.executedText == some sentText && !o.isError),
     "with no extension acting, the call did not run as sent")]
 
-def Spec (i : Input) (o : Output) : Prop := (clauses i o).all (·.1) = true
+def Spec (i : ArgumentInput) (o : ArgumentOutput) : Prop := (clauses i o).all (·.1) = true
 
-instance (i : Input) (o : Output) : Decidable (Spec i o) := by unfold Spec; infer_instance
+instance (i : ArgumentInput) (o : ArgumentOutput) : Decidable (Spec i o) := by unfold Spec; infer_instance
 
-def judge (i : Input) (o : Output) : Option String :=
+def judge (i : ArgumentInput) (o : ArgumentOutput) : Option String :=
   ((clauses i o).find? (!·.1)).map (·.2)
 
-theorem judge_none_iff (i : Input) (o : Output) : judge i o = none ↔ Spec i o := by
+theorem judge_none_iff (i : ArgumentInput) (o : ArgumentOutput) : judge i o = none ↔ Spec i o := by
   simp [judge, Spec, List.find?_eq_none, List.all_eq_true]
 
 /-- A4: whatever the extensions do, a call that ran is the call that was logged. -/
-theorem ran_as_logged (i : Input) (o : Output) (h : Spec i o) (t : String)
+theorem ran_as_logged (i : ArgumentInput) (o : ArgumentOutput) (h : Spec i o) (t : String)
     (hr : o.executedTool = some t) :
     o.executedTool = o.loggedTool ∧ o.executedText = o.loggedText := by
   simp [Spec, clauses, hr] at h
@@ -84,7 +83,7 @@ theorem ran_as_logged (i : Input) (o : Output) (h : Spec i o) (t : String)
   simp_all
 
 /-- A4: what ran is what the model sent. -/
-theorem ran_as_sent (i : Input) (o : Output) (h : Spec i o) (t : String)
+theorem ran_as_sent (i : ArgumentInput) (o : ArgumentOutput) (h : Spec i o) (t : String)
     (hr : o.executedTool = some t) :
     t = sentTool ∧ o.executedText = some sentText := by
   have ⟨h1, h2⟩ := ran_as_logged i o h t hr
@@ -95,7 +94,7 @@ theorem ran_as_sent (i : Input) (o : Output) (h : Spec i o) (t : String)
   · rw [h2, hl2]
 
 /-- A4: observers always see the logged call. -/
-theorem observed_as_logged (i : Input) (o : Output) (h : Spec i o) :
+theorem observed_as_logged (i : ArgumentInput) (o : ArgumentOutput) (h : Spec i o) :
     o.observedTool = o.loggedTool ∧ o.observedText = o.loggedText := by
   simp [Spec, clauses] at h
   obtain ⟨_, _, h3, _⟩ := h
@@ -105,21 +104,21 @@ theorem observed_as_logged (i : Input) (o : Output) (h : Spec i o) :
     equality to the submitted agent, tool set, and transport token. -/
 structure IdentityCase where
   nested : Bool
-  callId : String
+  callId : Model.ToolCallId
   argument : Json
   deriving FromJson
 
 structure AuditCall where
-  id : String
-  name : String
+  id : Model.ToolCallId
+  name : Model.ToolName
   text : Json
   deriving ToJson
 
 structure IdentityVisit where
   stage : String
-  callId : String
-  root : String
-  name : String
+  callId : Model.ToolCallId
+  root : Model.ToolCallId
+  name : Model.ToolName
   text : Json
   schemaName : Option String
   agent : Bool
@@ -166,7 +165,7 @@ def echoEntry (i : IdentityCase) : Option String :=
 def acceptsArgs (i : IdentityCase) : Bool := (echoEntry i).isSome
 
 def auditCall (i : IdentityCase) : AuditCall :=
-  ⟨if i.nested then i.callId ++ ":ptc:1" else i.callId, "echo", i.argument⟩
+  ⟨if i.nested then Model.childId i.callId 1 else i.callId, "echo", i.argument⟩
 
 def identityVisits (i : IdentityCase) : List IdentityVisit :=
   let a := auditCall i
@@ -217,5 +216,33 @@ def identityPlan (i : IdentityCase) : Json :=
   Json.mkObj [("visits", toJson (identityVisits i)), ("success", toJson (acceptsArgs i)),
     ("errorCode", toJson errorCode), ("audit", toJson (if i.nested then [a,a] else [a])),
     ("auditLineage", toJson (if i.nested then [lineage, lineage] else []))]
+
+/-- Ordinary Native and PTC validation uses the selected definition. -/
+def sharedRefinement (lookup : String → Option δ) (accepts : δ → Json → Bool) (name : String) : Smh.FnRefinement
+    (Model.executableAt lookup accepts name) (checkedBody lookup accepts name) where
+  input := id
+  output := id
+  agrees := by
+    intro x
+    rfl
+
+/-- Unit 4's judge receives separate fields from the journal, body and
+    result observer, including the possibility that no body was entered. -/
+def auditMatches (o : ArgumentOutput) : Bool :=
+  Model.auditBinding (o.loggedTool, o.loggedText)
+    (o.executedTool.map fun t => (some t, o.executedText)) (o.observedTool, o.observedText)
+
+theorem accepted_audit_matches (i : ArgumentInput) (o : ArgumentOutput) (ok : judge i o = none) :
+    auditMatches o = true := by
+  have spec := (judge_none_iff i o).mp ok
+  obtain ⟨obsName, obsText⟩ := observed_as_logged i o spec
+  cases body : o.executedTool with
+  | none => simp [auditMatches, Model.auditBinding, obsName, obsText, body]
+  | some t =>
+    obtain ⟨name, text⟩ := ran_as_logged i o spec t body
+    simp [auditMatches, Model.auditBinding, obsName, obsText, ← name, text, body]
+
+theorem different_binding_rejected (i : ArgumentInput) (o : ArgumentOutput) (different : auditMatches o = false) :
+    judge i o ≠ none := fun h => Bool.noConfusion (different.symm.trans (accepted_audit_matches i o h))
 
 end Unit4

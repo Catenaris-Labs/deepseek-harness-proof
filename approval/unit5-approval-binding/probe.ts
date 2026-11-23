@@ -99,7 +99,7 @@ function readAudit(sessions: readonly Session[]) {
   }
 }
 
-async function runCase(input: Input) {
+async function runCase(input: Input, record: boolean) {
   const calls = {
     a: pendingCall('session-a', 'call-a'),
     b: pendingCall(
@@ -201,6 +201,9 @@ async function runCase(input: Input) {
       }
     }
     const steps = [snapshot()]
+    const watch = [calls.a, calls.b].map(({ sessionId, callId }) => ({ sessionId, callId }))
+    const events = []
+    const observed = []
     const seen = new Set<Slot>()
     const plans = { a: input.planA, b: input.planB }
     for (const slot of input.schedule as Iterable<Slot>) {
@@ -219,8 +222,18 @@ async function runCase(input: Input) {
       }
       await within(call.settled, `tool completion for ${slot}`)
       await setImmediate()
-      steps.push(snapshot())
+      const after = snapshot()
+      steps.push(after)
+      if (record) {
+        events.push({
+          key: { sessionId: call.sessionId, callId: call.callId }, watch,
+          decision: action === 'allowed-once' ? 'allowed' : action === 'cancel' ? 'cancelled' : 'rejected',
+        })
+        // Keep every decision in the journal; duplicated decisions must fail replay.
+        observed.push([after.a.outcomes, after.b.outcomes])
+      }
     }
+    if (record) return { name: Object.values(input).join('/'), input: { steps: events }, output: { steps: observed } }
     return { requests, asks: readAudit(sessions).asks, steps }
   } finally {
     for (const call of Object.values(calls)) {
@@ -244,7 +257,9 @@ for await (const line of createInterface({ input: process.stdin, crlfDelay: Infi
   if (!line.trim()) continue
   const { id, input } = JSON.parse(line) as { id: number, input: Input }
   try {
-    process.stdout.write(JSON.stringify({ id, output: await runCase(input) }) + '\n')
+    const record = process.argv.includes('--record')
+    const output = await runCase(input, record)
+    process.stdout.write(JSON.stringify(record ? output : { id, output }) + '\n')
   } catch (error) {
     process.stdout.write(JSON.stringify({ id, error: String(error) }) + '\n')
   }

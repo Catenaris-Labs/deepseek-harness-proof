@@ -2,8 +2,8 @@ import Smh
 import Unit31
 
 private structure ReaderInput where
-  ids : List String
-  order : List String
+  ids : List Model.ToolCallId
+  order : List Model.ToolCallId
   deriving Lean.FromJson
 
 def main (args : List String) : IO Unit :=

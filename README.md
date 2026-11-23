@@ -61,7 +61,7 @@ Proving theorems is not enough on its own. A theorem is about the model, and if 
 
 1. **Rules before code.** We wrote numbered rules from the official docs, READMEs, JSDoc and design notes, each citing its source, and only then read the code to fill gaps. This keeps bugs in the code from being copied into the model. Where the docs were ambiguous or contradicted each other, we recorded an open question and wrote one model variant per reading.
 2. **Lean model and theorems.** We wrote the rules as executable Lean functions and proved safety properties about them, such as "no call runs if any guard denies it" and "a restriction only shrinks the visible set". No proof uses `sorry`, and the function smh runs is the same function the theorems are about.
-3. **Differential check.** [semantic-modeling-harness](https://github.com/Lizn-zn/semantic-modeling-harness/tree/67df033adb1a0fbe0acb2c1c46e0a31e3c1057c4) (smh) enumerates inputs and gives each one both to the Lean model and to the real code, through a probe that only translates and holds no logic, then compares the outputs. Input spaces are kept finite wherever possible so the check is exhaustive.
+3. **Differential check.** [semantic-modeling-harness](https://github.com/VeriInfra-Lab/semantic-modeling-harness/tree/a2fdf599edde90d2c5914a8acec6775857849049) (smh) enumerates inputs and gives each one both to the Lean model and to the real code, through a probe that only translates and holds no logic, then compares the outputs. Input spaces are kept finite wherever possible so the check is exhaustive.
 4. **Triage every difference.** Each mismatch is explained as a bug in the code, a mistake in the model, or an ambiguity in the docs. The model is never changed just to make a mismatch go away.
 5. **Show the check works.** We deliberately broke the model, wrote realistic bug patches, and generated mutants automatically, to confirm the check catches them. Every mutant that survives is explained.
 
@@ -253,7 +253,8 @@ Units are grouped by topic. Each folder name keeps the unit number used througho
 
 | Directory | Contents |
 |---|---|
-| [smh-lean/](smh-lean/) | smh's Lean protocol library, shared by all units |
+| [model/](model/) | Shared semantics and the executable for recorded traces |
+| [smh-lean/](smh-lean/) · [smh.rev](smh.rev) | Vendored smh protocol, machine and refinement library, and its source revision |
 | [docs/PLAN.md](docs/PLAN.md) | Project plan, environment notes, open questions for the team |
 | [docs/LEAN-MODEL-COVERAGE.md](docs/LEAN-MODEL-COVERAGE.md) | Units 9–52: theorems, differential evidence and input bounds per specification |
 | [issue_summary.md](issue_summary.md) | Internal triage of the seven implementation issues |
@@ -277,6 +278,20 @@ The Lean and smh units use these files:
 
 The side check is smaller and has only `domain.json`, `probe.ts`, `lean/`, `smh.json` and `REPORT.md`. Per-unit reports are in Chinese only for now. Raw smh reports (`report*.json`) and mutation logs (`mutate.*`) are not committed; generate them locally with the commands below.
 
+## Shared model and recorded checks
+
+The 52 numbered units and the side lookup declare 64 refinements. Of these, 56 align individual functions, often by definition. The other eight relate state machines in units 5, 14, 21 and 29. The joint machine tracks approvals, inbox claims and child lifecycles. It proves that stopping a running child with a pending approval prevents a later reply or completion from producing a successful parent notification within that lifecycle. The inventory lists the operations and assumptions for each unit. [Joint machine](model/Model/System.lean) · [Specification inventory](docs/LEAN-MODEL-COVERAGE.md)
+
+Five suites replay observations from the patched implementation. One runs a real Web Host and feeds the same stop, reply and completion schedule to `Model.system`. It records the approval journal, the child's turn signal or terminal event, and the settlement message in the parent session. A newly spawned child defaults to the `never` approval policy and immediately rejects an ask. Eight schedules explicitly select `ask` and one keeps the default. The 29 observations include a second stop while a child is draining and a stop after either successful or aborted settlement. Both retain the recorded approval and the original parent notification, once delivered. The other suites cover SDK approvals, inbox claims, chat cards, and cold repair followed by resubmission of the same request ID through a fresh command controller. The card and recovery suites also compare the original Lean policies with the patched recordings. [Host fixture](test-support/system-stop.e2e.ts) · [Replay checks](test-support/check-recorded-cases.py)
+
+The joint machine tracks a single lifecycle per invocation key. Card occurrences across reused IDs and recovery of an outstanding claim have separate shared machines. Recovery of a missing card header (#3), audit settlement of a pending approval after a crash (#6), and attachment version consistency (#7) have unit-level models. The Host stop fixture samples after each scheduled operation, with a controlled approval responder and a parallel tool holding the turn open. The joint recording covers approval and child settlement. Inbox claims have a separate recording. [Specification inventory](docs/LEAN-MODEL-COVERAGE.md)
+
+To inspect which upstream source and rules a unit cites, generate its local trace view.
+
+```sh
+../semantic-modeling-harness/bin/smh trace view gate/unit1-gate/trace.json --root upstream --out /tmp/unit1-trace.html
+```
+
 ## Reproduction
 
 You need Git, Node.js 24.9 or later, Python 3, and Lean 4.36.0 (install with [elan](https://github.com/leanprover/elan) and make sure `lake` is on your `PATH`).
@@ -288,8 +303,8 @@ git clone https://github.com/deepseek-ai/deepseek-harness.git upstream
 git -C upstream checkout --detach 2e39e70496aa02986ca6a820c5d497e816b69d7e
 (cd upstream && npx -y pnpm@11.28.5 install --frozen-lockfile)
 
-git clone https://github.com/Lizn-zn/semantic-modeling-harness.git ../semantic-modeling-harness
-git -C ../semantic-modeling-harness checkout --detach 67df033adb1a0fbe0acb2c1c46e0a31e3c1057c4
+git clone https://github.com/VeriInfra-Lab/semantic-modeling-harness.git ../semantic-modeling-harness
+git -C ../semantic-modeling-harness checkout --detach "$(cat smh.rev)"
 ```
 
 Then go into a unit directory, build its Lean model, and run the check. For unit 1:
@@ -304,11 +319,11 @@ cd gate/unit1-gate
 
 The commands and expected results for the other units are in each unit's `REPORT.md`. Mutation testing uses isolated workspace copies when possible and restores any files it has to edit in place. Keep `upstream/` unchanged while it runs.
 
-Units 9–52 run against 2e39e70 plus the fix patches listed in [test-support/fixes.series](test-support/fixes.series). Apply them to the fresh checkout, then run every check from the repository root:
+Units 9–52 run against 2e39e70 plus the fix patches listed in [test-support/fixes.series](test-support/fixes.series). Apply them to the fresh checkout, then run the project check from the repository root:
 
 ```sh
 sh test-support/apply-fixes.sh
 ./check.sh
 ```
 
-`check.sh` confirms that `upstream/` equals 2e39e70 plus the series, builds every Lean unit, audits the axioms of all theorems in units 9–52, and runs the Lean-vs-TypeScript component diffs. The smh checks for units 1–8 and the browser regressions are run per unit as described in each `REPORT.md`.
+`check.sh` confirms that `upstream/` equals 2e39e70 plus the series, builds every Lean unit, audits theorem dependencies in the shared model and all 53 unit packages, checks shared refinements, replays the five recorded suites, and runs the component comparisons. Additional finite-domain, mutation and browser suites have individual commands in the unit reports.

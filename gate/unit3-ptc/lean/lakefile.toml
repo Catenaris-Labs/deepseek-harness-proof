@@ -5,6 +5,10 @@ defaultTargets = ["unit3-semantics"]
 name = "smh"
 path = "../../../smh-lean"
 
+[[require]]
+name = "model"
+path = "../../../model"
+
 [[lean_lib]]
 name = "Unit3"
 

@@ -1,24 +1,25 @@
+import Model
 import Lean.Data.Json
 
 open Lean
 
 namespace Unit18
 
-abbrev Call := String
+abbrev ProposedCallId := Model.ToolCallId
 
-inductive Phase | streaming | backingOff | runnable | done | failed | stopped | truncated
+inductive AttemptPhase | streaming | backingOff | runnable | done | failed | stopped | truncated
   deriving DecidableEq
 
 structure Attempt where
-  phase : Phase := .streaming
-  pending : List (Call × Bool) := []
-  committed : List Call := []
+  phase : AttemptPhase := .streaming
+  pending : List (ProposedCallId × Bool) := []
+  committed : List ProposedCallId := []
   userMessages : Nat := 1
-  executed : List Call := []
+  executed : List ProposedCallId := []
   deriving DecidableEq
 
-inductive Event
-  | buffer (id : Call) (complete : Bool)
+inductive AttemptEvent
+  | buffer (id : ProposedCallId) (complete : Bool)
   | finish
   | runBatch
   | streamError (canRetry : Bool)
@@ -26,7 +27,7 @@ inductive Event
   | stop
   | truncate
 
-def step (a : Attempt) (event : Event) : Attempt :=
+def step (a : Attempt) (event : AttemptEvent) : Attempt :=
   match a.phase, event with
   | .streaming, .buffer id complete => { a with pending := a.pending ++ [(id, complete)] }
   | .streaming, .streamError canRetry =>
@@ -48,7 +49,7 @@ theorem failed_attempt_does_not_dispatch (a : Attempt) (h : a.phase = .streaming
     b.pending = [] ∧ (step b .runBatch).executed = a.executed := by
   cases canRetry <;> simp [step, h]
 
-theorem only_complete_proposals_are_committed (a : Attempt) (h : a.phase = .streaming) (id : Call)
+theorem only_complete_proposals_are_committed (a : Attempt) (h : a.phase = .streaming) (id : ProposedCallId)
     (absent : (id, true) ∉ a.pending) :
     id ∉ (step a .finish).committed := by
   simpa [step, h] using absent
@@ -65,7 +66,7 @@ theorem retry_discards_failed_buffer (a : Attempt) (h : a.phase = .streaming) :
     (step (step retry .finish) .runBatch).executed = a.executed := by
   simp [step, h]
 
-theorem user_admitted_once_through_any_attempt_events (a : Attempt) (events : List Event) :
+theorem user_admitted_once_through_any_attempt_events (a : Attempt) (events : List AttemptEvent) :
     (events.foldl step a).userMessages = a.userMessages := by
   induction events generalizing a with
   | nil => rfl
@@ -86,7 +87,7 @@ theorem stop_during_backoff_cancels_retry (a : Attempt) (h : a.phase = .backingO
     step (step a .stop) .retry = step a .stop := by
   simp [step, h]
 
-theorem terminal_attempts_ignore_late_events (a : Attempt) (events : List Event)
+theorem terminal_attempts_ignore_late_events (a : Attempt) (events : List AttemptEvent)
     (closed : a.phase = .stopped ∨ a.phase = .failed ∨ a.phase = .truncated) :
     events.foldl step a = a := by
   induction events with
@@ -96,14 +97,14 @@ theorem terminal_attempts_ignore_late_events (a : Attempt) (events : List Event)
       rcases closed with h | h | h <;> cases event <;> simp [step, h]
     simpa only [List.foldl_cons, same] using ih
 
-inductive Scenario | initialRetry | laterRetry | exhausted | stopBackoff | stopStream | truncated
+inductive StreamRetryScenario | initialRetry | laterRetry | exhausted | stopBackoff | stopStream | truncated
   deriving DecidableEq, FromJson
 
 inductive Recovery | retry | exhaust | stop
 
 inductive Response | seed | drop (recovery : Recovery) | recover | final | hold | cap
 
-def plan : Scenario → List Response
+def plan : StreamRetryScenario → List Response
   | .initialRetry => [.drop .retry, .recover, .final]
   | .laterRetry => [.seed, .drop .retry, .recover, .final]
   | .exhausted => [.seed, .drop .retry, .drop .exhaust]
@@ -114,9 +115,9 @@ def plan : Scenario → List Response
 def observeResponse (a : Attempt) : Response → Attempt
   | .seed => [.buffer "seed" true, .finish, .runBatch].foldl step a
   | .recover => [.buffer "recovered" true, .finish, .runBatch].foldl step a
-  | .final => [Event.finish, .runBatch].foldl step a
+  | .final => [AttemptEvent.finish, .runBatch].foldl step a
   | .drop recovery =>
-    let buffered := [Event.buffer "failed-complete" true, .buffer "failed-partial" false].foldl step a
+    let buffered := [AttemptEvent.buffer "failed-complete" true, .buffer "failed-partial" false].foldl step a
     match recovery with
     | .retry => step (step buffered (.streamError true)) .retry
     | .exhaust => step buffered (.streamError false)
@@ -126,8 +127,8 @@ def observeResponse (a : Attempt) : Response → Attempt
 
 structure RequestObservation where
   userCopies : Nat
-  toolsInHistory : List String
-  resultsInHistory : List String
+  toolsInHistory : List Model.ToolCallId
+  resultsInHistory : List Model.ToolCallId
   deriving DecidableEq, FromJson
 
 /-- A new step reuses committed results. A retried attempt only receives the
@@ -142,7 +143,7 @@ def trace : List Response → Attempt → List RequestObservation × Attempt
       (current :: history, last)
     else ([], ready)
 
-structure Output where
+structure StreamRetryOutput where
   requests : List RequestObservation
   retrySteps : List Nat
   startedRetries : Nat
@@ -150,8 +151,8 @@ structure Output where
   failedAttempts : Nat
   tentativeBatchesIsolated : Bool
   admittedUsers : Nat
-  calls : List String
-  results : List String
+  calls : List Model.ToolCallId
+  results : List Model.ToolCallId
   fileWrites : List String
   badFileWrites : Nat
   cancelClosedProvider : Bool
@@ -161,7 +162,7 @@ structure Output where
   visibleCorrectTerminal : Bool
   deriving FromJson
 
-def judge (scenario : Scenario) (out : Output) : Option String := do
+def judge (scenario : StreamRetryScenario) (out : StreamRetryOutput) : Option String := do
   let (requests, finalState) := trace (plan scenario) {}
   let retries := match scenario with
     | .initialRetry => [1]
@@ -186,20 +187,20 @@ def judge (scenario : Scenario) (out : Output) : Option String := do
       || out.cancelClosedProvider != decide (scenario = .stopStream) then
     return "retry scheduling and cancellation did not follow the tested order"
   if out.calls != finalState.executed || out.results != finalState.executed
-      || out.fileWrites != finalState.executed || out.badFileWrites != 0 then
+      || out.fileWrites != finalState.executed.map (·.raw) || out.badFileWrites != 0 then
     return "a tentative operation ran, an already completed operation ran again, or a valid operation was lost"
   if out.endReason != terminal || out.terminalCount != 1 || !out.visibleCorrectTerminal then
     return "the turn did not close visibly with the expected terminal outcome"
   none
 
-inductive WireOp | open | seed | recover | recoverDouble | tentative | tentativeCapped | drop | retry | finish | cap | stopStream | stopBackoff
+inductive RetryWireEvent | open | seed | recover | recoverDouble | tentative | tentativeCapped | drop | retry | finish | cap | stopStream | stopBackoff
   deriving FromJson
 
 /-- A successful native batch is followed by a new model step with a fresh
 retry budget. Retrying an attempt within a step spends its one retry. -/
-def traceSteps (ops : List WireOp) : List Json := Id.run do
+def traceSteps (ops : List RetryWireEvent) : List Json := Id.run do
   let mut a : Attempt := {}
-  let mut histories : List (List String) := []
+  let mut histories : List (List Model.ToolCallId) := []
   let mut scheduled := 0
   let mut started := 0
   let mut failed := 0
@@ -210,7 +211,7 @@ def traceSteps (ops : List WireOp) : List Json := Id.run do
     | .open => histories := histories ++ [a.executed]
     | .seed | .recover | .recoverDouble =>
       let name := match op with | .seed => "seed" | _ => "recovered"
-      a := [Event.buffer name true, .finish, .runBatch].foldl step a
+      a := [AttemptEvent.buffer name true, .finish, .runBatch].foldl step a
       if let .recoverDouble := op then a := step a .runBatch
       a := { a with phase := .streaming, committed := [] }
       remaining := 1
@@ -286,5 +287,14 @@ def retrySteps (input : RetryInput) : List Json := Id.run do
     rows := rows.push <| Json.mkObj [("scheduled", toJson scheduled), ("started", toJson started),
       ("outcomes", toJson outcomes)]
   return rows.toList
+
+/-- Only complete buffered calls enter the committed batch. -/
+def sharedRefinement (a : Attempt) (streaming : a.phase = .streaming) : Smh.FnRefinement
+    (Model.committedCalls (α := ProposedCallId)) (fun pending => (step {a with pending} .finish).committed) where
+  input := id
+  output := id
+  agrees := by
+    intro x
+    simp [step, streaming, Model.committedCalls]
 
 end Unit18

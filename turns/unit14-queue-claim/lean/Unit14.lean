@@ -1,3 +1,4 @@
+import Model
 import Lean.Data.Json
 
 open Lean
@@ -71,13 +72,13 @@ theorem claim_is_idempotent (item : Item) (boundary : Boundary) :
   · simp [claim, h]
   · simp [claim, h]
 
-inductive Action | change (mutation : Mutation) | take (boundary : Boundary)
+inductive QueueAction | change (mutation : Mutation) | take (boundary : Boundary)
 
-def step (item : Item) : Action → Item
+def step (item : Item) : QueueAction → Item
   | .change action => (mutate item action).1
   | .take boundary => claim item boundary
 
-theorem removed_item_stays_removed (ops : List Action) (item : Item)
+theorem removed_item_stays_removed (ops : List QueueAction) (item : Item)
     (removed : item.place = .removed) : ops.foldl step item = item := by
   induction ops with
   | nil => rfl
@@ -88,7 +89,7 @@ theorem removed_item_stays_removed (ops : List Action) (item : Item)
       | take boundary => simp [step, claim, removed]
     simpa only [List.foldl_cons, unchanged] using ih
 
-theorem claimed_item_stays_claimed (ops : List Action) (item : Item)
+theorem claimed_item_stays_claimed (ops : List QueueAction) (item : Item)
     (sealed : item.place = .claimed) : ops.foldl step item = item := by
   induction ops with
   | nil => rfl
@@ -102,7 +103,7 @@ theorem claimed_item_stays_claimed (ops : List Action) (item : Item)
 def consistent (item : Item) : Prop :=
   item.claims = if item.place = .claimed then 1 else 0
 
-theorem step_preserves_claim_count (item : Item) (action : Action) (h : consistent item) :
+theorem step_preserves_claim_count (item : Item) (action : QueueAction) (h : consistent item) :
     consistent (step item action) := by
   cases item with
   | mk place edited claims =>
@@ -113,26 +114,26 @@ theorem step_preserves_claim_count (item : Item) (action : Action) (h : consiste
     | take boundary =>
       cases boundary <;> cases place <;> simp [step, claim, consistent] at h ⊢ <;> omega
 
-theorem replay_preserves_claim_count (ops : List Action) (item : Item) (h : consistent item) :
+theorem replay_preserves_claim_count (ops : List QueueAction) (item : Item) (h : consistent item) :
     consistent (ops.foldl step item) := by
   induction ops generalizing item with
   | nil => exact h
   | cons op rest ih => exact ih (step item op) (step_preserves_claim_count item op h)
 
-theorem any_interleaving_claims_at_most_once (ops : List Action) :
+theorem any_interleaving_claims_at_most_once (ops : List QueueAction) :
     (ops.foldl step ({} : Item)).claims ≤ 1 := by
   have h : consistent (ops.foldl step ({} : Item)) := replay_preserves_claim_count ops {} (by simp [consistent])
   unfold consistent at h
   split at h <;> omega
 
-structure Input where
+structure QueueClaimInput where
   mutation : Mutation
   claimFirst : Bool
   deriving FromJson
 
 structure Occurrence where
   text : String
-  turn : Nat
+  turn : Model.TurnNumber
   deriving FromJson, ToJson, DecidableEq
 
 /-- At a turn boundary the inbox drains next-step items first and takes
@@ -185,7 +186,7 @@ theorem step_then_turn_preserves_order (steered ordinary : List α) :
     stepBatch.1 ++ turnBatch.1 ++ turnBatch.2 = steered ++ ordinary := by
   cases ordinary <;> simp [takeWaiting, List.append_assoc]
 
-structure Output where
+structure QueueClaimOutput where
   pendingBeforeAction : Bool
   claimedBeforeAction : Nat
   admittedBeforeAction : Nat
@@ -197,13 +198,13 @@ structure Output where
   admissions : List Occurrence
   freshModelInput : List String
   visibleResults : List String
-  effects : List String
+  effects : Model.EffectMarkers
   completedTurns : Nat
   deriving FromJson, ToJson
 
 def itemText (item : Item) : String := if item.edited then "edited" else "original"
 
-def webSchedule (i : Input) : Output := Id.run do
+def webSchedule (i : QueueClaimInput) : QueueClaimOutput := Id.run do
   let initial : Item := {}
   let before := if i.claimFirst then claim initial .turn else initial
   let (after, ok) := mutate before i.mutation
@@ -219,7 +220,7 @@ def webSchedule (i : Input) : Output := Id.run do
   return ⟨pending before, before.claims, 0, ok, if ok then none else some "session/queue-item-not-found",
     waiting ++ ["next-one", "next-two"], steering, expected, expected, labels, labels, labels, nextTurn + 1⟩
 
-def judge (i : Input) (out : Output) : Option String := do
+def judge (i : QueueClaimInput) (out : QueueClaimOutput) : Option String := do
   let e := webSchedule i
   if out.pendingBeforeAction != e.pendingBeforeAction || out.claimedBeforeAction != e.claimedBeforeAction
       || out.admittedBeforeAction != e.admittedBeforeAction then
@@ -269,5 +270,31 @@ def queueTrace (ops : List QueueOp) : List Json := Id.run do
       ("turn", toJson (queuedTarget item .nextTurn ++ followers)),
       ("step", toJson (queuedTarget item .nextStep)), ("claimed", toJson claimed)]]
   return snapshots
+
+/-- At a turn boundary at most one ordinary message joins the steered batch. -/
+def sharedRefinement (b : Boundary) (steered : List α) : Smh.FnRefinement
+    (Model.claimInbox (decide (b = .turn)) steered) (takeWaiting b steered) where
+  input := id
+  output := id
+  agrees := by
+    intro x
+    cases b <;> cases x <;> simp [takeWaiting, Model.claimInbox]
+
+/-- The live queue retains the same messages after any sequence of claims. -/
+def claimsRefinement (steered ordinary : List α) : Smh.Refinement
+    (Model.inboxClaims steered ordinary)
+    (Smh.Machine.mk (steered, ordinary) (fun q b => ([], (takeWaiting b q.1 q.2).2))) where
+  state := id
+  event := fun atTurn => some (if atTurn then .turn else .step)
+  init := rfl
+  step := by
+    intro q b
+    obtain ⟨steered, ordinary⟩ := q
+    cases b <;> cases ordinary <;> rfl
+
+def systemRefinement (steered ordinary : List α) : Smh.Refinement
+    (Model.system (Model.initialSystem steered ordinary))
+    (Smh.Machine.mk (steered, ordinary) (fun q b => ([], (takeWaiting b q.1 q.2).2))) :=
+  (Model.queueProjection steered ordinary).trans (claimsRefinement steered ordinary)
 
 end Unit14

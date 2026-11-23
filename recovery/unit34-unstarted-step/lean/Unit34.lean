@@ -1,23 +1,21 @@
+import Model
 import Unit31
 open Lean Unit31
+open Model (LoggedCall LoggedResult)
 namespace Unit34
 
 /-- The same key describes an assistant declaration, a start, or a result in one session.
     A declaration's seq refers to assistant/message, a start's seq to tool/call. -/
-def key (c : Call) := (c.turn, c.step, c.id)
-def resultKey (r : Result) := (r.turn, r.step, r.payload.id)
+def key (c : LoggedCall) := (c.turn, c.step, c.id)
+def resultKey (r : LoggedResult) := (r.turn, r.step, r.payload.id)
 
-def missing (next : Nat) (decl : Call) (started : Option Call) : Result :=
+def missing (next : Nat) (decl : LoggedCall) (started : Option LoggedCall) : LoggedResult :=
   match started with
   | none => ⟨next, decl.turn, decl.step, [], ⟨decl.id, true, ["notStarted"]⟩⟩
   | some c => ⟨next, decl.turn, decl.step, [c.seq], ⟨decl.id, true, ["unknown"]⟩⟩
 
-inductive Action where
-  | dispatch (c : Call)
-  | appendResult (r : Result)
-  deriving DecidableEq
 
-def repair (starts : List Call) (results : List Result) (next : Nat) : List Call → List Action
+def repair (starts : List LoggedCall) (results : List LoggedResult) (next : Nat) : List LoggedCall → List (Model.RepairAction LoggedCall LoggedResult)
   | [] => []
   | d :: ds =>
     if results.any (fun r => resultKey r == key d) then repair starts results next ds
@@ -25,31 +23,31 @@ def repair (starts : List Call) (results : List Result) (next : Nat) : List Call
       let started := starts.find? (fun c => key c == key d)
       .appendResult (missing next d started) :: repair starts results (next + 1) ds
 
-theorem declared_only_after_settlement (a b start : Call) (r : Result) (next : Nat)
+theorem declared_only_after_settlement (a b start : LoggedCall) (r : LoggedResult) (next : Nat)
     (distinct : key a ≠ key b) (started : key start = key a) (settled : resultKey r = key a) :
     repair [start] [r] next [a,b] = [.appendResult (missing next b none)] := by
   simp [repair, started, settled, distinct]
 
-theorem repair_is_closed (a b start : Call) (r : Result) (next later : Nat)
+theorem repair_is_closed (a b start : LoggedCall) (r : LoggedResult) (next later : Nat)
     (settled : resultKey r = key a) :
     repair [start] [r, missing next b none] later [a,b] = [] := by
   have closed : resultKey (missing next b none) = key b := rfl
   simp [repair, settled, closed]
 
-theorem recovery_never_dispatches (starts : List Call) (rs : List Result) (ds : List Call)
-    (next : Nat) (c : Call) : .dispatch c ∉ repair starts rs next ds := by
+theorem recovery_never_dispatches (starts : List LoggedCall) (rs : List LoggedResult) (ds : List LoggedCall)
+    (next : Nat) (c : LoggedCall) : .dispatch c ∉ repair starts rs next ds := by
   induction ds generalizing next with
   | nil => simp [repair]
   | cons d rest ih => simp only [repair]; split <;> simp [ih]
 
 /-- Input d is a loaded, finalized declaration. A matching start takes precedence. -/
-def headFor (starts : List Call) (d : Call) : Call :=
+def headFor (starts : List LoggedCall) (d : LoggedCall) : LoggedCall :=
   (starts.find? (fun c => key c == key d)).getD d
 
-theorem head_for_started (start d : Call) (h : key start = key d) :
+theorem head_for_started (start d : LoggedCall) (h : key start = key d) :
     headFor [start] d = start := by simp [headFor, h]
 
-theorem head_for_unstarted (start d : Call) (h : key start ≠ key d) :
+theorem head_for_unstarted (start d : LoggedCall) (h : key start ≠ key d) :
     headFor [start] d = d := by simp [headFor, h]
 
 structure Rendered extends Card where
@@ -57,16 +55,16 @@ structure Rendered extends Card where
   deriving FromJson, ToJson, DecidableEq
 
 /-- Join each occurrence to its own result and include the observed argument marker in its row. -/
-def webCards (decls starts : List Call) (results : List Result) : List Rendered :=
+def webCards (decls starts : List LoggedCall) (results : List LoggedResult) : List Rendered :=
   let index := results.foldl writeResult (fun _ => none)
   decls.filterMap fun d =>
     let head := headFor starts d
     (index (key d)).map fun p => ⟨card head p, [head.arg]⟩
 
-theorem cards_after_recovery (a b start : Call) (r : Result) (next : Nat)
+theorem cards_after_recovery (a b start : LoggedCall) (r : LoggedResult) (next : Nat)
     (distinct : key a ≠ key b) (started : key start = key a) (settled : resultKey r = key a) :
     webCards [a,b] [start] [r, missing next b none] =
-      [⟨card start r.payload, [start.arg]⟩, ⟨⟨b.turn,b.name,"error",b.id,["notStarted"]⟩,[b.arg]⟩] := by
+      [⟨card start r.payload, [start.arg]⟩, ⟨⟨⟨b.turn, b.id, "error", ["notStarted"]⟩, b.name⟩,[b.arg]⟩] := by
   have other : key start ≠ key b := started ▸ distinct
   have hr : stepKey r.turn r.step r.payload.id = key a := settled
   have hb : stepKey (missing next b none).turn (missing next b none).step
@@ -77,17 +75,17 @@ theorem cards_after_recovery (a b start : Call) (r : Result) (next : Nat)
 
 /-- Full cold history can contain a declaration without a start. Project just
     the tool head for one invocation, after the UI has identified its slot. -/
-def coldHead (useDeclaration : Bool) (starts : List Call) (d : Call) : Option Call :=
+def coldHead (useDeclaration : Bool) (starts : List LoggedCall) (d : LoggedCall) : Option LoggedCall :=
   (starts.find? (fun c => key c == key d)).or (if useDeclaration then some d else none)
 
-theorem missing_start_separates_head_policies (starts : List Call) (d : Call)
+theorem missing_start_separates_head_policies (starts : List LoggedCall) (d : LoggedCall)
     (absent : ∀ c ∈ starts, key c ≠ key d) :
     coldHead false starts d = none ∧ coldHead true starts d = some d := by
   have missing : starts.find? (fun c => key c == key d) = none := by
     simpa [List.find?_eq_none] using absent
   simp [coldHead, missing]
 
-theorem repaired_head_matches_projection (starts : List Call) (d : Call) :
+theorem repaired_head_matches_projection (starts : List LoggedCall) (d : LoggedCall) :
     coldHead true starts d = some (headFor starts d) := by
   simp only [coldHead, headFor, ite_true]
   cases starts.find? (fun c => key c == key d) <;> rfl
@@ -104,21 +102,16 @@ theorem scripted_second_status_follows_start (s : SplitScript) :
   cases h : s.secondStarted <;> simp [scriptedCards, scriptedPrefix, repair, webCards, key, resultKey,
     missing, headFor, writeResult, stepKey, card, h]
 
-structure Trace where
-  declarations : List Call
-  calls : List Call
-  before : List Result
-  lastSeq : Nat
-  cold : List Result
+structure UnstartedStepTrace extends Model.ToolCrashObservation where
+  declarations : List LoggedCall
+  cold : List LoggedResult
   errorCodes : List String
   cards : List Rendered
   refreshed : List Rendered
-  terminal : List String
   oldEffects : List String
-  newEffects : List String
   deriving FromJson
 
-def judge (id : String) (o : Trace) : Option String := Id.run do
+def judge (id : Model.ToolCallId) (o : UnstartedStepTrace) : Option String := Id.run do
   let [a,b] := o.declarations | return some "expected two declarations"
   let [start] := o.calls | return some "expected only the first start"
   let [r] := o.before | return some "expected one settled result"
@@ -138,19 +131,19 @@ def judge (id : String) (o : Trace) : Option String := Id.run do
   if o.oldEffects != [a.arg] || !o.newEffects.isEmpty then return some "unexpected tool execution"
   return none
 structure JournalCut where
-  declarations : List Call
-  starts : List Call
-  settled : List Result
-  next : Nat
+  declarations : List LoggedCall
+  starts : List LoggedCall
+  settled : List LoggedResult
+  next : Model.JournalSeq
   deriving FromJson
 
 structure RepairedRow where
-  seq : Nat
-  turn : Nat
+  seq : Model.JournalSeq
+  turn : Model.TurnNumber
   step : Nat
-  id : String
-  sources : List Nat
-  code : String
+  id : Model.ToolCallId
+  sources : List Model.JournalSeq
+  code : Model.ToolErrorCode
   deriving ToJson
 
 /-- Preserve the occurrence and source edge of each synthesized result. -/
@@ -163,17 +156,17 @@ def repairedRows (cut : JournalCut) : List RepairedRow :=
 /-- The fork boundary is inclusive. The child owns the end-seed marker and
     its synthetic results; later starts/results in the parent are invisible. -/
 structure ForkInput where
-  declarations : List Call
-  starts : List Call
-  settled : List Result
-  boundary : Nat
+  declarations : List LoggedCall
+  starts : List LoggedCall
+  settled : List LoggedResult
+  boundary : Model.JournalSeq
   deriving FromJson
 
 def forkCut (i : ForkInput) : JournalCut :=
   ⟨i.declarations.filter (·.seq ≤ i.boundary), i.starts.filter (·.seq ≤ i.boundary),
    i.settled.filter (·.seq ≤ i.boundary), i.boundary + 2⟩
 
-theorem fork_before_start_ignores_parent_completion (d start : Call) (r : Result)
+theorem fork_before_start_ignores_parent_completion (d start : LoggedCall) (r : LoggedResult)
     (cut : Nat) (declared : d.seq ≤ cut) (laterStart : cut < start.seq) (laterResult : cut < r.seq) :
     let c := forkCut ⟨[d], [start], [r], cut⟩
     repair c.starts c.settled c.next c.declarations = [.appendResult (missing (cut + 2) d none)] ∧
@@ -182,7 +175,7 @@ theorem fork_before_start_ignores_parent_completion (d start : Call) (r : Result
 
 /-- Compare both card policies on the same inherited history. Unrelated starts
     before the cut and a matching start after it are both allowed. -/
-theorem fork_declaration_without_start_separates_heads (i : ForkInput) (d : Call)
+theorem fork_declaration_without_start_separates_heads (i : ForkInput) (d : LoggedCall)
     (declared : d ∈ i.declarations) (included : d.seq ≤ i.boundary)
     (unstarted : ∀ c ∈ i.starts, key c = key d → i.boundary < c.seq) :
     let c := forkCut i
@@ -202,5 +195,14 @@ def forkView (i : ForkInput) : Json :=
     Json.arr #[toJson r.id, toJson r.name, toJson r.args, toJson r.state,
       toJson (if r.state == "error" then [] else r.values)]
   Json.mkObj [("marker", toJson (i.boundary + 1)), ("repairs", toJson (repairedRows c)), ("cards", toJson cards)]
+
+/-- Missing-start and unknown outcomes preserve distinct source edges. -/
+def sharedRefinement (next : Nat) (d : LoggedCall) : Smh.FnRefinement
+    (Model.missingToolResult) (fun start => ((missing next d start).payload.values, (missing next d start).sources)) where
+  input := fun start => start.map LoggedCall.seq
+  output := fun p => ([p.1],p.2)
+  agrees := by
+    intro x
+    cases x <;> rfl
 
 end Unit34

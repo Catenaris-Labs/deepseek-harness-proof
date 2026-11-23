@@ -1,26 +1,33 @@
 #!/bin/sh
-# Rerun the repository's checks in one go:
-#   1. upstream/ is 2e39e70 plus test-support/fixes.series
-#   2. every Lean unit builds (units 1–52 and gate/side-lookup)
-#   3. no theorem in units 9–52 depends on an axiom beyond the standard three
-#   4. the Lean-vs-TypeScript component diffs for units 9–52 agree
-# The smh checks for units 1–8 and the browser regressions are separate; see
-# each unit's REPORT.md.
+# See README for the separate per-unit system and mutation suites.
 set -eu
 cd "$(dirname "$0")"
 PATH="$HOME/.elan/bin:$PATH"
 
+smh_root=${SMH_ROOT:-../semantic-modeling-harness}
+smh_root=$(cd "$smh_root" && pwd)
+SMH="$smh_root/bin/smh"
+export SMH
+if [ "$(git -C "$smh_root" rev-parse HEAD)" != "$(cat smh.rev)" ]; then
+  echo "Expected smh at the revision in smh.rev ($smh_root)" >&2
+  exit 1
+fi
+for source in Smh.lean Smh/Protocol.lean Smh/Machine.lean Smh/Refinement.lean; do
+  cmp "smh-lean/$source" "$smh_root/lean/$source"
+done
+
 echo "== baseline"
 sh test-support/apply-fixes.sh --check
 
-echo "== lean build"
-for d in */unit*/lean gate/side-lookup/lean; do
-  (cd "$d" && lake build >/dev/null) || { echo "build failed: $d" >&2; exit 1; }
-done
-echo "all Lean units build"
+echo "== Lean build and theorem audit"
+(cd model && lake build Model model-replay)
+python3 test-support/check-lean-models.py
 
-echo "== axiom audit"
-python3 test-support/check-lean-models.py | grep 'checked'
+echo "== shared model refinements"
+"$SMH" model status . --check
+
+echo "== recorded Host stops, SDK approvals, inbox claims, cold repair and chat cards"
+python3 test-support/check-recorded-cases.py
 
 echo "== component diffs"
 sh test-support/check-component-diffs.sh

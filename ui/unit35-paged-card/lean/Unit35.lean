@@ -1,19 +1,21 @@
+import Model
 import Unit34
 open Lean Unit31 Unit34
+open Model (LoggedCall LoggedResult)
 namespace Unit35
 
 /-- Only finalized declarations in the loaded window and earlier than the result are eligible. -/
-def belongsTo (r : Result) (c : Call) : Bool := key c == resultKey r && c.seq < r.seq
+def belongsTo (r : LoggedResult) (c : LoggedCall) : Bool := key c == resultKey r && c.seq < r.seq
 
-def row (r : Result) (c : Option Call) : Rendered :=
-  ⟨⟨r.turn, (c.map Call.name).getD "", if r.payload.failed then "error" else "ok",
-     r.payload.id, r.payload.values⟩, (c.map Call.arg).toList⟩
+def row (r : LoggedResult) (c : Option LoggedCall) : Rendered :=
+  ⟨⟨⟨r.turn, r.payload.id, if r.payload.failed then "error" else "ok", r.payload.values⟩,
+    (c.map LoggedCall.name).getD ""⟩, (c.map LoggedCall.arg).toList⟩
 
-def project (decls : List Call) (r : Result) := row r (decls.find? (belongsTo r))
+def project (decls : List LoggedCall) (r : LoggedResult) := row r (decls.find? (belongsTo r))
 
-theorem result_only_has_no_head (r : Result) : project [] r = row r none := rfl
+theorem result_only_has_no_head (r : LoggedResult) : project [] r = row r none := rfl
 
-theorem prepend_unrelated (older loaded : List Call) (r : Result)
+theorem prepend_unrelated (older loaded : List LoggedCall) (r : LoggedResult)
     (h : ∀ c ∈ older, belongsTo r c = false) :
     project (older ++ loaded) r = project loaded r := by
   induction older with
@@ -23,12 +25,12 @@ theorem prepend_unrelated (older loaded : List Call) (r : Result)
     have rest : ∀ v ∈ cs, belongsTo r v = false := fun v hv => h v (by simp [hv])
     simpa [project, List.find?, no] using ih rest
 
-theorem own_declaration_restores_head (c : Call) (r : Result)
+theorem own_declaration_restores_head (c : LoggedCall) (r : LoggedResult)
     (same : key c = resultKey r) (earlier : c.seq < r.seq) :
     project [c] r = row r (some c) := by simp [project, belongsTo, same, earlier]
 
-theorem same_id_wrong_step_cannot_supply_head (a : Call) (r : Result) (steps : a.step ≠ r.step)
-    (loaded : List Call) : project (a :: loaded) r = project loaded r := by
+theorem same_id_wrong_step_cannot_supply_head (a : LoggedCall) (r : LoggedResult) (steps : a.step ≠ r.step)
+    (loaded : List LoggedCall) : project (a :: loaded) r = project loaded r := by
   have diff : key a ≠ resultKey r := by
     intro h
     exact steps (congrArg (fun x => x.2.1) h)
@@ -38,13 +40,13 @@ theorem same_id_wrong_step_cannot_supply_head (a : Call) (r : Result) (steps : a
 /-- Derive the displayed head from events actually in the browser window.
     Prefer the in-window start; fall back to the matching declaration for
     recovered results. An earlier page changes only the available evidence. -/
-def pageCard (starts decls : List Call) (r : Result) : Rendered :=
+def pageCard (starts decls : List LoggedCall) (r : LoggedResult) : Rendered :=
   row r ((starts.find? (belongsTo r)).or (decls.find? (belongsTo r)))
 
-theorem page_without_start (decls : List Call) (r : Result) :
+theorem page_without_start (decls : List LoggedCall) (r : LoggedResult) :
     pageCard [] decls r = project decls r := rfl
 
-theorem visible_start_outranks_declaration (c : Call) (starts decls : List Call) (r : Result)
+theorem visible_start_outranks_declaration (c : LoggedCall) (starts decls : List LoggedCall) (r : LoggedResult)
     (matchStart : belongsTo r c) : pageCard (c :: starts) decls r = row r (some c) := by
   simp [pageCard, List.find?, matchStart]
 
@@ -52,9 +54,9 @@ theorem visible_start_outranks_declaration (c : Call) (starts decls : List Call)
     results need a real start for their head. Only cold-recovery errors
     consult the finalized declaration when the start is outside the window. -/
 inductive CardEvent
-  | declare (call : Call)
-  | start (call : Call)
-  | finish (result : Result) (recovery : Option String)
+  | declare (call : LoggedCall)
+  | start (call : LoggedCall)
+  | finish (result : LoggedResult) (recovery : Option String)
   deriving FromJson
 
 def windowCards (events : List CardEvent) : List Rendered :=
@@ -74,7 +76,7 @@ def windowSeries (visible : List CardEvent) : List (List CardEvent) → List (Li
     let loaded := page ++ visible
     windowCards loaded :: windowSeries loaded rest
 
-theorem declaration_fallback_requires_recovery (d : Call) (r : Result)
+theorem declaration_fallback_requires_recovery (d : LoggedCall) (r : LoggedResult)
     (same : key d = resultKey r) (early : d.seq < r.seq) :
     windowCards [.declare d, .finish r none] = [row r none] ∧
     windowCards [.declare d, .finish r (some "TOOL_OUTCOME_UNKNOWN")] = [row r (some d)] := by
@@ -83,17 +85,17 @@ theorem declaration_fallback_requires_recovery (d : Call) (r : Result)
       ⟨rfl, own_declaration_restores_head d r same early⟩)
 
 structure VisibleResult where
-  declarations : List Call
-  result : Result
+  declarations : List LoggedCall
+  result : LoggedResult
   rendered : Rendered
 
 /-- The old cache reused a step location with unchanged boundaries. The
     refreshed cache republishes the projection when the page extends the step. -/
-def prependPage (republish : Bool) (s : VisibleResult) (older : List Call) : VisibleResult :=
+def prependPage (republish : Bool) (s : VisibleResult) (older : List LoggedCall) : VisibleResult :=
   let loaded := older ++ s.declarations
   ⟨loaded, s.result, if republish then project loaded s.result else s.rendered⟩
 
-theorem loading_pages_equals_loading_them_together (pages : List (List Call)) (s : VisibleResult)
+theorem loading_pages_equals_loading_them_together (pages : List (List LoggedCall)) (s : VisibleResult)
     (initial : s.rendered = project s.declarations s.result) :
     let final := pages.foldl (prependPage true) s
     final.rendered = project (pages.reverse.flatten ++ s.declarations) s.result := by
@@ -103,26 +105,22 @@ theorem loading_pages_equals_loading_them_together (pages : List (List Call)) (s
     simpa [List.reverse_cons, List.flatten_append, prependPage, List.append_assoc] using
       ih (prependPage true s p) rfl
 
-theorem declaration_needs_republication (d : Call) (r : Result)
+theorem declaration_needs_republication (d : LoggedCall) (r : LoggedResult)
     (same : key d = resultKey r) (early : d.seq < r.seq) :
     let s : VisibleResult := ⟨[], r, project [] r⟩
     (prependPage false s [d]).rendered = row r none ∧
     (prependPage true s [d]).rendered = row r (some d) := by
   exact ⟨rfl, own_declaration_restores_head d r same early⟩
 
-structure Window where
-  declarations : List Call
-  results : List Result
+structure CardWindow where
+  declarations : List LoggedCall
+  results : List LoggedResult
   cards : List Rendered
   deriving FromJson
 
-structure Trace where
-  tail : Window
-  own : Option Window
-  full : Window
-  deriving FromJson
+abbrev UnstartedCardTrace := Model.PagedCardHistory CardWindow
 
-def judge (id : String) (o : Trace) : Option String := Id.run do
+def judge (id : Model.ToolCallId) (o : UnstartedCardTrace) : Option String := Id.run do
   let [a,b] := o.full.declarations | return some "missing declarations"
   let [r,s] := o.full.results | return some "missing results"
   if a.turn != b.turn || a.step >= b.step || a.id != id || b.id != id ||
@@ -157,5 +155,14 @@ def browserPages (i : PageScript) : List (List Rendered) := Id.run do
   let pages := if i.split then [endPage, offered, prior] else [endPage, prior ++ headPage]
   let native := if i.split then windowSeries [] [headPage ++ endPage, prior] else []
   return windowSeries [] pages ++ native
+
+/-- A loaded start takes precedence over the matching declaration. -/
+def sharedRefinement (starts : List LoggedCall) (r : LoggedResult) : Smh.FnRefinement
+    (Model.effectiveHead (starts.find? (belongsTo r))) (fun decls => pageCard starts decls r) where
+  input := fun decls => decls.find? (belongsTo r)
+  output := row r
+  agrees := by
+    intro x
+    rfl
 
 end Unit35

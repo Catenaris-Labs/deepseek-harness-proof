@@ -1,48 +1,49 @@
+import Model
 import Lean.Data.Json
 
 open Lean
 
 namespace Unit10
 
-inductive Preset | workspaceWrite | auto
+inductive SwitchPreset | workspaceWrite | auto
   deriving DecidableEq
 
 inductive CallState | humanPending | reviewPending | ready | rejected | cancelled | executed
   deriving DecidableEq
 
-structure Turn where
-  preset : Preset
+structure ReviewTurn where
+  preset : SwitchPreset
   calls : Nat → Option CallState
 
-def Turn.record (turn : Turn) (call : Nat) (state : CallState) : Turn :=
+def ReviewTurn.record (turn : ReviewTurn) (call : Nat) (state : CallState) : ReviewTurn :=
   { turn with calls := fun id => if id = call then some state else turn.calls id }
 
-def switchToAuto (turn : Turn) : Turn := { turn with preset := .auto }
+def switchToAuto (turn : ReviewTurn) : ReviewTurn := { turn with preset := .auto }
 
-def startCall (turn : Turn) (call : Nat) : Turn :=
+def startCall (turn : ReviewTurn) (call : Nat) : ReviewTurn :=
   if turn.calls call = none then
     turn.record call (if turn.preset = .auto then .reviewPending else .ready)
   else turn
 
-def answer (turn : Turn) (call : Nat) (allow : Bool) : Turn :=
+def answer (turn : ReviewTurn) (call : Nat) (allow : Bool) : ReviewTurn :=
   if turn.calls call = some .humanPending then
     turn.record call (if allow then .ready else .rejected)
   else turn
 
-def review (turn : Turn) (call : Nat) (allow : Bool) : Turn :=
+def review (turn : ReviewTurn) (call : Nat) (allow : Bool) : ReviewTurn :=
   if turn.calls call = some .reviewPending then
     turn.record call (if allow then .ready else .humanPending)
   else turn
 
-def dispatch (turn : Turn) (call : Nat) : Turn :=
+def dispatch (turn : ReviewTurn) (call : Nat) : ReviewTurn :=
   if turn.calls call = some .ready then turn.record call .executed else turn
 
-def cancel (turn : Turn) (call : Nat) : Turn := turn.record call .cancelled
+def cancel (turn : ReviewTurn) (call : Nat) : ReviewTurn := turn.record call .cancelled
 
-theorem switch_preserves_all_pending_calls (turn : Turn) :
+theorem switch_preserves_all_pending_calls (turn : ReviewTurn) :
     (switchToAuto turn).calls = turn.calls := rfl
 
-theorem only_ready_calls_can_newly_execute (turn : Turn) (call : Nat)
+theorem only_ready_calls_can_newly_execute (turn : ReviewTurn) (call : Nat)
     (before : turn.calls call ≠ some .executed)
     (after : (dispatch turn call).calls call = some .executed) :
     turn.calls call = some .ready := by
@@ -50,33 +51,33 @@ theorem only_ready_calls_can_newly_execute (turn : Turn) (call : Nat)
   · exact ready
   · exact False.elim (before (by simpa [dispatch, ready] using after))
 
-theorem original_human_approval_still_progresses (turn : Turn) (call : Nat)
+theorem original_human_approval_still_progresses (turn : ReviewTurn) (call : Nat)
     (pending : turn.calls call = some .humanPending) :
     (dispatch (answer (switchToAuto turn) call true) call).calls call = some .executed := by
-  simp [dispatch, answer, switchToAuto, pending, Turn.record]
+  simp [dispatch, answer, switchToAuto, pending, ReviewTurn.record]
 
-theorem new_call_waits_for_review (turn : Turn) (call : Nat) (fresh : turn.calls call = none) :
+theorem new_call_waits_for_review (turn : ReviewTurn) (call : Nat) (fresh : turn.calls call = none) :
     (dispatch (startCall (switchToAuto turn) call) call).calls call = some .reviewPending := by
-  simp [dispatch, startCall, switchToAuto, fresh, Turn.record]
+  simp [dispatch, startCall, switchToAuto, fresh, ReviewTurn.record]
 
-theorem allowed_new_call_progresses (turn : Turn) (call : Nat) (fresh : turn.calls call = none) :
+theorem allowed_new_call_progresses (turn : ReviewTurn) (call : Nat) (fresh : turn.calls call = none) :
     (dispatch (review (startCall (switchToAuto turn) call) call true) call).calls call = some .executed := by
-  simp [dispatch, review, startCall, switchToAuto, fresh, Turn.record]
+  simp [dispatch, review, startCall, switchToAuto, fresh, ReviewTurn.record]
 
-theorem approval_does_not_change_other_calls (turn : Turn) (call other : Nat)
+theorem approval_does_not_change_other_calls (turn : ReviewTurn) (call other : Nat)
     (different : other ≠ call) (allow : Bool) :
     (answer turn call allow).calls other = turn.calls other := by
   unfold answer
-  split <;> simp [Turn.record, different]
+  split <;> simp [ReviewTurn.record, different]
 
-theorem late_review_cannot_reopen_cancelled_call (turn : Turn) (call : Nat) :
+theorem late_review_cannot_reopen_cancelled_call (turn : ReviewTurn) (call : Nat) :
     (dispatch (review (cancel turn call) call true) call).calls call = some .cancelled := by
-  simp [dispatch, review, cancel, Turn.record]
+  simp [dispatch, review, cancel, ReviewTurn.record]
 
-inductive Event | selectAuto | beginCall (id : Nat) | human (id : Nat) (allow : Bool)
+inductive ReviewSwitchEvent | selectAuto | beginCall (id : Nat) | human (id : Nat) (allow : Bool)
   | reviewer (id : Nat) (allow : Bool) | run (id : Nat) | stopCall (id : Nat)
 
-def step (t : Turn) : Event → Turn
+def step (t : ReviewTurn) : ReviewSwitchEvent → ReviewTurn
   | .selectAuto => switchToAuto t
   | .beginCall id => startCall t id
   | .human id allow => answer t id allow
@@ -84,7 +85,7 @@ def step (t : Turn) : Event → Turn
   | .run id => dispatch t id
   | .stopCall id => cancel t id
 
-theorem cancelled_slot_absorbs_future_turn_events (t : Turn) (id : Nat) (events : List Event)
+theorem cancelled_slot_absorbs_future_turn_events (t : ReviewTurn) (id : Nat) (events : List ReviewSwitchEvent)
     (closed : t.calls id = some .cancelled) : (events.foldl step t).calls id = some .cancelled := by
   induction events generalizing t with
   | nil => exact closed
@@ -94,50 +95,45 @@ theorem cancelled_slot_absorbs_future_turn_events (t : Turn) (id : Nat) (events 
     | selectAuto => exact closed
     | beginCall target | human target _ | reviewer target _ | run target | stopCall target =>
       by_cases same : id = target <;>
-        simp_all [step, startCall, answer, review, dispatch, cancel, Turn.record] <;> split <;> simp_all
+        simp_all [step, startCall, answer, review, dispatch, cancel, ReviewTurn.record] <;> split <;> simp_all
 
-structure Input where
+structure ReviewSwitchInput where
   switchToAuto : Bool
   holdFirstReview : Bool
   stopDuringReview : Bool
   followups : Nat
   deriving FromJson
 
-structure CallObservation where
-  executed : Bool
-  isError : Bool
-  errorCode : Option String
-  deriving DecidableEq, FromJson
 
-structure Output where
+structure ReviewSwitchOutput where
   pendingApprovalPreserved : Bool
   beforeApprovalExecuted : Bool
   heldReviewExecuted : Option Bool
   humanAnswers : List String
   reviewed : List Nat
-  calls : List CallObservation
+  calls : List Model.ReviewCallResult
   deriving FromJson
 
-def isExecuted (turn : Turn) (call : Nat) : Bool := decide (turn.calls call = some .executed)
+def isExecuted (turn : ReviewTurn) (call : Nat) : Bool := decide (turn.calls call = some .executed)
 
-def expectedCall (turn : Turn) (call : Nat) : CallObservation :=
+def expectedCall (turn : ReviewTurn) (call : Nat) : Model.ReviewCallResult :=
   if turn.calls call = some .cancelled then
     ⟨false, true, some "ABORTED_BEFORE_DISPATCH"⟩
   else
     ⟨isExecuted turn call, false, none⟩
 
-def judge (i : Input) (out : Output) : Option String := do
+def judge (i : ReviewSwitchInput) (out : ReviewSwitchOutput) : Option String := do
   if i.holdFirstReview && !(i.switchToAuto && i.followups > 0) then
     return "holding the first review requires a subsequent Auto call"
   if i.stopDuringReview && !i.holdFirstReview then
     return "stopping during a review requires a held Auto call"
-  let initial : Turn := ⟨.workspaceWrite, fun id => if id = 0 then some .humanPending else none⟩
+  let initial : ReviewTurn := ⟨.workspaceWrite, fun id => if id = 0 then some .humanPending else none⟩
   let pending := if i.switchToAuto then switchToAuto initial else initial
   if !out.pendingApprovalPreserved || out.beforeApprovalExecuted != isExecuted pending 0 then
     return "the original human approval did not remain pending across the preset checkpoint"
   if out.humanAnswers != ["allowed-once"] then
     return "expected exactly one human answer for the initial call"
-  let answered := ([.human 0 true, .run 0] : List Event).foldl step pending
+  let answered := ([.human 0 true, .run 0] : List ReviewSwitchEvent).foldl step pending
   let followups := (List.range (if i.stopDuringReview then 1 else i.followups)).map (· + 1)
   if out.reviewed != (if i.switchToAuto then followups else []) then
     return "reviewer did not see exactly the new Auto calls"
@@ -152,30 +148,32 @@ def judge (i : Input) (out : Output) : Option String := do
     return "at least one authorized call failed or its side effect did not occur"
   none
 
-inductive WebOp | first | auto | humanA | callB | allowB | denyB | humanB | stopB | callC | allowC
+inductive ReviewSwitch | first | auto | humanA | denyB | humanB | stopB
   deriving FromJson
 
-private def afterStart (s : Turn) (id : Nat) := dispatch (startCall s id) id
+abbrev ReviewSwitchStep := Model.ReviewWebStep (Fin 2) ReviewSwitch
 
-private def webStep (s : Turn) : WebOp → Turn
-  | .first => s.record 0 .humanPending
-  | .auto => switchToAuto s
-  | .humanA => dispatch (answer s 0 true) 0
-  | .callB => afterStart s 1
-  | .allowB => dispatch (review s 1 true) 1
-  | .denyB => review s 1 false
-  | .humanB => dispatch (answer s 1 true) 1
-  | .stopB => cancel s 1
-  | .callC => afterStart s 2
-  | .allowC => dispatch (review s 2 true) 2
+instance : FromJson ReviewSwitchStep := ⟨Model.decodeReviewStep [("B", 0), ("C", 1)]⟩
+
+private def afterStart (s : ReviewTurn) (id : Nat) := dispatch (startCall s id) id
+
+private def webStep (s : ReviewTurn) : ReviewSwitchStep → ReviewTurn
+  | .other .first => s.record 0 .humanPending
+  | .other .auto => switchToAuto s
+  | .other .humanA => dispatch (answer s 0 true) 0
+  | .start slot => afterStart s (slot.val + 1)
+  | .allow slot => dispatch (review s (slot.val + 1) true) (slot.val + 1)
+  | .other .denyB => review s 1 false
+  | .other .humanB => dispatch (answer s 1 true) 1
+  | .other .stopB => cancel s 1
 
 private def slotLabel : Option CallState → String
   | none => "idle" | some .humanPending => "human" | some .reviewPending => "review"
   | some .executed => "ok" | some .cancelled => "cancelled"
   | some .rejected => "rejected" | some .ready => "ready"
 
-def traceSteps (ops : List WebOp) : List Json := Id.run do
-  let mut s : Turn := ⟨.workspaceWrite, fun _ => none⟩
+def traceSteps (ops : List ReviewSwitchStep) : List Json := Id.run do
+  let mut s : ReviewTurn := ⟨.workspaceWrite, fun _ => none⟩
   let mut rows := #[]
   for op in ops do
     s := webStep s op
@@ -184,20 +182,28 @@ def traceSteps (ops : List WebOp) : List Json := Id.run do
       ("effects", toJson ((List.range 3).map fun id => if isExecuted s id then 1 else 0))]
   return rows.toList
 
-
-def browserStages (i : Input) : List Json :=
-  let first : Turn := ⟨.workspaceWrite, fun k => if k = 0 then some .humanPending else none⟩
+def browserStages (i : ReviewSwitchInput) : List Json :=
+  let first : ReviewTurn := ⟨.workspaceWrite, fun k => if k = 0 then some .humanPending else none⟩
   let selected := if i.switchToAuto then switchToAuto first else first
   let answered := dispatch (answer selected 0 true) 0
   let held := startCall answered 1
   let finish := fun t k => dispatch (review (startCall t k) k true) k
   let done := if i.stopDuringReview then cancel held 1 else
     ((List.range i.followups).map (· + 1)).foldl finish answered
-  let row := fun (s : Turn) => Json.mkObj [("preset",toJson (if s.preset = .auto then "auto" else "workspace-write")),
+  let row := fun (s : ReviewTurn) => Json.mkObj [("preset",toJson (if s.preset = .auto then "auto" else "workspace-write")),
     ("card",toJson (decide (s.calls 0 = some .humanPending))),
     ("files",toJson ([0,1].map (isExecuted s))),
     ("outcomes",toJson ((List.range (i.followups+1)).filterMap fun k =>
       if isExecuted s k then some (k,"ok") else if s.calls k = some .cancelled then some (k,"ABORTED_BEFORE_DISPATCH") else none))]
   [row first,row selected] ++ (if i.holdFirstReview then [row held] else []) ++ [row done]
+
+/-- Updating a call preserves the records of the other calls. -/
+def sharedRefinement (t : ReviewTurn) (call : Nat) : Smh.FnRefinement
+    (fun v => Model.putAt t.calls call (some v)) (fun v => (t.record call v).calls) where
+  input := id
+  output := id
+  agrees := by
+    intro x
+    rfl
 
 end Unit10

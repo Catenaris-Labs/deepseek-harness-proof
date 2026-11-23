@@ -1,23 +1,24 @@
+import Model
 import Lean.Data.Json
 open Lean
 namespace Unit46
 
-inductive Phase where | fresh | running | stopping | aborted | interrupted deriving DecidableEq
-inductive Input where | deliver | stop | drain | crash | disconnect | reconnect
+inductive RedeliveryPhase where | fresh | running | stopping | aborted | interrupted deriving DecidableEq
+inductive RedeliveryInput where | deliver | stop | drain | crash | disconnect | reconnect
   deriving FromJson
-structure State where
-  phase : Phase := .fresh
+structure RedeliveryState where
+  phase : RedeliveryPhase := .fresh
   admissions : Nat := 0
   deriving Inhabited, DecidableEq
 
-def step (s : State) : Input → State
+def step (s : RedeliveryState) : RedeliveryInput → RedeliveryState
   | .deliver => if s.phase == .fresh then ⟨.running,1⟩ else s
   | .stop => if s.phase == .running then {s with phase := .stopping} else s
   | .drain => if s.phase == .stopping then {s with phase := .aborted} else s
   | .crash => if s.phase == .stopping || s.phase == .running then {s with phase := .interrupted} else s
   | .disconnect | .reconnect => s
 
-theorem admission_bound (s : State) (h : s.admissions ≤ 1) (events : List Input) :
+theorem admission_bound (s : RedeliveryState) (h : s.admissions ≤ 1) (events : List RedeliveryInput) :
     (events.foldl step s).admissions ≤ 1 := by
   induction events generalizing s with
   | nil => exact h
@@ -25,22 +26,22 @@ theorem admission_bound (s : State) (h : s.admissions ≤ 1) (events : List Inpu
     apply ih
     cases e <;> cases s with | mk p n => cases p <;> simp_all [step]
 
-theorem redelivery_noop (s : State) (h : s.phase ≠ .fresh) : step s .deliver = s := by
+theorem redelivery_noop (s : RedeliveryState) (h : s.phase ≠ .fresh) : step s .deliver = s := by
   cases s with | mk p n => cases p <;> simp_all [step]
 
-theorem carrier_independent (s : State) : step (step s .disconnect) .reconnect = s := rfl
+theorem carrier_independent (s : RedeliveryState) : step (step s .disconnect) .reconnect = s := rfl
 
 theorem cancelled_before_crash :
-    ([.deliver,.stop,.drain,.crash,.deliver] : List Input).foldl step {} = ⟨.aborted,1⟩ := rfl
+    ([.deliver,.stop,.drain,.crash,.deliver] : List RedeliveryInput).foldl step {} = ⟨.aborted,1⟩ := rfl
 theorem crash_before_drain :
-    ([.deliver,.stop,.crash,.drain,.deliver] : List Input).foldl step {} = ⟨.interrupted,1⟩ := rfl
+    ([.deliver,.stop,.crash,.drain,.deliver] : List RedeliveryInput).foldl step {} = ⟨.interrupted,1⟩ := rfl
 
-def resultCode : Phase → Option String
+def resultCode : RedeliveryPhase → Option String
   | .aborted => some "ABORTED"
   | .interrupted => some "TOOL_OUTCOME_UNKNOWN"
   | _ => none
 
-theorem terminal_settlement_survives_every_suffix (s : State) (events : List Input)
+theorem terminal_settlement_survives_every_suffix (s : RedeliveryState) (events : List RedeliveryInput)
     (terminal : s.phase = .aborted ∨ s.phase = .interrupted) :
     events.foldl step s = s := by
   induction events with
@@ -48,7 +49,7 @@ theorem terminal_settlement_survives_every_suffix (s : State) (events : List Inp
   | cons e es ih =>
     rcases terminal with h | h <;> cases e <;> simpa [step, h] using ih
 
-structure Trace where
+structure RedeliveryTrace where
   admitted : Nat
   modelRequests : Nat
   effectIds : List String
@@ -61,7 +62,7 @@ structure Trace where
   restoredId : String
   deriving FromJson
 
-def judge (mode : String) (t : Trace) : Option String := Id.run do
+def judge (mode : String) (t : RedeliveryTrace) : Option String := Id.run do
   let drained := mode == "settled"
   if !(drained || mode == "pending") then return some "mode"
   let before := [.deliver,.disconnect,.deliver,.stop]
@@ -74,14 +75,14 @@ def judge (mode : String) (t : Trace) : Option String := Id.run do
   if some t.resultCode != resultCode s.phase || t.resultSource != t.callSeq then return some "result"
   return none
 def predict (drained : Bool) : List Json :=
-  let middle := ([.deliver,.disconnect,.deliver,.stop] : List Input).foldl step {}
+  let middle := ([.deliver,.disconnect,.deliver,.stop] : List RedeliveryInput).foldl step {}
   let before := if drained then step middle .drain else middle
   let cold := [.crash,.reconnect,.deliver].foldl step before
   let again := [.crash,.deliver].foldl step cold
   [before,cold,again].map fun s => Json.mkObj [("users",toJson s.admissions),("code",toJson (resultCode s.phase))]
 
-def checkpoints (ops : List Input) : List Json := Id.run do
-  let mut state : State := {}
+def checkpoints (ops : List RedeliveryInput) : List Json := Id.run do
+  let mut state : RedeliveryState := {}
   let mut rows := []
   for op in ops do
     state := step state op
@@ -92,5 +93,14 @@ def checkpoints (ops : List Input) : List Json := Id.run do
       ("effects", toJson (List.replicate state.admissions "u39-old")),
       ("codes", toJson (resultCode state.phase).toList), ("ends", toJson ends)]]
   return rows
+
+/-- Redelivery after the fresh phase preserves the existing admission count. -/
+def sharedRefinement : Smh.FnRefinement
+    (fun p : Bool × Nat => Model.terminalChoice p.1 p.2 1) (fun s => (step s .deliver).admissions) where
+  input := fun s => (decide (s.phase = .fresh), s.admissions)
+  output := id
+  agrees := by
+    intro x
+    cases x with | mk phase count => cases phase <;> rfl
 
 end Unit46

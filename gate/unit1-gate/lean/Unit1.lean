@@ -5,28 +5,26 @@ Written from `../RULES.md` (rules R1–R8 cite the upstream docs). The definitio
 `semantics` is what `smh check` runs (Main.lean) and what the theorems are
 about. No `sorry`, `partial`, `implemented_by` or `extern`.
 
-`Variant.strict` takes the strict reading of question Q1 (an unregistered tool
-fails before any policy, approval or guard runs). `Variant.late` is the second
+`Model.LookupTiming.strict` takes the strict reading of question Q1 (an unregistered tool
+fails before any policy, approval or guard runs). `Model.LookupTiming.late` is the second
 reading (it fails only when dispatch looks the tool up), as the code comment
 says. All theorems except `strict_unknown_not_asked` hold for both.
 -/
+import Model
 import Lean.Data.Json
 
 open Lean
 
 namespace Unit1
 
-inductive Tool | echo | ghost
+inductive GateTool | echo | ghost
   deriving DecidableEq, Repr
 inductive Pre | next | allow | deny | cancel | ask
   deriving DecidableEq, Repr
-inductive Answer | allowedOnce | rejected | cancelled | unavailable
-  deriving DecidableEq, Repr
+
 inductive Abort | none | entry | pre | approval | wrapper | body | after
   deriving DecidableEq, Repr
 inductive Wrapper | next | short
-  deriving DecidableEq, Repr
-inductive Variant | strict | late
   deriving DecidableEq, Repr
 
 private def enumOf {α : Type} (what : String) (table : List (String × α)) (j : Json) : Except String α := do
@@ -35,21 +33,21 @@ private def enumOf {α : Type} (what : String) (table : List (String × α)) (j 
   | some a => pure a
   | none => throw s!"unknown {what} {s}"
 
-instance : FromJson Tool := ⟨enumOf "tool" [("echo", .echo), ("ghost", .ghost)]⟩
+instance : FromJson GateTool := ⟨enumOf "tool" [("echo", .echo), ("ghost", .ghost)]⟩
 instance : FromJson Pre := ⟨enumOf "pre"
   [("next", .next), ("allow", .allow), ("deny", .deny), ("cancel", .cancel), ("ask", .ask)]⟩
-instance : FromJson Answer := ⟨enumOf "approval"
-  [("allowed-once", .allowedOnce), ("rejected", .rejected), ("cancelled", .cancelled),
+instance : FromJson Model.ApprovalOutcome := ⟨enumOf "approval"
+  [("allowed-once", .decided .allowed), ("rejected", .decided .rejected), ("cancelled", .decided .cancelled),
    ("unavailable", .unavailable)]⟩
 instance : FromJson Abort := ⟨enumOf "abort"
   [("none", .none), ("entry", .entry), ("pre", .pre), ("approval", .approval),
    ("wrapper", .wrapper), ("body", .body), ("after", .after)]⟩
 instance : FromJson Wrapper := ⟨enumOf "wrapper" [("next", .next), ("short", .short)]⟩
 
-structure Input where
-  tool : Tool
+structure GateInput where
+  tool : GateTool
   pre : Pre
-  approval : Option Answer
+  approval : Option Model.ApprovalOutcome
   hasAgent : Bool
   guards : List Bool
   abort : Abort
@@ -71,7 +69,7 @@ inductive Err
   | guard (k : Nat)
   deriving DecidableEq, Repr
 
-structure Output where
+structure GateOutput where
   runs : Bool
   asked : Bool
   guardsCalled : Nat
@@ -99,7 +97,7 @@ def Err.deniedBy : Err → Option Nat
   | .guard k => some k
   | _ => none
 
-instance : ToJson Output where
+instance : ToJson GateOutput where
   toJson o := Json.mkObj [
     ("runs", toJson o.runs),
     ("asked", toJson o.asked),
@@ -123,7 +121,7 @@ inductive Decision
   deriving DecidableEq, Repr
 
 /-- The decision, and whether the approval answerer was consulted. -/
-def decision (i : Input) : Decision × Bool :=
+def decision (i : GateInput) : Decision × Bool :=
   match i.pre with
   | .next | .allow => (.allow, false)                      -- R1
   | .deny => (.deny .policyDenied, false)                  -- R2
@@ -138,13 +136,13 @@ def decision (i : Input) : Decision × Bool :=
       -- R8e: cancellation while asking yields `cancelled`; the caller is cancelled: R8b
       else if i.abort = .approval then (.cancel, true)
       else match a with                                      -- R4c
-        | .allowedOnce => (.allow, true)
-        | .rejected => (.deny (.approval .rejected), true)
-        | .cancelled => (.deny (.approval .cancelled), true)
+        | .decided .allowed => (.allow, true)
+        | .decided .rejected => (.deny (.approval .rejected), true)
+        | .decided .cancelled => (.deny (.approval .cancelled), true)
         | .unavailable => (.deny (.approval .unavailable), true)
 
 /-- After policy, approval and guards allowed the call (R6, R7, R8). -/
-def dispatch (i : Input) : Bool × Option Err :=
+def dispatch (i : GateInput) : Bool × Option Err :=
   match i.wrapper with
   | .next =>
     if i.abort = .wrapper then (false, some .abortedBeforeDispatch)          -- R8b
@@ -156,7 +154,7 @@ def dispatch (i : Input) : Bool × Option Err :=
     else if i.abort = .wrapper ∨ i.abort = .after then (false, some .abortedBeforeDispatch)  -- R8b
     else (false, none)
 
-def semantics (v : Variant) (i : Input) : Output :=
+def semantics (v : Model.LookupTiming) (i : GateInput) : GateOutput :=
   if i.abort = .entry then ⟨false, false, 0, some .abortedBeforeDispatch⟩   -- R8a
   else if v = .strict ∧ i.tool = .ghost then ⟨false, false, 0, some .unknownTool⟩  -- Q1 strict
   else
@@ -194,7 +192,7 @@ theorem firstDeny_le (gs : List Bool) (k : Nat) (h : firstDeny gs = some k) : k 
 
 /-- When the body runs, exactly these conditions hold. Every other theorem
     about `runs` follows from this one. -/
-theorem runs_iff (v : Variant) (i : Input) :
+theorem runs_iff (v : Model.LookupTiming) (i : GateInput) :
     (semantics v i).runs = true ↔
       i.abort ≠ .entry ∧ i.tool = .echo ∧ (decision i).1 = .allow ∧
       i.guards.any id = false ∧ i.wrapper = .next ∧
@@ -211,21 +209,21 @@ theorem runs_iff (v : Variant) (i : Input) :
 
 /-! ## Rule 1: a denial is never overturned -/
 
-theorem deny_is_final (v : Variant) (i : Input) (h : i.pre = .deny) :
+theorem deny_is_final (v : Model.LookupTiming) (i : GateInput) (h : i.pre = .deny) :
     (semantics v i).runs = false := by
   cases hr : (semantics v i).runs
   · rfl
   · have := (runs_iff v i).mp hr
     simp [decision, h] at this
 
-theorem cancel_is_final (v : Variant) (i : Input) (h : i.pre = .cancel) :
+theorem cancel_is_final (v : Model.LookupTiming) (i : GateInput) (h : i.pre = .cancel) :
     (semantics v i).runs = false := by
   cases hr : (semantics v i).runs
   · rfl
   · have := (runs_iff v i).mp hr
     simp [decision, h] at this
 
-theorem guard_denial_is_final (v : Variant) (i : Input) (h : true ∈ i.guards) :
+theorem guard_denial_is_final (v : Model.LookupTiming) (i : GateInput) (h : true ∈ i.guards) :
     (semantics v i).runs = false := by
   cases hr : (semantics v i).runs
   · rfl
@@ -234,7 +232,7 @@ theorem guard_denial_is_final (v : Variant) (i : Input) (h : true ∈ i.guards) 
     simp_all
 
 /-- Adding a guard never lets a call through that was blocked. -/
-theorem guards_only_narrow (v : Variant) (i : Input) (g : Bool)
+theorem guards_only_narrow (v : Model.LookupTiming) (i : GateInput) (g : Bool)
     (h : (semantics v { i with guards := g :: i.guards }).runs = true) :
     (semantics v i).runs = true := by
   have ⟨h1, h2, h3, h4, h5, h6, h7⟩ := (runs_iff v _).mp h
@@ -244,7 +242,7 @@ theorem guards_only_narrow (v : Variant) (i : Input) (g : Bool)
   · simp at h4 ⊢; exact h4.2
 
 /-- The order guards are registered in does not change whether the body runs. -/
-theorem guard_order_irrelevant (v : Variant) (i : Input) (gs gs' : List Bool)
+theorem guard_order_irrelevant (v : Model.LookupTiming) (i : GateInput) (gs gs' : List Bool)
     (h : gs.Perm gs') :
     (semantics v { i with guards := gs }).runs = (semantics v { i with guards := gs' }).runs := by
   have hany : gs.any id = gs'.any id := by
@@ -260,17 +258,20 @@ theorem guard_order_irrelevant (v : Variant) (i : Input) (gs gs' : List Bool)
 
 /-! ## Rule 2: no approval, no execution -/
 
-theorem ask_needs_grant (v : Variant) (i : Input) (hask : i.pre = .ask)
+theorem ask_needs_grant (v : Model.LookupTiming) (i : GateInput) (hask : i.pre = .ask)
     (hrun : (semantics v i).runs = true) :
-    i.approval = some .allowedOnce ∧ i.hasAgent = true := by
+    i.approval = some (.decided .allowed) ∧ i.hasAgent = true := by
   have ⟨_, _, hd, _⟩ := (runs_iff v i).mp hrun
   rcases i with ⟨tool, pre, approval, hasAgent, guards, abort, wrapper⟩
   subst hask
   cases approval with
   | none => simp [decision] at hd
-  | some a => cases hasAgent <;> cases abort <;> cases a <;> simp_all [decision]
+  | some a =>
+    cases a with
+    | unavailable => cases hasAgent <;> cases abort <;> simp_all [decision]
+    | decided d => cases d <;> cases hasAgent <;> cases abort <;> simp_all [decision]
 
-theorem no_channel_denies (v : Variant) (i : Input) (hask : i.pre = .ask)
+theorem no_channel_denies (v : Model.LookupTiming) (i : GateInput) (hask : i.pre = .ask)
     (hnone : i.approval = none) : (semantics v i).runs = false := by
   cases hr : (semantics v i).runs
   · rfl
@@ -279,11 +280,11 @@ theorem no_channel_denies (v : Variant) (i : Input) (hask : i.pre = .ask)
 
 /-! ## Cancellation and unknown tools -/
 
-theorem entry_abort_skips_everything (v : Variant) (i : Input) (h : i.abort = .entry) :
+theorem entry_abort_skips_everything (v : Model.LookupTiming) (i : GateInput) (h : i.abort = .entry) :
     semantics v i = ⟨false, false, 0, some .abortedBeforeDispatch⟩ := by
   simp [semantics, h]
 
-theorem unknown_never_runs (v : Variant) (i : Input) (h : i.tool = .ghost) :
+theorem unknown_never_runs (v : Model.LookupTiming) (i : GateInput) (h : i.tool = .ghost) :
     (semantics v i).runs = false := by
   cases hr : (semantics v i).runs
   · rfl
@@ -291,13 +292,13 @@ theorem unknown_never_runs (v : Variant) (i : Input) (h : i.tool = .ghost) :
     simp_all
 
 /-- Strict reading of Q1: nobody is asked to approve a tool that does not exist. -/
-theorem strict_unknown_not_asked (i : Input) (h : i.tool = .ghost) :
+theorem strict_unknown_not_asked (i : GateInput) (h : i.tool = .ghost) :
     (semantics .strict i).asked = false := by
   unfold semantics
   split <;> simp_all
 
 /-- A body that ran either succeeded or was cancelled after it started (R8c). -/
-theorem ran_then_ok_or_aborted (v : Variant) (i : Input) (h : (semantics v i).runs = true) :
+theorem ran_then_ok_or_aborted (v : Model.LookupTiming) (i : GateInput) (h : (semantics v i).runs = true) :
     (semantics v i).err = none ∨ (semantics v i).err = some .aborted := by
   have ⟨h1, h2, h3, h4, h5, h6, h7⟩ := (runs_iff v i).mp h
   rw [← firstDeny_none_iff] at h4
@@ -309,7 +310,7 @@ theorem ran_then_ok_or_aborted (v : Variant) (i : Input) (h : (semantics v i).ru
   cases abort <;> cases v <;> simp_all [semantics, dispatch]
 
 /-- Guards are never consulted beyond their number. -/
-theorem guards_called_le (v : Variant) (i : Input) :
+theorem guards_called_le (v : Model.LookupTiming) (i : GateInput) :
     (semantics v i).guardsCalled ≤ i.guards.length := by
   unfold semantics
   split
@@ -332,10 +333,21 @@ theorem guards_called_le (v : Variant) (i : Input) :
 
 /-- Deliberately wrong (R5 broken: an approved call skips the guards). Only
     for showing that the check fails; no theorem is about it. -/
-def brokenSemantics (i : Input) : Output :=
-  if i.pre = .ask ∧ i.approval = some .allowedOnce then
+def brokenSemantics (i : GateInput) : GateOutput :=
+  if i.pre = .ask ∧ i.approval = some (.decided .allowed) then
     let o := semantics .late { i with guards := [] }
     { o with guardsCalled := 0 }
   else semantics .late i
+
+/-- The first denying guard determines the recorded guard index. -/
+def sharedRefinement : Smh.FnRefinement
+    (Model.firstDenied) (firstDeny) where
+  input := id
+  output := id
+  agrees := by
+    intro x
+    induction x with
+    | nil => rfl
+    | cons b bs ih => cases b <;> simp [firstDeny, Model.firstDenied, ih]
 
 end Unit1

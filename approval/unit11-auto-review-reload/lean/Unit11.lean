@@ -1,28 +1,27 @@
+import Model
 import Lean.Data.Json
 
 open Lean
 
 namespace Unit11
 
-inductive Preset | auto | fullAccess
-  deriving DecidableEq
 
 inductive ReviewState | idle | waiting (generation : Nat) | cancelled | executed
   deriving DecidableEq
 
-structure State where
-  preset : Preset := .fullAccess
+structure ReloadState where
+  preset : Model.ReviewPreset := .fullAccess
   generation : Nat := 0
   mounted : Bool := true
   calls : Nat → ReviewState := fun _ => .idle
 
-def State.record (state : State) (call : Nat) (result : ReviewState) : State :=
+def ReloadState.record (state : ReloadState) (call : Nat) (result : ReviewState) : ReloadState :=
   { state with calls := fun id => if id = call then result else state.calls id }
 
-def selectAuto (state : State) : State :=
+def selectAuto (state : ReloadState) : ReloadState :=
   if state.mounted then { state with preset := .auto } else state
 
-def unload (state : State) : State :=
+def unload (state : ReloadState) : ReloadState :=
   { state with
     preset := .fullAccess
     mounted := false
@@ -30,101 +29,96 @@ def unload (state : State) : State :=
       | .waiting _ => .cancelled
       | previous => previous }
 
-def enable (state : State) : State :=
+def enable (state : ReloadState) : ReloadState :=
   { state with mounted := true, generation := state.generation + 1 }
 
-def startCall (state : State) (call : Nat) : State :=
+def startCall (state : ReloadState) (call : Nat) : ReloadState :=
   if state.calls call = .idle then
     if state.preset = .auto then state.record call (.waiting state.generation)
     else state.record call .executed
   else state
 
-def allowReview (state : State) (call generation : Nat) : State :=
+def allowReview (state : ReloadState) (call generation : Nat) : ReloadState :=
   if state.mounted ∧ state.calls call = .waiting generation ∧ state.generation = generation then
     state.record call .executed
   else state
 
-theorem unload_migrates_session_to_full_access (state : State) :
+theorem unload_migrates_session_to_full_access (state : ReloadState) :
     (unload state).preset = .fullAccess := rfl
 
-theorem enabling_does_not_reselect_auto (state : State) :
+theorem enabling_does_not_reselect_auto (state : ReloadState) :
     (enable (unload state)).preset = .fullAccess := rfl
 
-theorem new_call_can_run_while_unmounted (state : State) (call : Nat) (fresh : state.calls call = .idle) :
+theorem new_call_can_run_while_unmounted (state : ReloadState) (call : Nat) (fresh : state.calls call = .idle) :
     (startCall (unload state) call).calls call = .executed := by
-  simp [startCall, unload, fresh, State.record]
+  simp [startCall, unload, fresh, ReloadState.record]
 
-theorem new_call_can_run_after_reload (state : State) (call : Nat) (fresh : state.calls call = .idle) :
+theorem new_call_can_run_after_reload (state : ReloadState) (call : Nat) (fresh : state.calls call = .idle) :
     (startCall (enable (unload state)) call).calls call = .executed := by
-  simp [startCall, enable, unload, fresh, State.record]
+  simp [startCall, enable, unload, fresh, ReloadState.record]
 
-theorem reload_preserves_completed_effect (state : State) (call : Nat)
+theorem reload_preserves_completed_effect (state : ReloadState) (call : Nat)
     (ran : state.calls call = .executed) :
     (enable (unload state)).calls call = .executed := by
   simp [enable, unload, ran]
 
-theorem in_flight_old_review_stays_cancelled (state : State) (call generation : Nat)
+theorem in_flight_old_review_stays_cancelled (state : ReloadState) (call generation : Nat)
     (waiting : state.calls call = .waiting generation) :
     (allowReview (enable (unload state)) call generation).calls call = .cancelled := by
   simp [allowReview, enable, unload, waiting]
 
-theorem reselection_waits_for_new_reviewer (state : State) (call : Nat) (fresh : state.calls call = .idle) :
+theorem reselection_waits_for_new_reviewer (state : ReloadState) (call : Nat) (fresh : state.calls call = .idle) :
     (startCall (selectAuto (enable (unload state))) call).calls call = .waiting (state.generation + 1) := by
-  simp [selectAuto, enable, unload, startCall, fresh, State.record]
+  simp [selectAuto, enable, unload, startCall, fresh, ReloadState.record]
 
-theorem old_generation_cannot_answer_new_review (state : State) (call : Nat)
+theorem old_generation_cannot_answer_new_review (state : ReloadState) (call : Nat)
     (fresh : state.calls call = .idle) :
     (allowReview (startCall (selectAuto (enable (unload state))) call) call state.generation).calls call =
       .waiting (state.generation + 1) := by
-  simp [allowReview, startCall, selectAuto, enable, unload, fresh, State.record]
+  simp [allowReview, startCall, selectAuto, enable, unload, fresh, ReloadState.record]
 
-theorem approving_new_review_progresses (state : State) (call : Nat) (fresh : state.calls call = .idle) :
+theorem approving_new_review_progresses (state : ReloadState) (call : Nat) (fresh : state.calls call = .idle) :
     (allowReview (startCall (selectAuto (enable (unload state))) call) call (state.generation + 1)).calls call =
       .executed := by
-  simp [allowReview, startCall, selectAuto, enable, unload, fresh, State.record]
+  simp [allowReview, startCall, selectAuto, enable, unload, fresh, ReloadState.record]
 
 /-- A bundle can be disabled/enabled repeatedly before a late review reply. -/
-def reloads (s : State) : Nat → State
+def reloads (s : ReloadState) : Nat → ReloadState
   | 0 => s
   | n + 1 => enable (unload (reloads s n))
 
-theorem generations_after_reloads (s : State) (n : Nat) :
+theorem generations_after_reloads (s : ReloadState) (n : Nat) :
     (reloads s n).generation = s.generation + n := by
   induction n with
   | zero => simp [reloads]
   | succ n ih => simp [reloads, enable, unload, ih, Nat.add_assoc]
 
-theorem old_reply_after_any_reload (s : State) (n id : Nat) :
+theorem old_reply_after_any_reload (s : ReloadState) (n id : Nat) :
     allowReview (reloads s (n + 1)) id s.generation = reloads s (n + 1) := by
   have different : (reloads s (n+1)).generation ≠ s.generation := by
     rw [generations_after_reloads]; omega
   simp [allowReview, different]
 
-structure Input where
+structure ReviewReloadInput where
   reviewInFlight : Bool
   toggleBundle : Bool
   deriving FromJson
 
-structure CallObservation where
-  executed : Bool
-  isError : Bool
-  errorCode : Option String
-  deriving DecidableEq, FromJson
 
-structure Output where
+structure ReviewReloadOutput where
   reviewed : List Nat
   presets : List String
   heldMarkerAbsent : Option Bool
   oldSignalAborted : Bool
-  calls : List CallObservation
+  calls : List Model.ReviewCallResult
   deriving FromJson
 
-def observe : ReviewState → CallObservation
+def observe : ReviewState → Model.ReviewCallResult
   | .executed => ⟨true, false, none⟩
   | .cancelled => ⟨false, true, some "ABORTED_BEFORE_DISPATCH"⟩
   | _ => ⟨false, false, none⟩
 
-def judge (input : Input) (out : Output) : Option String := do
+def judge (input : ReviewReloadInput) (out : ReviewReloadOutput) : Option String := do
   let initial := startCall (selectAuto {}) 0
   let beforeUnload := if input.reviewInFlight then initial else allowReview initial 0 0
   let unmounted := unload beforeUnload
@@ -145,26 +139,29 @@ def judge (input : Input) (out : Output) : Option String := do
     return "unexpected cancellation, early dispatch, or missing side effect"
   none
 
-inductive WebOp | lateA | auto | callA | allowA | unload | load | callB | allowB | callC | allowC
+inductive ReviewReload | lateA | auto | unload | load
   deriving FromJson
 
-private def releaseHeld (s : State) (id : Nat) : State :=
+abbrev ReviewReloadStep := Model.ReviewWebStep (Fin 3) ReviewReload
+
+instance : FromJson ReviewReloadStep := ⟨Model.decodeReviewStep Model.reviewSlotsABC⟩
+
+private def releaseHeld (s : ReloadState) (id : Nat) : ReloadState :=
   match s.calls id with
   | .waiting generation => allowReview s id generation
   | _ => s
 
-private def webStep (s : State) : WebOp → State
-  | .lateA => allowReview s 0 0
-  | .auto => selectAuto s | .unload => unload s | .load => enable s
-  | .callA => startCall s 0 | .allowA => releaseHeld s 0
-  | .callB => startCall s 1 | .allowB => releaseHeld s 1
-  | .callC => startCall s 2 | .allowC => releaseHeld s 2
+private def webStep (s : ReloadState) : ReviewReloadStep → ReloadState
+  | .other .lateA => allowReview s 0 0
+  | .other .auto => selectAuto s | .other .unload => unload s | .other .load => enable s
+  | .start slot => startCall s slot.val
+  | .allow slot => releaseHeld s slot.val
 
 private def slotLabel : ReviewState → String
   | .idle => "idle" | .waiting _ => "review" | .cancelled => "cancelled" | .executed => "ok"
 
-def traceSteps (ops : List WebOp) : List Json := Id.run do
-  let mut s : State := {}
+def traceSteps (ops : List ReviewReloadStep) : List Json := Id.run do
+  let mut s : ReloadState := {}
   let mut rows := #[]
   for op in ops do
     s := webStep s op
@@ -174,8 +171,7 @@ def traceSteps (ops : List WebOp) : List Json := Id.run do
       ("effects", toJson ((List.range 3).map fun id => if s.calls id = .executed then 1 else 0))]
   return rows.toList
 
-
-def browserStages (i : Input) : List Json :=
+def browserStages (i : ReviewReloadInput) : List Json :=
   let first := startCall (selectAuto {}) 0
   let before := if i.reviewInFlight then first else allowReview first 0 0
   let removed := unload before
@@ -183,11 +179,20 @@ def browserStages (i : Input) : List Json :=
   let third := startCall restored 2
   let selected := selectAuto third
   let done := allowReview (startCall selected 3) 3 selected.generation
-  let row := fun (s : State) => Json.mkObj [
+  let row := fun (s : ReloadState) => Json.mkObj [
     ("preset",toJson (if s.preset = .auto then "auto" else "danger-full-access")),
     ("writes",toJson ((List.range 4).map (fun k => decide (s.calls k = .executed)))),
     ("outcomes",toJson ((List.range 4).filterMap fun k => match s.calls k with
       | .executed => some (k,"ok") | .cancelled => some (k,"ABORTED_BEFORE_DISPATCH") | _ => none))]
   [first,before,removed,restored,third,selected,done].map row
+
+/-- Review lifecycle updates are keyed by call. -/
+def sharedRefinement (s : ReloadState) (call : Nat) : Smh.FnRefinement
+    (Model.putAt s.calls call) (fun v => (s.record call v).calls) where
+  input := id
+  output := id
+  agrees := by
+    intro x
+    rfl
 
 end Unit11

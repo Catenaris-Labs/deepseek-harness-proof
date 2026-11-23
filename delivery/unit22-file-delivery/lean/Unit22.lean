@@ -1,3 +1,4 @@
+import Model
 import Lean.Data.Json
 
 open Lean
@@ -5,8 +6,8 @@ open Lean
 namespace Unit22
 
 structure Owner where
-  session : String
-  turn : Nat
+  session : Model.SessionId
+  turn : Model.TurnNumber
   deriving DecidableEq, FromJson
 
 structure File where
@@ -16,13 +17,13 @@ structure File where
 
 structure Declaration where
   owner : Owner
-  callId : String
+  callId : Model.ToolCallId
   files : List File
   deriving DecidableEq, FromJson
 
 inductive PresentResult | success (files : List File) | failure | unavailable
 
-def declare (owner : Owner) (callId : String) : PresentResult → List Declaration
+def declare (owner : Owner) (callId : Model.ToolCallId) : PresentResult → List Declaration
   | .success files => [{ owner, callId, files }]
   | .failure | .unavailable => []
 
@@ -34,7 +35,7 @@ def readCurrent (source : Option String) : Except String String :=
   | none => .error "missing"
   | some bytes => .ok bytes
 
-def workspaceSource (session path : String) (sources : List ((String × String) × String)) : Option String :=
+def workspaceSource (session : Model.SessionId) (path : String) (sources : List ((Model.SessionId × String) × String)) : Option String :=
   (sources.find? fun entry => entry.1 == (session, path)).map Prod.snd
 
 structure Host where
@@ -45,21 +46,21 @@ structure Host where
 
 def restart (host : Host) : Host := { host with liveChanges := [] }
 
-theorem success_records_the_original_owner_and_call (owner : Owner) (callId : String) (files : List File) :
+theorem success_records_the_original_owner_and_call (owner : Owner) (callId : Model.ToolCallId) (files : List File) :
     declare owner callId (.success files) = [{ owner, callId, files }] := by rfl
 
-theorem failed_call_creates_no_declaration (owner : Owner) (callId : String) :
+theorem failed_call_creates_no_declaration (owner : Owner) (callId : Model.ToolCallId) :
     declare owner callId .failure = [] := by rfl
 
-theorem unavailable_tool_creates_no_declaration (owner : Owner) (callId : String) :
+theorem unavailable_tool_creates_no_declaration (owner : Owner) (callId : Model.ToolCallId) :
     declare owner callId .unavailable = [] := by rfl
 
-theorem card_reads_only_its_turn (owner : Owner) (callId : String) (files : List File) :
+theorem card_reads_only_its_turn (owner : Owner) (callId : Model.ToolCallId) (files : List File) :
     cards owner (declare owner callId (.success files)) = files := by
   simp [cards, declare]
 
 theorem distinct_owners_never_share_cards (declared viewed : Owner) (ne : declared ≠ viewed)
-    (callId : String) (files : List File) :
+    (callId : Model.ToolCallId) (files : List File) :
     cards viewed (declare declared callId (.success files)) = [] := by
   simp [cards, declare, ne]
 
@@ -68,7 +69,7 @@ theorem accessible_source_returns_current_bytes (bytes : String) : readCurrent (
 theorem missing_source_returns_explicit_error : readCurrent none = .error "missing" := by rfl
 
 theorem same_name_in_another_session_uses_its_own_source
-    (a b path aBytes bBytes : String) (different : b ≠ a) :
+    (a b : Model.SessionId) (path aBytes bBytes : String) (different : b ≠ a) :
     workspaceSource b path [((a, path), aBytes), ((b, path), bBytes)] = some bBytes := by
   simp [workspaceSource, Ne.symm different]
 
@@ -82,7 +83,7 @@ theorem cold_restart_drops_live_change_summaries (host : Host) : (restart host).
 
 theorem repeating_restart_is_idempotent (host : Host) : restart (restart host) = restart host := by rfl
 
-structure Observation where
+structure DeliveryObservation where
   declarations : List Declaration
   coldDeclarations : List Declaration
   firstCards : List File
@@ -116,10 +117,10 @@ structure DisabledObservation where
   cards : List File
   deriving FromJson
 
-inductive Input | delivery | disabled
+inductive DeliveryInput | delivery | disabled
   deriving FromJson
 
-def judgeDelivery (out : Observation) : Option String := do
+def judgeDelivery (out : DeliveryObservation) : Option String := do
   let a1 : Owner := ⟨"A", 1⟩
   let a2 : Owner := ⟨"A", 2⟩
   let a3 : Owner := ⟨"A", 3⟩
@@ -159,11 +160,11 @@ def judgeDisabled (out : DisabledObservation) : Option String :=
       && out.declarations = declare ⟨"A", 1⟩ "u22-present-OFF" .unavailable && out.cards = [] then none
   else some "an unavailable presentation tool must report failure without declaring a file"
 
-def judge (input : Input) (output : Json) : Option String :=
+def judge (input : DeliveryInput) (output : Json) : Option String :=
   match input with
   | .delivery =>
     match fromJson? output with
-    | .ok (out : Observation) => judgeDelivery out
+    | .ok (out : DeliveryObservation) => judgeDelivery out
     | .error reason => some reason
   | .disabled =>
     match fromJson? output with
@@ -171,9 +172,9 @@ def judge (input : Input) (output : Json) : Option String :=
     | .error reason => some reason
 
 structure WorkspaceRead where
-  owner : String
+  owner : Model.SessionId
   path : String
-  sources : List ((String × String) × String)
+  sources : List ((Model.SessionId × String) × String)
   deriving FromJson
 
 def predictRead (i : WorkspaceRead) :=
@@ -181,7 +182,7 @@ def predictRead (i : WorkspaceRead) :=
 
 structure PresentOp where
   owner : Owner
-  callId : String
+  callId : Model.ToolCallId
   file : File
   available : Bool
   deriving FromJson
@@ -219,5 +220,14 @@ def presentPrediction (input : PresentInput) : Json :=
     | .success _ => none | .failure => some "FS_NOT_FOUND" | .unavailable => some "UNKNOWN_TOOL"
   Json.mkObj [("advertised", toJson installed), ("error", toJson err),
     ("declarations", toJson ds.length), ("cards", toJson (cards owner ds))]
+
+/-- Delivery reads the current contents of the resolved source. -/
+def sharedRefinement : Smh.FnRefinement
+    (fun bytes : Option String => Model.deliverFrom false true bytes none) (readCurrent) where
+  input := id
+  output := fun bytes => bytes.elim (.error "missing") Except.ok
+  agrees := by
+    intro x
+    cases x <;> rfl
 
 end Unit22

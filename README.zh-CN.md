@@ -61,7 +61,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 
 1. **规则先于代码。** 先从官方文档、README、JSDoc 和设计笔记里写出编号规则，每条注明出处，再读代码补漏。这样代码里的 bug 不会被抄进模型。文档有歧义或互相矛盾的地方，记为待确认的问题，并为不同读法各写一个模型变体。
 2. **Lean 模型和定理。** 把规则写成可执行的 Lean 函数，在上面证明安全性质，例如“任何守卫拒绝都不执行”、“限制只会让可见集合变小”。证明不留 `sorry`；smh 运行的函数就是被证明的那个函数。
-3. **差分检查。** 用 [semantic-modeling-harness](https://github.com/Lizn-zn/semantic-modeling-harness/tree/67df033adb1a0fbe0acb2c1c46e0a31e3c1057c4)（smh）枚举输入，同一个输入分别交给 Lean 模型和真实代码（通过一个不含逻辑、只做翻译的 probe），比较输出。输入空间尽量做成有限的，以便穷举。
+3. **差分检查。** 用 [semantic-modeling-harness](https://github.com/VeriInfra-Lab/semantic-modeling-harness/tree/a2fdf599edde90d2c5914a8acec6775857849049)（smh）枚举输入，同一个输入分别交给 Lean 模型和真实代码（通过一个不含逻辑、只做翻译的 probe），比较输出。输入空间尽量做成有限的，以便穷举。
 4. **逐条归类。** 每个不一致都要解释：是代码的 bug、模型写错了，还是文档有歧义。不允许为了消掉差异去改模型。
 5. **证明检查有效。** 故意改错模型、手写贴近现实的 bug 补丁、自动生成变异体，确认检查能发现它们。每个没被发现的变异体都要说明原因。
 
@@ -253,7 +253,8 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 
 | 目录 | 内容 |
 |---|---|
-| [smh-lean/](smh-lean/) | 各单元共享的 smh Lean 协议库 |
+| [model/](model/) | 共享语义和真实记录的回放程序 |
+| [smh-lean/](smh-lean/) · [smh.rev](smh.rev) | smh 的 Lean 协议、状态机与精化库，以及锁定的源码版本 |
 | [docs/PLAN.md](docs/PLAN.md) | 项目计划、环境记录、待团队确认的问题 |
 | [docs/LEAN-MODEL-COVERAGE.md](docs/LEAN-MODEL-COVERAGE.md) | 单元 9–52：逐项规格的定理、差分证据与输入范围 |
 | [issue_summary.md](issue_summary.md) | 7 个实现问题的内部分诊 |
@@ -277,6 +278,20 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 
 附带检查规模较小，只有 `domain.json`、`probe.ts`、`lean/`、`smh.json` 和 `REPORT.md`。各单元报告目前只有中文版。smh 生成的原始报告（`report*.json`）和变异测试日志（`mutate.*`）不进仓库，按下面的命令在本地生成。
 
+## 共享模型与实测回放
+
+52 个编号单元和 side-lookup 共声明 64 条精化。56 条对齐单个函数，许多可直接由定义证明。其余 8 条连接单元 5、14、21、29 的状态机。组合状态机同时记录审批、队列领取和子调用生命周期。Lean 证明，停止一个正在运行且待批的子调用后，在这次生命周期内，迟到的答复和完成事件都无法让父会话收到成功通知。各单元投影的操作及适用条件见逐规格清单。[组合状态机](model/Model/System.lean) · [逐规格清单](docs/LEAN-MODEL-COVERAGE.md)
+
+五组回放使用修复版实现的观测。其中一组启动真实 Web Host，把同一串停止、答复和完成操作交给 `Model.system`，逐次核对审批日志、子轮次的取消信号或终态，以及父会话收到的通知。新派生的子 agent 默认使用 `never` 策略，会直接拒绝审批。八条序列显式设置 `ask`，一条保留默认配置。29 个检查点覆盖子调用停止过程中再次停止，以及子调用成功或中止后再停止。已有审批决定保持不变，父会话只收到一次通知。其余四组覆盖 SDK 审批、队列领取、工具卡片，以及冷恢复后经全新命令控制器重提同一 requestId。卡片与恢复还使用原版 Lean 策略作反向对照。[Host 用例](test-support/system-stop.e2e.ts) · [回放检查](test-support/check-recorded-cases.py)
+
+组合状态机只跟踪每个调用键的一次生命周期。跨轮或跨步复用 ID 的卡片、已领取请求的冷恢复各有独立的共享状态机。未启动卡片缺工具头（#3）、崩溃后审批缺少决定（#6）、附件版本与字节不符（#7）仍由各单元建模。Host 用例通过受控应答器和一个并行工具安排时序，在每项操作完成后观测审批和子调用。队列领取有单独的实测录制。[逐规格清单](docs/LEAN-MODEL-COVERAGE.md)
+
+可用下面的命令在本地查看单元的规则、Lean 声明和上游源码位置。
+
+```sh
+../semantic-modeling-harness/bin/smh trace view gate/unit1-gate/trace.json --root upstream --out /tmp/unit1-trace.html
+```
+
 ## 复现
 
 需要 Git、Node.js 24.9 或更新版本、Python 3，以及 Lean 4.36.0（通过 [elan](https://github.com/leanprover/elan) 安装，确保 `lake` 在 `PATH` 里）。
@@ -288,8 +303,8 @@ git clone https://github.com/deepseek-ai/deepseek-harness.git upstream
 git -C upstream checkout --detach 2e39e70496aa02986ca6a820c5d497e816b69d7e
 (cd upstream && npx -y pnpm@11.28.5 install --frozen-lockfile)
 
-git clone https://github.com/Lizn-zn/semantic-modeling-harness.git ../semantic-modeling-harness
-git -C ../semantic-modeling-harness checkout --detach 67df033adb1a0fbe0acb2c1c46e0a31e3c1057c4
+git clone https://github.com/VeriInfra-Lab/semantic-modeling-harness.git ../semantic-modeling-harness
+git -C ../semantic-modeling-harness checkout --detach "$(cat smh.rev)"
 ```
 
 然后进入某个单元目录，先构建 Lean 模型，再运行检查。以单元 1 为例：
@@ -304,11 +319,11 @@ cd gate/unit1-gate
 
 其余单元的命令和预期结果见各自的 `REPORT.md`。变异测试尽可能使用隔离的工作区副本，若原地修改文件则会在结束时恢复。运行期间请保持 `upstream/` 不变。
 
-单元 9–52 的被测实现是 2e39e70 加 [test-support/fixes.series](test-support/fixes.series) 列出的修复补丁。在新克隆的上游上打补丁，然后在仓库根目录运行全部检查：
+单元 9–52 的被测实现是 2e39e70 加 [test-support/fixes.series](test-support/fixes.series) 列出的修复补丁。在新克隆的上游上打补丁，然后在仓库根目录运行统一检查：
 
 ```sh
 sh test-support/apply-fixes.sh
 ./check.sh
 ```
 
-`check.sh` 会确认 `upstream/` 等于 2e39e70 加补丁序列，构建所有 Lean 单元，检查单元 9–52 全部定理依赖的公理，并运行 Lean 与 TypeScript 的组件差分。单元 1–8 的 smh 检查和浏览器回归按各单元 `REPORT.md` 单独运行。
+`check.sh` 会确认 `upstream/` 等于 2e39e70 加补丁序列，构建所有 Lean 单元，审计共享模型和 53 个单元工程的定理依赖，检查共享精化，回放五组实测记录，再运行 Lean 与 TypeScript 的组件差分。额外的有限域检查、变异测试和浏览器回归命令见各单元报告。

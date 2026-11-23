@@ -5,6 +5,10 @@ defaultTargets = ["unit35-judge"]
 name = "unit34"
 path = "../../../recovery/unit34-unstarted-step/lean"
 
+[[require]]
+name = "model"
+path = "../../../model"
+
 [[lean_lib]]
 name = "Unit35"
 

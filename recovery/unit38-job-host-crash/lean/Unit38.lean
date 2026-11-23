@@ -1,16 +1,17 @@
+import Model
 import Lean.Data.Json
 open Lean
 namespace Unit38
 
 structure History where
-  id : String
-  owner : String
+  id : Model.JobId
+  owner : Model.SessionId
   settlement : Option String
   saved : List String
   noticeOutput : List String
   deriving DecidableEq, FromJson
 
-structure State where
+structure JobRecoveryState where
   history : History
   live : Bool
   ring : List String
@@ -18,42 +19,42 @@ structure State where
   deriving DecidableEq
 
 /-- The local backend loses its registry and ring. Recovery serves the committed journal. -/
-def restart (s : State) : State := { s with live := false, ring := [] }
+def restart (s : JobRecoveryState) : JobRecoveryState := { s with live := false, ring := [] }
 
 /-- A follow operation requires a live record even when history contains its ID. -/
-def retained (id : String) (s : State) : Option (List String) :=
+def retained (id : Model.JobId) (s : JobRecoveryState) : Option (List String) :=
   if s.live && s.history.id == id then some s.ring else none
 
-theorem cold_follow_has_no_ring (id : String) (s : State) :
+theorem cold_follow_has_no_ring (id : Model.JobId) (s : JobRecoveryState) :
     retained id (restart s) = none := by simp [retained, restart]
-theorem histories_survive_different_live_tails (a b : State)
+theorem histories_survive_different_live_tails (a b : JobRecoveryState)
     (journal : a.history = b.history) (effects : a.runs = b.runs) :
     restart a = restart b := by
   cases a; cases b; simp_all [restart]
 
-theorem keeps_registration_and_evidence (s : State) : (restart s).history = s.history := rfl
-theorem missing_settlement_stays_incomplete (s : State) (h : s.history.settlement = none) :
+theorem keeps_registration_and_evidence (s : JobRecoveryState) : (restart s).history = s.history := rfl
+theorem missing_settlement_stays_incomplete (s : JobRecoveryState) (h : s.history.settlement = none) :
     (restart s).history.settlement = none := h
-theorem terminal_survives (s : State) (v : String) (h : s.history.settlement = some v) :
+theorem terminal_survives (s : JobRecoveryState) (v : String) (h : s.history.settlement = some v) :
     (restart s).history.settlement = some v := h
-theorem registry_and_ring_lost (s : State) : (restart s).live = false ∧ (restart s).ring = [] := ⟨rfl,rfl⟩
-theorem no_replay (s : State) : (restart s).runs = s.runs := rfl
-theorem restart_twice (s : State) : restart (restart s) = restart s := rfl
+theorem registry_and_ring_lost (s : JobRecoveryState) : (restart s).live = false ∧ (restart s).ring = [] := ⟨rfl,rfl⟩
+theorem no_replay (s : JobRecoveryState) : (restart s).runs = s.runs := rfl
+theorem restart_twice (s : JobRecoveryState) : restart (restart s) = restart s := rfl
 
 /-- The fixture uses only stdout, never evicts output before the consuming
     read and does not set a per-job output cap. Saved chunks therefore give
     the model cursor; follow reads leave that cursor unchanged. -/
-def unread (s : State) := s.ring.drop s.history.saved.length
+def unread (s : JobRecoveryState) := s.ring.drop s.history.saved.length
 
 def inlineOutput (limit : Nat) (header : String) (ring remaining : List String) : List String :=
   let body := String.join remaining
   let notice := header ++ (if body.isEmpty then ". No new output." else ". Output:\n" ++ (body.dropSuffix "\n").toString)
   if 0 < limit ∧ (String.join ring).utf8ByteSize ≤ limit ∧ notice.utf8ByteSize ≤ limit then remaining else []
 
-inductive Event | append (chunk : String) | saveRead (count : Nat)
+inductive JobRecoveryEvent | append (chunk : String) | saveRead (count : Nat)
   | finish (status header : String) (budget : Nat) | crash
 
-def step (s : State) : Event → State
+def step (s : JobRecoveryState) : JobRecoveryEvent → JobRecoveryState
   | .crash => restart s
   | .append x => if s.live && s.history.settlement.isNone then {s with ring := s.ring ++ [x]} else s
   | .saveRead count =>
@@ -63,7 +64,7 @@ def step (s : State) : Event → State
       {s with history.settlement := some status, history.noticeOutput := inlineOutput limit header s.ring (unread s)}
     else s
 
-theorem consumed_prefix_not_reread (s : State) (savedPrefix tail : List String)
+theorem consumed_prefix_not_reread (s : JobRecoveryState) (savedPrefix tail : List String)
     (live : s.live = true) (ring : s.ring = savedPrefix ++ tail) (saved : s.history.saved = savedPrefix) :
     (step s (.saveRead tail.length)).history.saved = savedPrefix ++ tail ∧
     unread (step s (.saveRead tail.length)) = [] := by
@@ -73,19 +74,19 @@ theorem oversized_stream_stays_out_of_notice (limit : Nat) (head : String) (ring
     (large : limit < (String.join ring).utf8ByteSize) : inlineOutput limit head ring tail = [] := by
   simp [inlineOutput, Nat.not_le.mpr large]
 
-theorem cold_job_ignores_stale_producer (s : State) (events : List Event) :
+theorem cold_job_ignores_stale_producer (s : JobRecoveryState) (events : List JobRecoveryEvent) :
     events.foldl step (restart s) = restart s := by
   induction events with
   | nil => rfl
   | cons e es ih => cases e <;> simpa [step,restart] using ih
 
-def beforeCrash (id owner : String) (terminal : Option String) (wide : Bool) : State :=
+def beforeCrash (id : Model.JobId) (owner : Model.SessionId) (terminal : Option String) (wide : Bool) : JobRecoveryState :=
   let tail := "U38_TAIL" ++ String.ofList (List.replicate (if wide then 4096 else 0) '.') ++ "\n"
   let events := [.append "U38_SAVED\n", .saveRead 1, .append tail] ++
     terminal.toList.map fun status =>
       let detail := if status == "killed" then "cancelled by the user" else "probe finished"
-      let header := "background job " ++ id ++ " (bash: Unit 38 probe) finished [status: " ++ status ++ ", " ++ detail ++ "]"
-      Event.finish status header 2048
+      let header := "background job " ++ id.raw ++ " (bash: Unit 38 probe) finished [status: " ++ status ++ ", " ++ detail ++ "]"
+      JobRecoveryEvent.finish status header 2048
   events.foldl step ⟨⟨id,owner,none,[],[]⟩,true,[],1⟩
 
 private def markers (chunks : List String) := chunks.filterMap fun chunk =>
@@ -100,9 +101,9 @@ structure Cold where
   followMissing : Bool
   killMissing : Bool
   deriving FromJson
-structure Trace where
-  id : String
-  owner : String
+structure JobRecoveryTrace where
+  id : Model.JobId
+  owner : Model.SessionId
   disk : History
   afterStop : String
   liveStatus : String
@@ -112,13 +113,13 @@ structure Trace where
   laterRuns : Nat
   deriving FromJson
 
-def judge (mode : String) (o : Trace) : Option String := Id.run do
+def judge (mode : String) (o : JobRecoveryTrace) : Option String := Id.run do
   if !["running","completed","killed","completed-large"].contains mode then return some "unknown scenario"
   let status := if mode == "completed-large" then "completed" else mode
   let terminal := if status == "running" then none else some status
   let before := beforeCrash o.id o.owner terminal (mode == "completed-large")
   let expected := observedHistory before.history
-  if o.id.isEmpty || o.owner.isEmpty || o.disk != expected then return some "wrong durable boundary"
+  if o.id.raw.isEmpty || o.owner.raw.isEmpty || o.disk != expected then return some "wrong durable boundary"
   if o.afterStop != "running" || o.liveStatus != status || o.liveOutput != markers before.ring then
     return some "wrong precrash job"
   if o.originalRuns != 1 || o.laterRuns != 0 then return some "producer replayed"
@@ -142,7 +143,7 @@ def predict (s : JobScript) : Json :=
     ("missing",toJson (retained "job" cold).isNone)]
 
 def historySteps (s : JobScript) : List Json :=
-  let read := ([.append "U38_SAVED\n", .saveRead 1] : List Event).foldl step
+  let read := ([.append "U38_SAVED\n", .saveRead 1] : List JobRecoveryEvent).foldl step
     ⟨⟨"job","session",none,[],[]⟩,true,[],1⟩
   let tail := beforeCrash "job" "session" none s.wide
   let warm := beforeCrash "job" "session" (if s.mode == "running" then none else some s.mode) s.wide
@@ -150,5 +151,14 @@ def historySteps (s : JobScript) : List Json :=
   [read,tail,warm,cold,cold,cold,cold].map fun state => Json.mkObj [
     ("saved",toJson (markers state.history.saved)), ("notice",toJson (markers state.history.noticeOutput)),
     ("status",toJson state.history.settlement), ("runs",toJson state.runs)]
+
+/-- Only a live job with the matching ID exposes the volatile ring. -/
+def sharedRefinement (s : JobRecoveryState) : Smh.FnRefinement
+    (fun owns => Model.acceptedValue (s.live && owns) s.ring) (fun id => retained id s) where
+  input := fun id => s.history.id == id
+  output := id
+  agrees := by
+    intro x
+    rfl
 
 end Unit38

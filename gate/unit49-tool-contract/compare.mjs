@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 
 const root = fileURLToPath(new URL('../../',import.meta.url))
-function run(command,args,cwd,inputs) {
+function run(command,args,cwd,inputs,env = process.env) {
   const input=inputs.map((input,id)=>JSON.stringify({id,input})).join('\n')+'\n'
-  const out=execFileSync(command,args,{cwd,input,encoding:'utf8'})
+  const out=execFileSync(command,args,{cwd,input,env,encoding:'utf8'})
   return out.trimEnd().split('\n').map(s=>{
     const row=JSON.parse(s)
     if (row.error || !Object.hasOwn(row,'output')) throw new Error(s)
@@ -15,7 +15,8 @@ function run(command,args,cwd,inputs) {
 }
 function compare(folder,exe,selected,alternative,inputs) {
   const cwd=join(root,folder)
-  const real=run(join(root,'upstream/node_modules/.bin/tsx'),['--tsconfig',join(root,'upstream/tsconfig.json'),'probe.ts'],cwd,inputs)
+  const real = run(process.execPath, ['--import', join(root, 'upstream/node_modules/tsx/dist/loader.mjs'), 'probe.ts'],
+    cwd, inputs, { ...process.env, TSX_TSCONFIG_PATH: join(root, 'upstream/tsconfig.json') })
   const binary=join(cwd,'lean/.lake/build/bin',exe)
   deepStrictEqual(real,run(binary,[selected],cwd,inputs))
   notDeepStrictEqual(real,run(binary,[alternative],cwd,inputs))

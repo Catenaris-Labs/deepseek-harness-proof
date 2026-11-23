@@ -1,18 +1,19 @@
+import Model
 import Lean.Data.Json
 
 open Lean
 namespace Unit27
 
 structure Delivery where
-  session : String
-  callId : String
+  session : Model.SessionId
+  callId : Model.ToolCallId
   payload : String
   deriving FromJson, DecidableEq
 
-def inbox (sid : String) (events : List Delivery) : List Delivery :=
+def inbox (sid : Model.SessionId) (events : List Delivery) : List Delivery :=
   events.filter (fun e => decide (e.session = sid))
 
-theorem other_session_invisible (sid : String) (e : Delivery) (h : e.session ≠ sid)
+theorem other_session_invisible (sid : Model.SessionId) (e : Delivery) (h : e.session ≠ sid)
     (before after : List Delivery) :
     inbox sid (before ++ e :: after) = inbox sid (before ++ after) := by
   simp [inbox, List.filter_append, h]
@@ -22,14 +23,14 @@ theorem reverse_completion_isolated (a b : Delivery) (h : a.session ≠ b.sessio
   simp [inbox, h, Ne.symm h]
 
 structure Node where
-  name : String
-  callId : String
-  parent : Option String
-  root : String
+  name : Model.ToolName
+  callId : Model.ToolCallId
+  parent : Option Model.ToolCallId
+  root : Model.ToolCallId
   deriving FromJson, DecidableEq, ToJson
 
 def descend (p : Node) (ordinal : Nat) (name : String) : Node :=
-  ⟨name, p.callId ++ ":ptc:" ++ toString ordinal, some p.callId, p.root⟩
+  ⟨name, Model.childId p.callId ordinal, some p.callId, p.root⟩
 
 def chain (p : Node) : List (Nat × String) → List Node
   | [] => []
@@ -69,9 +70,9 @@ theorem configured_chain_depth (p : Node) (path : List (Nat × String)) :
     obtain ⟨n, name⟩ := head
     simp [chain, ih]
 
-inductive Mode | native | standardPtc | composed deriving FromJson
+inductive CompositionMode | native | standardPtc | composed deriving FromJson
 def rootId := "unit27-shared"
-def tree (m : Mode) : List Node :=
+def tree (m : CompositionMode) : List Node :=
   let p : Node := ⟨"run_code", rootId, none, rootId⟩
   match m with
   | .native => [{ p with name := "probe_leaf" }]
@@ -79,7 +80,7 @@ def tree (m : Mode) : List Node :=
   | .composed => p :: chain p [(1, "outer_program"), (1, "inner_program"), (1, "probe_leaf")]
 
 structure Lane where
-  session : String
+  session : Model.SessionId
   agent : Nat
   toolSet : Nat
   starts : List Node
@@ -89,33 +90,33 @@ structure Lane where
   disk : Delivery
   deriving FromJson
 
-structure Observation where
+structure ConcurrentCallObservation where
   a : Lane
   b : Lane
-  entered : List String
-  completed : List String
+  entered : List Model.SessionId
+  completed : List Model.SessionId
   deriving FromJson
 
-def laneMatches (m : Mode) (l : Lane) (payload : String) : Bool :=
+def laneMatches (m : CompositionMode) (l : Lane) (payload : String) : Bool :=
   let nodes := tree m
   let leafId := (nodes.getLast?.map Node.callId).getD ""
   decide (l.starts = nodes ∧ l.finishes = nodes.reverse ∧
     l.body = ⟨l.session, leafId, payload⟩ ∧
     l.model = ⟨l.session, rootId, payload⟩ ∧ l.disk = l.model)
 
-def valid (m : Mode) (o : Observation) : Bool :=
+def valid (m : CompositionMode) (o : ConcurrentCallObservation) : Bool :=
   decide (o.a.session ≠ o.b.session ∧ o.a.agent ≠ o.b.agent ∧ o.a.toolSet ≠ o.b.toolSet ∧
     o.a.agent > 0 ∧ o.b.agent > 0 ∧ o.a.toolSet > 0 ∧ o.b.toolSet > 0 ∧
     o.entered = [o.a.session, o.b.session] ∧ o.completed = [o.b.session, o.a.session]) &&
     laneMatches m o.a "RESULT_ALPHA" && laneMatches m o.b "RESULT_BRAVO"
 
-theorem accepted_lane_delivers_own_result (m : Mode) (l : Lane) (v : String)
+theorem accepted_lane_delivers_own_result (m : CompositionMode) (l : Lane) (v : String)
     (h : laneMatches m l v = true) :
     l.disk = ⟨l.session, rootId, v⟩ ∧ l.model = l.disk := by
   simp only [laneMatches, decide_eq_true_eq] at h
   exact ⟨h.2.2.2.2.trans h.2.2.2.1, h.2.2.2.2.symm⟩
 
-theorem accepted_run_separates_shared_id_results (m : Mode) (o : Observation)
+theorem accepted_run_separates_shared_id_results (m : CompositionMode) (o : ConcurrentCallObservation)
     (h : valid m o = true) :
     o.a.disk.callId = o.b.disk.callId ∧
     inbox o.a.session [o.b.disk, o.a.disk] = [o.a.model] ∧
@@ -127,14 +128,23 @@ theorem accepted_run_separates_shared_id_results (m : Mode) (o : Observation)
   rw [ha.2, hb.2, ha.1, hb.1]
   simp [inbox, hs, Ne.symm hs]
 
-def judge (mode : Mode) (o : Observation) : Option String :=
+def judge (mode : CompositionMode) (o : ConcurrentCallObservation) : Option String :=
   if valid mode o then none else some "cross-session result, invalid lineage, or missing overlap"
-def predict (mode : Mode) := tree mode
+def predict (mode : CompositionMode) := tree mode
 
-def laneSteps (m : Mode) : List Json :=
+def laneSteps (m : CompositionMode) : List Json :=
   let lineage := tree m
   let lane := fun (done_ : Bool) => Json.mkObj [("starts",toJson lineage),
     ("finishes",toJson (if done_ then lineage.reverse else []))]
   [[lane false], [lane false,lane false], [lane false,lane true], [lane true,lane true]].map toJson
+
+/-- Ordinals distinguish PTC children of the same parent. -/
+def sharedRefinement (p : Node) (name : String) : Smh.FnRefinement
+    (Model.childId p.callId) (fun n => (descend p n name).callId) where
+  input := id
+  output := id
+  agrees := by
+    intro x
+    rfl
 
 end Unit27

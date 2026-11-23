@@ -1,4 +1,4 @@
-"""Build units 9–52 and check the transitive axioms of their theorem constants."""
+"""Build all unit models and check the transitive axioms of their theorem constants."""
 from pathlib import Path
 import shutil
 import subprocess
@@ -6,9 +6,21 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def check_unit(number, lake):
-    module = f"Unit{number}"
-    (project,) = ROOT.glob(f"*/unit{number}-*/lean")
+def check_identifier_domains(lake):
+    domains = ("SessionId", "ToolCallId", "ApprovalId", "JobId", "PromptRequestId", "MessageId")
+    checks = ["import Model", "open Model", "set_option autoImplicit false"]
+    for source in domains:
+        checks.append(f"example (x : {source}) : {source} := by")
+        for target in domains:
+            if source != target:
+                checks.append(f"  fail_if_success let _ : {target} := x")
+        checks.append("  exact x")
+    subprocess.run([lake, "env", "lean", "--stdin"], input="\n".join(checks), text=True,
+                   cwd=ROOT / "model", check=True)
+    print("Identifier domains: all 30 cross-domain assignments rejected", flush=True)
+
+
+def check_unit(project, module, lake):
     subprocess.run([lake, "build"], cwd=project, check=True)
     # Ask Lean about compiled declarations, including generated equation lemmas
     # and nested namespaces. A textual search for "sorry" misses dependencies.
@@ -34,5 +46,9 @@ run_cmd
 
 if __name__ == "__main__":
     lake = shutil.which("lake") or str(Path.home() / ".elan/bin/lake")
-    for n in range(9, 53):
-        check_unit(n, lake)
+    check_unit(ROOT / "model", "Model", lake)
+    check_identifier_domains(lake)
+    for n in range(1, 53):
+        (project,) = ROOT.glob(f"*/unit{n}-*/lean")
+        check_unit(project, f"Unit{n}", lake)
+    check_unit(ROOT / "gate/side-lookup/lean", "Side", lake)

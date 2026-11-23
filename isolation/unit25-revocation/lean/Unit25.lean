@@ -1,33 +1,33 @@
+import Model
 import Lean.Data.Json
 
 open Lean
 
 namespace Unit25
 
-inductive Principal | owner | viewer
-  deriving DecidableEq
+abbrev FilePrincipal := Model.SessionPrincipal Unit
 
 structure Access where
   viewerAdmitted : Bool
 
 def revoke (_ : Access) : Access := ⟨false⟩
 
-def canRead (access : Access) (caller : Principal) : Bool :=
+def canRead (access : Access) (caller : FilePrincipal) : Bool :=
   match caller with
   | .owner => true
-  | .viewer => access.viewerAdmitted
+  | .viewer _ => access.viewerAdmitted
 
 inductive Reply | refused | bytes (content : String)
   deriving DecidableEq
 
-def publish (access : Access) (caller : Principal) (content : String) : Reply :=
+def publish (access : Access) (caller : FilePrincipal) (content : String) : Reply :=
   if canRead access caller then .bytes content else .refused
 
 theorem new_viewer_reads_are_refused_after_revocation (access : Access) :
-    canRead (revoke access) .viewer = false := rfl
+    canRead (revoke access) (.viewer ()) = false := rfl
 
 theorem pending_viewer_read_does_not_publish_after_revocation (access : Access) (bytes : String) :
-    publish (revoke access) .viewer bytes = .refused := rfl
+    publish (revoke access) (.viewer ()) bytes = .refused := rfl
 
 theorem revoking_the_viewer_preserves_owner_access (access : Access) (bytes : String) :
     publish (revoke access) .owner bytes = .bytes bytes := rfl
@@ -128,33 +128,31 @@ theorem captured_snapshot_survives_path_replacement (old replacement : FileVersi
 inductive JobStatus | running | completed
   deriving DecidableEq
 
-structure Job where
-  id : String
-  status : JobStatus
-  output : List String
+structure SessionJob extends Model.JobOutput JobStatus where
+  id : Model.JobId
 
-def complete (job : Job) (text : String) : Job :=
+def complete (job : SessionJob) (text : String) : SessionJob :=
   if job.status = .running then { job with status := .completed, output := job.output ++ [text] }
   else job
 
-def observeJob (access : Access) (caller : Principal) (job : Job) : Option Job :=
+def observeJob (access : Access) (caller : FilePrincipal) (job : SessionJob) : Option SessionJob :=
   if canRead access caller then some job else none
 
-theorem revocation_only_removes_the_viewer's_job_observation (access : Access) (job : Job) :
-    observeJob (revoke access) .viewer job = none ∧
+theorem revocation_only_removes_the_viewer's_job_observation (access : Access) (job : SessionJob) :
+    observeJob (revoke access) (.viewer ()) job = none ∧
       observeJob (revoke access) .owner job = some job :=
   ⟨rfl, rfl⟩
 
-theorem running_job_finishes_under_its_original_id (job : Job) (text : String) (running : job.status = .running) :
+theorem running_job_finishes_under_its_original_id (job : SessionJob) (text : String) (running : job.status = .running) :
     let final := complete job text
     final.id = job.id ∧ final.status = .completed ∧ final.output = job.output ++ [text] ∧
       complete final text = final := by
   simp [complete, running]
 
-inductive Transfer | pending (buffer : String) | sent (bytes : String) | cancelled
+inductive AttachmentTransfer | pending (buffer : String) | sent (bytes : String) | cancelled
   deriving DecidableEq
 
-def finishTransfer (access : Access) (caller : Principal) : Transfer → Transfer
+def finishTransfer (access : Access) (caller : FilePrincipal) : AttachmentTransfer → AttachmentTransfer
   | .pending buffer => match publish access caller buffer with
     | .refused => .cancelled
     | .bytes bytes => .sent bytes
@@ -162,17 +160,17 @@ def finishTransfer (access : Access) (caller : Principal) : Transfer → Transfe
 
 theorem revocation_before_and_after_delivery (bytes : String) :
     let admitted : Access := ⟨true⟩
-    let pending := Transfer.pending bytes
-    finishTransfer (revoke admitted) .viewer pending = .cancelled ∧
-    finishTransfer (revoke admitted) .viewer (finishTransfer admitted .viewer pending) = .sent bytes :=
+    let pending := AttachmentTransfer.pending bytes
+    finishTransfer (revoke admitted) (.viewer ()) pending = .cancelled ∧
+    finishTransfer (revoke admitted) (.viewer ()) (finishTransfer admitted (.viewer ()) pending) = .sent bytes :=
   ⟨rfl, rfl⟩
 
 theorem completing_job_after_revocation_has_separate_observers
-    (access : Access) (job : Job) (text : String) :
+    (access : Access) (job : SessionJob) (text : String) :
     observeJob (revoke access) .owner (complete job text) = some (complete job text) ∧
-    observeJob (revoke access) .viewer (complete job text) = none := ⟨rfl, rfl⟩
+    observeJob (revoke access) (.viewer ()) (complete job text) = none := ⟨rfl, rfl⟩
 
-inductive Scenario | attachment | snapshot | version | job
+inductive RevocationScenario | attachment | snapshot | version | job
   deriving FromJson
 
 structure AttachmentObservation where
@@ -197,8 +195,8 @@ structure VersionObservation where
   deriving FromJson
 
 structure JobObservation where
-  runningJobId : String
-  finalJobId : String
+  runningJobId : Model.JobId
+  finalJobId : Model.JobId
   viewerBefore : List String
   oldStreamDenied : Bool
   newStreamDenied : Bool
@@ -223,7 +221,7 @@ theorem following_changed_version (v : FileVersion) (requested : String) (change
   simp [followVersion, publishVersion, changed]
 
 structure Fixture where
-  scenario : Scenario
+  scenario : RevocationScenario
   initial : String
   replacement : String
   deriving FromJson
@@ -231,9 +229,9 @@ structure Fixture where
 def checkAttachment (content : String) (out : AttachmentObservation) : Option String :=
   let initial : Access := ⟨true⟩
   let closed := revoke initial
-  let buf := Transfer.pending content
-  if out.initiallyGranted == canRead initial .viewer && out.newReadDenied == !canRead closed .viewer &&
-      out.pendingReadDenied == (finishTransfer closed .viewer buf == .cancelled) &&
+  let buf := AttachmentTransfer.pending content
+  if out.initiallyGranted == canRead initial (.viewer ()) && out.newReadDenied == !canRead closed (.viewer ()) &&
+      out.pendingReadDenied == (finishTransfer closed (.viewer ()) buf == .cancelled) &&
       out.ownerReadUnchanged == (finishTransfer initial .owner buf == finishTransfer closed .owner buf) then none
   else some "revocation must block new and unsent attachment responses while preserving owner access"
 
@@ -241,7 +239,7 @@ def checkSnapshot (original replacement : String) (out : SnapshotObservation) : 
   let closed := revoke ⟨true⟩
   if finishTransfer closed .owner (.pending original) == .sent out.snapshot &&
       publish closed .owner replacement == .bytes out.nextDownload &&
-      out.newViewerReadDenied == !canRead closed .viewer then none
+      out.newViewerReadDenied == !canRead closed (.viewer ()) then none
   else some "the captured download changed, the next download used an old snapshot, or a viewer kept access"
 
 def checkVersion (original replacement : String) (out : VersionObservation) : Option String :=
@@ -254,7 +252,7 @@ def checkVersion (original replacement : String) (out : VersionObservation) : Op
   else some "the old version URL served bytes from another file version"
 
 def checkJob (out : JobObservation) : Option String := do
-  let job : Job := ⟨out.runningJobId, .running, ["U25_RUN"]⟩
+  let job : SessionJob := ⟨⟨.running, ["U25_RUN"]⟩, out.runningJobId⟩
   let final := complete job "U25_END"
   if out.viewerBefore != job.output || !out.oldStreamDenied || !out.newStreamDenied then
     return "job observation authority did not end with the viewer grant"
@@ -275,13 +273,13 @@ def judgeFixture (i : Fixture) (output : Json) : Option String :=
   | .job => decodeAndCheck checkJob output
 
 /-- Compatibility with archived scenario-only judge requests. -/
-def judge (scenario : Scenario) := judgeFixture ⟨scenario, "Unit 25 initial bytes\n", "Unit 25 replacement bytes\n"⟩
+def judge (scenario : RevocationScenario) := judgeFixture ⟨scenario, "Unit 25 initial bytes\n", "Unit 25 replacement bytes\n"⟩
 
 def jobVisibility (events : List Bool) : List (Bool × Bool) :=
   events.map fun withdrawn =>
     let initial : Access := ⟨true⟩
     let access := if withdrawn then revoke initial else initial
-    (canRead access .owner, canRead access .viewer)
+    (canRead access .owner, canRead access (.viewer ()))
 
 
 inductive TransferOp | capture | revokeShare | replace | finish | readAgain
@@ -295,9 +293,9 @@ structure TransferPlan where
 
 def transferStages (i : TransferPlan) : List Json := Id.run do
   let mut permission : Access := ⟨true⟩
-  let actor := if i.owner then Principal.owner else .viewer
+  let actor := if i.owner then Model.SessionPrincipal.owner else (.viewer ())
   let mut source := i.initial
-  let mut transfer : Transfer := .pending source
+  let mut transfer : AttachmentTransfer := .pending source
   let mut rows := #[]
   for op in i.ops do
     match op with
@@ -309,15 +307,24 @@ def transferStages (i : TransferPlan) : List Json := Id.run do
     let visible := match transfer with | .sent bytes => some bytes | _ => none
     rows := rows.push <| Json.mkObj [("visible",toJson visible),("source",toJson source),
       ("settled",toJson (match transfer with | .pending _ => false | _ => true)),
-      ("viewerAllowed",toJson (canRead permission .viewer))]
+      ("viewerAllowed",toJson (canRead permission (.viewer ())))]
   return rows.toList
 
 
-def producer (id : String) : List Json :=
-  let active : Job := ⟨id,.running,["U25_RUN"]⟩
-  let showJob := fun access (job : Job) => Json.mkObj [
+def producer (id : Model.JobId) : List Json :=
+  let active : SessionJob := ⟨⟨.running, ["U25_RUN"]⟩, id⟩
+  let showJob := fun access (job : SessionJob) => Json.mkObj [
     ("status",toJson (if job.status = .running then "running" else "completed")),("output",toJson job.output),
-    ("viewer",toJson (observeJob access .viewer job).isSome),("id",toJson job.id)]
+    ("viewer",toJson (observeJob access (.viewer ()) job).isSome),("id",toJson job.id)]
   [showJob ⟨true⟩ active,showJob (revoke ⟨true⟩) active,showJob (revoke ⟨true⟩) (complete active "U25_END")]
+
+/-- A viewer reads while its grant remains active. -/
+def sharedRefinement (access : Access) : Smh.FnRefinement
+    (fun owner => Model.readShared owner access.viewerAdmitted) (canRead access) where
+  input := fun p => match p with | .owner => true | .viewer _ => false
+  output := id
+  agrees := by
+    intro x
+    cases x <;> rfl
 
 end Unit25

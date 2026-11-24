@@ -14,7 +14,7 @@ import { inboxProjectionDefinition } from '../../../../packages/core/agent-loop/
 // oxlint-disable-next-line typescript/no-explicit-any -- recorded JSON from both baselines
 type Event = any
 type Kind = 'turn-open' | 'approval-open' | 'tool-unanswered' | 'not-idempotent' | 'accepted-lost'
-  | 'steer-split' | 'claim-split' | 'job-unsettled'
+  | 'steer-split' | 'claim-split' | 'job-unsettled' | 'cancel-claim'
 
 const [baseline, dumpPath] = process.argv.slice(2)
 if (baseline !== 'patched' && baseline !== 'original') throw new Error('baseline must be patched or original')
@@ -100,6 +100,11 @@ function violations(opened: Event[], prefix: Event[], full: Event[], purposeful:
       && next?.type === 'agent/inbox/spliced' && next.data.target === 'next-step'
       && next.data.inserted.some((m: Event) => m.id === id)) {
       found.push({ kind: 'steer-split', detail: id })
+    } else if (removal !== undefined && removal.data.outcome === undefined && !recorded
+      && prefix.slice(prefix.indexOf(removal)).some(e => e.type === 'step/end' || e.type === 'turn/end')) {
+      // The claiming step or turn closed without its user/message. Only a live
+      // cancellation does this, and repair treats the closed boundary as consuming the claim (issue 10).
+      found.push({ kind: 'cancel-claim', detail: id })
     } else if (removal !== undefined && removal.data.outcome === undefined && !recorded) {
       found.push({ kind: 'claim-split', detail: id })
     } else found.push({ kind: 'accepted-lost', detail: id })
@@ -107,12 +112,12 @@ function violations(opened: Event[], prefix: Event[], full: Event[], purposeful:
   return found
 }
 
-// Expected classes per baseline. Issues 8 and 9 (the unsettled job registration) are open
-// on both; the original also lacks the claimed-input restore (issue 2) and the
+// Expected classes per baseline. Issues 8, 9 (the unsettled job registration) and 10 (a
+// cancellation between claim and user/message) are open on both; the original also lacks the claimed-input restore (issue 2) and the
 // pending-approval closer (issue 6).
 const allowed: Record<string, Kind[]> = {
-  patched: ['steer-split', 'job-unsettled'],
-  original: ['steer-split', 'job-unsettled', 'claim-split', 'approval-open'],
+  patched: ['steer-split', 'job-unsettled', 'cancel-claim'],
+  original: ['steer-split', 'job-unsettled', 'cancel-claim', 'claim-split', 'approval-open'],
 }
 const seen = new Map<Kind, number>()
 const unexpected: string[] = []

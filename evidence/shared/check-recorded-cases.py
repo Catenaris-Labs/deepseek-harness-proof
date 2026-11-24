@@ -41,6 +41,40 @@ def record_system(directory, host):
                         "DSH_SESSION_DUMP": str(host / CRASH_LOGS)})
 
 
+AWAIT_CASES = 60
+
+
+def record_await(directory, host, patched):
+    """Pause the claim window and prompt admission at each real await point, complete
+    other Host requests meanwhile, and replay every schedule in Lean."""
+    baseline = "patched" if patched else "original"
+    recording = directory / "await.jsonl"
+    recording.unlink(missing_ok=True)
+    tests = host / "apps/web/tests"
+    with tempfile.NamedTemporaryFile(suffix=".e2e.ts", prefix="shared-await-", dir=tests) as staged:
+        shutil.copyfile(ROOT / "evidence/shared/await-interleavings.e2e.ts", staged.name)
+        subprocess.run([host / "node_modules/.bin/vitest", "run", "--config", "vitest.web.config.ts",
+                        Path(staged.name).name], cwd=host, check=True, env={**os.environ,
+                        "DSH_SNAPSHOT": "replay", "DSH_AWAIT_RECORDING": str(recording),
+                        "DSH_SESSION_DUMP": str(host / CRASH_LOGS)})
+    rows = [json.loads(line) for line in recording.read_text().splitlines()]
+    if len(rows) != AWAIT_CASES or len({json.dumps(r["input"]) for r in rows}) != AWAIT_CASES:
+        raise ValueError(f"await {baseline}: expected {AWAIT_CASES} distinct schedules, got {len(rows)}")
+    replay = subprocess.run([ROOT / "lean/model/.lake/build/bin/model-replay", "await"],
+                            input="".join(json.dumps({"id": i, "input": r["input"]}) + "\n" for i, r in enumerate(rows)),
+                            text=True, capture_output=True, check=True)
+    if [json.loads(line) for line in replay.stdout.splitlines()] != [{"id": i, "output": r["output"]} for i, r in enumerate(rows)]:
+        raise ValueError(f"await {baseline}: Lean and Host interleavings disagree")
+    lost = [r for r in rows if "stop" in r["input"]["ops"] and r["input"]["point"] != "admission"]
+    if not lost or any(r["output"]["users"].count("AWAIT_TARGET") or "AWAIT_TARGET" in
+                       r["output"]["nextTurn"] + r["output"]["nextStep"] or r["output"]["requeued"] for r in lost):
+        raise ValueError(f"await {baseline}: cancellation inside the claim window no longer loses the target")
+    print(f"await {baseline}: all {len(rows)} paused schedules matched Lean "
+          f"({len(rows) - len(lost)} settle like an atomic order)", flush=True)
+    print("KNOWN ISSUE: cancellation between claim and user/message loses accepted message", flush=True)
+    return rows
+
+
 def sweep_crash_prefixes(host, patched):
     """Cold-open every record prefix of the dumped Host logs with this baseline's repair."""
     with tempfile.TemporaryDirectory(dir=host / "apps/web/tests", prefix="crash-prefix-") as staging:
@@ -218,6 +252,8 @@ def check_original(smh, directory, protocol):
     (base / "upstream").symlink_to(source, target_is_directory=True)
     record_steer_recovery(source, False)
     record_system(base, source)
+    if record_await(base, source, False) != [json.loads(line) for line in (directory / "await.jsonl").read_text().splitlines()]:
+        raise ValueError("original and patched Host await interleavings differ")
     sweep_crash_prefixes(source, False)
     check_recording(smh, base, "detached-job", 1, 6)
     if observations(base / "detached-job.jsonl", "detached-job") != observations(directory / "detached-job.jsonl", "detached-job"):
@@ -287,6 +323,7 @@ def main():
         patched = build_host(Path(tmp), True)
         record_steer_recovery(patched, True)
         record_system(Path(tmp), patched)
+        record_await(Path(tmp), patched, True)
         sweep_crash_prefixes(patched, True)
         check_recording(smh, Path(tmp), "detached-job", 1, 6)
         check_recording(smh, Path(tmp), "system", 60, 255)

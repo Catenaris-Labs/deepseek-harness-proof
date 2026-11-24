@@ -1,6 +1,6 @@
 # findings
 
-我们写下的规格中，在真实实现上不成立的 9 处。每处一个文件夹，内容包括现象、触发条件、证据、模型定理、候选修复和复核意见。总体说明见 [`summary.md`](../summary.md) 第二部分，每处对应的性质见 [`docs/PROPERTIES.md`](../docs/PROPERTIES.md)。这些结论都没有报告给上游。
+我们写下的规格中，在真实实现上不成立的 10 处。每处一个文件夹，内容包括现象、触发条件、证据、模型定理、候选修复和复核意见。总体说明见 [`summary.md`](../summary.md) 第二部分，每处对应的性质见 [`docs/PROPERTIES.md`](../docs/PROPERTIES.md)。这些结论都没有报告给上游。
 
 | # | 应当成立的性质 | 严重度 | 状态 |
 | --- | --- | --- | --- |
@@ -13,3 +13,4 @@
 | [7](07-stale-version-link/README.md) | 版本链接只返回该版本的内容 | 低 | 有补丁 |
 | [8](08-steer-split-loses-prompt/README.md) | 在任意崩溃前缀下，插话之后的消息仍在某个队列中 | 中低 | 两版均可复现 |
 | [9](09-unsettled-job-registration/README.md) | 每个任务登记都有对应的结算记录 | 低 | 两版均可复现 |
+| [10](10-cancel-drops-claimed-prompt/README.md) | 保留队列的停止不会丢掉已领取、未写入历史的消息 | 中 | 两版均可复现 |

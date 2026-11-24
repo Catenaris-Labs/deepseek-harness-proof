@@ -4,10 +4,10 @@
 
 | 结论 | 性质数 |
 | --- | ---: |
-| 成立 | 57 |
+| 成立 | 58 |
 | 原版不成立，修复版成立 | 12 |
 | 不成立；补丁不在修复版基线 | 2 |
-| 两个版本都不成立 | 2 |
+| 两个版本都不成立 | 3 |
 
 ## 工具调用关卡、可见性与调用身份
 
@@ -113,6 +113,8 @@
 | `model.delivery-bytes`<br>共享模型 | 只交付已发布清单中的字节；替换与撤销只影响之后的请求，已打开的句柄保持原内容。 | — | [`opened_bytes_come_from_manifest`](../lean/model/Model/Proofs/ServiceLaws.lean#L61)、[`revoke_and_replace`](../lean/model/Model/Proofs/ServiceLaws.lean#L41) | — | [compare-session-files.mjs](../evidence/shared/compare-session-files.mjs) | 成立 |
 | `model.execution-identity`<br>共享模型 | 冻结执行字段后，实际执行与日志记录的是同一个调用。 | — | [`frozen_dispatch_agrees_with_journal`](../lean/model/Model/Proofs/SessionExecution.lean#L31) | [`original_dispatch_can_disagree`](../lean/model/Model/Proofs/SessionExecution.lean#L40) | [fix-freeze-identity.diff](../evidence/gate/unit4-args/bugs/fix-freeze-identity.diff) | 不成立；补丁不在修复版基线（[第 5 处](../findings/05-plugin-rewrites-identity/README.md)） |
 | `model.interleavings`<br>共享模型 | 执行器阶段、端口与 PTC token 在任意事件交错下等于只取相关事件独立计算的值；信号是否被接受只取决于调用目录。 | — | [`runner_after_trace`](../lean/model/Model/Proofs/SessionInterleavings.lean#L44)、[`ports_after_event`](../lean/model/Model/Proofs/SessionInterleavings.lean#L20)、[`tokens_after_trace`](../lean/model/Model/Proofs/SessionInterleavings.lean#L93)、[`admission_reads_directory`](../lean/model/Model/Proofs/FullSession.lean#L9) | — | — | 成立 |
+| `model.await-commutes`<br>共享模型 | 领取与写入用户消息之间、以及提交准入期间，其他请求（新提交、插话、同 ID 重试、队列改插话）挂起后完成，结果都等于某个原子顺序。 | — | [`window_without_stop_linearizes`](../lean/model/Model/Proofs/AwaitWindow.lean#L8)、[`admission_retry_admits_once`](../lean/model/Model/Proofs/AwaitWindow.lean#L38) | — | [await-interleavings.e2e.ts](../evidence/shared/await-interleavings.e2e.ts) | 成立 |
+| `model.cancel-keeps-claimed`<br>共享模型 | 保留队列的停止落在领取与写入用户消息之间时，已领取的消息回到队列。 | — | [`restoring_cancel_linearizes`](../lean/model/Model/Proofs/AwaitWindow.lean#L28)、[`restoring_cancel_is_cancel_before_claim`](../lean/model/Model/Proofs/AwaitWindow.lean#L32) | [`stop_in_window_loses_target`](../lean/model/Model/Proofs/AwaitWindow.lean#L16)、[`stop_in_window_not_linearizable`](../lean/model/Model/Proofs/AwaitWindow.lean#L22) | [await-interleavings.e2e.ts](../evidence/shared/await-interleavings.e2e.ts)、[crash-prefix-sweep.ts](../evidence/shared/crash-prefix-sweep.ts) | 两个版本都不成立（[第 10 处](../findings/10-cancel-drops-claimed-prompt/README.md)） |
 | `model.job-lifetime`<br>共享模型 | 已发布的后台任务比发起它的调用活得久；结算或重启后进入终态，之后的输出不改变它。 | — | [`job_outlives_stop`](../lean/model/Model/Proofs/FullSession.lean#L265)、[`job_settles`](../lean/model/Model/Proofs/Liveness.lean#L109)、[`settled_job_is_final`](../lean/model/Model/Proofs/Liveness.lean#L118) | — | [system-stop.e2e.ts](../evidence/shared/system-stop.e2e.ts) | 成立 |
 | `model.job-settlement`<br>共享模型 | 每个任务登记都有对应的结算记录。 | — | — | — | [crash-prefix-sweep.ts](../evidence/shared/crash-prefix-sweep.ts) | 两个版本都不成立（[第 9 处](../findings/09-unsettled-job-registration/README.md)） |
 | `model.joint-admission`<br>共享模型 | 代理转发需要调用运行、命令已启动、端口在白名单、资源匹配四者同时成立；只有经过审批、仍在运行、写入根目录在启动时已授予的命令才能写文件。 | — | [`forwarded_iff`](../lean/model/Model/Proofs/ServiceLaws.lean#L9)、[`write_changes_require_approved_runner`](../lean/model/Model/Proofs/ServiceLaws.lean#L70)、[`approved_write_then_download`](../lean/model/Model/Proofs/ServiceLaws.lean#L83) | — | — | 成立 |

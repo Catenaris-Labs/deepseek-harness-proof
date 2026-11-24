@@ -947,6 +947,42 @@
     "status": "holds"
   },
   {
+    "id": "model.await-commutes",
+    "unit": null,
+    "claim": "领取与写入用户消息之间、以及提交准入期间，其他请求（新提交、插话、同 ID 重试、队列改插话）挂起后完成，结果都等于某个原子顺序。",
+    "rules": null,
+    "theorems": [
+      "Model.AwaitWindow.window_without_stop_linearizes",
+      "Model.AwaitWindow.admission_retry_admits_once"
+    ],
+    "evidence": [
+      "evidence/shared/await-interleavings.e2e.ts"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "model.cancel-keeps-claimed",
+    "unit": null,
+    "claim": "保留队列的停止落在领取与写入用户消息之间时，已领取的消息回到队列。",
+    "rules": null,
+    "theorems": [
+      "Model.AwaitWindow.restoring_cancel_linearizes",
+      "Model.AwaitWindow.restoring_cancel_is_cancel_before_claim"
+    ],
+    "evidence": [
+      "evidence/shared/await-interleavings.e2e.ts",
+      "evidence/shared/crash-prefix-sweep.ts"
+    ],
+    "status": "open",
+    "findings": [
+      10
+    ],
+    "counterexamples": [
+      "Model.AwaitWindow.stop_in_window_loses_target",
+      "Model.AwaitWindow.stop_in_window_not_linearizable"
+    ]
+  },
+  {
     "id": "model.job-lifetime",
     "unit": null,
     "claim": "已发布的后台任务比发起它的调用活得久；结算或重启后进入终态，之后的输出不改变它。",

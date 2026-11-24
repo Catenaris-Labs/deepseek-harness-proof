@@ -2,7 +2,7 @@
 
 对象：DeepSeek Harness，提交 `2e39e70496aa02986ca6a820c5d497e816b69d7e`（`0.2.2-rc.5`）。下文的代码链接都指向这个提交。修复版基线是该提交加上 [`fixes.series`](evidence/baseline/fixes.series) 中的九个补丁。
 
-本文分两部分。第一部分说明 Lean 证明了什么，以及这些证明通过哪些证据接到真实实现上。第二部分列出我们写下的规格中，在真实实现上不成立的 9 处，也就是本项目发现的实现问题。这些结论都没有报告给上游。
+本文分两部分。第一部分说明 Lean 证明了什么，以及这些证明通过哪些证据接到真实实现上。第二部分列出我们写下的规格中，在真实实现上不成立的 10 处，也就是本项目发现的实现问题。这些结论都没有报告给上游。
 
 阅读时请注意一个区别：Lean 定理证明的是模型的性质。模型和 TypeScript 实现之间没有等价性证明，两者的对应靠真实录制、内核证书和组件差分在有限输入上确立。第二部分的每一处，都是在真实实现上观察到违反规格的运行。
 
@@ -12,14 +12,14 @@
 
 ### 规模
 
-54 个 Lean 工程共 5,541 个定理常量，只依赖 Lean 的三个标准公理，没有 `sorry`。其中单元中手写的定理 733 条，共享模型 139 条。173 条状态机精化和 33 条函数精化全部证完；函数精化都经过检查，没有一条两边按定义直接相等。[公理与身份检查](evidence/shared/check-lean-models.py) · [覆盖清单](docs/LEAN-MODEL-COVERAGE.md)
+54 个 Lean 工程共 5,590 个定理常量，只依赖 Lean 的三个标准公理，没有 `sorry`。其中单元中手写的定理 733 条，共享模型 145 条。173 条状态机精化和 33 条函数精化全部证完；函数精化都经过检查，没有一条两边按定义直接相等。[公理与身份检查](evidence/shared/check-lean-models.py) · [覆盖清单](docs/LEAN-MODEL-COVERAGE.md)
 
 ### 证明怎样接到实现上
 
 - **模型分层连通。** 多会话日志 → 单会话 → 服务层 → 进程 I/O，各层之间都有投影或精化。173 条状态机精化中，61 条以任意会话事件为输入；58 条只接受指定事件的，各有任意 Host 事件重放定理；50 条组件精化，各有“替换后整个 Host 状态相等”的定理。覆盖检查强制要求这些配套定理。
 - **真实录制。** 原版和修复版各一遍，每边 2,909 条序列、16,785 个检查点，全部与对应版本的模型语义一致。
 - **内核证书。** 单元 1、5、7、8、21、23、25、31 在各自整个有限输入域上，把真实输出写成 Lean 函数，由内核逐项证明等于模型语义；有问题的单元对两个版本各出一份。
-- **组件差分与崩溃前缀扫描。** Lean 与 TypeScript 的组件差分全部一致。崩溃前缀扫描用两个版本各自的冷恢复，打开 126 份真实 Host 日志的每个记录前缀。
+- **组件差分与崩溃前缀扫描。** Lean 与 TypeScript 的组件差分全部一致。崩溃前缀扫描用两个版本各自的冷恢复，打开 186 份真实 Host 日志的每个记录前缀。
 
 ### 按主题
 
@@ -39,12 +39,13 @@
 | 工具卡 | 按“轮、步、ID”区分的卡片，ID 复用时两次调用都保留；迟到的旧结果不影响新调用 | `occurrence_preserves_both`（[卡片](lean/model/Model/Cards.lean)）、`stale_suffix_preserves_new_occurrence`（[会话](lean/model/Model/Session.lean)） | 卡片 176 组、卡头 4 组 |
 | 文件交付与进程 I/O | 只交付已发布清单中的字节；已打开的句柄在替换后仍返回原内容；TCP 字节守恒，读到 EOF 时已收齐 | `opened_bytes_come_from_manifest`、`revoke_and_replace`（[服务定理](lean/model/Model/ServiceLaws.lean)）、`inode_survives`、`bytes_conserved`、`peer_at_eof_has_all_bytes`（[进程](lean/model/Model/ProcessIO.lean)） | 文件服务差分（真实 SHA-256）；描述符 720 种、进程 I/O 720 种调度；单元 25 内核证书 |
 | 跨层与交错 | 多会话日志投影到系统模型；执行器阶段、端口、PTC token 在任意事件交错下等于独立计算的值；信号是否被接受只取决于调用目录 | `journal_projects_to_system`（[投影](lean/model/Model/JournalSystem.lean)）、`runner_after_trace`、`ports_after_event`、`tokens_after_trace`（[交错](lean/model/Model/SessionInterleavings.lean)）、`admission_reads_directory`（[完整会话](lean/model/Model/FullSession.lean)） | 由上面各项的录制和差分覆盖 |
+| 请求交错 | 领取到写入用户消息之间、提交准入期间完成的其他请求（新提交、插话、同 ID 重试、队列改插话）都等于某个原子顺序 | `window_without_stop_linearizes`、`admission_retry_admits_once`（[交错](lean/model/Model/Proofs/AwaitWindow.lean)） | 6 个真实 await 点、60 种暂停调度，两版一致 |
 | 有界活性 | 已受理消息在重启后经一次正常回合即被记录；答复、停止或重启使待定审批有决定；停止的调用在下次完成或重启时结束；任务结算或重启后进入终态 | `accepted_prompt_delivered`、`pending_approval_decided`、`stopped_call_ends`、`job_settles`、`settled_job_is_final`（[有界活性](lean/model/Model/Liveness.lean)） | 崩溃前缀扫描；system-stop；后台任务录制 |
 
 ### 证明不包括什么
 
 - **模型与实现的等价性。** 没有证明 Lean 模型等价于完整的 TypeScript 实现；对应关系由上述有限输入上的证据确立。
-- **事件原子性。** 模型假设每个事件一步完成。逐事件清单和崩溃前缀扫描检查了这一假设；插话不满足它，见第二部分第 8 处。[事件原子性](docs/EVENT-ATOMICITY.md)
+- **事件原子性。** 模型假设每个事件一步完成。逐事件清单、崩溃前缀扫描和在真实 await 点暂停的交错测试检查了这一假设。插话在持久化层不满足它（第二部分第 8 处）；停止落在领取与写入用户消息之间时也不满足（第 10 处）。[事件原子性](docs/EVENT-ATOMICITY.md)
 - **环境。** 编译器、Node、操作系统、文件系统和 Lean 内核本身的正确性；Linux 和 Windows 沙箱后端没有部署证书。[信任基础](docs/TRUST-BASE.md)
 - **范围之外的子系统。** 上下文压缩、模型流的内容与时序、远程访问与 SSH、设置、除调用身份以外的插件行为、Windows PowerShell 工具。
 - **前提条件。** 日志到系统的投影假设公开 ID 等于工具调用 ID、同一会话内审批票据唯一、领取来自同一个 inbox。
@@ -52,14 +53,14 @@
 
 ---
 
-## 二、没能证明的：实现上不成立的规格（9 处）
+## 二、没能证明的：实现上不成立的规格（10 处）
 
-下表每一行是一条我们写下的规格。在原版（`2e39e70`）真实实现上，都观察到了违反它的运行。前 7 处有补丁：修复后的模型证明了这条性质，修复版实现也通过了同一组检查。第 8、9 处在两个版本上都还不成立。
+下表每一行是一条我们写下的规格。在原版（`2e39e70`）真实实现上，都观察到了违反它的运行。前 7 处有补丁：修复后的模型证明了这条性质，修复版实现也通过了同一组检查。第 8、9、10 处在两个版本上都还不成立。
 
 | # | 应当成立的性质 | 实现中的反例 | 修复后的定理与实测 | 严重度 | 状态 |
 | --- | --- | --- | --- | --- | --- |
 | 1 | 同一批工具调用的日志总能读回 | 批内 ID 重复时两个工具都执行，之后会话打不开（`original_duplicate_breaks_readback`） | `reject_entire_duplicate_batch`、`admitted_batch_is_readable`；单元 31 两版内核证书 | 高 | 有补丁 |
-| 2 | 已受理的消息在崩溃恢复后仍会交付 | 领取后、写入历史前崩溃，消息丢失，同 ID 重试被去重（`original_loses_claim_on_retry`、`original_claim_never_delivered`） | `repaired_preserves_prompt`、`accepted_prompt_delivered`；恢复录制 60/180 处两版不同，前缀扫描 0 对 42 | 中 | 有补丁 |
+| 2 | 已受理的消息在崩溃恢复后仍会交付 | 领取后、写入历史前崩溃，消息丢失，同 ID 重试被去重（`original_loses_claim_on_retry`、`original_claim_never_delivered`） | `repaired_preserves_prompt`、`accepted_prompt_delivered`；恢复录制 60/180 处两版不同，前缀扫描 0 对 627 | 中 | 有补丁 |
 | 3 | 冷加载后，未启动的工具卡保留工具名和参数 | 卡头为空，看不出哪个调用没运行 | `restart_closes_pending_and_restores_header`；卡头录制 2/4 处两版不同 | 中低 | 有补丁 |
 | 4 | 每次调用对应一张独立的工具卡 | 调用 ID 复用时两张卡合成一张（`raw_key_overwrites_first`、`reused_card_rows`） | `occurrence_preserves_both`、`stale_suffix_preserves_new_occurrence`；卡片录制 136/176 处两版不同 | 中低 | 有补丁 |
 | 5 | 实际执行、日志与观察者看到的是同一个调用 | 插件可以改写工具名和参数，256 种组合中 170 种不一致（`original_dispatch_can_disagree`） | `frozen_dispatch_agrees_with_journal`、`ran_as_logged` | 低 | 有补丁，但不在修复版基线中 |
@@ -67,8 +68,9 @@
 | 7 | 版本链接只返回该版本的内容 | 先查版本、后读内容，旧链接在替换后得到新内容（`send_after_replace` 的原版分支） | `send_after_replace` 的快照分支；单元 25 两版内核证书 | 低 | 有补丁 |
 | 8 | 在任意崩溃前缀下，插话之后的消息仍在某个队列中 | 被截断的批次只留下移除记录，消息丢失，同 ID 重试不重新入队（`removed_loses_prompt_on_retry`） | 候选设计 `atomic_move_survives_restart`；两版共 78 次真实冷启动与模型一致 | 中低 | 两版均可复现 |
 | 9 | 每个任务登记都有对应的结算记录 | 任务运行期间崩溃，冷恢复不补结算（前缀扫描的 `job-unsettled`） | 只有候选修复；修复版 11 次、原版 10 次冷启动 | 低 | 两版均可复现 |
+| 10 | 保留队列的停止不会丢掉已领取、未写入历史的消息 | 停止落在领取与 `user/message` 之间，消息丢失，同 ID 重试不重新入队（`stop_in_window_loses_target`、`stop_in_window_not_linearizable`） | 候选设计 `restoring_cancel_linearizes`；两版各 25 种含停止的真实调度全部丢失，与模型一致 | 中 | 两版均可复现 |
 
-严重度看两点：后果多重，触发是否需要罕见条件。按影响分三类：#1 会导致会话打不开；#2 和 #8 会丢失已受理的用户消息，其中 #2 只需进程崩溃，#8 需要存储层的撕裂写入；#3、#4 只影响界面，日志本身正确；#5、#6、#7、#9 违反文档承诺，未观察到实际危害，其中 #6 和 #9 只影响审计记录。
+严重度看两点：后果多重，触发是否需要罕见条件。按影响分三类：#1 会导致会话打不开；#2、#8 和 #10 会丢失已受理的用户消息，其中 #2 只需进程崩溃，#8 需要存储层的撕裂写入，#10 只需用户在回合刚领取输入时按下停止；#3、#4 只影响界面，日志本身正确；#5、#6、#7、#9 违反文档承诺，未观察到实际危害，其中 #6 和 #9 只影响审计记录。
 
 **背景。** 下文的「通俗地说」都基于同一个前提：DeepSeek Harness 是 AI 和真实世界之间的中间人。AI 提出「我要运行某个工具」，Harness 负责检查、征求用户同意、真正执行，并把每一步记进会话日志；网页界面根据日志显示给用户看。
 
@@ -85,6 +87,7 @@
 7. [文件被替换时，旧版本链接返回新内容](findings/07-stale-version-link/README.md)
 8. [插话的日志批次被截断后，已受理的消息丢失](findings/08-steer-split-loses-prompt/README.md)
 9. [崩溃后后台任务的登记永远没有结算记录](findings/09-unsettled-job-registration/README.md)
+10. [在领取与写入历史之间停止回合，已受理的消息丢失](findings/10-cancel-drops-claimed-prompt/README.md)
 
 ---
 
@@ -103,6 +106,7 @@
 | #7 旧版本链接 | 第 3 项（25） | [evidence/isolation/unit25-revocation](docs/history/isolation/unit25-revocation.md) | `Unit25.lean`：`checkVersion` | [fix-media-content-version.diff](evidence/isolation/unit25-revocation/fix-media-content-version.diff) |
 | #8 插话截断丢消息 | 后续发现 | [插话冷恢复回归](evidence/shared/steer-recovery/steer-recovery.e2e.ts) | [removed_loses_prompt_on_retry](lean/model/Model/Proofs/SteerRecovery.lean#L17) | 仅有设计方案 |
 | #9 任务登记无结算 | 后续发现 | [崩溃前缀扫描](evidence/shared/crash-prefix-sweep.ts) | 扫描的 `job-unsettled` 配对检查 | 仅有设计方案 |
+| #10 停止丢已领取消息 | 后续发现 | [await 点交错测试](evidence/shared/await-interleavings.e2e.ts) | [stop_in_window_not_linearizable](lean/model/Model/Proofs/AwaitWindow.lean) | 仅有设计方案 |
 | 不再列为问题 | 第 9 项（35） | [evidence/ui/unit35-paged-card](docs/history/ui/unit35-paged-card.md) | — | 作为 #3 的分页回归用例 |
 | 不再列为问题 | 第 10 项（36） | [evidence/ui/unit36-paged-unknown](docs/history/ui/unit36-paged-unknown.md) | — | 作为回归用例 |
 

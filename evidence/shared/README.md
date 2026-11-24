@@ -34,6 +34,7 @@ Shared drivers, fixtures and checks. [`../../check.sh`](../../check.sh) runs the
 | File | Role |
 |---|---|
 | [system-stop.e2e.ts](system-stop.e2e.ts) | 60 stop, answer, deny and finish schedules in the real Web Host; also the detached-job lifetime and the session logs for the sweep |
+| [await-interleavings.e2e.ts](await-interleavings.e2e.ts) | 60 schedules that pause a prompt at each real `await` between its claim and `user/message`, or inside admission, while other requests complete; issue 10 |
 | [steer-recovery/](steer-recovery/) | Issue 8: steering across a torn JSONL batch, the zstd byte scan, SQLite and claim controls |
 | [crash-prefix-sweep.ts](crash-prefix-sweep.ts) | Cold-opens every record prefix and partial repair of the dumped Host logs with the baseline's own repair, with per-baseline expected violations |
 | [record-inbox-recovery.mjs](record-inbox-recovery.mjs) · [record-session-cut.mjs](record-session-cut.mjs) | Production inbox and cold-repair recordings for the recovery and session-cut suites |

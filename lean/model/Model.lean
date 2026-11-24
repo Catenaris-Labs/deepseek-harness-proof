@@ -1,3 +1,5 @@
+import Model.AwaitWindow
+import Model.Proofs.AwaitWindow
 import Model.Cards
 import Model.Proofs.Cards
 import Model.Core

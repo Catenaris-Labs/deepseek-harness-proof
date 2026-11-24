@@ -3,6 +3,8 @@ import Lean.Data.Json
 open Lean
 namespace Unit37
 
+attribute [local simp] Model.boundTo
+
 abbrev Identity := Model.ToolExecutionIdentity
 
 inductive Edit where
@@ -16,7 +18,7 @@ def applyEdit (i : Identity) : Edit → Identity
 
 /-- A changed identity needs a separate approval. A denial never authorizes a body. -/
 def authorized (grant : Bool) (approved actual : Identity) : Bool :=
-  grant && decide (approved = actual)
+  Model.boundTo grant approved actual
 
 theorem approved_original (i : Identity) : authorized true i i = true := by simp [authorized]
 theorem denied_has_no_body (a b : Identity) : authorized false a b = false := rfl
@@ -295,13 +297,33 @@ def unchangedStages (p : Probe) : List (String × (Model.SessionId × Model.Tool
   let stages := ["policy"] ++ (if authorized p.granted i i then ["guard","wrapper","body"] else []) ++ ["post","result"]
   stages.map fun stage => (stage,auditKey i)
 
-/-- A grant binds a body only to the same execution identity. -/
-def sharedRefinement (grant : Bool) (approved : Identity) : Smh.FnRefinement
-    (Model.boundTo grant approved) (authorized grant approved) where
-  input := id
-  output := id
-  agrees := by
-    intro x
-    rfl
+def sessionIdentity (k : Model.CardOccurrence) (approved : Identity) (grant : Bool) : Smh.Refinement
+    (Model.inFlightProtocol k {} (fun actual => .bodyIdentity actual none actual.callId))
+    (Model.currentValue (none : Option Bool)) where
+  state s := (s.val.surfaces k).identity.map (fun x => authorized grant approved x.1)
+  event actual := some (some (authorized grant approved actual))
+  init := rfl
+  step s e := by simp [Model.inFlightProtocol,s.property,Model.sessionStep,Model.surfaceStep,Model.putAt,Model.currentValue]
+
+theorem sessionIdentityMixed (k : Model.CardOccurrence) (approved : Identity) (grant : Bool) :
+    (Model.surfaceSlice k).Tracks (Model.whenLive k (sessionIdentity k approved grant).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+private def sessionIdentityDecoder (k : Model.CardOccurrence) (approved : Identity) (grant : Bool) : Model.LiveDecoderFor (sessionIdentity k approved grant) where
+  read
+    | .signal j (.bodyIdentity v none root) => if j = k ∧ root = v.callId then some v else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; simp
+
+def sessionIdentityExecution (k : Model.CardOccurrence) (approved : Identity) (grant : Bool) : Smh.Refinement Model.sessionMachine
+    (Model.liveExecution k (Model.surfaceSlice k) (sessionIdentity k approved grant) (sessionIdentityDecoder k approved grant)) :=
+  Model.liveExecutionProjection k (Model.surfaceSlice k) (sessionIdentity k approved grant) (sessionIdentityMixed k approved grant) (sessionIdentityDecoder k approved grant)
+
+theorem sessionIdentityInHost (k : Model.CardOccurrence) (approved : Identity) (grant : Bool) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionIdentityExecution k approved grant)) :=
+  Model.replayInHost _
 
 end Unit37

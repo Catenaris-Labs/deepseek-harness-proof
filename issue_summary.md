@@ -2,7 +2,7 @@
 
 对象：DeepSeek Harness，提交 `2e39e70496aa02986ca6a820c5d497e816b69d7e`（`0.2.2-rc.5`）。下文的代码链接都指向这个提交。
 
-原来的 10 项候选中，8 项有真实实现偏离规格的运行记录。单元 30 和 31② 合并报告，得到下表的 **7 个实现问题**。余下 2 项保留为分页回归用例。这 7 个问题由**以 Lean 规格作判据的真实实现测试**发现或确认。复核方法和边界见文末。
+原来的 10 项候选中，8 项有真实实现偏离规格的运行记录。单元 30 和 31② 合并报告，得到前 7 个实现问题。余下 2 项保留为分页回归用例。后续插话冷恢复测试另确认第 8 项。以下 **8 个实现问题**由**以 Lean 规格作判据的真实实现测试**发现或确认。复核方法和边界见文末。
 
 ## 一览
 
@@ -15,12 +15,13 @@
 | 5 | 插件能改写工具名和参数，实际执行的和日志记录的不一致 | 单元 4 | 审计与执行对不上；违反文档承诺 | 低 | 上报，注明需要可信插件 |
 | 6 | 崩溃时还在等审批的请求，日志里永远缺一条「决定」 | 单元 23 | 只影响审计记录，没有安全后果 | 低 | 可上报 |
 | 7 | 文件被替换时，旧版本链接返回新内容并被长期缓存 | 单元 25 | 版本标签不准，实际危害很小 | 低 | 可不报，或作为小问题附带 |
+| 8 | 插话日志截断，已受理消息消失 | 单元 14 / 21 后续复核 | 同 ID 重试仍不能交付 | 中低 | 未报告给上游 |
 | — | 只补入声明页时，未启动卡不刷新 | 单元 35 | 在原版上不能单独观察到 | — | 不算问题，留作 #3 的回归用例 |
 | — | 只补入声明页时，结果未知卡缺字段 | 单元 36 | 只在人为构造的分页里出现 | — | 不算问题，留作回归用例 |
 
 严重度看两点：后果多重，触发是否需要罕见条件。#1 排在 #2 前面，是因为 #1 的后果不可逆（会话打不开），而 #2 需要进程崩溃。
 
-按影响分三类：会造成真实损失的是 #1（会话打不开）和 #2（用户消息丢失）；只是界面显示错误的是 #3、#4（日志本身是对的）；违反文档承诺但没有实际危害的是 #5、#6、#7。
+按影响分三类。#1 会导致会话打不开。#2 和 #8 都会丢失用户消息。#2 在领取后进程崩溃即可触发，#8 需要日志批次只持久化到插话的移除记录。#3、#4 影响界面显示，日志本身正确。#5、#6、#7 违反文档承诺，未观察到实际危害。
 
 ## 编号对照
 
@@ -35,6 +36,7 @@
 | #5 插件改写身份 | 第 7 项（4） | [gate/unit4-args](gate/unit4-args/REPORT.md) | `Unit4.lean`：`clauses`（smh 穷举 256 组，拒绝 170 组） | [fix-freeze-identity.diff](gate/unit4-args/bugs/fix-freeze-identity.diff) |
 | #6 审批缺终态 | 第 6 项（23） | [approval/unit23-approval-host-crash](approval/unit23-approval-host-crash/REPORT.md) | `Unit23.lean`：`closeAudit`，`judge` 的 `missingTerminalReason` | [fix-pending-approvals-standalone.diff](approval/unit23-approval-host-crash/fix-pending-approvals-standalone.diff) |
 | #7 旧版本链接 | 第 3 项（25） | [isolation/unit25-revocation](isolation/unit25-revocation/REPORT.md) | `Unit25.lean`：`checkVersion` | [fix-media-content-version.diff](isolation/unit25-revocation/fix-media-content-version.diff) |
+| #8 插话截断丢消息 | 后续发现 | [插话冷恢复回归](test-support/steer-recovery/steer-recovery.e2e.ts) | [removed_loses_prompt_on_retry](model/Model/SteerRecovery.lean) | 仅有设计方案 |
 | 不再列为问题 | 第 9 项（35） | [ui/unit35-paged-card](ui/unit35-paged-card/REPORT.md) | — | 作为 #3 的分页回归用例 |
 | 不再列为问题 | 第 10 项（36） | [ui/unit36-paged-unknown](ui/unit36-paged-unknown/REPORT.md) | — | 作为回归用例 |
 
@@ -197,6 +199,33 @@ DSH_UNIT23_EXPECT_APPROVAL_GAP=1 ./approval/unit23-approval-host-crash/run.sh --
 
 ---
 
+## 8. 插话的日志批次被截断后，已受理的消息丢失
+
+**现象。** 用户将一条已受理的消息从下一轮改为插入当前轮。Host 在同一次写入中先从 `next-turn` 移除它（`outcome: 'canceled'`），再以原消息 ID 插入 `next-step`。若持久化前缀只包含移除，冷启动后两个队列和用户历史都没有这条消息。首次入队记录仍在，因此原 `requestId` 重试返回 `accepted: true`，不会再入队。显式唤醒后，模型也收不到它。[插话与重试](upstream/packages/api/session-controller/src/commands.ts) · [中断恢复](upstream/packages/core/session/src/repair.ts)
+
+| 存储及截断条件 | 冷启动观察 |
+| --- | --- |
+| 未压缩 JSONL | 移除前（A）保留在原队列；仅移除已落盘（B）时丢失；两条都落盘（C）时保留在下一步队列 |
+| 默认 zstd，仅两条插话记录 | 对实测单块帧逐字节扫描，只恢复零条或两条 |
+| 默认 zstd，同批次先有两条保留原内容的队列编辑 | 使用 48 KiB、56 KiB 两种文本填充，跨块帧都能恢复 B。移除行已完整、插入行尚未完整时，生产读取器接受该前缀。每个产生 B 的字节位置都由独立 Host 冷启动核对 |
+| SQLite，每事件独占一帧 | 第一条插入前或插入后杀进程均保留原队列。事务提交后杀进程，消息在下一步队列 |
+
+本轮逐字节扫描含零字节和完整帧。按“小批次、48 KiB、56 KiB”排列，原版分别检查 291、341、341 个位置，九补丁版分别检查 294、343、344 个。两版产生 B 的位置数均为 0、14、15。两种大批次的明文分别为 148,666 和 173,242 字节，所有 B 都只解出了第一个块的 131,072 字节。这是两组可达样本，不能据此推断全局最小批次或实际故障概率。原版和九补丁版各有 39 组冷加载与 Lean 完全一致，包括全部 29 个 zstd B 位置、3 个完整帧对照及 7 个既有观察。
+
+**触发条件。** 上述九补丁版的两组填充高度可压缩，148,666 和 173,242 字节的明文分别压成了 342 和 343 字节的帧。按从帧首保留的字节数计，只有 324–337 和 324–338 分别产生了 B。Host 用一次 `writeFile` 追加整个帧，随后调用 `fsync`。这种大小的帧通常一次底层 `write` 就能写完；测试记录了 `writeFile` 边界，没有跟踪系统调用次数。完整写入内核后，单独杀掉 Host 不会撤回帧尾。这里“默认配置可触发”指生产解码器会接受这种截断前缀。它模拟的是 `fsync` 完成前断电或操作系统崩溃、使存储层仅持久化部分写入的情形。压缩率较低的真实内容可能形成跨多个存储页的大帧，系统故障时部分页面落盘的机会更多；本次未测量这种故障的发生率。
+
+**与 #2 的区别。** 普通领取没有 `canceled` 标记，九补丁版会在冷启动时把尚未写入用户历史的消息放回原队列。插话移除带有该标记，修复版跳过；原版没有已领取输入恢复逻辑。两版在 B 的结果相同。
+
+**证据。** `./check.sh` 的 `record_steer_recovery` 在零补丁和九补丁 Host 上运行。未压缩 JSONL、SQLite 和普通领取共 14 组；另对两条基线的默认压缩帧扫描全部字节位置，并冷加载所有 B 前缀和完整帧对照。对比 Lean 推导的两个队列、用户历史、重试回执、重新入队与唤醒后的模型请求。[双基线驱动](test-support/check-recorded-cases.py) · [生产解码器扫描](test-support/steer-recovery/zstd-prefix.ts) · [真实 Web Host 回归](test-support/steer-recovery/steer-recovery.e2e.ts)
+
+**模型。** `before_keeps_next_turn`、`removed_loses_prompt_on_retry` 和 `inserted_keeps_next_step` 分别覆盖 A、B、C。`claim_restart_depends_on_baseline` 解释普通领取对照。`repaired_preserves_prompt` 的量化范围限于领取协议，不包含插话的两个持久化事件。[插话定理](model/Model/SteerRecovery.lean) · [领取定理](model/Model/Recovery.lean)
+
+**候选修复。** 一种方案把两个队列的变化编码为单条移动记录。`atomic_move_survives_restart` 证明，记录未写完时消息留在原队列，写完后消息在目标队列。另一种方案给插话移除加上可持久识别的移动标记，冷恢复时按原消息 ID 配对；没有后续插入的移除需要恢复。显式删除也使用 `canceled`，恢复规则必须能区分两者。两种方案均未修改上游实现。
+
+**复核意见。严重度中低，未报告给上游。** 两项都会丢失一条已受理的消息，同 ID 重试也无法挽回。#2 只需进程在领取后、记录用户消息前崩溃，定为中。#8 在上述两个跨块帧中需要更罕见的存储层撕裂写入，且只有很窄的截断范围会留下 B，因此定为中低。
+
+---
+
 ## 不再列为问题
 
 **单元 35 · 分页只补入声明时，未启动卡不刷新。** 在干净原版上，不管怎么分页，未启动卡本来就缺字段（就是 #3）；单打 35 的补丁没有任何变化。只有先打了 #3 的补丁，这个刷新时机问题才看得见，而且触发它的「结果先到、声明后补」分页是测试夹具截出来的。真实 Host 的一页里，声明和结果是一起的。结论：不是原版上的独立缺陷，作为 #3 的分页回归用例保留。
@@ -225,7 +254,7 @@ DSH_UNIT23_EXPECT_APPROVAL_GAP=1 ./approval/unit23-approval-host-crash/run.sh --
 
 **模型定理与有限输入比对。** 单元 1 的 Lean 定理对模型中的任意守卫列表成立。任一守卫拒绝，工具体就不会运行；增加守卫只能收紧放行条件；重排同一组守卫不改变工具体是否运行。实现侧另外枚举了 21,000 个输入并比较模型和 TypeScript 的输出。单元 2–5 也枚举了各自定义的有限输入域，其中单元 4 的 256 种插件动作组合直接用于核对执行和审计。单元 6–8 在模型中证明性质，再与指定环境和场景的真实运行比较，分别覆盖 21 个沙箱用例、24 组文件权限回放和 80 组 Seatbelt 网络用例。[守卫定理](gate/unit1-gate/lean/Unit1.lean) · [单元 4](gate/unit4-args/REPORT.md) · [单元 6](isolation/unit6-sandbox-failure/REPORT.md) · [单元 7](isolation/unit7-session-isolation/REPORT.md) · [单元 8](isolation/unit8-network-isolation/REPORT.md)
 
-**系统测试中的 Lean 判定器。** 从单元 9 起，许多单元把可执行的 Lean 规格用作测试预言机（oracle）。测试驱动真实 Host、浏览器或文件系统，采集日志、界面和副作用，再用判定器及测试断言核对这条实际轨迹。例如，单元 31① 在原版上观察到两个工具体均已执行，正式读取器随后拒绝打开该会话；修复后，同一场景在执行前拒绝了重复 ID，日志仍可读。模型定理证明的是所定义规则的性质，运行结果给出实现偏离规格的具体反例，补丁回归说明已测场景恢复了预期行为。七项实现结论的证据来自这些运行记录；本项目没有建立 Lean 模型与完整 TypeScript 实现之间的等价性证明。[单元 9](approval/unit9-web-approval/REPORT.md) · [单元 31](agents/unit31-same-turn-calls/REPORT.md)
+**系统测试中的 Lean 判定器。** 从单元 9 起，许多单元把可执行的 Lean 规格用作测试预言机（oracle）。测试驱动真实 Host、浏览器或文件系统，采集日志、界面和副作用，再用判定器及测试断言核对这条实际轨迹。例如，单元 31① 在原版上观察到两个工具体均已执行，正式读取器随后拒绝打开该会话；修复后，同一场景在执行前拒绝了重复 ID，日志仍可读。模型定理证明的是所定义规则的性质，运行结果给出实现偏离规格的具体反例，补丁回归说明已测场景恢复了预期行为。八项实现结论的证据来自这些运行记录；本项目没有建立 Lean 模型与完整 TypeScript 实现之间的等价性证明。[单元 9](approval/unit9-web-approval/REPORT.md) · [单元 31](agents/unit31-same-turn-calls/REPORT.md)
 
 这次复核（2026-11-22）在一份干净的 `2e39e70` 检出上逐条阅读相关源码，确认每个现象都有对应的代码原因，并核对了文档原文。#5 重新运行了探针，结果与原记录一致。其余各项的 Chrome / 真实 Host 结果沿用各单元原有的实测记录，这次没有重跑。#3 中「分叉也会触发」的结论只来自读代码。
 

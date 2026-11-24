@@ -32,7 +32,7 @@ def bound (grant : Bool) (approved body : Invocation) :=
 
 theorem binding_requires_same_invocation (grant : Bool) (a b : Invocation) :
     bound grant a b = true ↔ grant = true ∧ a = b := by
-  cases grant <;> simp [bound,Unit37.authorized] <;> grind
+  cases grant <;> simp [bound,Unit37.authorized,Model.boundTo] <;> grind
 
 theorem changed_parent_requires_new_binding (a b : Invocation) (h : a.parentToken ≠ b.parentToken) :
     bound true a b = false := by
@@ -486,5 +486,53 @@ def sharedRefinement (grant : Bool) (approved : Invocation) : Smh.FnRefinement
     intro x
     apply Bool.eq_iff_iff.mpr
     simp [Model.boundTo, binding_requires_same_invocation]
+
+/-- Project the observed identity, parent and root at body entry for a fixed tool contract. -/
+def sessionBinding (k : Model.CardOccurrence) (approved : Invocation) (grant : Bool) : Smh.Refinement
+    (Model.inFlightProtocol k {} (fun i : Invocation =>
+      .bodyIdentity i.identity i.parentToken i.root))
+    (Model.currentValue (none : Option Bool)) where
+  state s := (s.val.surfaces k).identity.map (fun (id,p,r) =>
+    bound grant approved {approved with identity := id, parentToken := p, root := r})
+  event i := some (some (bound grant approved {approved with
+    identity := i.identity, parentToken := i.parentToken, root := i.root}))
+  init := rfl
+  step s e := by simp [Model.inFlightProtocol,s.property,Model.sessionStep,Model.surfaceStep,Model.putAt,Model.currentValue]
+
+def contractGuards (k : Model.CardOccurrence) : Smh.Refinement
+    (Model.sessionProtocol {} (fun e => .signal k (Model.SurfaceOp.guard e))) Model.guardScan :=
+  Model.surfaceProjection k _ (fun s => (s.guards.length, Unit1.firstDeny s.guards)) Model.SurfaceOp.guard (rfl) (by intro s d; simp [Model.surfaceStep,Model.guardScan,Unit1.firstDeny_snoc])
+
+theorem sessionBindingMixed (k : Model.CardOccurrence) (approved : Invocation) (grant : Bool) :
+    (Model.surfaceSlice k).Tracks (Model.whenLive k (sessionBinding k approved grant).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+theorem contractGuardsMixed (k : Model.CardOccurrence) :
+    (Model.surfaceSlice k).Tracks ((contractGuards k).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+private def sessionBindingDecoder (k : Model.CardOccurrence) (approved : Invocation) (grant : Bool) : Model.LiveDecoderFor (sessionBinding k approved grant) where
+  read
+    | .signal j (.bodyIdentity ident parent rootId) => if j = k then some {approved with identity := ident,parentToken := parent,root := rootId} else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; simp
+
+def sessionBindingExecution (k : Model.CardOccurrence) (approved : Invocation) (grant : Bool) : Smh.Refinement Model.sessionMachine
+    (Model.liveExecution k (Model.surfaceSlice k) (sessionBinding k approved grant) (sessionBindingDecoder k approved grant)) :=
+  Model.liveExecutionProjection k (Model.surfaceSlice k) (sessionBinding k approved grant) (sessionBindingMixed k approved grant) (sessionBindingDecoder k approved grant)
+
+def contractGuardsExecution (k : Model.CardOccurrence) : Smh.Refinement Model.sessionMachine Model.guardScan :=
+  Unit1.guardsAcrossSession k
+
+theorem sessionBindingInHost (k : Model.CardOccurrence) (approved : Invocation) (grant : Bool) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionBindingExecution k approved grant)) :=
+  Model.replayInHost _
+
+theorem contractGuardsInHost (k : Model.CardOccurrence) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (contractGuardsExecution k)) :=
+  Model.replayInHost _
 
 end Unit49

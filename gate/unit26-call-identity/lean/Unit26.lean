@@ -4,6 +4,8 @@ import Lean.Data.Json
 open Lean
 namespace Unit26
 
+attribute [local simp] Model.rootId
+
 /-- Reference numbers represent JavaScript reference equality within one turn. -/
 structure LineageIdentity extends Model.ToolExecutionIdentity where
   rootCallId : Model.ToolCallId
@@ -86,7 +88,7 @@ theorem accepted_row_binds_execution_and_audit (r : Row) (i : LineageIdentity)
   exact ⟨fun _ hv => observed_identity i allowed probe (h.1 ▸ hv), h.2.1, h.2.2.1.trans h.2.1⟩
 
 def root (ref : LineageIdentity) (session : Model.SessionId) (id : Model.ToolCallId) (name : String) (token : Nat) : LineageIdentity :=
-  ⟨⟨session, id, ref.agent, ref.toolSet⟩, id, token, none, name⟩
+  ⟨⟨session, id, ref.agent, ref.toolSet⟩, Model.rootId id none, token, none, name⟩
 
 /-- References are opaque. The wire projection numbers distinct agents, tool
     sets and tokens by first encounter (parents share the token namespace). -/
@@ -139,15 +141,6 @@ structure Probe where
 
 def visitsFor (p : Probe) := trace ⟨⟨p.label,p.id,1,1⟩,p.id,1,none,"probe"⟩ p.allow true
 
-/-- A root Native invocation uses its own call ID as root. -/
-def sharedRefinement (ref : LineageIdentity) (session : Model.SessionId) (name : String) (token : Nat) : Smh.FnRefinement
-    (fun id => Model.rootId id none) (fun id => (root ref session id name token).rootCallId) where
-  input := id
-  output := id
-  agrees := by
-    intro x
-    rfl
-
 def nestedTokenRefinement (initial : LineageIdentity) : Smh.Refinement
     (⟨initial,fun p (e : Model.ToolCallId × String × Nat) => child p e.1 e.2.1 e.2.2⟩ : Smh.Machine LineageIdentity _)
     (Model.tokenLineage (initial.rootCallId,initial.parent,initial.token)) where
@@ -155,5 +148,47 @@ def nestedTokenRefinement (initial : LineageIdentity) : Smh.Refinement
   event e := some e.2.2
   init := rfl
   step _ _ := rfl
+
+theorem session_body_retains_root (s : Model.SessionState) (k : Model.CardOccurrence)
+    (body : LineageIdentity) (live : Model.liveOccurrence s k = true) :
+    ((Model.sessionStep s (.signal k (.bodyIdentity body.toToolExecutionIdentity body.parent body.rootCallId))).surfaces k).identity =
+      some (body.toToolExecutionIdentity,body.parent,body.rootCallId) := by
+  simp [Model.sessionStep,Model.surfaceStep,Model.putAt,live]
+
+def sessionTrace (k : Model.CardOccurrence) (initial : LineageIdentity) : Smh.Refinement Model.observedSession
+    (Model.tokenLineage (initial.rootCallId,initial.parent,initial.token)) :=
+  Model.observeUnit (nestedTokenRefinement initial) (Model.onSurface k fun
+    | .ptcEnter id name token => some (id,name,token)
+    | _ => none)
+
+def sessionParents (k : Model.CardOccurrence) (id root : Model.ToolCallId) (name : String) (parent : Option Nat) (token : Nat) : Smh.Refinement
+    (Model.inFlightProtocol k {} (fun next => .ptcEnter id name next))
+    (Model.tokenLineage (root,parent,token)) :=
+  Model.tokenProjection k id root name parent token
+
+theorem sessionParentsMixed (k : Model.CardOccurrence) (id root : Model.ToolCallId) (name : String) (parent : Option Nat) (token : Nat) :
+    (Model.surfaceSlice k).Tracks (Model.whenLive k (sessionParents k id root name parent token).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+private def sessionParentsDecoder (k : Model.CardOccurrence) (id root : Model.ToolCallId) (name : String) (parent : Option Nat) (token : Nat) : Model.LiveDecoderFor (sessionParents k id root name parent token) where
+  read
+    | .signal j (.ptcEnter c nm v) => if j = k ∧ c = id ∧ nm = name then some v else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; simp
+
+def sessionParentsExecution (k : Model.CardOccurrence) (id root : Model.ToolCallId) (name : String) (parent : Option Nat) (token : Nat) : Smh.Refinement Model.sessionMachine
+    (Model.liveExecution k (Model.surfaceSlice k) (sessionParents k id root name parent token) (sessionParentsDecoder k id root name parent token)) :=
+  Model.liveExecutionProjection k (Model.surfaceSlice k) (sessionParents k id root name parent token) (sessionParentsMixed k id root name parent token) (sessionParentsDecoder k id root name parent token)
+
+theorem nestedTokenRefinementInHost (initial : LineageIdentity) :
+    Model.HostSubstitution (nestedTokenRefinement initial) :=
+  Model.substituteInHost _
+
+theorem sessionParentsInHost (k : Model.CardOccurrence) (id root : Model.ToolCallId) (name : String) (parent : Option Nat) (token : Nat) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionParentsExecution k id root name parent token)) :=
+  Model.replayInHost _
 
 end Unit26

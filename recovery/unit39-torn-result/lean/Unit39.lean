@@ -3,6 +3,8 @@ import Lean.Data.Json
 open Lean
 namespace Unit39
 
+attribute [local simp] Model.resumedValue
+
 /-- Byte framing of valid, uncompressed JSONL event records following a
     separately parsed header. The scanner commits only at LF, including when
     EOF is exactly after a syntactically complete JSON value without LF. -/
@@ -59,7 +61,7 @@ structure Stored where
   deriving DecidableEq, FromJson
 
 def recover (id : Model.ToolCallId) (seq : Nat) (saved : Option Stored) : Stored :=
-  saved.getD ⟨id,seq,.unknown⟩
+  Model.resumedValue saved ⟨id,seq,.unknown⟩
 
 theorem missing_result_is_unknown (id : Model.ToolCallId) (seq : Nat) :
     recover id seq none = ⟨id,seq,.unknown⟩ := rfl
@@ -184,15 +186,6 @@ def physicalPrefix (i : PhysicalInput) : List (Bool × Nat) := Id.run do
       break
   return frames.toList
 
-/-- A durable result wins over the interrupted outcome on replay. -/
-def sharedRefinement (id : Model.ToolCallId) (seq : Nat) : Smh.FnRefinement
-    (fun saved => Model.resumedValue saved (Stored.mk id seq .unknown)) (recover id seq) where
-  input := _root_.id
-  output := _root_.id
-  agrees := by
-    intro x
-    rfl
-
 /-- LF is the only byte that commits a logical row, including at chunk boundaries. -/
 def committedLinesRefinement : Smh.Refinement (Model.historyFeed (α := Nat) [])
     (⟨0,fun count (byte : Nat) => if byte = 10 then count + 1 else count⟩ : Smh.Machine Nat Nat) where
@@ -215,5 +208,55 @@ def physicalCursorRefinement : Smh.Refinement
       simp only [List.foldl_cons,List.length_cons,Model.byteCursor]
       rw [ih]
       by_cases lf : byte = 10 <;> simp [byteStep,Model.byteCursor,lf] <;> omega
+
+def sessionTrace (k : Model.CardOccurrence) : Smh.Refinement Model.observedSession
+    Model.byteCursor :=
+  Model.observeUnit (physicalCursorRefinement) (Model.onSurface k fun
+    | .journalBytes bytes => some (bytes.map UInt8.toNat)
+    | _ => none)
+
+def sessionJournalOffset (k : Model.CardOccurrence) : Smh.Refinement
+    (Model.sessionProtocol {} (fun bytes => .signal k (.journalBytes bytes)))
+    Model.byteCursor where
+  state s := (s.surfaces k).bytes
+  event := fun bytes => some bytes.length
+  init := rfl
+  step s e := by
+    simp [Model.sessionProtocol,Model.sessionStep,Model.surfaceStep,Model.putAt,Model.byteCursor]
+
+theorem sessionJournalOffsetMixed (k : Model.CardOccurrence) :
+    (Model.surfaceSlice k).Tracks ((sessionJournalOffset k).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+def sessionJournalOffsetExecution (k : Model.CardOccurrence) : Smh.Refinement Model.sessionMachine Model.byteCursor :=
+  Model.journalBytesChannel.project k
+
+theorem committedLinesRefinementInHost :
+    Model.HostSubstitution (committedLinesRefinement) :=
+  Model.substituteInHost _
+
+theorem physicalCursorRefinementInHost :
+    Model.HostSubstitution (physicalCursorRefinement) :=
+  Model.substituteInHost _
+
+theorem sessionJournalOffsetInHost (k : Model.CardOccurrence) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionJournalOffsetExecution k)) :=
+  Model.replayInHost _
+
+def nativeInput (k : Model.CardOccurrence) : Model.SessionOp → Option (List Nat)
+  | .signal j (.journalBytes bs) => if k = j then some (bs.map UInt8.toNat) else none
+  | _ => none
+
+theorem physicalCursorRefinementNative (k : Model.CardOccurrence) :
+    Model.NativeAgreement (physicalCursorRefinement) (sessionJournalOffsetExecution k) (nativeInput k) := by
+  apply Model.nativeAgreement
+  intro e
+  cases e <;> try rfl
+  case signal j op =>
+    by_cases same : k = j <;> cases op <;>
+      simp [nativeInput,physicalCursorRefinement,sessionJournalOffsetExecution,Model.SurfaceChannel.project,
+        Model.journalBytesChannel,same]
+  case stop j => by_cases same : k = j <;> simp [nativeInput,sessionJournalOffsetExecution,Model.SurfaceChannel.project,
+      Model.journalBytesChannel,same]
 
 end Unit39

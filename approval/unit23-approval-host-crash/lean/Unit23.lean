@@ -349,4 +349,27 @@ def coldDeliveryRefinement (s : Model.SessionState) (id : Model.ApprovalId) (hos
           simp [Model.sessionProtocol, auditInput, Model.sessionStep, auditWindow, deliveryMachine,
                 Model.putAt, Model.closeApproval, close, deliver, h] <;> split <;> rfl
 
+theorem coldDeliveryRefinementMixed (s : Model.SessionState) (id : Model.ApprovalId) (host : Nat) (stream : String) :
+    Model.directorySlice.Tracks ((coldDeliveryRefinement s id host stream).state) :=
+  Model.directorySlice.tracks _ (fun _ => rfl)
+
+private def coldDeliveryRefinementDecoder (s : Model.SessionState) (id : Model.ApprovalId) (host : Nat) (stream : String) : Model.DecoderFor (coldDeliveryRefinement s id host stream) where
+  read
+    | .restart => some .restart
+    | .answer asked .allowed => if asked = id then some (.reply true) else none
+    | .answer asked .rejected => if asked = id then some (.reply false) else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all [auditInput] <;> grind
+  covers := by intro x; cases x <;> simp [auditInput] <;> grind
+
+def coldDeliveryRefinementExecution (s : Model.SessionState) (id : Model.ApprovalId) (host : Nat) (stream : String) : Smh.Refinement Model.sessionMachine
+    (Model.protocolExecution Model.directorySlice (coldDeliveryRefinement s id host stream) (coldDeliveryRefinementDecoder s id host stream)) :=
+  Model.protocolExecutionProjection Model.directorySlice (coldDeliveryRefinement s id host stream) (coldDeliveryRefinementMixed s id host stream) (coldDeliveryRefinementDecoder s id host stream)
+
+theorem coldDeliveryRefinementInHost (s : Model.SessionState) (id : Model.ApprovalId) (host : Nat) (stream : String) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (coldDeliveryRefinementExecution s id host stream)) :=
+  Model.replayInHost _
+
 end Unit23

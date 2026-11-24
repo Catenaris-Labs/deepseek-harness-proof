@@ -277,4 +277,66 @@ def replyKeyRefinement (initial : PeerApproval) : Smh.Refinement
       by_cases peer : s.peer = r.peer <;> by_cases event : s.event = r.event <;> cases old : s.allowed <;>
       simp [Model.addressedReceipt,allowOnce,principal,access,peer,event,old]
 
+def sessionTrace (k : Model.CardOccurrence) (initial : PeerApproval) : Smh.Refinement Model.observedSession
+    (Model.addressedReceipt (initial.peer,initial.event,initial.allowed)) :=
+  Model.observeUnit (replyKeyRefinement initial) (Model.onSurface k fun
+    | .peerReply peer id owner allowed => some ⟨if owner then .owner else .viewer peer,allowed,peer,id.raw⟩
+    | _ => none)
+
+/-- Track replays of this peer's allow reply from an arbitrary gateway state.
+    The first accepted reply closes the actual ask as well as saving the receipt. -/
+def sessionPeerReceipt (initial : Model.SessionState) (k : Model.CardOccurrence) (peer : String)
+    (id : Model.ApprovalId) : Smh.Refinement
+    (Model.sessionProtocol initial (fun capable => .signal k (.peerReply peer id true capable)))
+    (⟨(Model.eligiblePeer initial k peer id, (initial.surfaces k).peerReceipts.contains (peer,id)),
+      fun (st : Bool × Bool) (answer : Bool) => (st.1 && !answer, st.2 || (st.1 && answer))⟩ :
+      Smh.Machine (Bool × Bool) Bool) where
+  state s := (Model.eligiblePeer s k peer id,(s.surfaces k).peerReceipts.contains (peer,id))
+  event := some
+  init := rfl
+  step s answer := by
+    dsimp only [Model.sessionProtocol]
+    cases answer with
+    | false =>
+      rw [Model.rejected_signal_stutters s k _ (by simp)]
+      simp
+    | true =>
+      cases h : Model.eligiblePeer s k peer id with
+      | false =>
+        rw [Model.rejected_signal_stutters s k _ (by simp [h])]
+        simp [h]
+      | true =>
+        simp only [Model.sessionStep,Model.applySignal,Model.decidePeer,Model.acceptsSignal,
+          Bool.true_and,h,ite_true,Model.surfaceStep]
+        simp [Model.eligiblePeer,Model.putAt,Model.liveOccurrence]
+
+theorem sessionPeerReceiptMixed (initial : Model.SessionState) (k : Model.CardOccurrence) (peer : String)
+    (id : Model.ApprovalId) :
+    (Model.surfaceSlice k).Tracks ((sessionPeerReceipt initial k peer id).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+private def sessionPeerReceiptDecoder (initial : Model.SessionState) (k : Model.CardOccurrence) (peer : String)
+    (id : Model.ApprovalId) : Model.DecoderFor (sessionPeerReceipt initial k peer id) where
+  read
+    | .signal j (.peerReply who asked true val) => if j = k ∧ who = peer ∧ asked = id then some val else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; simp
+
+def sessionPeerReceiptExecution (initial : Model.SessionState) (k : Model.CardOccurrence) (peer : String)
+    (id : Model.ApprovalId) : Smh.Refinement Model.sessionMachine
+    (Model.protocolExecution (Model.surfaceSlice k) (sessionPeerReceipt initial k peer id) (sessionPeerReceiptDecoder initial k peer id)) :=
+  Model.protocolExecutionProjection (Model.surfaceSlice k) (sessionPeerReceipt initial k peer id) (sessionPeerReceiptMixed initial k peer id) (sessionPeerReceiptDecoder initial k peer id)
+
+theorem replyKeyRefinementInHost (initial : PeerApproval) :
+    Model.HostSubstitution (replyKeyRefinement initial) :=
+  Model.substituteInHost _
+
+theorem sessionPeerReceiptInHost (initial : Model.SessionState) (k : Model.CardOccurrence) (peer : String)
+    (id : Model.ApprovalId) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionPeerReceiptExecution initial k peer id)) :=
+  Model.replayInHost _
+
 end Unit24

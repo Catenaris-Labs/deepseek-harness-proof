@@ -50,6 +50,10 @@ export class RealHost {
 
   async crash() {
     if (!this.child.kill('SIGKILL')) throw new Error(`Did not signal the test child ${this.pid}`)
+    await this.waitForCrash()
+  }
+
+  async waitForCrash() {
     expect(await this.exited).toEqual({ code: null, signal: 'SIGKILL' })
   }
 

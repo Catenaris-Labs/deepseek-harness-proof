@@ -117,7 +117,50 @@ theorem paged_unknown_matches_full_render (r : LoggedResult) (pages : List (List
     let heads := (pageBoth r).run pages
     unknownCard true window.1 window.2 r = row r (heads.1.or heads.2) := by
   have same := (unknownWindowRefinement r).run pages
-  simpa [unknownWindowRefinement,unknownCard,pageCard,Smh.Machine.run,Smh.Machine.runFrom] using
+  simpa [unknownWindowRefinement,unknownCard,pageCard,Model.effectiveHead,Smh.Machine.run,Smh.Machine.runFrom] using
     congrArg (fun (heads : Option LoggedCall × Option LoggedCall) => row r (heads.1.or heads.2)) same
+
+def sessionTrace (k : Model.CardOccurrence) (r : LoggedResult) : Smh.Refinement Model.observedSession
+    (pageBoth r) :=
+  Model.observeUnit (unknownWindowRefinement r) (Model.onSurface k fun
+    | .declarationPage rows => some ([],rows)
+    | .startPage rows => some (rows,[])
+    | _ => none)
+
+def sessionPageHeads (k : Model.CardOccurrence) (r : LoggedResult) : Smh.Refinement
+    (Model.sessionProtocol {} (fun e : Sum (List LoggedCall) (List LoggedCall) => match e with
+      | .inl rows => .signal k (.startPage rows) | .inr rows => .signal k (.declarationPage rows)))
+    (pageBoth r) where
+  state s := ((s.surfaces k).starts.find? (belongsTo r),(s.surfaces k).declarations.find? (belongsTo r))
+  event := fun e => some (match e with | .inl rows => (rows,[]) | .inr rows => ([],rows))
+  init := rfl
+  step s e := by
+    cases e <;> simp [Model.sessionProtocol,Model.sessionStep,Model.surfaceStep,Model.putAt,pageBoth,Model.pageHead,List.find?_append]
+
+theorem sessionPageHeadsMixed (k : Model.CardOccurrence) (r : LoggedResult) :
+    (Model.surfaceSlice k).Tracks ((sessionPageHeads k r).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+private def sessionPageHeadsDecoder (k : Model.CardOccurrence) (r : LoggedResult) : Model.DecoderFor (sessionPageHeads k r) where
+  read
+    | .signal j (.declarationPage rows) => if j = k then some (.inr rows) else none
+    | .signal j (.startPage rows) => if j = k then some (.inl rows) else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; cases x <;> simp
+
+def sessionPageHeadsExecution (k : Model.CardOccurrence) (r : LoggedResult) : Smh.Refinement Model.sessionMachine
+    (Model.protocolExecution (Model.surfaceSlice k) (sessionPageHeads k r) (sessionPageHeadsDecoder k r)) :=
+  Model.protocolExecutionProjection (Model.surfaceSlice k) (sessionPageHeads k r) (sessionPageHeadsMixed k r) (sessionPageHeadsDecoder k r)
+
+theorem unknownWindowRefinementInHost (r : LoggedResult) :
+    Model.HostSubstitution (unknownWindowRefinement r) :=
+  Model.substituteInHost _
+
+theorem sessionPageHeadsInHost (k : Model.CardOccurrence) (r : LoggedResult) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionPageHeadsExecution k r)) :=
+  Model.replayInHost _
 
 end Unit36

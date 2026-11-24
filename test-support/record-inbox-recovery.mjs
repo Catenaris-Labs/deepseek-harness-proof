@@ -24,9 +24,9 @@ export function journalInbox() {
   return { events, session, inbox: new ReactLoopInbox(() => state, session, { emit() {} }) }
 }
 
-async function record(target, cut) {
+async function record(target, cut, restarts, retries) {
   const { events, session, inbox } = journalInbox()
-  const requestId = 'rpc-' + target + '-' + cut
+  const requestId = 'rpc-' + target + '-' + cut + '-' + restarts + '-' + retries
   const agent = { id: 'session', session, steer: m => inbox.append('next-step', m),
     followup: m => inbox.append('next-turn', m) }
   const ctx = { agents: new Map([[agent.id, agent]]), attachments: { async admitPromptContent(content) { return content } },
@@ -36,8 +36,14 @@ async function record(target, cut) {
   const request = { sessionId: agent.id, requestId, mode: target === 'next-step' ? 'steer' : 'queue',
     content: [{ type: 'text', text: requestId }] }
   const identity = m => ({ requestId: m.source.rpcId, messageId: m.id })
-  const steps = ['submit', 'claim', 'recordUser'].slice(0, cut).concat('restart', 'restart', 'submit')
+  const steps = ['submit', 'claim', 'recordUser'].slice(0, cut)
+  for (let generation = 0; generation < restarts; generation++) {
+    if (retries & (1 << generation)) steps.push('submit')
+    steps.push('restart')
+  }
+  steps.push('submit')
   const snapshots = []
+  const certificate = process.argv.includes('--certificate')
   let prompt
   for (const op of steps) {
     let receipt = null
@@ -60,6 +66,7 @@ async function record(target, cut) {
       controller = newController()
     }
     snapshots.push({ receipt, appended,
+      ...(certificate ? { stepQueue: inbox.nextStep.map(identity), turnQueue: inbox.nextTurn.map(identity) } : {}),
       queued: [...inbox.nextStep, ...inbox.nextTurn].map(identity),
       users: events.filter(e => e.type === 'user/message').map(e => identity(e.data)),
     })
@@ -68,7 +75,14 @@ async function record(target, cut) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  for (const target of ['next-step', 'next-turn']) for (const cut of [1, 2, 3]) {
-    process.stdout.write(JSON.stringify(await record(target, cut)) + '\n')
+  for (const target of ['next-step', 'next-turn']) {
+    for (const cut of [1, 2, 3]) {
+      for (const restarts of [1, 2, 3, 4]) {
+        for (let retries = 0; retries < (1 << restarts); retries++) {
+          const trace = await record(target, cut, restarts, retries)
+          process.stdout.write(JSON.stringify(trace) + '\n')
+        }
+      }
+    }
   }
 }

@@ -15,6 +15,8 @@ open Lean
 
 namespace Unit4
 
+attribute [local simp] Model.executableAt
+
 inductive ArgumentEdit | keep | replaceArgs | mutateArgs | replaceName
   deriving DecidableEq, Repr
 
@@ -130,7 +132,7 @@ structure IdentityVisit where
     entry of the user-provided body. A lookup may find no definition. -/
 def checkedBody {δ : Type} (lookup : String → Option δ) (accepts : δ → Json → Bool)
     (name : String) (arg : Json) : Option δ :=
-  (lookup name).filter fun d => accepts d arg
+  Model.executableAt lookup accepts name arg
 
 /-- When can all body entries agree with the definition expected from the log?
     This allows the dispatch lookup to be independent of that expectation.
@@ -217,15 +219,6 @@ def identityPlan (i : IdentityCase) : Json :=
     ("errorCode", toJson errorCode), ("audit", toJson (if i.nested then [a,a] else [a])),
     ("auditLineage", toJson (if i.nested then [lineage, lineage] else []))]
 
-/-- Ordinary Native and PTC validation uses the selected definition. -/
-def sharedRefinement (lookup : String → Option δ) (accepts : δ → Json → Bool) (name : String) : Smh.FnRefinement
-    (Model.executableAt lookup accepts name) (checkedBody lookup accepts name) where
-  input := id
-  output := id
-  agrees := by
-    intro x
-    rfl
-
 /-- Unit 4's judge receives separate fields from the journal, body and
     result observer, including the possibility that no body was entered. -/
 def auditMatches (o : ArgumentOutput) : Bool :=
@@ -263,5 +256,47 @@ theorem unbound_session_visit_fails_judge (i : ArgumentInput) (v : Model.Dispatc
     judge i (visitOutput v failed rendered) ≠ none := by
   apply different_binding_rejected
   rwa [session_visit_matches_judge_binding]
+
+/-- The session records only the first dispatch visit for an open declaration. -/
+theorem dispatchObservation (k : Model.CardOccurrence) (initial : Model.SessionState)
+    (r : Model.RunSlot) (present : initial.runs k = some r)
+    (live : r.phase = .running) (openCall : r.result = none) (fresh : initial.visits k = none)
+    (before after : List Model.HeadAssignment) (enter : Model.CallHead → Bool) :
+    let next := Model.sessionStep initial (.dispatch k before after enter)
+    ∃ v, next.visits k = some v ∧ auditMatches (visitOutput v false none) = v.bound := by
+  refine ⟨_,Model.dispatch_observation (checked := true) initial k r present fresh live openCall false before after enter,?_⟩
+  exact session_visit_matches_judge_binding _ _ _
+
+/-- Observe schema admission against the definition present in the live registry
+    at each revision; a withdrawal immediately removes the possible body. -/
+def registryAdmission (k : Model.CardOccurrence) (name : String) (arg : Json) (valid : Nat → Json → Bool) :
+    Smh.Refinement (Model.sessionProtocol {} (fun rev => .signal k (.registry name rev)))
+      (Model.currentValue (none : Option Nat)) where
+  state s := checkedBody (s.surfaces k).definitions valid name arg
+  event rev := some (rev.filter (fun v => valid v arg))
+  init := rfl
+  step s rev := by simp [Model.sessionProtocol,Model.sessionStep,Model.surfaceStep,Model.putAt,
+    Model.currentValue,checkedBody]
+
+theorem registryAdmissionMixed (k : Model.CardOccurrence) (name : String) (arg : Json) (valid : Nat → Json → Bool) :
+    (Model.surfaceSlice k).Tracks ((registryAdmission k name arg valid).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+private def registryAdmissionDecoder (k : Model.CardOccurrence) (name : String) (arg : Json) (valid : Nat → Json → Bool) : Model.DecoderFor (registryAdmission k name arg valid) where
+  read
+    | .signal j (.registry nm val) => if j = k ∧ nm = name then some val else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; simp
+
+def registryAdmissionExecution (k : Model.CardOccurrence) (name : String) (arg : Json) (valid : Nat → Json → Bool) : Smh.Refinement Model.sessionMachine
+    (Model.protocolExecution (Model.surfaceSlice k) (registryAdmission k name arg valid) (registryAdmissionDecoder k name arg valid)) :=
+  Model.protocolExecutionProjection (Model.surfaceSlice k) (registryAdmission k name arg valid) (registryAdmissionMixed k name arg valid) (registryAdmissionDecoder k name arg valid)
+
+theorem registryAdmissionInHost (k : Model.CardOccurrence) (name : String) (arg : Json) (valid : Nat → Json → Bool) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (registryAdmissionExecution k name arg valid)) :=
+  Model.replayInHost _
 
 end Unit4

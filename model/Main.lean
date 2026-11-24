@@ -1,4 +1,5 @@
 import Model
+import ServiceReplay
 
 private def decisionText : Model.ReplyDecision → String
   | .allowed => "allowed-once"
@@ -65,7 +66,7 @@ def replayRecovery (restore : Bool) (input : RecoveryTrace) : Smh.Steps Lean.Jso
       ("users", Lean.toJson (if place = .recorded then [input.prompt] else []))]
   ⟨machine.replay observe input.steps⟩
 
-inductive ChildStopAction | stop | answer | finish | policyReject
+inductive ChildStopAction | stop | answer | deny | finish | policyReject
   deriving Lean.FromJson
 
 structure ChildStopTrace where
@@ -81,7 +82,7 @@ def replaySystem (input : ChildStopTrace) : Smh.Steps Lean.Json :=
   let events := input.steps.map fun op => match op with
     | .stop => Model.SessionOp.stop k
     | .answer => .answer ask .allowed
-    | .policyReject => .answer ask .rejected
+    | .deny | .policyReject => .answer ask .rejected
     | .finish => .finish k input.value
   let observe := fun s e => Id.run do
     let after := Model.sessionStep s e
@@ -126,7 +127,7 @@ def replaySessionRecovery (input : RecoveryTrace) : Smh.Steps Lean.Json :=
       ("queued",Lean.toJson (atPlace .queued)),("users",Lean.toJson (atPlace .recorded))]
   ⟨Model.sessionMachine.replay observe events⟩
 
-inductive CutOp | submit | claim | declare | start | ask | answer | restart deriving Lean.FromJson
+inductive CutOp | submit | claim | recordUser | declare | start | ask | answer | restart deriving Lean.FromJson
 structure CutSchedule where
   atStep : Bool
   steps : List CutOp
@@ -139,6 +140,7 @@ def replayCut (patched : Bool) (i : CutSchedule) : Smh.Steps Lean.Json :=
   let events := i.steps.map fun e => match e with
     | .submit => Model.SessionOp.submit p i.atStep
     | .claim => .claim true
+    | .recordUser => .recordUser p
     | .declare => .declare k ⟨"probe","{}"⟩
     | .start => .start k ⟨"probe","{}"⟩
     | .ask => .ask k q
@@ -179,11 +181,36 @@ def replayHeaders (fallback : Bool) (input : HeaderSchedule) : Smh.Steps Lean.Js
       ("args",Lean.toJson ((h.map (·.args)).toList)),("errorCode",Lean.toJson code)]
   ⟨Model.sessionMachine.replay observe ops⟩
 
+inductive JobCheckpoint | start | stop | empty | late | complete | settledAppend deriving Lean.FromJson
+
+def replayDetachedJob (trace : Smh.Steps JobCheckpoint) : Smh.Steps Lean.Json :=
+  let k : Model.CardOccurrence := ⟨1,1,⟨"held-call"⟩⟩
+  let j : Model.JobId := ⟨"published"⟩
+  let initial := Model.sessionMachine.run [.declare k ⟨"hold","{}"⟩]
+  let ops := trace.steps.map fun step => match step with
+    | .start => Model.SessionOp.signal k (.jobStarted j)
+    | .stop => .stop k
+    | .empty => .signal k (.job j (.append ""))
+    | .late => .signal k (.job j (.append "after turn stop"))
+    | .complete => .signal k (.job j .finish)
+    | .settledAppend => .signal k (.job j (.append "after job settlement"))
+  ⟨Model.sessionMachine.replayFrom (fun s op => Id.run do
+    let after := Model.sessionStep s op
+    let some (running,chunks) := (after.surfaces k).jobs j | return Lean.Json.null
+    return Lean.Json.mkObj [("stopped",Lean.toJson (!Model.liveOccurrence after k)),
+      ("status",Lean.toJson (if running then "running" else "completed")),("chunks",Lean.toJson chunks)]) initial ops⟩
+
 def main : List String → IO Unit
+  | ["steer"] => Smh.serve (Model.SteerRecovery.replay true)
+  | ["steer-original"] => Smh.serve (Model.SteerRecovery.replay false)
   | ["headers"] => Smh.serve (replayHeaders true)
   | ["headers-original"] => Smh.serve (replayHeaders false)
   | ["session-cut"] => Smh.serve (replayCut true)
   | ["session-cut-original"] => Smh.serve (replayCut false)
+  | ["--process-io"] => Smh.serve Model.ProcessIO.frames
+  | ["--descriptors"] => Smh.serve Model.DescriptorIO.frames
+  | ["--file-service"] => Smh.serve ServiceReplay.frames
+  | ["detached-job"] => Smh.serve replayDetachedJob
   | ["system"] => Smh.serve replaySystem
   | ["cards"] => Smh.serve replaySessionCards
   | ["cards-raw"] => Smh.serve (replayCards Model.CardOccurrence.callId)

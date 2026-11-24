@@ -5,6 +5,8 @@ open Lean Unit31
 open Model (LoggedCall LoggedResult)
 namespace Unit32
 
+attribute [local simp] Model.replayClosed
+
 /-- Projection of a physically settled native-tool turn in one session. -/
 structure RestartedTurn where
   number : Nat
@@ -36,7 +38,7 @@ def applyTurn (v : View) (t : RestartedTurn) : Option View :=
     else none
 
 def recover (ts : List RestartedTurn) : Option View :=
-  ts.foldlM applyTurn ⟨1, []⟩
+  Model.replayClosed applyTurn ⟨1, []⟩ ts
 
 theorem rejection_leaves_next_turn_available (v : View) (ids : List String) (h : ¬ids.Nodup) :
     applyTurn v ⟨v.nextTurn, "INVALID_RESPONSE", [ids], [], []⟩ =
@@ -143,15 +145,6 @@ def restartSteps (scenario : CallRestartScenario) : List Json := Id.run do
     ("rounds", toJson (ts.map fun t => 1 + t.calls.length).sum)]
   return List.replicate 5 (frame before) ++ (if scenario == .rejected then [frame after] else [])
 
-/-- Cold recovery stops at the first rejected journal transition. -/
-def sharedRefinement : Smh.FnRefinement
-    (Model.replayClosed applyTurn ⟨1, []⟩) (recover) where
-  input := id
-  output := id
-  agrees := by
-    intro x
-    rfl
-
 /-- The complete journal reader and incremental checker agree even when the
     first invalid record occurred in an earlier turn. -/
 def readbackRefinement : Smh.Refinement (Model.historyFeed (α := RestartedTurn) [])
@@ -161,5 +154,58 @@ def readbackRefinement : Smh.Refinement (Model.historyFeed (α := RestartedTurn)
   init := rfl
   step history t := by
     simp [Model.historyFeed,Model.checkedJournal,recover,List.foldlM_append]
+
+theorem rejected_session_batch_can_resume (s : Model.SessionState) (t n : Nat)
+    (calls : List (Model.ToolCallId × Model.CallHead)) (bad : ¬(calls.map Prod.fst).Nodup)
+    (v : View) :
+    Model.sessionStep s (.batch t n calls) = s ∧
+    applyTurn v ⟨v.nextTurn,"INVALID_RESPONSE",[(calls.map Prod.fst).map Model.Identifier.raw],[],[]⟩ =
+      some ⟨v.nextTurn + 1,v.cards⟩ := by
+  refine ⟨Model.reject_entire_duplicate_batch (freeze := false) s t n calls bad, rejection_leaves_next_turn_available _ _ ?_⟩
+  intro h
+  exact bad (h.of_map _ (fun _ _ different eq => different (congrArg _ eq)))
+
+def sessionTrace  : Smh.Refinement Model.observedSession
+    (Model.checkedJournal (⟨1,[]⟩ : View) applyTurn) :=
+  Model.observeUnit (readbackRefinement) fun
+    | .batch turn _ calls =>
+      let ids := calls.map (fun c => c.1.raw)
+      if ids.Nodup then none else some ⟨turn,"INVALID_RESPONSE",[ids],[],[]⟩
+    | _ => none
+
+def sessionClosedLog (initial : Model.SessionState)  : Smh.Refinement
+    (Model.sessionProtocol initial (fun _ : Unit => .restart))
+    (⟨(initial.history,initial.outstanding),fun (st : List Model.CallLogAction × List Model.CardOccurrence) (_ : Unit) =>
+      (st.1 ++ st.2.map (fun c => ⟨false,c.callId⟩),[])⟩ : Smh.Machine _ Unit) where
+  state s := (s.history,s.outstanding)
+  event := some
+  init := rfl
+  step s e := by
+    rfl
+
+theorem sessionClosedLogMixed (initial : Model.SessionState) :
+    Model.logSlice.Tracks ((sessionClosedLog initial).state) :=
+  Model.logSlice.tracks _ (fun _ => rfl)
+
+private def sessionClosedLogDecoder (initial : Model.SessionState) : Model.DecoderFor (sessionClosedLog initial) where
+  read
+    | .restart => some ()
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; simp
+
+def sessionClosedLogExecution (initial : Model.SessionState) : Smh.Refinement Model.sessionMachine
+    (Model.protocolExecution Model.logSlice (sessionClosedLog initial) (sessionClosedLogDecoder initial)) :=
+  Model.protocolExecutionProjection Model.logSlice (sessionClosedLog initial) (sessionClosedLogMixed initial) (sessionClosedLogDecoder initial)
+
+theorem readbackRefinementInHost :
+    Model.HostSubstitution (readbackRefinement) :=
+  Model.substituteInHost _
+
+theorem sessionClosedLogInHost (initial : Model.SessionState) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionClosedLogExecution initial)) :=
+  Model.replayInHost _
 
 end Unit32

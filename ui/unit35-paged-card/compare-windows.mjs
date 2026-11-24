@@ -62,26 +62,23 @@ function occurrence(seq, turn, step, id, label, started, recovery) {
       payload: { id, failed: recovery !== null, values: ['value-' + label] } } } }]
 }
 
-// Capture two complete journal prefixes from the production chat assembler.
-// Inputs identify settlements; the renderer supplies row order, ownership and values.
+// Enumerate equality patterns, turn boundaries and result status independently.
 function recordCardPrefixes() {
-  for (const crossTurn of [false, true]) {
-    for (const reuse of [false, true]) {
-      for (const firstFailed of [false, true]) {
-        for (const secondFailed of [false, true]) {
-          const first = occurrence(1, 1, 1, 'a', 'first', true, null)
-          const second = occurrence(4, crossTurn ? 2 : 1, crossTurn ? 1 : 2,
-            reuse ? 'a' : 'b', 'second', true, null)
-          first.at(-1).finish.result.payload.failed = firstFailed
-          second.at(-1).finish.result.payload.failed = secondFailed
-          const steps = [first, second].map(events => {
-            const { turn, step, payload } = events.at(-1).finish.result
-            return { key: { turn, step, callId: payload.id }, failed: payload.failed, values: payload.values }
-          })
-          const snapshots = [first, [...first, ...second]].map(prefix =>
-            observe([prefix])[0].map(({ turn, id, state, values }) => ({ turn, id, state, values })))
-          process.stdout.write(JSON.stringify({ input: { steps }, output: { steps: snapshots } }) + '\n')
+  for (const ids of ['aa', 'ab', 'aaa', 'aab', 'aba', 'abb', 'abc']) {
+    for (let turns = 0; turns < 1 << (ids.length - 1); turns++) {
+      for (let failures = 0; failures < 1 << ids.length; failures++) {
+        const log = [], steps = [], frames = []
+        let turn = 1, step = 0
+        for (const [i, id] of [...ids].entries()) {
+          if (i > 0 && (turns & (1 << (i - 1)))) { turn++; step = 0 }
+          const entries = occurrence(1 + 3*i, turn, ++step, id, 'call-' + i, true, null)
+          const payload = entries.at(-1).finish.result.payload
+          payload.failed = Boolean(failures & (1 << i))
+          log.push(...entries)
+          steps.push({key: {turn, step, callId: id}, failed: payload.failed, values: payload.values})
+          frames.push(observe([log])[0].map(({turn, id, state, values}) => ({turn, id, state, values})))
         }
+        console.log(JSON.stringify({input: {steps}, output: {steps: frames}}))
       }
     }
   }

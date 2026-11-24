@@ -273,4 +273,53 @@ def staleRefinement (s : Model.SessionState) (old fresh : Model.CardOccurrence)
     obtain ⟨run,ask⟩ := Model.stale_suffix_preserves_new_occurrence state old fresh a b apart asks [msg]
     exact Prod.ext run ask
 
+theorem occurrenceRefinementMixed (s : Model.SessionState) (k : Model.CardOccurrence) :
+    Model.directorySlice.Tracks ((occurrenceRefinement s k).state) :=
+  Model.directorySlice.tracks _ (fun _ => rfl)
+
+theorem staleRefinementMixed (s : Model.SessionState) (old fresh : Model.CardOccurrence)
+    (a b : Model.ApprovalId) (apart : fresh ≠ old) (asks : b ≠ a) :
+    Model.directorySlice.Tracks ((staleRefinement s old fresh a b apart asks).state) :=
+  Model.directorySlice.tracks _ (fun _ => rfl)
+
+private def occurrenceRefinementDecoder (s : Model.SessionState) (k : Model.CardOccurrence) : Model.DecoderFor (occurrenceRefinement s k) where
+  read
+    | .stop j => some (.stop j)
+    | .finish j v => some (.finish j v)
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all [runOp] <;> grind
+  covers := by intro x; cases x <;> simp [runOp]
+
+def occurrenceRefinementExecution (s : Model.SessionState) (k : Model.CardOccurrence) : Smh.Refinement Model.sessionMachine
+    (Model.protocolExecution Model.directorySlice (occurrenceRefinement s k) (occurrenceRefinementDecoder s k)) :=
+  Model.protocolExecutionProjection Model.directorySlice (occurrenceRefinement s k) (occurrenceRefinementMixed s k) (occurrenceRefinementDecoder s k)
+
+private def staleRefinementDecoder (s : Model.SessionState) (old fresh : Model.CardOccurrence)
+    (a b : Model.ApprovalId) (apart : fresh ≠ old) (asks : b ≠ a) : Model.DecoderFor (staleRefinement s old fresh a b apart asks) where
+  read
+    | .answer j d => if j = a then some (.answer d) else none
+    | .result j f vs => if j = old then some (.result f vs) else none
+    | .finish j v => if j = old then some (.finish v) else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all [Model.staleOp] <;> grind
+  covers := by intro x; cases x <;> simp [Model.staleOp]
+
+def staleRefinementExecution (s : Model.SessionState) (old fresh : Model.CardOccurrence)
+    (a b : Model.ApprovalId) (apart : fresh ≠ old) (asks : b ≠ a) : Smh.Refinement Model.sessionMachine
+    (Model.protocolExecution Model.directorySlice (staleRefinement s old fresh a b apart asks) (staleRefinementDecoder s old fresh a b apart asks)) :=
+  Model.protocolExecutionProjection Model.directorySlice (staleRefinement s old fresh a b apart asks) (staleRefinementMixed s old fresh a b apart asks) (staleRefinementDecoder s old fresh a b apart asks)
+
+theorem occurrenceRefinementInHost (s : Model.SessionState) (k : Model.CardOccurrence) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (occurrenceRefinementExecution s k)) :=
+  Model.replayInHost _
+
+theorem staleRefinementInHost (s : Model.SessionState) (old fresh : Model.CardOccurrence)
+    (a b : Model.ApprovalId) (apart : fresh ≠ old) (asks : b ≠ a) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (staleRefinementExecution s old fresh a b apart asks)) :=
+  Model.replayInHost _
+
 end Unit30

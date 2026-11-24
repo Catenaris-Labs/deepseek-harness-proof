@@ -251,4 +251,55 @@ def deliveryRefinement (watched : Owner) : Smh.Refinement
       cases r <;> by_cases same : o = watched <;>
         simp [fileJournalStep, declare, List.filter_append, Model.historyFeed, same]
 
+theorem session_cold_manifest (s : Model.SessionState) (ref : Model.FileRef) :
+    (Model.sessionMachine.runFrom s [.service (.publish ref),.restart]).services.manifest =
+      s.services.manifest ++ [ref] := rfl
+
+def manifestProjection : Smh.Refinement
+    (Model.sessionProtocol {} (fun ref => .service (.publish ref)))
+    (Model.historyFeed (α := Model.FileRef) []) where
+  state s := s.services.manifest
+  event := some
+  init := rfl
+  step _ _ := rfl
+
+def backingService (file : Model.FileRef) : Smh.Refinement Model.observedSession
+    (Model.selectedSource (decide (file.backend = .helper),false,(none : Option (List UInt8)))) :=
+  Model.observeSession _ fun
+    | .service (.store source bytes) =>
+      if source.path = file.path then some (.replace (source.backend == .helper) bytes) else none
+    | .service (.link online) => some (.link online)
+    | _ => none
+
+def offeredFileReceipt (k : Model.CardOccurrence) (files : List Model.FileRef) (slot : Nat) : Smh.Refinement Model.observedSession
+    (Model.handoffReceipt files[slot]?) :=
+  Model.observeSession _ fun
+    | .service (.receipt j actual) => if j = k then some actual else none
+    | _ => none
+
+theorem manifestProjectionMixed  :
+    Model.servicesSlice.Tracks ((manifestProjection).state) :=
+  Model.servicesSlice.tracks _ (fun _ => rfl)
+
+private def manifestProjectionDecoder  : Model.DecoderFor (manifestProjection) where
+  read
+    | .service (.publish ref) => some ref
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; simp
+
+def manifestProjectionExecution  : Smh.Refinement Model.sessionMachine
+    (Model.protocolExecution Model.servicesSlice (manifestProjection) (manifestProjectionDecoder)) :=
+  Model.protocolExecutionProjection Model.servicesSlice (manifestProjection) (manifestProjectionMixed) (manifestProjectionDecoder)
+
+theorem deliveryRefinementInHost (watched : Owner) :
+    Model.HostSubstitution (deliveryRefinement watched) :=
+  Model.substituteInHost _
+
+theorem manifestProjectionInHost  (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (manifestProjectionExecution)) :=
+  Model.replayInHost _
+
 end Unit22

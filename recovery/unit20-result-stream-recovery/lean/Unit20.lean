@@ -5,6 +5,8 @@ open Lean
 
 namespace Unit20
 
+attribute [local simp] Model.published
+
 inductive Session | a | b
   deriving DecidableEq
 
@@ -118,7 +120,7 @@ theorem opening_recovers_the_active_prefix (client : Journal) (disk : List Timel
     (next : Model.JournalSeq) (active : Live) :
     displayedLive (recover client disk next (some active)) = active.fragments := by rfl
 
-def displayedRows (client : Journal) : List TimelineEntry := client.rows.filter TimelineEntry.visible
+def displayedRows (client : Journal) : List TimelineEntry := Model.published TimelineEntry.visible client.rows
 
 def settle (client : Journal) (outcome : StreamOutcome) (nextEntry : TimelineEntry) : Journal :=
   let client := { client with live := none }
@@ -312,15 +314,6 @@ def durableSteps (ops : List WireEntry) : List Json := Id.run do
     rows := rows.push <| Json.mkObj [("entries", toJson (journal.rows.map TimelineEntry.seq)), ("repairs", toJson repairs)]
   return rows.toList
 
-/-- Only published journal rows appear in the restored timeline. -/
-def sharedRefinement : Smh.FnRefinement
-    (Model.published TimelineEntry.visible) (displayedRows) where
-  input := Journal.rows
-  output := id
-  agrees := by
-    intro x
-    rfl
-
 /-- The stream cursor ignores foreign/old records, latches a forward gap,
     and resets on a fresh snapshot. The payload and live model attempt are hidden. -/
 inductive StreamFrame | row (e : TimelineEntry) | openAt (disk : List TimelineEntry) (n : Nat) (live : Option Live)
@@ -342,5 +335,50 @@ def streamCursorRefinement (owner : Session) : Smh.Refinement
       by_cases same : entry.owner = j.owner <;> by_cases old : entry.seq < j.next <;>
         by_cases next : entry.seq = j.next <;>
         simp [journalFrameStep,append,Model.journalCursor,same,old,next]
+
+def sessionTrace (owner : Session) (localId : Model.SessionId) (k : Model.CardOccurrence) : Smh.Refinement Model.observedSession
+    (Model.journalCursor (κ := Session) owner) :=
+  Model.observeUnit (streamCursorRefinement owner) (Model.onSurface k fun
+    | .durableRow sid seq text => some (.row ⟨if sid = localId then owner else (match owner with | .a => .b | .b => .a),seq,text,true⟩)
+    | .openJournal sid n => if sid = localId then some (.openAt [] n none) else none
+    | _ => none)
+
+def sessionNextRow (k : Model.CardOccurrence) (owner : Model.SessionId) : Smh.Refinement
+    (Model.sessionProtocol {} (fun e : Model.CursorEvent Model.SessionId => match e with
+      | .row sid n => .signal k (.durableRow sid n "") | .openAt n => .signal k (.openJournal owner n)))
+    (Model.journalCursor owner) where
+  state s := (owner,(s.surfaces k).cursors owner)
+  event := some
+  init := rfl
+  step s e := by
+    cases e with
+    | openAt => simp [Model.sessionProtocol,Model.sessionStep,Model.surfaceStep,Model.putAt,Model.journalCursor]
+    | row sid n => by_cases h : owner = sid <;> simp [Model.sessionProtocol,Model.sessionStep,Model.surfaceStep,Model.putAt,Model.journalCursor,h,Ne.symm] <;> grind
+
+theorem sessionNextRowMixed (k : Model.CardOccurrence) (owner : Model.SessionId) :
+    (Model.surfaceSlice k).Tracks ((sessionNextRow k owner).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+private def sessionNextRowDecoder (k : Model.CardOccurrence) (owner : Model.SessionId) : Model.DecoderFor (sessionNextRow k owner) where
+  read
+    | .signal j (.durableRow sid seq "") => if j = k then some (.row sid seq) else none
+    | .signal j (.openJournal sid seq) => if j = k ∧ sid = owner then some (.openAt seq) else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; cases x <;> simp
+
+def sessionNextRowExecution (k : Model.CardOccurrence) (owner : Model.SessionId) : Smh.Refinement Model.sessionMachine
+    (Model.protocolExecution (Model.surfaceSlice k) (sessionNextRow k owner) (sessionNextRowDecoder k owner)) :=
+  Model.protocolExecutionProjection (Model.surfaceSlice k) (sessionNextRow k owner) (sessionNextRowMixed k owner) (sessionNextRowDecoder k owner)
+
+theorem streamCursorRefinementInHost (owner : Session) :
+    Model.HostSubstitution (streamCursorRefinement owner) :=
+  Model.substituteInHost _
+
+theorem sessionNextRowInHost (k : Model.CardOccurrence) (owner : Model.SessionId) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionNextRowExecution k owner)) :=
+  Model.replayInHost _
 
 end Unit20

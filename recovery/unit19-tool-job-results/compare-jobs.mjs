@@ -64,4 +64,5 @@ for (const label of ['A', 'B']) {
     }
   }
 }
+inputs.push([{ action: 'appendLine', label: 'A', text: '' }, { action: 'view', label: 'A', text: '' }])
 await compareInputs(new URL('./lean/.lake/build/bin/unit19-judge', import.meta.url), '--jobs', inputs, observe)

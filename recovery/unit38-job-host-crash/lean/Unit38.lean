@@ -3,6 +3,8 @@ import Lean.Data.Json
 open Lean
 namespace Unit38
 
+attribute [local simp] Model.acceptedValue
+
 structure History where
   id : Model.JobId
   owner : Model.SessionId
@@ -23,7 +25,7 @@ def restart (s : JobRecoveryState) : JobRecoveryState := { s with live := false,
 
 /-- A follow operation requires a live record even when history contains its ID. -/
 def retained (id : Model.JobId) (s : JobRecoveryState) : Option (List String) :=
-  if s.live && s.history.id == id then some s.ring else none
+  Model.acceptedValue (s.live && s.history.id == id) s.ring
 
 theorem cold_follow_has_no_ring (id : Model.JobId) (s : JobRecoveryState) :
     retained id (restart s) = none := by simp [retained, restart]
@@ -56,7 +58,7 @@ inductive JobRecoveryEvent | append (chunk : String) | saveRead (count : Nat)
 
 def step (s : JobRecoveryState) : JobRecoveryEvent → JobRecoveryState
   | .crash => restart s
-  | .append x => if s.live && s.history.settlement.isNone then {s with ring := s.ring ++ [x]} else s
+  | .append x => if s.live && s.history.settlement.isNone then {s with ring := s.ring ++ Model.jobChunk x} else s
   | .saveRead count =>
     if s.live then {s with history.saved := s.history.saved ++ (unread s).take count} else s
   | .finish status header limit =>
@@ -152,15 +154,6 @@ def historySteps (s : JobScript) : List Json :=
     ("saved",toJson (markers state.history.saved)), ("notice",toJson (markers state.history.noticeOutput)),
     ("status",toJson state.history.settlement), ("runs",toJson state.runs)]
 
-/-- Only a live job with the matching ID exposes the volatile ring. -/
-def sharedRefinement (s : JobRecoveryState) : Smh.FnRefinement
-    (fun owns => Model.acceptedValue (s.live && owns) s.ring) (fun id => retained id s) where
-  input := fun id => s.history.id == id
-  output := id
-  agrees := by
-    intro x
-    rfl
-
 def bufferView (s : JobRecoveryState) : Option (Bool × List String) :=
   if s.live then some (s.history.settlement.isNone,s.ring) else none
 
@@ -172,5 +165,45 @@ def bufferRefinement (initial : JobRecoveryState) : Smh.Refinement
   step s e := by
     cases e <;> cases live : s.live <;> cases settled : s.history.settlement <;>
       simp [step, bufferView, Model.followBuffer, live, settled, restart]
+
+def sessionTrace (k : Model.CardOccurrence) (id : Model.JobId) (initial : JobRecoveryState) : Smh.Refinement Model.observedSession
+    (Model.followBuffer (bufferView initial)) :=
+  Model.observeUnit (bufferRefinement initial) fun
+    | .restart => some .crash
+    | .signal j (.job job (.append x)) => if j = k ∧ job = id then some (.append x) else none
+    | .signal j (.job job .finish) => if j = k ∧ job = id then some (.finish "completed" "" 0) else none
+    | _ => none
+
+def sessionJobBuffer (k : Model.CardOccurrence) (job : Model.JobId) : Smh.Refinement
+    (Model.sessionProtocol (Model.startSessionJob k job) (fun e : Model.FollowOp => match e with
+      | .crash => .restart | op => .signal k (.job job op)))
+    (Model.followBuffer (some (true,[]))) :=
+  Model.jobBufferProjection k job
+
+theorem sessionJobBufferMixed (k : Model.CardOccurrence) (job : Model.JobId) :
+    (Model.surfaceSlice k).Tracks ((sessionJobBuffer k job).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+private def sessionJobBufferDecoder (k : Model.CardOccurrence) (job : Model.JobId) : Model.DecoderFor (sessionJobBuffer k job) where
+  read
+    | .restart => some .crash
+    | .signal j (.job key x) => if j = k ∧ key = job then match x with | .append v => some (.append v) | .finish => some .finish | .crash => none else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; cases x <;> simp <;> grind
+
+def sessionJobBufferExecution (k : Model.CardOccurrence) (job : Model.JobId) : Smh.Refinement Model.sessionMachine
+    (Model.protocolExecution (Model.surfaceSlice k) (sessionJobBuffer k job) (sessionJobBufferDecoder k job)) :=
+  Model.protocolExecutionProjection (Model.surfaceSlice k) (sessionJobBuffer k job) (sessionJobBufferMixed k job) (sessionJobBufferDecoder k job)
+
+theorem bufferRefinementInHost (initial : JobRecoveryState) :
+    Model.HostSubstitution (bufferRefinement initial) :=
+  Model.substituteInHost _
+
+theorem sessionJobBufferInHost (k : Model.CardOccurrence) (job : Model.JobId) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionJobBufferExecution k job)) :=
+  Model.replayInHost _
 
 end Unit38

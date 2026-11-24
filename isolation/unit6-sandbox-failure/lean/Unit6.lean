@@ -202,4 +202,51 @@ def launchRefinement (mode : SandboxMode) : Smh.Refinement
     obtain ⟨p,consult,spawns,runner,ran⟩ := s
     cases p <;> cases mode <;> cases e <;> first | rfl | (rename_i o; cases o <;> rfl)
 
+/-- Use the same restricted-executor inputs for a live registered call and the unit reducer. -/
+def sessionLaunch (k : Model.CardOccurrence) (initial : Model.SessionState)
+    (active : Model.liveOccurrence initial k = true) (idle : initial.services.launch k = .idle) :
+    Smh.Refinement (Model.sessionProtocol initial (fun op => .service (.launch k (launchOp op))))
+      (⟨.idle,fun p e => (Model.launchStages false).step p (launchOp e)⟩ : Smh.Machine Model.LaunchStage _) where
+  state s := if Model.liveOccurrence s k then s.services.launch k else .closed
+  event := some
+  init := by simp [Model.sessionProtocol,active,idle]
+  step s e := by cases h : Model.liveOccurrence s k <;>
+    simp [Model.sessionProtocol,Model.sessionStep,Model.serviceStep,Model.liveOccurrence] at h ⊢ <;>
+    simp [h,Model.launchStages,Model.putAt]
+
+theorem sessionLaunchMixed (k : Model.CardOccurrence) (initial : Model.SessionState)
+    (active : Model.liveOccurrence initial k = true) (idle : initial.services.launch k = .idle) :
+    Model.servicesSlice.Tracks ((sessionLaunch k initial active idle).state) :=
+  Model.servicesSlice.tracks _ (fun _ => rfl)
+
+private def sessionLaunchDecoder (k : Model.CardOccurrence) (initial : Model.SessionState)
+    (active : Model.liveOccurrence initial k = true) (idle : initial.services.launch k = .idle) : Model.DecoderFor (sessionLaunch k initial active idle) where
+  read
+    | .service (.launch j .begin) => if j = k then some .begin else none
+    | .service (.launch j .prepared) => if j = k then some .prepared else none
+    | .service (.launch j .preparationFailed) => if j = k then some .unavailable else none
+    | .service (.launch j .runnerFailed) => if j = k then some .runnerMissing else none
+    | .service (.launch j .started) => if j = k then some .runnerStarted else none
+    | .service (.launch j .exited) => if j = k then some .commandExited else none
+    | .service (.launch j .cancel) => if j = k then some .cancel else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all [launchOp] <;> grind
+  covers := by intro x; cases x <;> simp [launchOp]
+
+def sessionLaunchExecution (k : Model.CardOccurrence) (initial : Model.SessionState)
+    (active : Model.liveOccurrence initial k = true) (idle : initial.services.launch k = .idle) : Smh.Refinement Model.sessionMachine
+    (Model.protocolExecution Model.servicesSlice (sessionLaunch k initial active idle) (sessionLaunchDecoder k initial active idle)) :=
+  Model.protocolExecutionProjection Model.servicesSlice (sessionLaunch k initial active idle) (sessionLaunchMixed k initial active idle) (sessionLaunchDecoder k initial active idle)
+
+theorem launchRefinementInHost (mode : SandboxMode) :
+    Model.HostSubstitution (launchRefinement mode) :=
+  Model.substituteInHost _
+
+theorem sessionLaunchInHost (k : Model.CardOccurrence) (initial : Model.SessionState)
+    (active : Model.liveOccurrence initial k = true) (idle : initial.services.launch k = .idle) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionLaunchExecution k initial active idle)) :=
+  Model.replayInHost _
+
 end Unit6

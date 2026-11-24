@@ -4,6 +4,8 @@ open Lean Unit31 Unit34
 open Model (LoggedCall LoggedResult)
 namespace Unit35
 
+attribute [local simp] Model.effectiveHead
+
 /-- Only finalized declarations in the loaded window and earlier than the result are eligible. -/
 def belongsTo (r : LoggedResult) (c : LoggedCall) : Bool := key c == resultKey r && c.seq < r.seq
 
@@ -41,7 +43,7 @@ theorem same_id_wrong_step_cannot_supply_head (a : LoggedCall) (r : LoggedResult
     Prefer the in-window start; fall back to the matching declaration for
     recovered results. An earlier page changes only the available evidence. -/
 def pageCard (starts decls : List LoggedCall) (r : LoggedResult) : Rendered :=
-  row r ((starts.find? (belongsTo r)).or (decls.find? (belongsTo r)))
+  row r (Model.effectiveHead (starts.find? (belongsTo r)) (decls.find? (belongsTo r)))
 
 theorem page_without_start (decls : List LoggedCall) (r : LoggedResult) :
     pageCard [] decls r = project decls r := rfl
@@ -156,15 +158,6 @@ def browserPages (i : PageScript) : List (List Rendered) := Id.run do
   let native := if i.split then windowSeries [] [headPage ++ endPage, prior] else []
   return windowSeries [] pages ++ native
 
-/-- A loaded start takes precedence over the matching declaration. -/
-def sharedRefinement (starts : List LoggedCall) (r : LoggedResult) : Smh.FnRefinement
-    (Model.effectiveHead (starts.find? (belongsTo r))) (fun decls => pageCard starts decls r) where
-  input := fun decls => decls.find? (belongsTo r)
-  output := row r
-  agrees := by
-    intro x
-    rfl
-
 /-- Project a full history to the matching declaration. The incremental machine
     retains only one candidate while the browser model keeps every loaded page. -/
 def pagedHeadRefinement (r : LoggedResult) : Smh.Refinement
@@ -180,5 +173,51 @@ theorem paged_head_renders_after_every_prepend (r : LoggedResult) (pages : List 
       project (pages.foldl (fun loaded page => page ++ loaded) []) r := by
   have h := (pagedHeadRefinement r).run pages
   simpa [pagedHeadRefinement, Smh.Machine.run, Smh.Machine.runFrom, project] using congrArg (row r) h.symm
+
+def sessionTrace (k : Model.CardOccurrence) (r : LoggedResult) : Smh.Refinement Model.observedSession
+    (Model.pageHead (belongsTo r)) :=
+  Model.observeUnit (pagedHeadRefinement r) (Model.onSurface k fun
+    | .declarationPage rows => some rows
+    | _ => none)
+
+def pageIntervals (k : Model.CardOccurrence) (first next : Nat) : Smh.Refinement Model.observedSession
+    (Model.windowBounds (first,next)) :=
+  Model.observeSession _ (Model.onSurface k fun
+    | .page edge n rows => some ⟨edge,n,rows.length⟩
+    | _ => none)
+
+def sessionDeclaration (k : Model.CardOccurrence) (r : LoggedResult) : Smh.Refinement
+    (Model.sessionProtocol {} (fun rows => .signal k (.declarationPage rows)))
+    (Model.pageHead (belongsTo r)) where
+  state s := (s.surfaces k).declarations.find? (belongsTo r)
+  event := some
+  init := rfl
+  step s e := by
+    simp [Model.sessionProtocol,Model.sessionStep,Model.surfaceStep,Model.putAt,Model.pageHead,List.find?_append]
+
+theorem sessionDeclarationMixed (k : Model.CardOccurrence) (r : LoggedResult) :
+    (Model.surfaceSlice k).Tracks ((sessionDeclaration k r).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+private def sessionDeclarationDecoder (k : Model.CardOccurrence) (r : LoggedResult) : Model.DecoderFor (sessionDeclaration k r) where
+  read
+    | .signal j (.declarationPage val) => if j = k then some val else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; simp
+
+def sessionDeclarationExecution (k : Model.CardOccurrence) (r : LoggedResult) : Smh.Refinement Model.sessionMachine
+    (Model.protocolExecution (Model.surfaceSlice k) (sessionDeclaration k r) (sessionDeclarationDecoder k r)) :=
+  Model.protocolExecutionProjection (Model.surfaceSlice k) (sessionDeclaration k r) (sessionDeclarationMixed k r) (sessionDeclarationDecoder k r)
+
+theorem pagedHeadRefinementInHost (r : LoggedResult) :
+    Model.HostSubstitution (pagedHeadRefinement r) :=
+  Model.substituteInHost _
+
+theorem sessionDeclarationInHost (k : Model.CardOccurrence) (r : LoggedResult) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionDeclarationExecution k r)) :=
+  Model.replayInHost _
 
 end Unit35

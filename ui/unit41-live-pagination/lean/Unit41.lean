@@ -151,4 +151,57 @@ def boundsRefinement (w : SequenceWindow α) : Smh.Refinement
     · by_cases h : first = s.first + s.items.length <;>
         simp [pageStep, livePage, Model.windowBounds, h, List.length_append, Nat.add_assoc]
 
+def sessionTrace (k : Model.CardOccurrence) (w : SequenceWindow Model.LoggedCall) : Smh.Refinement Model.observedSession
+    (Model.windowBounds (w.first,w.first + w.items.length)) :=
+  Model.observeUnit (boundsRefinement w) (Model.onSurface k fun
+    | .page edge first rows => some (edge,first,rows)
+    | _ => none)
+
+def liveRowCursor (k : Model.CardOccurrence) (owner : Model.SessionId) : Smh.Refinement Model.observedSession
+    (Model.journalCursor owner) :=
+  Model.observeSession _ (Model.onSurface k fun
+    | .durableRow sid seq _ => some (.row sid seq)
+    | .openJournal sid n => if sid = owner then some (.openAt n) else none
+    | _ => none)
+
+def sessionBounds (k : Model.CardOccurrence) : Smh.Refinement
+    (Model.sessionProtocol {} (fun e : Model.PageEdge × Nat × List Model.LoggedCall => .signal k (.page e.1 e.2.1 e.2.2)))
+    (Model.windowBounds (0,0)) where
+  state s := (s.surfaces k).pages
+  event := fun e => some ⟨e.1,e.2.1,e.2.2.length⟩
+  init := rfl
+  step s e := by
+    simp [Model.sessionProtocol,Model.sessionStep,Model.surfaceStep,Model.putAt]
+
+theorem sessionBoundsMixed (k : Model.CardOccurrence) :
+    (Model.surfaceSlice k).Tracks ((sessionBounds k).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+def sessionBoundsExecution (k : Model.CardOccurrence) : Smh.Refinement Model.sessionMachine (Model.windowBounds (0,0)) :=
+  Model.pageBoundsChannel.project k
+
+theorem boundsRefinementInHost (w : SequenceWindow α) :
+    Model.HostSubstitution (boundsRefinement w) :=
+  Model.substituteInHost _
+
+theorem sessionBoundsInHost (k : Model.CardOccurrence) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionBoundsExecution k)) :=
+  Model.replayInHost _
+
+def nativeInput (k : Model.CardOccurrence) : Model.SessionOp → Option (Model.PageEdge × Nat × List Model.LoggedCall)
+  | .signal j (.page edge first rows) => if k = j then some ((edge,first,rows)) else none
+  | _ => none
+
+theorem boundsRefinementNative (k : Model.CardOccurrence) :
+    Model.NativeAgreement (boundsRefinement (⟨0,[]⟩ : SequenceWindow Model.LoggedCall)) (sessionBoundsExecution k) (nativeInput k) := by
+  apply Model.nativeAgreement
+  intro e
+  cases e <;> try rfl
+  case signal j op =>
+    by_cases same : k = j <;> cases op <;>
+      simp [nativeInput,boundsRefinement,sessionBoundsExecution,Model.SurfaceChannel.project,
+        Model.pageBoundsChannel,same]
+  case stop j => by_cases same : k = j <;> simp [nativeInput,sessionBoundsExecution,Model.SurfaceChannel.project,
+      Model.pageBoundsChannel,same]
+
 end Unit41

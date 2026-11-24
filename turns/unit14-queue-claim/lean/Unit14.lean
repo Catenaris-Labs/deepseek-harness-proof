@@ -297,4 +297,37 @@ def systemRefinement (steered ordinary : List α) : Smh.Refinement
     (Smh.Machine.mk (steered, ordinary) (fun q b => ([], (takeWaiting b q.1 q.2).2))) :=
   (Model.queueProjection steered ordinary).trans (claimsRefinement steered ordinary)
 
+def routedClaims (scope : Model.JournalScope) (initial : {h // scope.ready h}) :
+    Smh.Refinement (Model.scopedHost scope initial)
+      (Smh.Machine.mk (scope.view initial.val).waiting (fun q b => ([],(takeWaiting b q.1 q.2).2))) :=
+  (Model.journalQueues scope initial).trans (claimsRefinement _ _)
+
+theorem waitingAtMixed  :
+    Model.promptsSlice.Tracks (fun s => (Model.queuedAt s.prompts true,Model.queuedAt s.prompts false)) :=
+  Model.promptsSlice.tracks _ (fun _ => rfl)
+
+def claimInputs : Smh.Refinement (Model.sessionProtocol {} Model.SessionOp.claim)
+    (Smh.Machine.mk (([] : List Model.PromptIdentity),([] : List Model.PromptIdentity)) (fun q b => ([],(takeWaiting b q.1 q.2).2))) := Model.claimInputs.trans (claimsRefinement [] [])
+
+theorem claimInputsMixed  :
+    Model.promptsSlice.Tracks (claimInputs.state) :=
+  Model.promptsSlice.tracks _ (fun _ => rfl)
+
+def claimExecution (sid : Model.SessionId) : Smh.Refinement Model.hostJournal
+    (Model.protocolExecution Model.promptsSlice claimInputs Model.claimDecoder) :=
+  (Model.journalProjection sid).trans (Model.protocolExecutionProjection Model.promptsSlice claimInputs
+    (Model.promptsSlice.tracks _ (fun _ => rfl)) Model.claimDecoder)
+
+theorem claimsRefinementInHost (steered ordinary : List α) :
+    Model.HostSubstitution (claimsRefinement steered ordinary) :=
+  Model.substituteInHost _
+
+theorem systemRefinementInHost (steered ordinary : List α) :
+    Model.HostSubstitution (systemRefinement steered ordinary) :=
+  Model.substituteInHost _
+
+theorem claimInputsInHost (sid : Model.SessionId) :
+    Model.HostReplayLaw (claimExecution sid) :=
+  Model.replayInHost _
+
 end Unit14

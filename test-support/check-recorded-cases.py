@@ -8,6 +8,8 @@ import shutil
 import subprocess
 import tempfile
 
+from runtime_certificates import certify_baseline
+
 ROOT = Path(__file__).resolve().parents[1]
 UPSTREAM = ROOT / "upstream"
 ORIGINAL_REV = "2e39e70496aa02986ca6a820c5d497e816b69d7e"
@@ -26,14 +28,68 @@ def record_and_check(smh, directory, mode, script, expected_runs, expected_steps
     check_recording(smh, directory, mode, expected_runs, expected_steps, previous)
 
 
-def record_system(directory, host=UPSTREAM):
+def record_system(directory, host):
     # The real Web scaffold is resolved relative to a test inside apps/web/tests.
     tests = host / "apps/web/tests"
     with tempfile.NamedTemporaryFile(suffix=".e2e.ts", prefix="shared-system-", dir=tests) as staged:
         shutil.copyfile(ROOT / "test-support/system-stop.e2e.ts", staged.name)
         subprocess.run([host / "node_modules/.bin/vitest", "run", "--config", "vitest.web.config.ts",
                         Path(staged.name).name], cwd=host, check=True, env={**os.environ,
-                        "DSH_SNAPSHOT": "replay", "DSH_SYSTEM_RECORDING": str(directory / "system.jsonl")})
+                        "DSH_SNAPSHOT": "replay", "DSH_JOB_RECORDING": str(directory / "detached-job.jsonl"),
+                        "DSH_SYSTEM_RECORDING": str(directory / "system.jsonl")})
+
+
+def compare_steer_observations(rows, scans, patched):
+    baseline = "patched" if patched else "original"
+    expected = [("jsonl", cut, None) for cut in ("A", "B", "C")]
+    expected += [(cut, cut, None) for cut in ("claim", "sqlite-before", "sqlite-middle", "sqlite-commit")]
+    if sorted(s["mode"] for s in scans) != ["zstd-48k", "zstd-56k", "zstd-small"]:
+        raise ValueError("missing compressed fixture")
+    for scan in scans:
+        mode = scan["mode"]
+        spans = scan["ranges"]
+        if ([n for span in spans for n in range(span["first"], span["last"] + 1)]
+                != list(range(scan["bytes"] + 1))):
+            raise ValueError("missing compressed byte boundary")
+        removal_count = (2 if mode == "zstd-small" else 4) - 1
+        middle = [n for span in spans if span["count"] == removal_count
+                  for n in range(span["first"], span["last"] + 1)]
+        expected.extend((mode, "B", n) for n in middle)
+        expected.append((mode, "C", scan["bytes"]))
+        print(f"steer {baseline}: {len(middle)} B cold opens; {json.dumps(scan)}", flush=True)
+
+    if (sorted((r["mode"], r["cut"], r.get("end")) for r in rows) != sorted(expected)
+            or any(r["baseline"] != baseline for r in rows)):
+        raise ValueError("incomplete cold-delivery observations")
+    cuts = {"A": "before", "B": "removed", "C": "inserted", "claim": "claim",
+            "sqlite-before": "before", "sqlite-middle": "before", "sqlite-commit": "inserted"}
+    inputs = [{"id": i, "input": {"prompt": {"messageId": r["messageId"], "requestId": r["requestId"]},
+                                  "cut": cuts[r["cut"]]}} for i, r in enumerate(rows)]
+    replay = subprocess.run([ROOT / "model/.lake/build/bin/model-replay", "steer" if patched else "steer-original"],
+                            input="".join(json.dumps(v) + "\n" for v in inputs),
+                            text=True, capture_output=True, check=True)
+    fields = ("nextTurn", "nextStep", "users", "retry", "requeued", "modelRequests")
+    observed = [{"id": i, "output": {k: row[k] for k in fields}} for i, row in enumerate(rows)]
+    if [json.loads(line) for line in replay.stdout.splitlines()] != observed:
+        raise ValueError(f"{baseline} Lean and cold Host delivery observations disagree")
+    print(f"steer {baseline}: all {len(rows)} real cold opens matched Lean", flush=True)
+    print("KNOWN ISSUE: steer split across torn batch loses accepted message", flush=True)
+
+
+def record_steer_recovery(host, patched):
+    with tempfile.TemporaryDirectory(dir=host / "apps/web/tests", prefix="steer-recovery-") as staging:
+        stage = Path(staging)
+        for src in [ROOT / "test-support/web-host.ts", ROOT / "recovery/unit21-host-crash-recovery/crash-barrier.mjs",
+                    *sorted((ROOT / "test-support/steer-recovery").glob("*"))]:
+            shutil.copyfile(src, stage / src.name)
+        report = stage / "observations.ndjson"
+        subprocess.run([host / "node_modules/.bin/vitest", "run", "--config", "vitest.web.config.ts",
+                        f"{stage.name}/steer-recovery.e2e.ts"], cwd=host, check=True,
+                       env={**os.environ, "DSH_SNAPSHOT": "replay", "DSH_TEST_PATCHED": str(int(patched)),
+                            "DSH_STEER_REPORT": str(report), "DSH_ZSTD_REPORT": str(stage / "scans.ndjson")})
+        rows = [json.loads(line) for line in report.read_text().splitlines()]
+        scans = [json.loads(line) for line in (stage / "scans.ndjson").read_text().splitlines()]
+        compare_steer_observations(rows, scans, patched)
 
 
 def check_recording(smh, directory, mode, expected_runs, expected_steps, previous=None):
@@ -72,10 +128,14 @@ def check_recording(smh, directory, mode, expected_runs, expected_steps, previou
         print(f"{variant}: differed on exactly {len(expected)}/{len(runs)} designated traces", flush=True)
 
 
-def original_host(directory):
-    host = directory / "built-host"
+def build_host(directory, patched):
+    host = directory / ("patched-host" if patched else "built-host")
     subprocess.run(["git", "clone", "--quiet", "--local", "--no-checkout", UPSTREAM, host], check=True)
     subprocess.run(["git", "checkout", "--quiet", "--detach", ORIGINAL_REV], cwd=host, check=True)
+    if patched:
+        for line in (ROOT / "test-support/fixes.series").read_text().splitlines():
+            if line.strip() and not line.startswith("#"):
+                subprocess.run(["git", "apply", ROOT / line], cwd=host, check=True)
     workspace_bin = UPSTREAM / "node_modules/.bin"
     pnpm = workspace_bin / "pnpm"
     if not os.access(pnpm, os.X_OK):
@@ -87,8 +147,10 @@ def original_host(directory):
     subprocess.run([pnpm, "install", "--frozen-lockfile", "--offline"], cwd=host, env=env, check=True)
     subprocess.run([host / "node_modules/.bin/pnpm", "run", "build:artifacts"], cwd=host, env=env, check=True)
     if (subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=host, text=True).strip() != ORIGINAL_REV
-            or subprocess.check_output(["git", "status", "--porcelain"], cwd=host)):
-        raise ValueError("the original Web Host requires a clean checkout of " + ORIGINAL_REV)
+            or subprocess.check_output(["git", "diff", "--binary"], cwd=host) !=
+                (subprocess.check_output(["git", "diff", "--binary"], cwd=UPSTREAM) if patched else b"")
+            or subprocess.check_output(["git", "ls-files", "--others", "--exclude-standard"], cwd=host)):
+        raise ValueError("unexpected temporary Host source at " + ORIGINAL_REV)
     return host
 
 
@@ -126,13 +188,23 @@ def observations(path, mode):
     return cases
 
 
+def reuses_card_id(schedule):
+    ids = [step["key"]["callId"] for step in schedule["steps"]]
+    return len(ids) != len(set(ids))
+
+
 def check_original(smh, directory, protocol):
     base = (directory / "original").resolve()
     base.mkdir()
-    source = original_host(directory)
+    source = build_host(directory, False)
     (base / "upstream").symlink_to(source, target_is_directory=True)
+    record_steer_recovery(source, False)
     record_system(base, source)
-    check_recording(smh, base, "system", 9, 29)
+    check_recording(smh, base, "detached-job", 1, 6)
+    if observations(base / "detached-job.jsonl", "detached-job") != observations(directory / "detached-job.jsonl", "detached-job"):
+        raise ValueError("published job lifetime changed across builds")
+    print("detached-job: original and patched Host observations agree at all six boundaries", flush=True)
+    check_recording(smh, base, "system", 60, 255)
     if host_scenarios(base / "system.jsonl") != host_scenarios(directory / "system.jsonl"):
         raise ValueError("original and patched Web Host stop recordings differ")
 
@@ -154,11 +226,11 @@ def check_original(smh, directory, protocol):
     for mode, count, steps, script, old, affected in [
         ("headers", 4, 14, "ui/unit35-paged-card/compare-windows.mjs", "headers-original",
          lambda i: "start" not in i["steps"]),
-        ("cards", 16, 32, "ui/unit35-paged-card/compare-windows.mjs", "cards-raw",
-         lambda i: i["steps"][0]["key"]["callId"] == i["steps"][1]["key"]["callId"]),
-        ("session-cut", 8, 56, "test-support/record-session-cut.mjs", "session-cut-original",
-         lambda i: "claim" in i["steps"] or "answer" not in i["steps"]),
-        ("recovery", 6, 30, "test-support/record-inbox-recovery.mjs", "recovery-original",
+        ("cards", 176, 512, "ui/unit35-paged-card/compare-windows.mjs", "cards-raw",
+         reuses_card_id),
+        ("session-cut", 1416, 10704, "test-support/record-session-cut.mjs", "session-cut-original",
+         lambda i: ("claim" in i["steps"] and "recordUser" not in i["steps"]) or ("ask" in i["steps"] and "answer" not in i["steps"])),
+        ("recovery", 180, 1422, "test-support/record-inbox-recovery.mjs", "recovery-original",
          lambda i: "claim" in i["steps"] and "recordUser" not in i["steps"]),
     ]:
         record_and_check(smh, base, old, base / script, count, steps,
@@ -175,14 +247,16 @@ def check_original(smh, directory, protocol):
                     prefix = schedule["steps"][:index + 1]
                     fields = set()
                     if "restart" in prefix:
-                        if "answer" not in prefix:
+                        if "ask" in prefix and "answer" not in prefix:
                             fields.add("decisions")
-                        if "claim" in prefix:
+                        if "claim" in prefix and "recordUser" not in prefix:
                             fields.add("stepQueue" if schedule["atStep"] else "turnQueue")
                     if {name for name in left if left[name] != right[name]} != fields:
                         raise ValueError(f"unexpected cold-recovery field difference at {key}, step {index}")
         print(f"{mode}: original vs patched TypeScript differed on exactly "
               f"{sum(before[k] != after[k] for k in before)}/{count} cases", flush=True)
+
+    certify_baseline(source, base, False)
 
 
 def main():
@@ -191,18 +265,22 @@ def main():
     protocol = "".join(json.dumps({"id": n, "input": case}) + "\n" for n, case in enumerate(inputs))
     smh = Path(os.environ.get("SMH", ROOT.parent / "semantic-modeling-harness/bin/smh")).resolve()
     with tempfile.TemporaryDirectory(prefix="smh-recorded-") as tmp:
-        record_system(Path(tmp))
-        check_recording(smh, Path(tmp), "system", 9, 29)
+        patched = build_host(Path(tmp), True)
+        record_steer_recovery(patched, True)
+        record_system(Path(tmp), patched)
+        check_recording(smh, Path(tmp), "detached-job", 1, 6)
+        check_recording(smh, Path(tmp), "system", 60, 255)
         record_and_check(smh, Path(tmp), "approvals", SDK / "probe.ts", len(inputs), 4 * len(inputs), protocol)
-        record_and_check(smh, Path(tmp), "cards", ROOT / "ui/unit35-paged-card/compare-windows.mjs", 16, 32,
-                         previous=("cards-raw", lambda i: i["steps"][0]["key"]["callId"] == i["steps"][1]["key"]["callId"]))
-        record_and_check(smh, Path(tmp), "recovery", ROOT / "test-support/record-inbox-recovery.mjs", 6, 30,
+        record_and_check(smh, Path(tmp), "cards", ROOT / "ui/unit35-paged-card/compare-windows.mjs", 176, 512,
+                         previous=("cards-raw", reuses_card_id))
+        record_and_check(smh, Path(tmp), "recovery", ROOT / "test-support/record-inbox-recovery.mjs", 180, 1422,
                          previous=("recovery-original", lambda i: "claim" in i["steps"] and "recordUser" not in i["steps"]))
         # Zero to three messages in each queue; all boundary schedules of length 0–4.
         record_and_check(smh, Path(tmp), "inbox", INBOX / "compare-claims.mjs", 4 * 4 * 31, 4 * 4 * sum(n * 2**n for n in range(5)))
-        record_and_check(smh, Path(tmp), "session-cut", ROOT / "test-support/record-session-cut.mjs", 8, 56)
+        record_and_check(smh, Path(tmp), "session-cut", ROOT / "test-support/record-session-cut.mjs", 1416, 10704)
         record_and_check(smh, Path(tmp), "headers", ROOT / "ui/unit35-paged-card/compare-windows.mjs", 4, 14,
                          previous=("headers-original", lambda i: "start" not in i["steps"]))
+        certify_baseline(patched, Path(tmp), True)
         check_original(smh, Path(tmp), protocol)
 
 

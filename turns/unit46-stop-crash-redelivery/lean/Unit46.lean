@@ -111,4 +111,33 @@ def redeliveryRefinement : Smh.Refinement
   init := rfl
   step s e := by obtain ⟨p,n⟩ := s; cases e <;> cases p <;> rfl
 
+def sessionTrace (p : Model.PromptIdentity) : Smh.Refinement Model.observedSession
+    Model.receiptIndex :=
+  Model.observeUnit (redeliveryRefinement) fun
+    | .submit q _ => if q.requestId = p.requestId then some .deliver else none
+    | .restart => some .crash
+    | _ => none
+
+def durableReceipt (p : Model.PromptIdentity) : Smh.Refinement
+    (Model.sessionProtocol {} (fun submit : Bool => if submit then .submit p true else .restart))
+    Model.receiptIndex :=
+  Model.receiptProjection p
+
+theorem durableReceiptMixed (p : Model.PromptIdentity) :
+    Model.promptsSlice.Tracks ((durableReceipt p).state) :=
+  Model.promptsSlice.tracks _ (fun _ => rfl)
+
+/-- With the full session alphabet, a receipt also survives claims, user
+    admission to the transcript and arbitrary activity for other request IDs. -/
+def receiptAcrossSession (p : Model.PromptIdentity) :
+    Smh.Refinement Model.sessionMachine Model.receiptIndex := Model.receiptFor p.requestId
+
+theorem redeliveryRefinementInHost :
+    Model.HostSubstitution (redeliveryRefinement) :=
+  Model.substituteInHost _
+
+theorem durableReceiptInHost (p : Model.PromptIdentity) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (receiptAcrossSession p)) :=
+  Model.replayInHost _
+
 end Unit46

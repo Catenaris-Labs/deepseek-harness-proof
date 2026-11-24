@@ -4,8 +4,11 @@ open Lean Unit31
 open Model (LoggedCall LoggedResult)
 namespace Unit33
 
+attribute [local simp] Model.missingToolResult
+
 def unknown (next : Nat) (c : LoggedCall) : LoggedResult :=
-  ⟨next, c.turn, c.step, [c.seq], ⟨c.id, true, ["unknown"]⟩⟩
+  let (reason,sources) := Model.missingToolResult (some c.seq)
+  ⟨next, c.turn, c.step, sources, ⟨c.id, true, [reason]⟩⟩
 
 
 /-- Repair only durable starts. A call's log sequence identifies its occurrence within a session. -/
@@ -86,15 +89,6 @@ def judge (id : Model.ToolCallId) (o : InterruptedStepTrace) : Option String := 
   if o.cards != views || o.refreshed != views then return some "wrong restored cards"
   if !o.newEffects.isEmpty then return some "tool replayed"
   return none
-/-- A recovered unknown result points back to its durable start. -/
-def sharedRefinement (next : Nat) : Smh.FnRefinement
-    (fun s => Model.missingToolResult (some s)) (fun c => ((unknown next c).payload.values, (unknown next c).sources)) where
-  input := LoggedCall.seq
-  output := fun p => ([p.1],p.2)
-  agrees := by
-    intro x
-    rfl
-
 /-- A cold cut preserves a known result. Each restart of an unfinished durable
     start publishes the same unknown with the original start's source sequence. -/
 def coldResultRefinement (c : LoggedCall) (next : Nat) : Smh.Refinement
@@ -106,5 +100,48 @@ def coldResultRefinement (c : LoggedCall) (next : Nat) : Smh.Refinement
   event e := some (e.getD (unknown next c))
   init := rfl
   step s e := by cases s <;> cases e <;> rfl
+
+def sessionTrace (k : Model.CardOccurrence) (c : LoggedCall) (next : Nat) : Smh.Refinement Model.observedSession
+    (Model.firstDecision (α := LoggedResult) none) :=
+  Model.observeUnit (coldResultRefinement c next) fun
+    | .restart => some none
+    | .signal j (.durableResult r) =>
+      if j = k ∧ r.turn = c.turn ∧ r.step = c.step ∧ r.payload.id = c.id then some (some r) else none
+    | _ => none
+
+def sessionRecoveredResult (initial : Model.SessionState) (k : Model.CardOccurrence) : Smh.Refinement
+    (Model.sessionProtocol initial (fun _ : Unit => .restart))
+    (⟨(initial.runs k).map (fun r => (r.started.isSome,r.result)),fun st (_ : Unit) => st.map (fun (p : Bool × Option Model.CardEnd) =>
+      (p.1,p.2.or (some (if p.1 then .unknown else .notStarted))))⟩ : Smh.Machine (Option (Bool × Option Model.CardEnd)) Unit) where
+  state s := (s.runs k).map (fun r => (r.started.isSome,r.result))
+  event := some
+  init := rfl
+  step s e := by
+    simp [Model.sessionProtocol,Model.sessionStep,Model.RunSlot.close,Option.map_map,Function.comp_def]
+
+theorem sessionRecoveredResultMixed (initial : Model.SessionState) (k : Model.CardOccurrence) :
+    Model.directorySlice.Tracks ((sessionRecoveredResult initial k).state) :=
+  Model.directorySlice.tracks _ (fun _ => rfl)
+
+private def sessionRecoveredResultDecoder (initial : Model.SessionState) (k : Model.CardOccurrence) : Model.DecoderFor (sessionRecoveredResult initial k) where
+  read
+    | .restart => some ()
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; simp
+
+def sessionRecoveredResultExecution (initial : Model.SessionState) (k : Model.CardOccurrence) : Smh.Refinement Model.sessionMachine
+    (Model.protocolExecution Model.directorySlice (sessionRecoveredResult initial k) (sessionRecoveredResultDecoder initial k)) :=
+  Model.protocolExecutionProjection Model.directorySlice (sessionRecoveredResult initial k) (sessionRecoveredResultMixed initial k) (sessionRecoveredResultDecoder initial k)
+
+theorem coldResultRefinementInHost (c : LoggedCall) (next : Nat) :
+    Model.HostSubstitution (coldResultRefinement c next) :=
+  Model.substituteInHost _
+
+theorem sessionRecoveredResultInHost (initial : Model.SessionState) (k : Model.CardOccurrence) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionRecoveredResultExecution initial k)) :=
+  Model.replayInHost _
 
 end Unit33

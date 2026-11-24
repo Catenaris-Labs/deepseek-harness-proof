@@ -5,6 +5,8 @@ open Lean
 
 namespace Unit11
 
+attribute [local simp] Model.putAt
+
 
 inductive ReviewState | idle | waiting (generation : Nat) | cancelled | executed
   deriving DecidableEq
@@ -16,7 +18,7 @@ structure ReloadState where
   calls : Nat → ReviewState := fun _ => .idle
 
 def ReloadState.record (state : ReloadState) (call : Nat) (result : ReviewState) : ReloadState :=
-  { state with calls := fun id => if id = call then result else state.calls id }
+  { state with calls := Model.putAt state.calls call result }
 
 def selectAuto (state : ReloadState) : ReloadState :=
   if state.mounted then { state with preset := .auto } else state
@@ -186,15 +188,6 @@ def browserStages (i : ReviewReloadInput) : List Json :=
       | .executed => some (k,"ok") | .cancelled => some (k,"ABORTED_BEFORE_DISPATCH") | _ => none))]
   [first,before,removed,restored,third,selected,done].map row
 
-/-- Review lifecycle updates are keyed by call. -/
-def sharedRefinement (s : ReloadState) (call : Nat) : Smh.FnRefinement
-    (Model.putAt s.calls call) (fun v => (s.record call v).calls) where
-  input := id
-  output := id
-  agrees := by
-    intro x
-    rfl
-
 inductive RegistrationEvent | select | unload | enable | beginCall (id : Nat) | allow (id generation : Nat)
 
 def registrationStep (s : ReloadState) : RegistrationEvent → ReloadState
@@ -212,5 +205,65 @@ def generationRefinement : Smh.Refinement
   step s e := by
     cases e <;> simp [registrationStep, selectAuto, startCall, allowReview, enable, unload,
       Model.registration, ReloadState.record] <;> grind
+
+def sessionField (k : Model.CardOccurrence) : Smh.Refinement
+    (Model.sessionProtocol {} (fun e => .signal k (Model.SurfaceOp.registration e))) Model.registration :=
+  Model.surfaceProjection k _ Model.CallSurface.registration Model.SurfaceOp.registration rfl (by intros; rfl)
+
+/-- Reloading a registration can advance its generation without replacing an
+    independent in-flight review. Check both observables on each reload edge. -/
+theorem reload_preserves_review (s : Model.SessionState) (k : Model.CardOccurrence)
+    (op : Model.RegistrationOp) :
+    let next := Model.sessionStep s (.signal k (.registration op))
+    (next.surfaces k).registration = Model.registration.step (s.surfaces k).registration op ∧
+      (next.surfaces k).review = (s.surfaces k).review := by
+  simp [Model.sessionStep,Model.surfaceStep,Model.putAt]
+
+def reviewAcrossReload (k : Model.CardOccurrence) : Smh.Refinement
+    (Model.sessionProtocol {} (fun e => .signal k (Model.SurfaceOp.review e))) Model.watchedReview :=
+  Model.surfaceProjection k _ Model.CallSurface.review Model.SurfaceOp.review (rfl) (by intros; rfl)
+
+theorem session_matches_component (k : Model.CardOccurrence)  (events : List (RegistrationEvent)) :
+    let r := generationRefinement
+    let inputs := events.filterMap r.event
+    r.state ((⟨{},registrationStep⟩ : Smh.Machine ReloadState _).run events) = (sessionField k).state
+      ((Model.sessionProtocol {} (fun e => .signal k (.registration e))).run inputs) := by
+  apply Model.same_protocol_trace (generationRefinement) (sessionField k)
+  simp [sessionField,Model.surfaceProjection]
+
+theorem sessionFieldMixed (k : Model.CardOccurrence) :
+    (Model.surfaceSlice k).Tracks ((sessionField k).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+theorem reviewAcrossReloadMixed (k : Model.CardOccurrence) :
+    (Model.surfaceSlice k).Tracks ((reviewAcrossReload k).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+def sessionFieldExecution (k : Model.CardOccurrence) : Smh.Refinement Model.sessionMachine Model.registration :=
+  Model.registrationsChannel.project k
+
+def reviewAcrossReloadExecution (k : Model.CardOccurrence) : Smh.Refinement Model.sessionMachine Model.watchedReview :=
+  Model.reviewChannel.project k
+
+theorem generationRefinementInHost :
+    Model.HostSubstitution (generationRefinement) :=
+  Model.substituteInHost _
+
+theorem sessionFieldInHost (k : Model.CardOccurrence) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionFieldExecution k)) :=
+  Model.replayInHost _
+
+theorem reviewAcrossReloadInHost (k : Model.CardOccurrence) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (reviewAcrossReloadExecution k)) :=
+  Model.replayInHost _
+
+def registrationInput : Model.RegistrationOp → RegistrationEvent
+  | .enable => .enable
+  | .unload => .unload
+
+theorem generationRefinementNative (k : Model.CardOccurrence) :
+    Model.NativeAgreement generationRefinement (sessionFieldExecution k)
+      (fun op => ((sessionFieldExecution k).event op).map registrationInput) :=
+  Model.nativeBySection _ _ _ (by intro e; cases e <;> rfl)
 
 end Unit11

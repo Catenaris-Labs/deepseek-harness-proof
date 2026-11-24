@@ -24,7 +24,7 @@ def JournalScope.allowed (b : JournalScope) : SystemEvent → Prop
   | .stop k | .finish k _ => k ∈ b.keys
   | .claim _ => True
 
-private theorem claim_queues (rs : List PromptRow) (t : Bool) :
+theorem claim_queues (rs : List PromptRow) (t : Bool) :
     queuedAt (claimRows t rs) true = [] ∧
     queuedAt (claimRows t rs) false = (claimInbox t (queuedAt rs true) (queuedAt rs false)).2 := by
   induction rs generalizing t with
@@ -186,5 +186,23 @@ theorem journal_projects_to_system (b : JournalScope) (h : JournalHost) (ready :
   rw [← scoped_run b initial initial es]
   simpa [journalSystemProjection, Smh.Machine.run, scopedHost, initial, List.filterMap_eq_map] using
     (journalSystemProjection b initial).run es
+
+def journalQueues (b : JournalScope) (initial : {h // b.ready h}) :
+    Smh.Refinement (scopedHost b initial)
+      (inboxClaims (b.view initial.val).waiting.1 (b.view initial.val).waiting.2) :=
+  (journalSystemProjection b initial).trans {
+    state := SystemState.waiting
+    event := fun | .claim t => some t | _ => none
+    init := rfl
+    step := by intro s e; cases e <;> rfl }
+
+def journalApprovals (b : JournalScope) (initial : {h // b.ready h})
+    (pending : (b.view initial.val).decisions = approvals.init) :
+    Smh.Refinement (scopedHost b initial) approvals :=
+  (journalSystemProjection b initial).trans {
+    state := SystemState.decisions
+    event := fun | .answer e => some e | .stop k => some ⟨k,.cancelled,[]⟩ | _ => none
+    init := pending
+    step := by intro s e; cases e <;> rfl }
 
 end Model

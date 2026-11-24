@@ -341,4 +341,53 @@ def snapshotLifetimeRefinement (v : Variant) : Smh.Refinement
     obtain ⟨i,op⟩ := e
     cases op <;> simp [step, Model.snapshotLifetime] <;> grind
 
+def sessionField (k : Model.CardOccurrence) : Smh.Refinement
+    (Model.sessionProtocol {} (fun e => .signal k (Model.SurfaceOp.snapshot e))) Model.snapshotLifetime :=
+  Model.surfaceProjection k _ Model.CallSurface.snapshot Model.SurfaceOp.snapshot rfl (by intros; rfl)
+
+theorem session_matches_component (k : Model.CardOccurrence) (v : Variant) (events : List (Nat × Op)) :
+    let r := snapshotLifetimeRefinement v
+    let inputs := events.filterMap r.event
+    r.state ((⟨{},fun s (e : Nat × Op) => (step v s e.1 e.2).1⟩ : Smh.Machine St _).run events) = (sessionField k).state
+      ((Model.sessionProtocol {} (fun e => .signal k (.snapshot e))).run inputs) := by
+  apply Model.same_protocol_trace (snapshotLifetimeRefinement v) (sessionField k)
+  simp [sessionField,Model.surfaceProjection]
+
+theorem sessionFieldMixed (k : Model.CardOccurrence) :
+    (Model.surfaceSlice k).Tracks ((sessionField k).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+private def sessionFieldDecoder (k : Model.CardOccurrence) : Model.DecoderFor (sessionField k) where
+  read
+    | .signal j (.snapshot val) => if j = k then some val else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; simp
+
+def sessionFieldExecution (k : Model.CardOccurrence) : Smh.Refinement Model.sessionMachine
+    (Model.protocolExecution (Model.surfaceSlice k) (sessionField k) (sessionFieldDecoder k)) :=
+  Model.protocolExecutionProjection (Model.surfaceSlice k) (sessionField k) (sessionFieldMixed k) (sessionFieldDecoder k)
+
+/-- Ignoring restart would keep the first snapshot live. With the full input
+    alphabet, the final release runs against the reset unit state. -/
+theorem restart_changes_snapshot_replay (k : Model.CardOccurrence) :
+    let capture := Model.SessionOp.signal k (.snapshot true)
+    let release := Model.SessionOp.signal k (.snapshot false)
+    let target := Model.protocolExecution (Model.surfaceSlice k) (sessionField k) (sessionFieldDecoder k)
+    (target.run [capture,release]).2 = (true,true) ∧
+    (target.run [capture,.restart,release]).2 = (false,false) := by
+  constructor <;> simp [Model.protocolExecution,Smh.Machine.run,Smh.Machine.runFrom,sessionFieldDecoder,
+    sessionField,Model.surfaceProjection,Model.surfaceSlice,Model.surfaceMachine,Model.advanceSurface,
+    Model.surfaceChange,Model.surfaceStep,Model.snapshotLifetime,Model.restartSurface] <;> rfl
+
+theorem snapshotLifetimeRefinementInHost (v : Variant) :
+    Model.HostSubstitution (snapshotLifetimeRefinement v) :=
+  Model.substituteInHost _
+
+theorem sessionFieldInHost (k : Model.CardOccurrence) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionFieldExecution k)) :=
+  Model.replayInHost _
+
 end Unit2

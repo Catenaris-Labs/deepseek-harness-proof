@@ -1,4 +1,6 @@
 import Model.System
+import Model.Services
+import Model.Surface
 import Model.Cards
 import Model.Recovery
 import Model.Types
@@ -94,6 +96,8 @@ structure DispatchVisit where
 def DispatchVisit.bound (v : DispatchVisit) := auditBinding v.logged v.entered v.observed
 
 structure SessionState where
+  services : Services := {}
+  surfaces : CardOccurrence → CallSurface := fun _ => {}
   history : List CallLogAction := []
   outstanding : List CardOccurrence := []
   visits : CardOccurrence → Option DispatchVisit := fun _ => none
@@ -102,7 +106,14 @@ structure SessionState where
   prompts : List PromptRow := []
   file : TransferState := {}
 
+/-- Durable queue splices made by one accepted steer, in emission order. -/
+inductive SteerPart | removeCanceled | insertNextStep
+  deriving DecidableEq
+
 inductive SessionOp
+  | commandWrite (k : CardOccurrence) (approval : ApprovalId) (root relative : String) (bytes : List UInt8)
+  | signal (k : CardOccurrence) (op : SurfaceOp)
+  | service (op : ServiceOp)
   | batch (turn step : Nat) (calls : List (ToolCallId × CallHead))
   | dispatch (k : CardOccurrence) (beforeBody afterBody : List HeadAssignment) (canEnter : CallHead → Bool)
   | declare (k : CardOccurrence) (head : CallHead)
@@ -114,6 +125,7 @@ inductive SessionOp
   | result (k : CardOccurrence) (failed : Bool) (values : List String)
   | finish (k : CardOccurrence) (value : String)
   | submit (p : PromptIdentity) (atStep : Bool)
+  | steer (message : MessageId) (part : SteerPart)
   | claim (atTurn : Bool)
   | recordUser (p : PromptIdentity)
   | restart
@@ -168,7 +180,73 @@ def claimRows (turn : Bool) : List PromptRow → List PromptRow
       {r with place := .claimed} :: claimRows (turn && r.atStep) rs
     else r :: claimRows turn rs
 
+/-- Remove retains the acceptance receipt. Insert appends the same message at the
+    back of the step lane. A restart expires the in-flight move in either baseline. -/
+def steerRows (id : MessageId) (part : SteerPart) : List PromptRow → List PromptRow
+  | [] => []
+  | r :: rs =>
+    if r.identity.messageId = id then
+      match part with
+      | .removeCanceled => (if !r.atStep && r.place == .queued then {r with place := .steering} else r) :: rs
+      | .insertNextStep => if r.place = .steering then rs ++ [{r with place := .queued, atStep := true}] else r :: rs
+    else r :: steerRows id part rs
+
+def liveOccurrence (s : SessionState) (k : CardOccurrence) :=
+  (s.runs k).any fun r => r.phase == .running && r.result.isNone
+
+/-- A restricted, approval-requiring deployment. The file service supplies its
+    canonical root and relative path; only resolved path segments are admitted. -/
+def commandFile (root relative : String) : FileRef := ⟨.localDisk,root ++ "/" ++ relative⟩
+
+def permittedWrite (s : SessionState) (k : CardOccurrence) (id : ApprovalId) (root relative : String) :=
+  liveOccurrence s k && decide (s.services.launch k = .command) &&
+    decide (s.asks id = some ⟨k,some .allowed⟩) &&
+    (s.services.rootsAtLaunch k).contains root &&
+    (relative.splitOn "/").all (fun part => !part.isEmpty && part != "." && part != "..")
+
+/-- The authenticated peer and answer capability are gateway inputs. The
+    session independently checks the addressed, still-pending approval. -/
+def eligiblePeer (s : SessionState) (k : CardOccurrence) (peer : String) (id : ApprovalId) :=
+  liveOccurrence s k && decide (s.asks id = some ⟨k,none⟩) &&
+    decide (peer = (s.surfaces k).policy.issuingPeer)
+
+@[simp] def acceptsSignal (s : SessionState) (k : CardOccurrence) : SurfaceOp → Bool
+  | .ptcEnter .. | .grantLevel .. | .reservation .. | .bodyIdentity ..
+  | .text .. | .callback .. | .deadline | .reviewResult .. | .jobStarted .. => liveOccurrence s k
+  | .peerReply peer id owner answer => owner && answer && eligiblePeer s k peer id
+  | .durableResult r => decide (k = ⟨r.turn,r.step,r.payload.id⟩) &&
+      (s.runs k).any (fun slot => match slot.result with
+        | some (.returned failed values) => failed == r.payload.failed && values == r.payload.values
+        | some .unknown => r.payload.failed && r.payload.values == ["unknown"]
+        | some .notStarted => r.payload.failed && r.payload.values == ["notStarted"]
+        | some .cancelled => r.payload.failed && r.payload.values == ["cancelled"]
+        | none => false)
+  -- A published job uses task-owned cancellation (upstream adding-a-tool.md).
+  -- Stopping the launching call only stops its wait. Settlement closes the ring.
+  -- followBuffer accepts appends only on a registered running job.
+  | .job .. => true
+  -- Registry, guard and review-provider inputs can precede a tool declaration.
+  | .registry .. | .snapshot .. | .guard .. | .review .. | .registration .. => true
+  -- The producer attempt and client have their own state machines. Historical
+  -- rows may arrive on reconnect before the page containing the declaration.
+  | .stream .. | .panel .. | .page .. | .declarationPage .. | .startPage ..
+  | .openJournal .. | .durableRow .. | .journalBytes .. | .downloadChunk ..
+  | .disconnected | .reconnected => true
+
+@[simp] def applySignal (s : SessionState) (k : CardOccurrence) (op : SurfaceOp) :=
+  if acceptsSignal s k op then surfaceStep (s.surfaces k) op else s.surfaces k
+
+@[simp] def decidePeer (s : SessionState) (k : CardOccurrence) : SurfaceOp → ApprovalId → Option ApprovalRecord
+  | op@(.peerReply _ id _ _) =>
+    if acceptsSignal s k op then putAt s.asks id (some ⟨k,some .allowed⟩) else s.asks
+  | _ => s.asks
+
 def sessionStep (s : SessionState) : SessionOp → SessionState
+  | .commandWrite k id root path bytes =>
+    {s with services := if permittedWrite s k id root path then
+      serviceStep (liveOccurrence s) s.services (.store (commandFile root path) (some bytes)) else s.services}
+  | .signal k op => {s with surfaces := putAt s.surfaces k (applySignal s k op), asks := decidePeer s k op}
+  | .service op => {s with services := serviceStep (liveOccurrence s) s.services op}
   | .batch t n calls => admitSessionBatch true s t n calls
   -- fixes.series deliberately excludes the unit 4 identity-freeze patch.
   | .dispatch k b o enters => dispatchSession false s k b o enters
@@ -185,6 +263,8 @@ def sessionStep (s : SessionState) : SessionOp → SessionState
       {a with decision := a.decision.or (some d)})}
   | .stop k =>
     {(updateRun s k RunSlot.stop) with
+      services := stopService s.services k
+      surfaces := putAt s.surfaces k (closeSurface (s.surfaces k))
       asks := fun id => (s.asks id).map fun a => if a.owner = k then closeApproval a else a}
   | .start k h => updateRun s k fun r =>
     if r.result.isNone && r.phase == .running then {r with started := r.started.or (some h)} else r
@@ -196,16 +276,26 @@ def sessionStep (s : SessionState) : SessionOp → SessionState
   | .submit p target =>
     if s.prompts.any (fun r => r.identity.requestId == p.requestId) then s
     else {s with prompts := s.prompts ++ [⟨p,target,.queued⟩]}
+  | .steer id part => {s with prompts := steerRows id part s.prompts}
   | .claim turn => {s with prompts := claimRows turn s.prompts}
   | .recordUser p => {s with prompts := s.prompts.map fun r =>
       if r.identity = p && r.place == .claimed then {r with place := .recorded} else r}
   | .restart =>
-    {s with history := s.history ++ s.outstanding.map (fun k => ⟨false,k.callId⟩),
+    {s with surfaces := fun k => restartSurface (s.surfaces k), services := restartServices s.services, history := s.history ++ s.outstanding.map (fun k => ⟨false,k.callId⟩),
             outstanding := [], runs := fun k => (s.runs k).map RunSlot.close,
             asks := fun id => (s.asks id).map closeApproval,
             prompts := s.prompts.map fun r => {r with place := (promptJournal true).step r.place .restart},
             file := {s.file with snapshot := none}}
   | .fileEvent e => {s with file := transferMachine.step s.file e}
+
+theorem rejected_signal_stutters (s : SessionState) (k : CardOccurrence) (op : SurfaceOp)
+    (denied : acceptsSignal s k op = false) : sessionStep s (.signal k op) = s := by
+  have unchanged : putAt s.surfaces k (s.surfaces k) = s.surfaces := by
+    funext j; by_cases eq : j = k <;> simp [putAt,eq]
+  have asks : decidePeer s k op = s.asks := by
+    cases op <;> try rfl
+    simp only [decidePeer,denied,Bool.false_eq_true,ite_false]
+  simp only [sessionStep,applySignal,denied,Bool.false_eq_true,ite_false,unchanged,asks]
 
 /-- A restricted alphabet of real session operations, with the same transition function. -/
 def sessionProtocol (initial : SessionState) (encode : ε → SessionOp) : Smh.Machine SessionState ε :=

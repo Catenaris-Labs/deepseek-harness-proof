@@ -320,4 +320,45 @@ def streamRefinement : Smh.Refinement (⟨{},step⟩ : Smh.Machine Attempt Attem
     | finish | runBatch | retry | stop | truncate =>
       cases h : a.phase <;> simp [step,bufferView,bufferOp,Model.streamBuffer,h,Model.committedCalls]
 
+def sessionField (k : Model.CardOccurrence) : Smh.Refinement
+    (Model.sessionProtocol {} (fun e => .signal k (Model.SurfaceOp.stream e))) Model.streamBuffer :=
+  Model.surfaceProjection k _ Model.CallSurface.stream Model.SurfaceOp.stream rfl (by intros; rfl)
+
+theorem session_matches_component (k : Model.CardOccurrence)  (events : List (AttemptEvent)) :
+    let r := streamRefinement
+    let inputs := events.filterMap r.event
+    r.state ((⟨{},step⟩ : Smh.Machine Attempt _).run events) = (sessionField k).state
+      ((Model.sessionProtocol {} (fun e => .signal k (.stream e))).run inputs) := by
+  apply Model.same_protocol_trace (streamRefinement) (sessionField k)
+  simp [sessionField,Model.surfaceProjection]
+
+theorem sessionFieldMixed (k : Model.CardOccurrence) :
+    (Model.surfaceSlice k).Tracks ((sessionField k).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+def sessionFieldExecution (k : Model.CardOccurrence) : Smh.Refinement Model.sessionMachine Model.streamBuffer :=
+  Model.attemptChannel.project k
+
+theorem streamRefinementInHost :
+    Model.HostSubstitution (streamRefinement) :=
+  Model.substituteInHost _
+
+theorem sessionFieldInHost (k : Model.CardOccurrence) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionFieldExecution k)) :=
+  Model.replayInHost _
+
+def attemptInput : Model.BufferEvent → AttemptEvent
+  | .propose id complete => .buffer id complete
+  | .commit => .finish
+  | .run => .runBatch
+  | .fail retry => .streamError retry
+  | .retry => .retry
+  | .stop => .stop
+  | .truncate => .truncate
+
+theorem streamRefinementNative (k : Model.CardOccurrence) :
+    Model.NativeAgreement streamRefinement (sessionFieldExecution k)
+      (fun op => ((sessionFieldExecution k).event op).map attemptInput) :=
+  Model.nativeBySection _ _ _ (by intro e; cases e <;> rfl)
+
 end Unit18

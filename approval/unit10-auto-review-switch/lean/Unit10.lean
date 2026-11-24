@@ -5,6 +5,8 @@ open Lean
 
 namespace Unit10
 
+attribute [local simp] Model.putAt
+
 inductive SwitchPreset | workspaceWrite | auto
   deriving DecidableEq
 
@@ -15,7 +17,7 @@ structure ReviewTurn where
   calls : Nat → Option CallState
 
 def ReviewTurn.record (turn : ReviewTurn) (call : Nat) (state : CallState) : ReviewTurn :=
-  { turn with calls := fun id => if id = call then some state else turn.calls id }
+  { turn with calls := Model.putAt turn.calls call (some state) }
 
 def switchToAuto (turn : ReviewTurn) : ReviewTurn := { turn with preset := .auto }
 
@@ -195,15 +197,6 @@ def browserStages (i : ReviewSwitchInput) : List Json :=
       if isExecuted s k then some (k,"ok") else if s.calls k = some .cancelled then some (k,"ABORTED_BEFORE_DISPATCH") else none))]
   [row first,row selected] ++ (if i.holdFirstReview then [row held] else []) ++ [row done]
 
-/-- Updating a call preserves the records of the other calls. -/
-def sharedRefinement (t : ReviewTurn) (call : Nat) : Smh.FnRefinement
-    (fun v => Model.putAt t.calls call (some v)) (fun v => (t.record call v).calls) where
-  input := id
-  output := id
-  agrees := by
-    intro x
-    rfl
-
 /-- Project the alternating human/automatic workflow to one selected call.
     The initial state includes the workspace preset before any slot is opened. -/
 def watchKey (k : Nat) (e : ReviewSwitchEvent) := match e with
@@ -231,5 +224,32 @@ def watchRefinement (k : Nat) : Smh.Refinement
       · simp [step,watchKey,watchProjection,startCall,answer,review,dispatch,cancel,
           ReviewTurn.record,same,Ne.symm same]
         all_goals first | rfl | split <;> simp_all [Ne.symm same]
+
+def sessionField (k : Model.CardOccurrence) : Smh.Refinement
+    (Model.sessionProtocol {} (fun e => .signal k (Model.SurfaceOp.review e))) Model.watchedReview :=
+  Model.surfaceProjection k _ Model.CallSurface.review Model.SurfaceOp.review rfl (by intros; rfl)
+
+theorem session_matches_component (k : Model.CardOccurrence) (id : Nat) (events : List (ReviewSwitchEvent)) :
+    let r := watchRefinement id
+    let inputs := events.filterMap r.event
+    r.state ((⟨⟨.workspaceWrite,fun _ => none⟩,step⟩ : Smh.Machine ReviewTurn _).run events) = (sessionField k).state
+      ((Model.sessionProtocol {} (fun e => .signal k (.review e))).run inputs) := by
+  apply Model.same_protocol_trace (watchRefinement id) (sessionField k)
+  simp [sessionField,Model.surfaceProjection]
+
+theorem sessionFieldMixed (k : Model.CardOccurrence) :
+    (Model.surfaceSlice k).Tracks ((sessionField k).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+def sessionFieldExecution (k : Model.CardOccurrence) : Smh.Refinement Model.sessionMachine Model.watchedReview :=
+  Model.reviewChannel.project k
+
+theorem watchRefinementInHost (k : Nat) :
+    Model.HostSubstitution (watchRefinement k) :=
+  Model.substituteInHost _
+
+theorem sessionFieldInHost (k : Model.CardOccurrence) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionFieldExecution k)) :=
+  Model.replayInHost _
 
 end Unit10

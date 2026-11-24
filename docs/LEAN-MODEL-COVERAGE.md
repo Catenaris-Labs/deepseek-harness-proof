@@ -6,31 +6,188 @@
 
 ## smh 升级后的共享模型与回放
 
-smh 锁定到 `a2fdf59`。52 个编号单元和 side-lookup 的 113 条精化中，57 条是状态机精化，涉及 46 个编号单元；其余 56 条检查单个函数。旧基线的状态机精化为 8 条，涉及 4 个单元。状态机精化对所列事件的任意序列成立。不同单元可观察同一机器的不同部分，例如 19 和 38 分别核对同键输出在普通结算和冷恢复后的状态，13 和 46 分别核对领取、停止或重投之后的受理回执。单元 3、4、8、37、49、50 与 side-lookup 的共享精化仍是函数级。单元内已有定理与实测按各自报告解读。下方 53 行索引列出每个投影。[共享会话](../model/Model/Session.lean) · [共享协议](../model/Model/Protocols.lean) · [检查入口](../check.sh)
+smh 锁定到 `a2fdf59`。下表按编译通过的精化声明列出各工程的会话投影和协议使用方。函数级精化继续检查原有的单次调用性质；状态机精化另对每条声明的输入字母表及任意长度的序列成立。实际 TypeScript 的对照范围见后面的录制与组件表。[共享会话](../model/Model/Session.lean) · [共享协议](../model/Model/Protocols.lean) · [检查入口](../check.sh)
 
 <a id="protocol-consumers"></a>
 
 ### 协议的实际使用方
 
-按编号单元的状态机精化声明及其证明中直接引用的机器计数。25 个协议里有 9 个由多个单元使用。57 条单元状态机精化中，26 条引用至少一个多单元协议，15 条只引用单单元协议，另 16 条连接其他文件中的机器。一个证明可以连接两个协议，每条精化只计一次。模型库内部的 `journalSystemProjection` 单列于下表，不计入 57 条单元精化。
+`sessionMachine` 和 `hostJournal` 的输入类型分别包含所有会话与路由事件。`scopedHost` 需要已登记状态，并通过 `b.allowed` 限制事件。`sessionProtocol` 只接收编码器提供的输入；`inFlightProtocol` 还要求调用已声明且正在运行。组件状态机另行计数。下表按精化类型中**源机器**的声明统计。[检查脚本](../test-support/check-session-coverage.py)
 
-| 多单元协议 | 单元 |
-| --- | --- |
-| `historyFeed` | 1、22、27、28、31、32、39 |
-| `firstDecision` | 12、15、33、42 |
-| `byteCursor` | 39、40、45 |
-| `currentValue` | 7、15、30 |
-| `checkedJournal` | 31、32 |
-| `followBuffer` | 19、38 |
-| `liveOutput` | 17、44 |
-| `pageHead` | 35、36 |
-| `receiptIndex` | 13、46 |
+记录观察器的等式对任意解码器和任意目标状态机都成立：过滤尝试过的输入，再重放到目标机器。即使会话忽略了一次输入，观察器也可以消费它。`liveProjection` 只约束记录器的 `live` 字段。记录观察器不计入会话语义验证或语义协议的使用方；协议表分别列出两种直接引用。[记录层定义](../model/Model/SessionObservations.lean)
 
-其余 16 个协议分别是 `guardScan`（1）、`snapshotLifetime`（2）、`launchStages`（6）、`approvalWindow`（9）、`watchedReview`（10）、`registration`（11）、`reviewedDispatch`（16）、`streamBuffer`（18）、`journalCursor`（20）、`addressedReceipt`（24）、`tokenLineage`（26）、`windowBounds`（41）、`selectedSource`（47）、`handoffReceipt`（48）、`reservationBook`（51）和 `orderedConsent`（52）。[协议定义](../model/Model/Protocols.lean)
+完整事件的 18 条直接投影包括审批面板断线／重连、流停止及页边界等。另有 43 条保留单元状态及相关的领域状态。协议内输入用原单元转移计算；解码器证明被识别的输入确能编码回同一事件，且覆盖全部可编码输入。遇到其他事件，领域状态机先处理事件，再取单元的读值。单元 2 给出一个可区分的交错：捕获后释放得到 `(true,true)`，中间插入重启再释放得到 `(false,false)`。另有一般反例证明，同一空回调列表无法反推调用是否已登记。63 条 `Tracks` 仅按读值计数，表中完整事件精化另要求逐步转移证明。[完整事件转移](../model/Model/ProtocolExecution.lean) · [单元 2](../gate/unit2-visibility/lean/Unit2.lean) · [字段与路由](../model/Model/FullSession.lean)
+
+函数契约描述单次求值。继此前合并 15 条后，Lean 对其余 41 条逐项展开定义并比较 `Smh.FnRefinement.agrees` 的左右两侧。单元 9、20、29、33、35、38、39、52 中有 8 条可由定义相等直接得出，已去掉重复声明。保留的 33 条继续经过相同检查。部分证明只需按输入分情况，因此这些契约始终与多步行为分列。[审计脚本](../test-support/check-lean-models.py) · [共享函数](../model/Model/Core.lean)
+
+实时调用写 `text` 时检查运行槽；不存在、已停止或已得出结果时，整个会话保持原状。PTC 的 deadline 在运行中的求值上创建。Lean 证明未声明时收到 deadline，之后声明调用并收到第一个回调，该回调仍会被接收；已退役调用收到 deadline 保持原状。未声明时人为注入超时是模型反例输入。本轮另跑单元 44 的 9 条 Node PTC 用例，含两个执行模式中的真实超时及后续调用。[生产计时器](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/ptc-runtime/ptc-runtime-node/src/worker.ts#L125) · [门控定理](../model/Model/FullSession.lean)
+
+后台追加针对具体调用位置和 Job ID，只向已登记且仍在运行的任务追加非空块。Web Host 在真实工具体内登记有所有者的任务，停止子调用时保留任务，结算任务后拒绝迟到输出。客户端的页、响应字节计数和日志游标可以早于当前加载窗口中的调用声明。对任意调用、任意长的观察信号序列，`signal_trace_preserves_effects` 证明调用槽、服务状态、文件快照、队列与持久调用日志保持原值。获授权的对端答复可以结算对应审批。服务端打开文件、实际执行及文件写入使用各自的准入规则。[全部信号的准入分支](../model/Model/Session.lean) · [实测](../test-support/system-stop.e2e.ts)
+
+每个指定输入协议的 `InHost` 定理接收完整路由事件和任意起始 Host。组件的同名定理另证明两种替换性质。第一种按会话分配实例，允许输入来自 Host 或显式组件接口，按持久、进程或指定调用的生命周期决定保留与回收。第二种允许客户端根据公开视图选择输入，再把结果作为真正的 `hostJournal` 动作提交。归纳结论比较两次独立执行的全部 Host 状态和组件公开值。`commits_agree` 还证明两边逐次发给 Host 的操作序列相同。`erases_to_hostJournal` 证明在原 Host 重放这些操作可以还原安装组件后的 Host 状态；当输入全是原生事件时，重放序列就是原输入。前提是客户端通过该组件的公开接口读取状态。这里没有假设两条轨迹最后相等。[组合与归纳证明](../model/Model/HostContext.lean)
+
+表末的“固定原生输入”还要求一条具体的解码等式。例子包括单元 39 把实际日志字节送入具体读取游标、45 把实际响应块送入累积缓冲，以及 9 的审批面板。单元 1 有一个带反馈的客户端，首次守卫拒绝会写入原审批的决定。单元 15 的挂载代际有不同的信息来源。两次不同代际的挂载产生相同的原生日志但不同的网关状态；加入显式挂载通知后，Lean 证明旧答复被忽略、新答复写入原审批。这两条证据使用固定的模型连接方式，未额外声称生产代码中的任意插件均采用该方式。[守卫反馈](../gate/unit1-gate/lean/Unit1.lean) · [窗口代际](../approval/unit15-approval-recovery/lean/Unit15.lean)
+
+<!-- session-coverage:begin -->
+
+按各精化原本接收的输入分类，共 173 条语义状态机精化。其中 18 条直接投影完整事件，43 条以完整事件驱动带领域状态的单元机器，4 条投影已登记的 Host 窗口，58 条只允许显式编码的会话事件，50 条连接组件或局部协议。前述 58 条各有全 Host 事件重放定理，50 条各有组件替换后 Host 操作与状态相等的定理，明细见本节末表。另有 33 条函数精化。32 条记录观察器仅约束事件解码，单独计数。53 个工程另有 63 条字段定理把实际读取值接到完整会话事件序列。
+
+| 协议 | 直接引用的语义精化所在工程 | 记录观察器所在工程 |
+| --- | --- | --- |
+| `addressedReceipt` | 24 | 24、48 |
+| `approvalWindow` | 9、15 | 15 |
+| `byteCursor` | 39、40、45 | 39、40、45 |
+| `checkedJournal` | 31、32 | 32 |
+| `currentValue` | 4、7、8、15、30、37、49、50 | 7 |
+| `firstDecision` | 12、15、33、42 | 12、15、33、42 |
+| `followBuffer` | 19、38、40 | 19、38 |
+| `guardScan` | 1、49 | — |
+| `handoffReceipt` | 48 | 22 |
+| `historyFeed` | 1、22、27、28、31、32、39 | 28 |
+| `journalCursor` | 20 | 20、41 |
+| `launchStages` | 6 | — |
+| `liveOutput` | 17、44 | 17、44 |
+| `orderedConsent` | 3、52 | — |
+| `pageHead` | 35、36 | 35 |
+| `receiptIndex` | 13、46 | 13、46 |
+| `registration` | 11、12 | — |
+| `reservationBook` | 51 | 44、51 |
+| `reviewedDispatch` | 16、17 | — |
+| `selectedSource` | 47 | 22 |
+| `snapshotLifetime` | 2、3、side-lookup | — |
+| `streamBuffer` | 18、42 | — |
+| `tokenLineage` | 26、27 | 26、27 |
+| `watchedReview` | 10、11 | — |
+| `windowBounds` | 41 | 35、41 |
+
+| 工程 | 完整事件直接投影 | 完整事件带领域状态 | 已登记 Host 窗口 | 指定事件集 | 任意交错的字段定理 | 仅记录观察 | 单次函数等式 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [1](../gate/unit1-gate/lean/Unit1.lean) | `guardsAcrossSession` | — | — | `sessionField` | `sessionFieldMixed` | — | `sharedRefinement` |
+| [2](../gate/unit2-visibility/lean/Unit2.lean) | — | `sessionFieldExecution` | — | `sessionField` | `sessionFieldMixed` | — | `sharedRefinement` |
+| [3](../gate/unit3-ptc/lean/Unit3.lean) | — | `sessionBindingExecution`、`nestedPolicyExecution`、`bindingLifetimeExecution` | — | `sessionBinding`、`nestedPolicy`、`bindingLifetime` | `sessionBindingMixed`、`nestedPolicyMixed`、`bindingLifetimeMixed` | — | `sharedRefinement` |
+| [4](../gate/unit4-args/lean/Unit4.lean) | — | `registryAdmissionExecution` | — | `registryAdmission` | `registryAdmissionMixed` | — | — |
+| [5](../approval/unit5-approval-binding/lean/Unit5.lean) | — | `answerExecution` | `routedApprovalRefinement` | `answerInputs` | `decisionAtMixed`、`answerInputsMixed` | — | — |
+| [6](../isolation/unit6-sandbox-failure/lean/Unit6.lean) | — | `sessionLaunchExecution` | — | `sessionLaunch` | `sessionLaunchMixed` | — | `sharedRefinement` |
+| [7](../isolation/unit7-session-isolation/lean/Unit7.lean) | — | `sessionWriteGrantExecution` | — | `sessionWriteGrant` | `sessionWriteGrantMixed` | `sessionGrant` | — |
+| [8](../isolation/unit8-network-isolation/lean/Unit8.lean) | `sessionAllowlist` | — | — | — | `allowlistMixed` | — | `sharedRefinement` |
+| [9](../approval/unit9-web-approval/lean/Unit9.lean) | `sessionFieldExecution` | — | — | `sessionField` | `sessionFieldMixed` | — | — |
+| [10](../approval/unit10-auto-review-switch/lean/Unit10.lean) | `sessionFieldExecution` | — | — | `sessionField` | `sessionFieldMixed` | — | — |
+| [11](../approval/unit11-auto-review-reload/lean/Unit11.lean) | `sessionFieldExecution`、`reviewAcrossReloadExecution` | — | — | `sessionField`、`reviewAcrossReload` | `sessionFieldMixed`、`reviewAcrossReloadMixed` | — | — |
+| [12](../gate/unit12-tool-removal/lean/Unit12.lean) | `providerRegistrationExecution` | — | — | `providerRegistration` | `providerRegistrationMixed` | `sessionTrace` | `sharedRefinement` |
+| [13](../turns/unit13-prompt-dedup/lean/Unit13.lean) | `receiptAcrossSession` | — | — | `durableReceipt` | `durableReceiptMixed` | `sessionTrace` | `sharedRefinement` |
+| [14](../turns/unit14-queue-claim/lean/Unit14.lean) | — | `claimExecution` | `routedClaims` | `claimInputs` | `waitingAtMixed`、`claimInputsMixed` | — | `sharedRefinement` |
+| [15](../approval/unit15-approval-recovery/lean/Unit15.lean) | `sessionWindowExecution` | — | — | `sessionWindow` | `sessionWindowMixed` | `sessionTrace`、`windowReconnect` | `sharedRefinement` |
+| [16](../approval/unit16-auto-review-failure/lean/Unit16.lean) | — | `sessionFieldExecution` | — | `sessionField` | `sessionFieldMixed` | — | `sharedRefinement` |
+| [17](../turns/unit17-stop-boundary/lean/Unit17.lean) | — | `reviewBeforeStopExecution` | — | `reviewBeforeStop` | `reviewBeforeStopMixed` | `sessionTrace` | `sharedRefinement` |
+| [18](../turns/unit18-model-stream-retry/lean/Unit18.lean) | `sessionFieldExecution` | — | — | `sessionField` | `sessionFieldMixed` | — | `sharedRefinement` |
+| [19](../recovery/unit19-tool-job-results/lean/Unit19.lean) | — | `sessionJobBufferExecution` | — | `sessionJobBuffer` | `sessionJobBufferMixed` | `sessionTrace` | — |
+| [20](../recovery/unit20-result-stream-recovery/lean/Unit20.lean) | — | `sessionNextRowExecution` | — | `sessionNextRow` | `sessionNextRowMixed` | `sessionTrace` | — |
+| [21](../recovery/unit21-host-crash-recovery/lean/Unit21.lean) | — | `claimExecution` | `routedRestoredQueues` | `claimInputs` | `restoredAtMixed`、`claimInputsMixed` | — | `sharedRefinement` |
+| [22](../delivery/unit22-file-delivery/lean/Unit22.lean) | — | `manifestProjectionExecution` | — | `manifestProjection` | `manifestProjectionMixed` | `backingService`、`offeredFileReceipt` | `sharedRefinement` |
+| [23](../approval/unit23-approval-host-crash/lean/Unit23.lean) | — | `coldDeliveryRefinementExecution` | — | `coldDeliveryRefinement` | `coldDeliveryRefinementMixed` | — | `sharedRefinement` |
+| [24](../isolation/unit24-web-identity/lean/Unit24.lean) | — | `sessionPeerReceiptExecution` | — | `sessionPeerReceipt` | `sessionPeerReceiptMixed` | `sessionTrace` | `sharedRefinement` |
+| [25](../isolation/unit25-revocation/lean/Unit25.lean) | `fileProjection`、`routedFileRefinement` | `responseRefinementExecution` | — | `responseRefinement` | `responseRefinementMixed` | — | `sharedRefinement` |
+| [26](../gate/unit26-call-identity/lean/Unit26.lean) | — | `sessionParentsExecution` | — | `sessionParents` | `sessionParentsMixed` | `sessionTrace` | — |
+| [27](../agents/unit27-concurrent-lineage/lean/Unit27.lean) | — | `sessionParentsExecution` | — | `sessionParents` | `sessionParentsMixed` | `enteredTokens` | — |
+| [28](../agents/unit28-sibling-agents/lean/Unit28.lean) | — | `sessionSlotResultExecution` | — | `sessionSlotResult` | `sessionSlotResultMixed` | `sessionTrace` | — |
+| [29](../agents/unit29-sibling-cancel/lean/Unit29.lean) | — | `completionExecution` | `routedChildRefinement` | `completionInputs` | `noticeAtMixed`、`completionInputsMixed` | — | `sharedRefinement`、`completionRefinement` |
+| [30](../agents/unit30-child-rewake/lean/Unit30.lean) | — | `occurrenceRefinementExecution`、`staleRefinementExecution` | — | `occurrenceRefinement`、`staleRefinement` | `occurrenceRefinementMixed`、`staleRefinementMixed` | — | `sharedRefinement`、`completionRefinement`、`noticeRefinement` |
+| [31](../agents/unit31-same-turn-calls/lean/Unit31.lean) | — | `sessionWriterExecution` | — | `sessionWriter` | `sessionWriterMixed` | — | — |
+| [32](../recovery/unit32-call-restart/lean/Unit32.lean) | — | `sessionClosedLogExecution` | — | `sessionClosedLog` | `sessionClosedLogMixed` | `sessionTrace` | — |
+| [33](../recovery/unit33-interrupted-step/lean/Unit33.lean) | — | `sessionRecoveredResultExecution` | — | `sessionRecoveredResult` | `sessionRecoveredResultMixed` | `sessionTrace` | — |
+| [34](../recovery/unit34-unstarted-step/lean/Unit34.lean) | — | `headerRefinementExecution` | — | `headerRefinement` | `headerRefinementMixed` | — | `sharedRefinement` |
+| [35](../ui/unit35-paged-card/lean/Unit35.lean) | — | `sessionDeclarationExecution` | — | `sessionDeclaration` | `sessionDeclarationMixed` | `sessionTrace`、`pageIntervals` | — |
+| [36](../ui/unit36-paged-unknown/lean/Unit36.lean) | — | `sessionPageHeadsExecution` | — | `sessionPageHeads` | `sessionPageHeadsMixed` | `sessionTrace` | `sharedRefinement` |
+| [37](../gate/unit37-hook-identity/lean/Unit37.lean) | — | `sessionIdentityExecution` | — | `sessionIdentity` | `sessionIdentityMixed` | — | — |
+| [38](../recovery/unit38-job-host-crash/lean/Unit38.lean) | — | `sessionJobBufferExecution` | — | `sessionJobBuffer` | `sessionJobBufferMixed` | `sessionTrace` | — |
+| [39](../recovery/unit39-torn-result/lean/Unit39.lean) | `sessionJournalOffsetExecution` | — | — | `sessionJournalOffset` | `sessionJournalOffsetMixed` | `sessionTrace` | — |
+| [40](../recovery/unit40-job-follow/lean/Unit40.lean) | — | `sessionJobBufferExecution` | — | `sessionJobBuffer` | `sessionJobBufferMixed` | `sessionTrace` | — |
+| [41](../ui/unit41-live-pagination/lean/Unit41.lean) | `sessionBoundsExecution` | — | — | `sessionBounds` | `sessionBoundsMixed` | `sessionTrace`、`liveRowCursor` | `sharedRefinement` |
+| [42](../turns/unit42-manual-retry/lean/Unit42.lean) | `retryBufferExecution` | — | — | `retryBuffer` | `retryBufferMixed` | `sessionTrace` | `sharedRefinement` |
+| [43](../turns/unit43-external-stop/lean/Unit43.lean) | — | `sessionProcessExitExecution` | — | `sessionProcessExit` | `sessionProcessExitMixed` | `sessionTrace` | `sharedRefinement` |
+| [44](../isolation/unit44-ptc-budgets/lean/Unit44.lean) | — | `sessionDeadlinesExecution` | — | `sessionDeadlines` | `sessionDeadlinesMixed` | `sessionTrace`、`callbackReservations` | — |
+| [45](../delivery/unit45-large-delivery/lean/Unit45.lean) | `sessionResponseSizeExecution` | — | — | `sessionResponseSize` | `sessionResponseSizeMixed` | `sessionTrace` | `sharedRefinement` |
+| [46](../turns/unit46-stop-crash-redelivery/lean/Unit46.lean) | `receiptAcrossSession` | — | — | `durableReceipt` | `durableReceiptMixed` | `sessionTrace` | `sharedRefinement` |
+| [47](../delivery/unit47-helper-delivery/lean/Unit47.lean) | — | `sessionHelperExecution` | — | `sessionHelper` | `sessionHelperMixed` | — | `sharedRefinement` |
+| [48](../delivery/unit48-desktop-handoff/lean/Unit48.lean) | — | `sessionReceiptExecution` | — | `sessionReceipt` | `sessionReceiptMixed` | `receiverAddress` | — |
+| [49](../gate/unit49-tool-contract/lean/Unit49.lean) | `contractGuardsExecution` | `sessionBindingExecution` | — | `sessionBinding`、`contractGuards` | `sessionBindingMixed`、`contractGuardsMixed` | — | `sharedRefinement` |
+| [50](../isolation/unit50-ptc-network/lean/Unit50.lean) | — | `sessionProxyExecution` | — | `sessionProxy` | `sessionProxyMixed` | — | `sharedRefinement` |
+| [51](../isolation/unit51-ptc-admission/lean/Unit51.lean) | — | `sessionLimitsExecution` | — | `sessionLimits` | `sessionLimitsMixed` | `sessionTrace` | — |
+| [52](../approval/unit52-ptc-child-consent/lean/Unit52.lean) | — | `sessionFieldExecution` | — | `sessionField` | `sessionFieldMixed` | — | — |
+| [side-lookup](../gate/side-lookup/lean/Side.lean) | — | `sessionDefinitionExecution`、`captureLifetimeExecution` | — | `sessionDefinition`、`captureLifetime` | `sessionDefinitionMixed`、`captureLifetimeMixed` | — | `sharedRefinement` |
+
+以下 58 条定理从任意起始 Host 和任意长度的路由输入推出原生会话的读值。50 条组件替换定理在所有使用公开视图的 Host 客户端中保持整个 Host 状态。其中 8 条另给出了固定的原生解码以及独立重放具体组件的等式。
+
+| 工程 | 任意 Host 输入重放 | 组件在 Host 中的替换 | 固定原生输入的具体组件重放 |
+| --- | --- | --- | --- |
+| 1 | `sessionFieldInHost` | `guardHistoryRefinementInHost` | `guardHistoryRefinementNative` |
+| 2 | `sessionFieldInHost` | `snapshotLifetimeRefinementInHost` | — |
+| 3 | `sessionBindingInHost`、`nestedPolicyInHost`、`bindingLifetimeInHost` | — | — |
+| 4 | `registryAdmissionInHost` | — | — |
+| 5 | `answerInputsInHost` | `sharedRefinementInHost`、`systemRefinementInHost` | — |
+| 6 | `sessionLaunchInHost` | `launchRefinementInHost` | — |
+| 7 | `sessionWriteGrantInHost` | `grantRefinementInHost` | — |
+| 8 | — | — | — |
+| 9 | `sessionFieldInHost` | `panelRefinementInHost` | `panelRefinementNative` |
+| 10 | `sessionFieldInHost` | `watchRefinementInHost` | — |
+| 11 | `sessionFieldInHost`、`reviewAcrossReloadInHost` | `generationRefinementInHost` | `generationRefinementNative` |
+| 12 | `providerRegistrationInHost` | `availabilityRefinementInHost` | — |
+| 13 | `durableReceiptInHost` | `receiptRefinementInHost` | `receiptRefinementNative` |
+| 14 | `claimInputsInHost` | `claimsRefinementInHost`、`systemRefinementInHost` | — |
+| 15 | `sessionWindowInHost` | `firstReplyRefinementInHost`、`generationRefinementInHost` | — |
+| 16 | `sessionFieldInHost` | `dispatchRefinementInHost` | — |
+| 17 | `reviewBeforeStopInHost` | `outputRefinementInHost` | — |
+| 18 | `sessionFieldInHost` | `streamRefinementInHost` | `streamRefinementNative` |
+| 19 | `sessionJobBufferInHost` | `jobFeedRefinementInHost` | — |
+| 20 | `sessionNextRowInHost` | `streamCursorRefinementInHost` | — |
+| 21 | `claimInputsInHost` | `claimsRefinementInHost`、`systemRefinementInHost`、`journalRefinementInHost` | — |
+| 22 | `manifestProjectionInHost` | `deliveryRefinementInHost` | — |
+| 23 | `coldDeliveryRefinementInHost` | — | — |
+| 24 | `sessionPeerReceiptInHost` | `replyKeyRefinementInHost` | — |
+| 25 | `responseRefinementInHost` | — | — |
+| 26 | `sessionParentsInHost` | `nestedTokenRefinementInHost` | — |
+| 27 | `sessionParentsInHost` | `pathRefinementInHost`、`deliveryRefinementInHost` | — |
+| 28 | `sessionSlotResultInHost` | `siblingMailboxRefinementInHost`、`parentMailboxRefinementInHost` | — |
+| 29 | `completionInputsInHost` | `systemRefinementInHost` | — |
+| 30 | `occurrenceRefinementInHost`、`staleRefinementInHost` | — | — |
+| 31 | `sessionWriterInHost` | `outstandingRefinementInHost` | — |
+| 32 | `sessionClosedLogInHost` | `readbackRefinementInHost` | — |
+| 33 | `sessionRecoveredResultInHost` | `coldResultRefinementInHost` | — |
+| 34 | `headerRefinementInHost` | — | — |
+| 35 | `sessionDeclarationInHost` | `pagedHeadRefinementInHost` | — |
+| 36 | `sessionPageHeadsInHost` | `unknownWindowRefinementInHost` | — |
+| 37 | `sessionIdentityInHost` | — | — |
+| 38 | `sessionJobBufferInHost` | `bufferRefinementInHost` | — |
+| 39 | `sessionJournalOffsetInHost` | `committedLinesRefinementInHost`、`physicalCursorRefinementInHost` | `physicalCursorRefinementNative` |
+| 40 | `sessionJobBufferInHost` | `ringEndRefinementInHost` | — |
+| 41 | `sessionBoundsInHost` | `boundsRefinementInHost` | `boundsRefinementNative` |
+| 42 | `retryBufferInHost` | `terminalRefinementInHost` | — |
+| 43 | `sessionProcessExitInHost` | `drainRefinementInHost` | — |
+| 44 | `sessionDeadlinesInHost` | `callbackDeadlineRefinementInHost` | — |
+| 45 | `sessionResponseSizeInHost` | `sizeRefinementInHost` | `sizeRefinementNative` |
+| 46 | `durableReceiptInHost` | `redeliveryRefinementInHost` | — |
+| 47 | `sessionHelperInHost` | `sourceRefinementInHost` | — |
+| 48 | `sessionReceiptInHost` | `handoffReceiptRefinementInHost` | — |
+| 49 | `sessionBindingInHost`、`contractGuardsInHost` | — | — |
+| 50 | `sessionProxyInHost` | — | — |
+| 51 | `sessionLimitsInHost` | `reservationRefinementInHost` | — |
+| 52 | `sessionFieldInHost` | `consentRefinementInHost` | — |
+| side-lookup | `sessionDefinitionInHost`、`captureLifetimeInHost` | — | — |
+
+<!-- session-coverage:end -->
+
+### 完整事件序列与生命周期
+
+- **Runner 和端口。** 单元 8 直接投影完整会话的端口策略。对于 runner，`runnerChange` 读取事件前的调用存活状态，决定是否向独立的启动状态机送入该事件；解码器不读 runner 阶段。对任意起始状态和任意会话后缀，折叠结果等于 `services.launch k`。未声明调用的单次 begin 不会改变 idle。[单元 8](../isolation/unit8-network-isolation/lean/Unit8.lean)
+- **PTC 和资源。** `tokens_after_trace` 对完整会话事件集成立。单元 27 从最后一次获准进入取 token、从前一次进入或边界输入取父 token、从声明位置取根 ID；`stopped_entry_absent_after_reuse` 证明停止后的旧位置始终读不到活跃入口。这个观测量跟踪进入事件，完整的 JavaScript 返回栈不在该模型内。[单元 27](../agents/unit27-concurrent-lineage/lean/Unit27.lean) 声明过的调用停止后，无须存在审批记录，经过任意跨会话后缀仍不能重新取得 token、登记 reservation 或取得逐层授权。停止和冷恢复清空运行期 token 与预留并关闭 consent。已落下的 peer 回执和匹配的持久结果保留可读。UI 分页和已启动后台任务的输出继续按照各自的事件处理。[交错定理](../model/Model/SessionInterleavings.lean) · [跨会话归纳](../model/Model/RetiredCall.lean)
+- **审批与结果。** `peerReply` 接收网关已认证的身份与答复能力，再核对调用是否存活、对应审批是否待决、签发 peer 是否匹配。成功时同一步写入决定和回执，重提保持原状态。`durableResult` 为已结算的调用索引第一条匹配的持久记录，核对轮、步、调用 ID、失败标志和归一化结果。日志读取和来源序号的合法性另见单元 31–36。[准入条件](../model/Model/Session.lean)
+- **部署参数。** `configuredHost` 在初态按会话和调用位置提供 consent 层级序列、并发上限、字节上限与签发 peer。默认夹具使用两层。回归使用三个不同层级、两个预留和五字节总预算，同时覆盖缺一层同意、超额申请、重复答复和重启后的迟到事件。这里的定理描述 Lean 模型；各部署的真实运行范围见后文。[配置与回归](../model/Model/SessionInterleavings.lean)
+
 
 | 规格 | 共享模型现在能推出什么 | 适用范围与实现对照 |
 | --- | --- | --- |
-| 系统与会话日志的关系 | `journal_projects_to_system` 证明，从任意已登记的 Host 状态出发，逐会话路由操作再投影，和旧系统处理相同答复、停止、完成、领取事件得到相同的完整状态。两个调用可在不同会话使用相同 ID。 | 每个受观察的调用键在窗口内选定一个调用位置，各审批 ID 在同一会话内可区分；队列观察一个指定会话。创建、重启及文件传输属于完整 Host 的事件集。九条真实 Host 停止录制另见下表。[精化与任意序列定理](../model/Model/JournalSystem.lean) |
+| 受限执行、网络和文件交付 | 会话记录调用位置、启动阶段、启动时取得的可写根、实时端口策略、代理对应的目标、两种文件后端、清单及逐请求快照。已停止的待批调用在任意 Host 后缀之后都不能再经该调用写文件或转发请求；有效审批下的合法写入可以经清单和版本 URL 读回。 | 适用于显式部署的受限命令和 TCP 代理，传入已解析的根与相对路径。已经分派给操作系统的操作及外部文件替换是环境事件。每个并发请求分配独立响应句柄。实测及其范围见下方部署回归。[服务状态](../model/Model/Services.lean) · [跨域定理](../model/Model/ServiceLaws.lean) · [文件差分](../test-support/compare-session-files.mjs) |
+| 系统与会话日志的关系 | `journal_projects_to_system` 证明，从任意已登记的 Host 状态出发，逐会话路由操作再投影，和旧系统处理相同答复、停止、完成、领取事件得到相同的完整状态。两个调用可在不同会话使用相同 ID。 | 每个受观察的调用键在窗口内选定一个调用位置，各审批 ID 在同一会话内可区分；队列观察一个指定会话。创建、重启及文件传输属于完整 Host 的事件集。60 条真实 Host 停止录制另见下表。[精化与任意序列定理](../model/Model/JournalSystem.lean) |
 | #1 同批重复 ID | 原版批次声明、随后任意排列的结果事件都写入同一会话日志。单元 31 证明，原版回读成功当且仅当 ID 唯一，开启准入检查后总能回读。被拒批次保留已建模的调用历史和会话状态，零条新增分派。 | 该定理从空批次历史开始，完成顺序是相应调用的排列；拒批保持状态的定理允许任意前缀。真实 Host 另写一条 `assistant/attempt` 并以 `INVALID_RESPONSE` 结束轮次，这两项由单元 31 的拒批判据核对。生产读取器的 1,600 组差分和 Chrome 的重复批次用例见单元 31。[写入策略](../model/Model/SessionExecution.lean) · [读取与结算](../agents/unit31-same-turn-calls/lean/Unit31.lean) |
 | 取消后迟到的答复或工具结果 | 一次停止同时结算待批审批并将运行中的子调用转入停止流程。对任意后续答复、领取、停止和完成事件序列，审批始终为 cancelled，父通知的观测值只能是空，或不含结果的 aborted 通知。证明将子调用不变量沿精化投回组合状态。 | 前提为同一个会话与调用组合键，停止前正在运行且待批。模型允许兄弟调用的事件交错，期间没有为该键新建生命周期。真实 Web Host 的联合录制核对审批与子调用。队列另有独立录制。原键投影沿用该生命周期的前提；支持复用的联合证明见下文。[组合证明](../model/Model/System.lean) · [单元 29 的父通知定理](../agents/unit29-sibling-cancel/lean/Unit29.lean) |
 | #2 已领取的请求在冷恢复时丢失 | 原策略在“受理、领取、重启、重发”后仍保留去重信息，队列与用户日志都找不到原消息。修复策略对任意后续重试、领取、落盘和重启，都能在队列、未落盘的领取记录或用户历史中定位原 requestId 和 messageId。 | 共享证明跟踪单个请求。多消息在步／轮边界的领取顺序另由队列精化覆盖。下表的恢复录制比较两项 ID 与落盘状态；真实杀进程另见单元 21。[单请求状态机](../model/Model/Recovery.lean) · [单元 21 的具体日志投影](../recovery/unit21-host-crash-recovery/lean/Unit21.lean) |
@@ -47,15 +204,40 @@ smh 锁定到 `a2fdf59`。52 个编号单元和 side-lookup 的 113 条精化中
 
 | 录制来源（零补丁与修复版分别运行） | 输入与观测位置 | 本轮 smh 回放 |
 | --- | --- | --- |
-| 组合系统，真实 Web Host 的本地 spawn、Native 工具和审批服务 | 八条序列使用 `ask`，另一条保留委派默认的 `never`。并行工具控制子轮次结束时间。每步读取审批决定、子轮次信号或终态及父通知的发送方、原因和值 | 9 条序列，29 个检查点一致。待批时连续停止，迟到的批准不能让工具启动。批准后连续停止，工具只进入一次。成功完成后再停，父会话保留成功值；中止完成后再停，父会话保留无结果的 aborted 通知。四种新增时序都只有一个审批决定和一条最终通知。九种时序另用全新 Host 独立复跑三遍，每次都在父会话空闲后复核最后一次观测。[Host 驱动](../test-support/system-stop.e2e.ts) |
+| 真实 Web Host、本地子 agent、Native 工具、审批与父通知 | 在人工批准或拒绝、工具排空的前后插入 0–3 次停止。另有先停止、后排空、再收到迟到批准的序列，以及进入测试前默认策略已拒绝的序列。 | 每边 60 条、255 个检查点。两版逐步一致。核对原审批 ID 的决定、子调用停止或完成、父通知的发送方及返回值。此前 9 种时序另用全新 Host 复跑过三遍。[Host 驱动](../test-support/system-stop.e2e.ts) |
+| 已发布 job 与发起调用停止 | 在上述 Web 测试的停止前、停止后、空输出后、有效输出后、job 自行完成后及再次追加后，读取工具自身的 AbortSignal、同一 job ID 的状态和缓冲；额外核对 owner 及取消回调次数。 | 每版各 1 条独立录制、6 帧。两版均从 running 进入 completed，取消回调 0 次，只有运行中非空的一块进入缓冲。回放入口 `detached-job` 读取会话模型的实际 job 状态。[定理](../model/Model/FullSession.lean) · [录制](../test-support/system-stop.e2e.ts) |
 | 单元 5，SDK transport 和会话日志 | 两条待批请求的会话、位置、答复、取消及交错。每次操作后按两个组合键读取完整决定列表 | 576 条序列，2,304 个检查点，4,608 份按键观测一致 |
 | 单元 14，生产 `ReactLoopInbox` | 两队列各 0–3 条消息，枚举长度 0–4 的步／轮边界序列。逐次核对领取批次及剩余队列顺序 | 496 条序列，1,568 个检查点一致 |
-| 单元 21，生产命令控制器、inbox 投影及 `openTurnClosers` | 两种投递目标，分别在入队、领取、写入 user/message 后开始恢复，各恢复两次，随后从空回执缓存经 `SessionCommandController.prompt` 重提同一 requestId。记录回执、本次提交新增日志数、队列与用户历史里的双 ID | 6 条序列，30 个检查点一致。六次重提均返回 accepted 并新增 0 条日志，原消息按崩溃位置留在队列或用户历史。原版 Lean 策略恰在两条已领取但尚未写入 user/message 的序列上出现差异 |
-| 单元 30、31，生产聊天卡片组装器 | 同轮分步或跨轮，复用或区分 ID，两次结果分别成功或失败。每个完整调用后重建窗口，读取可见卡片的顺序、归属、状态和值 | 16 条序列，32 个检查点一致；仅用 callId 的原版 Lean 策略恰在 8 条复用 ID 的序列上出现差异 |
-| 同一份生产日志的队列、审批和工具结果 | 两种投递目标 × 是否领取 × 重启前是否已决定；两次调用生产 closer，每一步读取两个队列、审批 ID 及决定、工具结果及错误码 | 每边 8 条、56 个检查点。两版差异恰为 6 条：领取导致两版队列不同，待批导致两版审批日志不同；两种条件均不存在的 2 条完全一致。[录制](../test-support/record-session-cut.mjs) |
+| 单元 21，生产命令控制器、inbox 投影及 `openTurnClosers` | 步和轮两种目标 × 入队、领取、写入用户消息三种切点 × 连续重启 1–4 次。枚举每次重启前是否用原 ID 重提，最后再重提一次。 | 每边 180 条、1,422 个检查点。恢复修复恰在已领取且未写入的 60 条上可区分；比较每次回执、新增日志、队列及用户历史里的原请求和消息 ID。[录制](../test-support/record-inbox-recovery.mjs) |
+| 单元 30、31，生产聊天卡片组装器 | 两次或三次调用，枚举 ID 的相等关系、相邻步骤是否跨轮及各次成功或失败，包含首尾复用而中间使用不同 ID。每个完整调用后重建窗口，读取可见卡片的顺序、归属、状态和值 | 每边 176 条序列，512 个检查点。两版恰在 136 条复用 ID 的序列上出现差异 |
+| 同一份生产日志的队列、审批和工具结果 | 枚举提交、领取、用户消息落盘与两种工具启动／审批顺序的各级前缀之间所有保持内部顺序的交错，区分两种投递目标，再重启 1–3 次。 | 每边 1,416 条、10,704 个检查点。两版恰在 630 条上有差异，逐帧核对只有需恢复的队列与待补的审批决定字段发生变化。[录制](../test-support/record-session-cut.mjs) |
 | 冷恢复卡头 | 两组工具名、参数，各取已声明、已启动两种切点。每次声明、启动、两次关闭后用真实聊天组装器重建完整窗口 | 每边 4 条、14 个检查点。缺启动的 2 条，原版缺名字和参数，修复版取自本次声明；有启动的 2 条一致。[录制](../ui/unit35-paged-card/compare-windows.mjs) |
 
-七组各在零补丁 `2e39e70` 和补丁序列上产生 1,115 条序列、4,033 个检查点。对含动态生成 ID 的两组，先用每次运行的实际 ID 检查消息和通知，再归一化分配值跨版本对照。原版与修复版均要通过各自的 Lean 策略，驱动另核对实际输出发生差异的精确集合。联合冷恢复使用生产投影和 closer、内存中的单个日志；杀进程另见单元 21、23、34。Host 停止样本在操作结束时读取，审批和停止两个内部动作的原子性不在观测范围内。[双基线驱动](../test-support/check-recorded-cases.py) · [Lean 回放入口](../model/Main.lean)
+八组各在零补丁 `2e39e70` 和补丁序列上产生 2,909 条序列、16,785 个检查点。对含动态生成 ID 的两组，先用每次运行的实际 ID 检查消息和通知，再归一化分配值跨版本对照。原版与修复版均要通过各自的 Lean 策略，驱动另核对实际输出发生差异的精确集合。联合冷恢复枚举日志来源间的交错，输入是合成的历史前缀，观测来自生产投影和 closer 使用的同一份内存日志；杀进程另见单元 21、23、34。Host 停止样本在操作结束时读取，审批和停止两个内部动作的原子性不在观测范围内。[双基线驱动](../test-support/check-recorded-cases.py) · [Lean 回放入口](../model/Main.lean)
+
+### 受限执行与文件服务的部署回归
+
+下表分别列出生产 Host／组件、真实文件系统及回环 TCP 的证据。`check.sh` 包含 1,408 条 HTTP 文件差分、两套各 720 条的文件与 TCP 时序、单元 7 的 24 条权限序列。macOS 还运行单元 8 的 80 条 Seatbelt 配置。单元 6 的 21 条故障与正对照用例有单独入口。
+
+在单文件服务部署中，目录项和已持有描述符各自指向 inode。替换路径分配新 inode，原地覆写只改当前目录项的 inode。TCP 写入将字节加入队列，读操作按给定长度取前缀，FIN 与读端 EOF 分开。`process_after_boundary` 对所有有限的 Host 和操作系统交错，证明处理后的进程状态等于仅重放真正获准的操作。`boundary_conserves_bytes` 对任意字节与读取长度证明“成功发送 = 已读前缀 ++ 待读后缀”。`inode_survives` 量化任意旧 inode；`restricted_launch_requires_order` 量化任意长启动输入，证明到达命令阶段前必经 begin、prepared、started。这个配置假定一个持续存在的普通文件和一条可靠、已建立的单向连接。[Lean 定理](../model/Model/ProcessIO.lean)
+
+单元 1 对守卫数至多为三的任意 `GateInput` 证明它属于枚举域。实测覆盖 21,000 个输入，每项采集是否执行、是否询问、调用守卫数及四个错误字段。证书用 Lean 内核的 `decide` 穷举观测表，证明七个字段与 `.late` 策略在整个域上相等。[覆盖与枚举证明](../test-support/Unit1Certificate.lean) · [TypeScript 录制与证书构造](../test-support/gate_certificate.py)
+
+单元 7、8 的实测先独立完成，再把每个输入对应的实际输出写为 Lean 全函数的一支。内核对输入类型逐构造子分情况，证明该函数与单元的 `semantics` 对所有输入相等。缺一组配置会导致函数匹配不完备；改动一个服务端连接数会导致等式证明失败。两条反向检查纳入 macOS 的 `check.sh`。这个全称命题覆盖本次观察表和列出的有限配置。任意其他部署的行为与 TypeScript 的一般语义仍需独立论证。[全域证书](../test-support/check-kernel-recordings.py)
+
+文件回放只收到原始字节和请求 URL 中的版本。Lean 自行处理 SHA-256 填充、消息扩展、64 轮压缩及十六进制输出。空串和 `abc` 有固定标准向量；生产路由对照含 UTF-8、二进制、55/56、63/64、119/120、127/128 字节及多块文件，同时覆盖容量和版本判定顺序。[Lean 实现](../model/Model/Sha256.lean) · [SHA-256 规范](https://csrc.nist.gov/pubs/fips/180-4/upd1/final)
+
+对任意摘要函数的符号结论另由 `revoke_and_replace` 证明：模型中一次获准的打开取得旧字节后，文件替换并撤销授权会使新请求被拒；重新授权后，旧 URL 会重定向到新摘要，先前打开的句柄仍读旧字节。[回放输入](../model/ServiceReplay.lean) · [符号定理](../model/Model/ServiceLaws.lean)
+
+| 路径 | 同一组输入下观察到的结果 |
+| --- | --- |
+| 两个工作区的文件读取与生产 HTTP 处理器 | 1,408 条，5,632 个观测全部一致。改变读取方、被替换的工作区、替换在打开前还是打开后、URL 版本和字节上限。分别核对首次打开状态、保留响应的实际字节、再次打开状态及新响应字节。[对照脚本](../test-support/compare-session-files.mjs) |
+| Bash 准备或启动沙箱失败 | 21 条通过。三种命令入口各有一个显式全权限正对照，另有 18 条准备、找不到 runner 或 runner 拒绝的故障用例；每条都检查实际命令标记。[测试](../isolation/unit6-sandbox-failure/fail-closed.test.ts) |
+| 文件服务进程、发送队列与显式分段读取 | 另有 720 种顺序、4,320 个检查点。分别从真实发送端与接收端核对全部字节，在 FIN 后用不消费字节的 peek 检查 EOF，要求出现部分交付及 FIN 后仍有未读数据两个见证。实际读取屏障以发送方已成功写入的长度为上界。[进程差分](../test-support/compare-process-io.py) |
+| 真实文件描述符与已建立的回环 TCP 连接 | 使用含零字节和无效 UTF-8 的原始字节串。六个操作各执行一次，穷举 720 种顺序、4,320 个检查点。核对原描述符与当前路径的设备号和 inode 关系、两处的实际内容、已复制快照、对端累计字节及 EOF。发送方半关闭后再次写入检查 Node 写回错误及对端状态。该测试用普通文件和回环 TCP；Seatbelt 的连接准入独立实测。[模型](../model/Model/DescriptorIO.lean) · [系统差分](../test-support/compare-descriptors.mjs) |
+| 会话写权限与撤销 | 全部 24 种配置与 Lean 一致，含授权重叠、撤销与会话重建。逐次用实际写入和磁盘读回核对路径权限及先前解析的策略。[探针与范围](../isolation/unit7-session-isolation/REPORT.md) |
+| macOS Seatbelt 与两个回环端口 | 全部 80 种配置与 Lean 一致。允许表有四种取值，覆盖 IPv4/IPv6、前台/后台、两种受限模式、显式覆盖、全权限及不可用的 runner。每例先从宿主连接两个服务作正对照，再核对工具入口、客户端结果和服务端收到的标记。[部署与探针](../isolation/unit8-network-isolation/probe.ts) |
+| Node PTC 经固定资源代理读取本机目的服务 | 单独选取 `approved`，真实 worker 经过两跳并收到目的服务的随机标记。其余两种路由沿用单元报告的独立实测。[部署与断言](../isolation/unit50-ptc-network/ptc-network.spec.ts) |
 
 **跨单元类型核对。** 同一版 smh 的跨单元重名类型提示从 41 组降至 0 组，当时的重复字段提示从 39 组降至 29 组。下节记录这 29 组的复核结果。两类提示按名字和结构统计，不能衡量证明覆盖率。
 
@@ -101,7 +283,7 @@ smh 锁定到 `a2fdf59`。52 个编号单元和 side-lookup 的 113 条精化中
 
 `JournalSeq`、`ByteCount` 等是 Lean 原有标量的透明别名。六种 ID 才具有编译期的域隔离。统一检查让每种 ID 分别赋给其余五种类型，30 个跨域方向与 6 个字符串隐式赋值都由 Lean 拒绝，同类赋值全部通过。另跑单元 19、31、33、34、36 的真实回归，分别通过 4、7、1、1、3 例，共 16/16，覆盖 Node PTC 后台任务、工具结果归属和冷恢复显示。[类型回归](../test-support/check-lean-models.py)
 
-本轮审计 54 个工程的 4,400 个定理常量，含共享模型的 690 个和 53 个单元工程的 3,710 个（均含 Lean 生成项）。传递公理限于 `propext`、`Classical.choice`、`Quot.sound`。上一轮同名类型整理另跑了四个审批单元的 22 条真实 Web 回放，以及单元 23、26、28、29、30、31、35、36 的 2、2、4、8、5、7、2、3 条回归，合计 55/55。单元 1 的 `late` 语义与 TypeScript 在全部 21,000 组输入上一致。此前 smh 升级期间的独立运行记录如下。
+插话冷恢复复核审计 54 个 Lean 工程的 5,517 个定理常量。共享模型占 1,397 个，53 个单元工程合计 4,120 个，均含 Lean 自动生成的定理。按当次 TypeScript 输出现场生成的有限域证书另行编译。传递公理限于 `propext`、`Classical.choice`、`Quot.sound`。上一轮同名类型整理另跑了四个审批单元的 22 条真实 Web 回放，以及单元 23、26、28、29、30、31、35、36 的 2、2、4、8、5、7、2、3 条回归，合计 55/55。单元 1 的 `late` 语义与 TypeScript 在全部 21,000 组输入上一致。此前 smh 升级期间的独立运行记录如下。
 
 | 独立运行 | 结果 |
 | --- | --- |
@@ -113,7 +295,7 @@ smh 锁定到 `a2fdf59`。52 个编号单元和 side-lookup 的 113 条精化中
 | 源码追溯 | 7 份已有 `trace.json` 均可校验并生成 HTML。哈希沿用原始基线，可在带修复的工作树中识别位置移动。 |
 
 <details>
-<summary>展开 53 个工程的共享精化范围</summary>
+<summary>展开 a85b42a 的 53 个工程精化基线（本轮新增的会话投影见上表）</summary>
 
 | 单元 | 精化类型 | 与共享模型对应的行为 |
 | --- | --- | --- |
@@ -412,7 +594,7 @@ smh 锁定到 `a2fdf59`。52 个编号单元和 side-lookup 的 113 条精化中
 | [22](../delivery/unit22-file-delivery/RULES.md) | 交付声明归属会话、轮次及调用；访问按当前来源取字节。重启保留声明和变更公告，内存中的变更明细失效。 [`distinct_owners_never_share_cards`](../delivery/unit22-file-delivery/lean/Unit22.lean)、[`cold_restart_drops_live_change_summaries`](../delivery/unit22-file-delivery/lean/Unit22.lean) | 从声明和来源文件推导卡片与当前内容；系统返回的具体错误码、错误提示以及变更卡是否可操作由 Web 用例核对。 | [生产文件服务和 HTTP 路由](../test-support/compare-delivery.mjs)比较两个真实目录的同名路径、不同内容和缺失文件。[两次 Host 的交付卡](../delivery/unit22-file-delivery/file-delivery.e2e.ts)从原始交付脚本预测卡片所属会话和轮次。 [复跑](../delivery/unit22-file-delivery/run.sh) |
 | [23](../approval/unit23-approval-host-crash/RULES.md) | 从持久日志收集待批 ID；恢复只补缺失决定，既有决定保留，重复 ID 和重复重启不再追加。旧流的授权失效。 [`restart_resolves_each_pending_ask`](../approval/unit23-approval-host-crash/lean/Unit23.lean)、[`recovery_is_idempotent`](../approval/unit23-approval-host-crash/lean/Unit23.lean) | 给定已落盘的申请和决定可推导补记集合；请求、连接代际在真实系统里的标识和迟到回执由 Host 与 Chrome 取证。 | [生产日志修复器](../test-support/compare-cold-repair.mjs)按两项审批的申请和决定顺序比较补出的 ID、结果及部分修复后的重启。 [复跑](../approval/unit23-approval-host-crash/run.sh) |
 | [24](../isolation/unit24-web-identity/RULES.md) | 按认证主体、Peer、事件及交互权限决定能否答复；共享时间线权限与文件访问分别判定。 [`owner_reply_is_bound_to_the_issuing_peer`](../isolation/unit24-web-identity/lean/Unit24.lean)、[`viewer_file_response_is_independent_of_file_content`](../isolation/unit24-web-identity/lean/Unit24.lean) | 从已认证主体、事件流和文件路由推导授权；真实 Cookie 对应哪个 Peer、下载路由与界面的授权配置属于当前部署实测。 | [Host 授权策略](../test-support/compare-viewer-policy.mjs)直接比较 owner/viewer 在共享前后的会话读取、答复入口和三种文件方法的策略决定。Cookie、真实文件传输和媒体路由由 Web 用例覆盖。 [复跑](../isolation/unit24-web-identity/run.sh) |
-| [25](../isolation/unit25-revocation/REPORT.md) | 区分撤销前已交付、等待发布和后续新读；后台任务继续，查看权单独撤销。分别建模元数据与正文分读、同一快照取摘要及正文。 [`snapshot_binds_but_split_read_can_violate`](../isolation/unit25-revocation/lean/Unit25.lean)、[`two_snapshot_reads_at_same_url`](../isolation/unit25-revocation/lean/Unit25.lean) | 文件替换后跳转版本和正文现在从测试源字节独立预测；哈希由输入端计算。撤销时点、实际 Job ID、已发或在途响应依赖受控观测。 | [生产文件服务和 HTTP 路由](../test-support/compare-delivery.mjs)比较替换后的跳转、版本与逐次读取的正文。[Host 授权策略](../test-support/compare-viewer-policy.mjs)比较授权变更后的双方 job/follow 决定。Web 用例覆盖在途附件、已开始下载和已运行任务。 [复跑](../isolation/unit25-revocation/run.sh) |
+| [25](../isolation/unit25-revocation/REPORT.md) | 区分撤销前已交付、等待发布和后续新读；后台任务继续，查看权单独撤销。分别建模元数据与正文分读、同一快照取摘要及正文。 [`snapshot_binds_but_split_read_can_violate`](../isolation/unit25-revocation/lean/Unit25.lean)、[`two_snapshot_reads_at_same_url`](../isolation/unit25-revocation/lean/Unit25.lean) | 文件替换后跳转版本和正文现在从测试源字节独立预测；单元本地差分由输入端计算哈希；共享文件回放另从原始字节独立计算 SHA-256。撤销时点、实际 Job ID、已发或在途响应依赖受控观测。 | [生产文件服务和 HTTP 路由](../test-support/compare-delivery.mjs)比较替换后的跳转、版本与逐次读取的正文。[Host 授权策略](../test-support/compare-viewer-policy.mjs)比较授权变更后的双方 job/follow 决定。Web 用例覆盖在途附件、已开始下载和已运行任务。 [复跑](../isolation/unit25-revocation/run.sh) |
 | [26](../gate/unit26-call-identity/REPORT.md) | Native 和 PTC 身份按会话、调用、父与根核对；允许轨迹关联工具体和审计，拒绝没有工具体。 [`accepted_row_binds_execution_and_audit`](../gate/unit26-call-identity/lean/Unit26.lean) | 按 Native/PTC 脚本预生成各阶段和父子调用树；引用按首次出现归一化，仅检验相等关系。全程使用同一错误对象的情况不能靠这种编号识别。 | [工具执行管线](../test-support/compare-call-visits.mjs)对两个调用 ID、两个会话及允许/拒绝比较逐阶段的引用绑定。Web 入口另比较 Native/PTC 调用树与日志。 [复跑](../gate/unit26-call-identity/run.sh) |
 | [27](../agents/unit27-concurrent-lineage/REPORT.md) | 并发会话中同名 ID 按所属会话隔离；沿调用链推导直接父节点和不变根节点。 [`chain_links_every_level`](../agents/unit27-concurrent-lineage/lean/Unit27.lean)、[`accepted_run_separates_shared_id_results`](../agents/unit27-concurrent-lineage/lean/Unit27.lean) | 从根节点和子程序组合推导层级；两条 lane 的 session、agent 和工具集引用来自实际运行。真实可达深度已观测到第四层。 | [并发 Host 与 PTC 调用树](../agents/unit27-concurrent-lineage/concurrent-lineage.e2e.ts)按模式预生成全树，两边各自进入工具体时比对根和子调用，先结束的会话单独取证，随后核对两份日志的启动和反序结算。 [复跑](../agents/unit27-concurrent-lineage/run.sh) |
 | [28](../agents/unit28-sibling-agents/REPORT.md) | 兄弟会话各自投影事件，父邮箱按完成顺序接收带发送者的通知。 [`mailbox_replay`](../agents/unit28-sibling-agents/lean/Unit28.lean)、[`replay_routes_to_child`](../agents/unit28-sibling-agents/lean/Unit28.lean) | 从结束顺序和结果推导父通知与子会话投影；子会话标识取自派生结果，子、父与审计记录的实际归属仍靠关联。 | [子 agent 结算通知](../agents/unit28-sibling-agents/compare-notices.mjs)从给定的已结算轮次生成真实父通知。[真实兄弟会话](../agents/unit28-sibling-agents/sibling-agents.e2e.ts)在首次返回和最终结算时比较生产方、磁盘和父模型接到的通知。 [复跑](../agents/unit28-sibling-agents/run.sh) |
@@ -452,6 +634,18 @@ smh 锁定到 `a2fdf59`。52 个编号单元和 side-lookup 的 113 条精化中
 | [52](../approval/unit52-ptc-child-consent/REPORT.md) | 父程序批准后子工具另行申请；提前答复不能预存，拒绝吸收后续事件，写入依赖有序的两次批准。 [`write_requires_ordered_consent`](../approval/unit52-ptc-child-consent/lean/Unit52.lean)、[`early_child_grant_is_not_banked`](../approval/unit52-ptc-child-consent/lean/Unit52.lean) | 从两次独立的批准或拒绝推导子分派及写入；真实审批 ID、落盘引用及最终文件要分别取证。 | [父子审批和文件](../approval/unit52-ptc-child-consent/child-consent.e2e.ts)分别按两次选择计算待批阶段的文件状态、会出现的审批调用及最终文件内容，在每次点击前和结算后核对。 [复跑](../approval/unit52-ptc-child-consent/run.sh) |
 
 ## 有限域差分与复跑
+
+### 新增有限域证书
+
+每次运行从对应检出加载生产 TypeScript，枚举域内全部输入。用实测输出构造 Lean 函数，没有兜底分支；再证明对参数类型的每个值都等于规格。原版取零补丁策略，修复版取九补丁策略。单元 31 读取器在两版上沿用同一日志格式。源码、基线、环境假设和实际进程崩溃的证据分开记录。[证书驱动](../test-support/runtime_certificates.py) · [信任基础](TRUST-BASE.md)
+
+| 单元与证书 | 每个基线的完整输入域 | 证书核对的观测 |
+| --- | --- | --- |
+| 31 `originalWriter` / `patchedWriter`，`originalReader` / `patchedReader` | 三种 ID，批次长度 0–3，共 40 个真实 AgentLoop 批次。读取器独立取同一域的声明与结算两个序列，最多 6 个 ID 事件，40 × 40 = 1,600 对。 | 工具体进入、日志声明、结果的有序 ID，轮次终态及生产 v4 关系读取器能否读回。空批次也是输入。每版分别删除一个输入、改错一项读回结果，Lean 均拒绝。[探针](../test-support/record-batch.mjs) · [规格](../test-support/certificates/Batch.lean) |
+| 21 `originalRecovery` / `patchedRecovery` | 两种队列目标 × 三种崩溃位置 × 1–4 次重启。每次重启前任选是否重试，最后必重试一次。共 180 条，最长 12 步。 | 每步核对接受回执、新增行数、步队列、轮队列及用户日志中的 requestId 和 messageId。首次入队的实际 ID 是该次录制的输入。组件边界为生产命令控制器、inbox 和 closer。[规格](../test-support/certificates/Recovery.lean) |
+| 23 `originalAudit` / `patchedAudit` | 两个审批各先问再答，六种保序交错，各取 0–4 步前缀；两条答复各自可允许、拒绝或取消，再重启一次或两次，最多 6 步。每版 540 组输入参数，切在早期的参数组合可产生相同前缀。 | 原决定及每次生产 closer 结束之后，按日志顺序核对完整的（审批 ID，决定）列表，能发现改写与重复取消。[探针](../test-support/record-approval-audit.mjs) · [规格](../test-support/certificates/ApprovalAudit.lean) |
+| 25 `originalFileVersion` / `patchedFileVersion` | 四种 stat 内容 × 四种 read 内容 × 六种 URL（缺失、过期、四个已知版本），每版 96 次 GET。 | 生产 HTTP 处理器的 302 目标或 200 正文字节。stat/read 来自受控提供方；同内容的 24 组是稳定读取，其余组合区分两次读取。四个 SHA-256 向量与 Lean 的摘要实现另行求值校验，版本绑定定理明确给出摘要函数的前提。[探针](../test-support/record-file-versions.mjs) · [规格](../test-support/certificates/FileVersion.lean) |
+| 5 `sdkApproval` | 修复版 576 组。三种会话和调用 ID 布局 × 两种请求顺序 × 两请求各四种答复／取消计划 × 六种交错，每组四步。 | 注册请求、日志里的审批请求、初态及每步两条调用的决定和结果，以及实际工具执行者。比较完整 SDK JSON。两版的四步审批决定另由原有 576 条回放检查。[SDK 探针](../approval/unit5-approval-binding/probe.ts) · [规格](../test-support/certificates/Sdk.lean) |
 
 ### 单元 9–13 的逐步差分
 

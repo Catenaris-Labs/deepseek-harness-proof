@@ -163,4 +163,38 @@ def terminalRefinement : Smh.Refinement (⟨.active,settle⟩ : Smh.Machine Retr
   init := rfl
   step s e := by cases s <;> cases e <;> rfl
 
+def sessionTrace (k : Model.CardOccurrence) : Smh.Refinement Model.observedSession
+    (Model.firstDecision (α := RetryPhase) none) :=
+  Model.observeUnit (terminalRefinement) fun
+    | .stop j => if j = k then some .stopped else none
+    | .finish j _ => if j = k then some .completed else none
+    | _ => none
+
+theorem stop_discards_uncommitted_proposals (s : Model.SessionState) (k : Model.CardOccurrence)
+    (openAttempt : (s.surfaces k).stream.phase = .open) :
+    let cut := Model.sessionMachine.runFrom s [.stop k,.signal k (.stream .retry),.signal k (.stream .run)]
+    (cut.surfaces k).stream.executed = (s.surfaces k).stream.executed ∧
+      (cut.surfaces k).stream.pending = [] := by
+  simp [Model.sessionMachine,Smh.Machine.runFrom,Model.sessionStep,Model.surfaceStep,Model.putAt,
+    Model.closeSurface,Model.streamBuffer,openAttempt]
+
+def retryBuffer (k : Model.CardOccurrence) : Smh.Refinement
+    (Model.sessionProtocol {} (fun e => .signal k (Model.SurfaceOp.stream e))) Model.streamBuffer :=
+  Model.surfaceProjection k _ Model.CallSurface.stream Model.SurfaceOp.stream (rfl) (by intros; rfl)
+
+theorem retryBufferMixed (k : Model.CardOccurrence) :
+    (Model.surfaceSlice k).Tracks ((retryBuffer k).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+def retryBufferExecution (k : Model.CardOccurrence) : Smh.Refinement Model.sessionMachine Model.streamBuffer :=
+  Model.attemptChannel.project k
+
+theorem terminalRefinementInHost :
+    Model.HostSubstitution (terminalRefinement) :=
+  Model.substituteInHost _
+
+theorem retryBufferInHost (k : Model.CardOccurrence) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (retryBufferExecution k)) :=
+  Model.replayInHost _
+
 end Unit42

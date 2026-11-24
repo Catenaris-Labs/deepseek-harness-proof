@@ -3,11 +3,13 @@ import Lean.Data.Json
 open Lean
 namespace Unit51
 
+attribute [local simp] Model.admitCallback
+
 def canStart (confined available : Bool) := !confined || available
 theorem no_runner : canStart true false = false := rfl
 theorem ready_runner : canStart true true = true := rfl
 
-def belowLimits (count cap bytes next limit : Nat) := decide (count < cap ∧ bytes + next ≤ limit)
+def belowLimits (count cap bytes next limit : Nat) := Model.admitCallback count cap bytes next limit
 theorem admission_bounds (n cap bytes next limit : Nat) :
     belowLimits n cap bytes next limit = true ↔ n < cap ∧ bytes + next ≤ limit := by simp [belowLimits]
 theorem full_refuses (cap used more maxBytes : Nat) : belowLimits cap cap used more maxBytes = false := by simp [belowLimits]
@@ -130,15 +132,6 @@ theorem release_absent_changes_no_accounting (pending : List Reservation) (id : 
     simp [absent r member]
   simp [same]
 
-/-- Admission checks the slot and aggregate byte ceilings together. -/
-def sharedRefinement (count cap used bytes : Nat) : Smh.FnRefinement
-    (Model.admitCallback count cap used bytes) (belowLimits count cap used bytes) where
-  input := id
-  output := id
-  agrees := by
-    intro x
-    rfl
-
 inductive CallbackOp | enter (r : Reservation) | release (id : Nat)
 def reservationsStep (cap limit : Nat) (s : List Reservation) : CallbackOp → List Reservation
   | .enter r => reserve cap limit s r | .release id => release s id
@@ -161,5 +154,47 @@ def reservationRefinement (cap limit : Nat) : Smh.Refinement
       | cons r rest ih =>
         cases eq : r.id == id <;>
           simp [pairs,reservationsStep,release,Model.reservationBook,eq, bne] at ih ⊢ <;> exact ih
+
+def sessionTrace (k : Model.CardOccurrence) (cap limit : Nat) : Smh.Refinement Model.observedSession
+    (Model.reservationBook cap limit) :=
+  Model.observeUnit (reservationRefinement cap limit) (Model.onSurface k fun
+    | .reservation (.enter id bytes) => some (.enter ⟨id,bytes⟩)
+    | .reservation (.release id) => some (.release id)
+    | _ => none)
+
+def sessionLimits (k : Model.CardOccurrence) (cap limit : Nat) : Smh.Refinement
+    (Model.inFlightProtocol k {capacity := cap,byteLimit := limit} Model.SurfaceOp.reservation)
+    (⟨(cap,limit,[]),fun (st : Nat × Nat × List (Nat × Nat)) e =>
+      (st.1,st.2.1,(Model.reservationBook st.1 st.2.1).step st.2.2 e)⟩ : Smh.Machine _ Model.ReservationOp) where
+  state s := ((s.val.surfaces k).policy.capacity,(s.val.surfaces k).policy.byteLimit,(s.val.surfaces k).reservations)
+  event := some
+  init := rfl
+  step s e := by
+    simp [Model.inFlightProtocol,s.property,Model.sessionStep,Model.surfaceStep,Model.putAt]
+
+theorem sessionLimitsMixed (k : Model.CardOccurrence) (cap limit : Nat) :
+    (Model.surfaceSlice k).Tracks (Model.whenLive k (sessionLimits k cap limit).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+private def sessionLimitsDecoder (k : Model.CardOccurrence) (cap limit : Nat) : Model.LiveDecoderFor (sessionLimits k cap limit) where
+  read
+    | .signal j (.reservation val) => if j = k then some val else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; simp
+
+def sessionLimitsExecution (k : Model.CardOccurrence) (cap limit : Nat) : Smh.Refinement Model.sessionMachine
+    (Model.liveExecution k (Model.surfaceSlice k) (sessionLimits k cap limit) (sessionLimitsDecoder k cap limit)) :=
+  Model.liveExecutionProjection k (Model.surfaceSlice k) (sessionLimits k cap limit) (sessionLimitsMixed k cap limit) (sessionLimitsDecoder k cap limit)
+
+theorem reservationRefinementInHost (cap limit : Nat) :
+    Model.HostSubstitution (reservationRefinement cap limit) :=
+  Model.substituteInHost _
+
+theorem sessionLimitsInHost (k : Model.CardOccurrence) (cap limit : Nat) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionLimitsExecution k cap limit)) :=
+  Model.replayInHost _
 
 end Unit51

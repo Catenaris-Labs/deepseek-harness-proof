@@ -5,6 +5,8 @@ open Lean
 
 namespace Unit7
 
+attribute [local simp] Model.lookupGranted
+
 inductive Owner | a | b
   deriving DecidableEq, FromJson, ToJson
 
@@ -78,7 +80,7 @@ def capture (s : SessionGrants) (owner : Owner) : SessionGrants :=
   { s with retained := s.retained ++ [resolve s owner owner.subject] }
 
 def writable (policy : Policy) (root : Root) : Bool :=
-  decide (root = policy.workspace ∨ root ∈ policy.extra)
+  Model.lookupGranted policy.workspace policy.extra root
 
 def replay (s : SessionGrants) : List Change → List SessionGrants
   | [] => [s]
@@ -208,15 +210,6 @@ def semantics (i : WorkspaceInput) : WorkspaceOutput :=
   let final := states.getLastD initial
   ⟨states.map snapshot, (initial.retained ++ final.retained).map (observe i.seeded)⟩
 
-/-- The effective write scope is the workspace and its additional roots. -/
-def sharedRefinement (p : Policy) : Smh.FnRefinement
-    (Model.lookupGranted p.workspace p.extra) (writable p) where
-  input := id
-  output := id
-  agrees := by
-    intro x
-    rfl
-
 /-- Capturing a policy and editing other owners or handles leave this grant intact. -/
 inductive GrantEvent | edit (c : Change) | capture (o : Owner)
 def grantRefinement (owner : Owner) (handle : Handle) : Smh.Refinement
@@ -229,5 +222,48 @@ def grantRefinement (owner : Owner) (handle : Handle) : Smh.Refinement
   step s e := by cases e with
     | capture _ => rfl
     | edit c => by_cases h : owner = c.owner ∧ handle = c.handle <;> simp [applyChange,Model.currentValue,h]
+
+def handleId : Handle → Nat | .primary => 0 | .duplicate => 1 | .peer => 2
+
+def sessionGrant (owner : Owner) (handle : Handle) : Smh.Refinement Model.observedSession
+    (Model.currentValue false) :=
+  Model.observeUnit (grantRefinement owner handle) fun
+    | .service (.pathGrant n root active) =>
+      if n = handleId handle then some (.edit ⟨owner,handle,active && root == "extra"⟩) else none
+    | _ => none
+
+def sessionWriteGrant (h : Handle) : Smh.Refinement
+    (Model.sessionProtocol {} (fun allow => .service (.pathGrant (handleId h) "extra" allow)))
+    (Model.currentValue false) where
+  state s := decide ((handleId h,"extra") ∈ s.services.writeGrants)
+  event := some
+  init := rfl
+  step s e := by
+    cases e <;> simp [Model.sessionProtocol,Model.sessionStep,Model.serviceStep,Model.currentValue]
+
+theorem sessionWriteGrantMixed (h : Handle) :
+    Model.servicesSlice.Tracks ((sessionWriteGrant h).state) :=
+  Model.servicesSlice.tracks _ (fun _ => rfl)
+
+private def sessionWriteGrantDecoder (h : Handle) : Model.DecoderFor (sessionWriteGrant h) where
+  read
+    | .service (.pathGrant id "extra" val) => if id = handleId h then some val else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; simp
+
+def sessionWriteGrantExecution (h : Handle) : Smh.Refinement Model.sessionMachine
+    (Model.protocolExecution Model.servicesSlice (sessionWriteGrant h) (sessionWriteGrantDecoder h)) :=
+  Model.protocolExecutionProjection Model.servicesSlice (sessionWriteGrant h) (sessionWriteGrantMixed h) (sessionWriteGrantDecoder h)
+
+theorem grantRefinementInHost (owner : Owner) (handle : Handle) :
+    Model.HostSubstitution (grantRefinement owner handle) :=
+  Model.substituteInHost _
+
+theorem sessionWriteGrantInHost (h : Handle) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionWriteGrantExecution h)) :=
+  Model.replayInHost _
 
 end Unit7

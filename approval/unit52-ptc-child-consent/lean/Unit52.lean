@@ -4,11 +4,13 @@ open Lean
 
 namespace Unit52
 
+attribute [local simp] Model.consent
+
 structure Consent where
   parent : Bool
   child : Bool
 
-def canWrite (c : Consent) := c.parent && c.child
+def canWrite (c : Consent) := Model.consent c.parent c.child
 
 theorem both_grants_required (c : Consent) :
     canWrite c = true ↔ c.parent = true ∧ c.child = true := by simp [canWrite]
@@ -124,28 +126,56 @@ def replySteps (ops : List ResponseOp) : List Json := Id.run do
       ("decisions",toJson decisions)]
   return rows.toList
 
-/-- Writing requires independent consent from parent and child. -/
-def sharedRefinement : Smh.FnRefinement
-    (fun p : Bool × Bool => Model.consent p.1 p.2) (canWrite) where
-  input := fun c => (c.parent, c.child)
-  output := id
-  agrees := by
-    intro x
-    rfl
-
-def outstanding : ConsentStage → Model.ConsentGate Model.ApprovalSlot
-  | .parentPending => .waiting [.a,.b] | .childPending => .waiting [.b]
+def outstanding : ConsentStage → Model.ConsentGate Nat
+  | .parentPending => .waiting [0,1] | .childPending => .waiting [1]
   | .denied => .denied | .ready => .waiting [] | .written => .performed
 
 def consentRefinement : Smh.Refinement
     (⟨.parentPending,step⟩ : Smh.Machine ConsentStage ConsentEvent)
-    (Model.orderedConsent [Model.ApprovalSlot.a,.b]) where
+    (Model.orderedConsent ([0,1] : List Nat)) where
   state := outstanding
-  event | .parentReply v => some (.answer .a v) | .childReply v => some (.answer .b v) | .write => some .perform
+  event | .parentReply v => some (.answer 0 v) | .childReply v => some (.answer 1 v) | .write => some .perform
   init := rfl
   step s e := by
     cases e with
     | parentReply v | childReply v => cases v <;> cases s <;> rfl
     | write => cases s <;> rfl
+
+def sessionField (k : Model.CardOccurrence) : Smh.Refinement
+    (Model.inFlightProtocol k {} Model.SurfaceOp.grantLevel) (Model.orderedConsent ([0,1] : List Nat)) :=
+  Model.consentProjection k {}
+
+theorem session_matches_component (k : Model.CardOccurrence)  (events : List (ConsentEvent)) :
+    let r := consentRefinement
+    let inputs := events.filterMap r.event
+    r.state ((⟨.parentPending,step⟩ : Smh.Machine ConsentStage _).run events) = (sessionField k).state
+      ((Model.inFlightProtocol k {} Model.SurfaceOp.grantLevel).run inputs) := by
+  apply Model.same_protocol_trace (consentRefinement) (sessionField k)
+  simp [sessionField,Model.consentProjection]
+
+theorem sessionFieldMixed (k : Model.CardOccurrence) :
+    (Model.surfaceSlice k).Tracks (Model.whenLive k (sessionField k).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+private def sessionFieldDecoder (k : Model.CardOccurrence) : Model.LiveDecoderFor (sessionField k) where
+  read
+    | .signal j (.grantLevel val) => if j = k then some val else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; simp
+
+def sessionFieldExecution (k : Model.CardOccurrence) : Smh.Refinement Model.sessionMachine
+    (Model.liveExecution k (Model.surfaceSlice k) (sessionField k) (sessionFieldDecoder k)) :=
+  Model.liveExecutionProjection k (Model.surfaceSlice k) (sessionField k) (sessionFieldMixed k) (sessionFieldDecoder k)
+
+theorem consentRefinementInHost :
+    Model.HostSubstitution (consentRefinement) :=
+  Model.substituteInHost _
+
+theorem sessionFieldInHost (k : Model.CardOccurrence) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionFieldExecution k)) :=
+  Model.replayInHost _
 
 end Unit52

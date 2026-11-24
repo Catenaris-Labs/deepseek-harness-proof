@@ -195,15 +195,6 @@ def composer (i : ComposerInput) : List Json := Id.run do
     [("a", toJson (observe (s.status .a))), ("b", toJson (observe (s.status .b))), ("visible", toJson visible)]
   return [row pending [first], row next [first.other], row done []]
 
-/-- A reply is actionable only for a pending call on a live connection. -/
-def sharedRefinement (s : ApprovalPanel) : Smh.FnRefinement
-    (Model.consent s.online) (fun call => decide (actionable s call)) where
-  input := fun call => decide (s.status call = .pending)
-  output := id
-  agrees := by
-    intro x
-    simp [actionable, Model.consent]
-
 def gatePhase : WebCallPhase → Model.GatePhase
   | .idle => .idle | .pending => .pending | .allowed => .allowed
   | .rejected => .rejected | .executed => .executed
@@ -233,5 +224,47 @@ def panelRefinement (k : Model.ApprovalSlot) : Smh.Refinement
             gatePhase, Model.approvalWindow, phase, live] <;> split <;> rfl
       · simp [step, selectedEvent, ask, dispatch, answer, actionable, h]
         all_goals split <;> simp [ApprovalPanel.update, Ne.symm h]
+
+def sessionField (k : Model.CardOccurrence) : Smh.Refinement
+    (Model.sessionProtocol {} (fun e => .signal k (Model.SurfaceOp.panel e))) Model.approvalWindow :=
+  Model.surfaceProjection k _ Model.CallSurface.panel Model.SurfaceOp.panel rfl (by intros; rfl)
+
+theorem session_matches_component (k : Model.CardOccurrence) (slot : Model.ApprovalSlot) (events : List (ApprovalPanelEvent)) :
+    let r := panelRefinement slot
+    let inputs := events.filterMap r.event
+    r.state ((⟨{},step⟩ : Smh.Machine ApprovalPanel _).run events) = (sessionField k).state
+      ((Model.sessionProtocol {} (fun e => .signal k (.panel e))).run inputs) := by
+  apply Model.same_protocol_trace (panelRefinement slot) (sessionField k)
+  simp [sessionField,Model.surfaceProjection]
+
+theorem sessionFieldMixed (k : Model.CardOccurrence) :
+    (Model.surfaceSlice k).Tracks ((sessionField k).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+def sessionFieldExecution (k : Model.CardOccurrence) : Smh.Refinement Model.sessionMachine Model.approvalWindow :=
+  Model.panelChannel.project k
+
+theorem panelRefinementInHost (k : Model.ApprovalSlot) :
+    Model.HostSubstitution (panelRefinement k) :=
+  Model.substituteInHost _
+
+theorem sessionFieldInHost (k : Model.CardOccurrence) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionFieldExecution k)) :=
+  Model.replayInHost _
+
+def panelInput (slot : Model.ApprovalSlot) : Model.PanelOp → ApprovalPanelEvent
+  | .connection true => .online
+  | .connection false => .offline
+  | .ask => .request slot
+  | .reply allow => .reply slot allow
+  | .dispatch => .run slot
+
+theorem panelRefinementNative (slot : Model.ApprovalSlot) (k : Model.CardOccurrence) :
+    Model.NativeAgreement (panelRefinement slot) (sessionFieldExecution k)
+      (fun op => ((sessionFieldExecution k).event op).map (panelInput slot)) :=
+  Model.nativeBySection _ _ _ (by
+    intro e
+    cases e <;> try simp [panelRefinement,panelInput,selectedEvent]
+    case connection online => cases online <;> rfl)
 
 end Unit9

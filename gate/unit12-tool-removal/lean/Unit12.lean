@@ -213,4 +213,29 @@ def availabilityRefinement (t : RegisteredTool) : Smh.Refinement
     obtain ⟨available,projections,turn,preset⟩ := s
     cases t <;> cases turn <;> cases available <;> cases e <;> rfl
 
+def sessionTrace (k : Model.CardOccurrence) (t : RegisteredTool) (name : String) : Smh.Refinement Model.observedSession
+    (Model.firstDecision (α := Unit) none) :=
+  Model.observeUnit (availabilityRefinement t) (Model.onSurface k fun
+    | .registry n none => if n = name then some .removeRegistration else none
+    | _ => none)
+
+def providerRegistration (k : Model.CardOccurrence) : Smh.Refinement
+    (Model.sessionProtocol {} (fun e => .signal k (Model.SurfaceOp.registration e))) Model.registration :=
+  Model.surfaceProjection k _ Model.CallSurface.registration Model.SurfaceOp.registration (rfl) (by intros; rfl)
+
+theorem providerRegistrationMixed (k : Model.CardOccurrence) :
+    (Model.surfaceSlice k).Tracks ((providerRegistration k).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+def providerRegistrationExecution (k : Model.CardOccurrence) : Smh.Refinement Model.sessionMachine Model.registration :=
+  Model.registrationsChannel.project k
+
+theorem availabilityRefinementInHost (t : RegisteredTool) :
+    Model.HostSubstitution (availabilityRefinement t) :=
+  Model.substituteInHost _
+
+theorem providerRegistrationInHost (k : Model.CardOccurrence) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (providerRegistrationExecution k)) :=
+  Model.replayInHost _
+
 end Unit12

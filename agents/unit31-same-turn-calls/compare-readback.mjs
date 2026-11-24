@@ -39,16 +39,21 @@ function readable(ids, completions) {
 }
 
 const domain = words(['a', 'b', 'c'], 3)
+const record = process.argv.includes('--record')
 const requests = []
 const actual = []
 for (const ids of domain) {
   for (const order of domain) {
     const id = requests.length
     requests.push(JSON.stringify({ id, input: { ids, order } }))
-    actual.push({ id, output: readable(ids, order) })
+    const output = readable(ids, order)
+    actual.push({ id, output })
+    if (record) console.log(JSON.stringify({input: [ids, order], output}))
   }
 }
-const binary = fileURLToPath(new URL('./lean/.lake/build/bin/unit31-judge', import.meta.url))
-const raw = execFileSync(binary, ['--readable'], { input: requests.join('\n') + '\n', encoding: 'utf8' })
-deepStrictEqual(raw.trimEnd().split('\n').map(line => JSON.parse(line)), actual)
-console.log(`Compared ${actual.length} declaration/settlement pairs with the v4 relationship reader`)
+if (!record) {
+  const binary = fileURLToPath(new URL('./lean/.lake/build/bin/unit31-judge', import.meta.url))
+  const raw = execFileSync(binary, ['--readable'], { input: requests.join('\n') + '\n', encoding: 'utf8' })
+  deepStrictEqual(raw.trimEnd().split('\n').map(line => JSON.parse(line)), actual)
+  console.log(`Compared ${actual.length} declaration/settlement pairs with the v4 relationship reader`)
+}

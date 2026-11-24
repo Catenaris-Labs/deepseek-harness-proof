@@ -12,8 +12,9 @@ series=$(grep -v '^#' "$root/test-support/fixes.series")
 
 if [ "${1:-}" = "--check" ]; then
   tmp=$(mktemp -d)
-  trap 'git -C "$up" worktree remove --force "$tmp/wt" >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
-  git -C "$up" worktree add -q --detach "$tmp/wt" "$base"
+  trap 'rm -rf "$tmp"' EXIT
+  git clone -q --local --no-checkout "$up" "$tmp/wt"
+  git -C "$tmp/wt" checkout -q --detach "$base"
   for p in $series; do git -C "$tmp/wt" apply "$root/$p"; done
   if [ "$(git -C "$tmp/wt" diff)" = "$(git -C "$up" diff)" ]; then
     echo "upstream/ matches 2e39e70 + fixes.series"

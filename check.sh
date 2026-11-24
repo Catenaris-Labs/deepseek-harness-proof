@@ -16,6 +16,16 @@ for source in Smh.lean Smh/Protocol.lean Smh/Machine.lean Smh/Refinement.lean; d
   cmp "smh-lean/$source" "$smh_root/lean/$source"
 done
 
+skip_report=$(mktemp)
+summarize() {
+  status=$?
+  echo "== skipped certificates"
+  if [ -s "$skip_report" ]; then cat "$skip_report"; else echo "none recorded"; fi
+  rm -f "$skip_report"
+  exit "$status"
+}
+trap summarize EXIT
+
 echo "== baseline"
 sh test-support/apply-fixes.sh --check
 
@@ -25,9 +35,13 @@ python3 test-support/check-lean-models.py
 
 echo "== shared model refinements"
 "$SMH" model status . --check
+SMH_ROOT="$smh_root" python3 test-support/check-session-coverage.py
 
 echo "== original and patched Host, approval, inbox, recovery and card recordings"
 python3 test-support/check-recorded-cases.py
+
+echo "== finite deployment domains checked by the Lean kernel"
+python3 test-support/check-kernel-recordings.py --skip-report "$skip_report"
 
 echo "== component diffs"
 sh test-support/check-component-diffs.sh

@@ -136,4 +136,37 @@ def sharedRefinement (ports : List Nat) : Smh.FnRefinement
     intro x
     simp [permits, Model.consent, Bool.and_assoc]
 
+def sharedAddress : Address → String | .loopback => "loopback" | .nonLoopback => "external"
+
+theorem session_socket_policy (s : Model.SessionState) (e : TransportEndpoint) :
+    Model.permitsEndpoint s.services.ports (sharedAddress e.address) (decide (e.transport = .tcp)) e.port =
+      permits s.services.ports e := by
+  obtain ⟨⟨address,port⟩,transport⟩ := e
+  cases address <;> cases transport <;> simp [Model.permitsEndpoint,sharedAddress,permits]
+
+def sessionAllowlist (endpoint : TransportEndpoint) :
+    Smh.Refinement Model.sessionMachine (Model.currentValue false) where
+  state s := Model.permitsEndpoint s.services.ports (sharedAddress endpoint.address)
+    (decide (endpoint.transport = .tcp)) endpoint.port
+  event e := (Model.portsEvent e).map (fun ports => permits ports endpoint)
+  init := by simp [Model.sessionMachine,Model.permitsEndpoint,Model.currentValue]
+  step s e := by
+    change Model.permitsEndpoint (Model.sessionStep s e).services.ports _ _ _ = _
+    have agrees := session_socket_policy (Model.sessionStep s e) endpoint
+    rw [Model.ports_after_event] at *
+    cases h : Model.portsEvent e <;> simp [h,Model.currentValue] at * <;> assumption
+
+/-- Fold accepted transitions using the call's liveness before each input. -/
+def networkRunner (k : Model.CardOccurrence) (s : Model.SessionState) (events : List Model.SessionOp) :=
+  (Model.sessionMachine.replayFrom (Model.runnerChange k) s events).foldl Model.runnerStep (s.services.launch k)
+
+theorem networkRunner_matches_session (k : Model.CardOccurrence) (s : Model.SessionState)
+    (events : List Model.SessionOp) :
+    networkRunner k s events = (Model.sessionMachine.runFrom s events).services.launch k :=
+  (Model.runner_after_trace s k events).symm
+
+theorem allowlistMixed (endpoint : TransportEndpoint) :
+    Model.servicesSlice.Tracks (sessionAllowlist endpoint).state :=
+  Model.servicesSlice.tracks _ (fun _ => rfl)
+
 end Unit8

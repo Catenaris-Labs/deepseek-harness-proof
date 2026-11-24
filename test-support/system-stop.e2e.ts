@@ -5,6 +5,7 @@ import { setImmediate as drain } from 'node:timers/promises'
 import { expect, it } from 'vitest'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { StreamChunk } from '@deepseek-ai/dsh-llm'
+import type { JobHandle, JobOutcome } from '@deepseek-ai/dsh-jobs'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-subagent'
@@ -16,17 +17,25 @@ const probe = 'system_approval_probe'
 const hold = 'system_drain_probe'
 const callId = 'approval-call'
 const value = 'VALUE_DRAIN'
-const schedules = [
-  ['stop', 'answer', 'finish'],
-  ['stop', 'finish', 'answer'],
-  ['answer', 'stop', 'finish'],
-  ['answer', 'finish'],
-  ['policyReject', 'stop', 'finish'],
-  ['stop', 'stop', 'answer', 'finish'],
-  ['answer', 'stop', 'stop', 'finish'],
-  ['answer', 'finish', 'stop'],
-  ['stop', 'answer', 'finish', 'stop'],
-] as const
+type Action = 'answer' | 'deny' | 'finish' | 'stop' | 'policyReject'
+function stopSchedules(): Action[][] {
+  const cases: Action[][] = []
+  for (const first of ['answer', 'deny', 'finish', 'policyReject'] as const) {
+    for (let before = 0; before <= 3; before++) {
+      for (let between = 0; between <= 3 - before; between++) {
+        for (let after = 0; after <= 3 - before - between; after++) {
+          // Draining a pending child needs either a decision or a stop.
+          // The default-policy decision is already durable at fixture entry.
+          if ((first === 'finish' && before === 0) || (first === 'policyReject' && before > 0)) continue
+          const stops = (n: number): Action[] => Array.from({ length: n }, () => 'stop')
+          cases.push([...stops(before), first, ...stops(between),
+            first === 'finish' ? 'answer' : 'finish', ...stops(after)])
+        }
+      }
+    }
+  }
+  return cases
+}
 
 function batch(): StreamChunk[] {
   const first = toolCallResponse('held-call', hold, {}).filter(c => c.type !== 'usage' && c.type !== 'finish')
@@ -34,18 +43,25 @@ function batch(): StreamChunk[] {
   return [...first, ...second]
 }
 
-for (const steps of schedules) it(steps.join(' → '), async () => {
+for (const steps of stopSchedules()) it(steps.join(' → '), async () => {
   const defaultPolicy = steps[0] === 'policyReject'
   const host = await launchWebScaffold({ compareReplaySession: false })
-  const reply = Promise.withResolvers<'allowed-once'>()
+  const reply = Promise.withResolvers<'allowed-once' | 'rejected'>()
   const returned = Promise.withResolvers<void>()
   const gate = Promise.withResolvers<void>()
   let pending = false
   const turnSignals = new Map<SessionId, AbortSignal>()
+  // One stop-before-drain control keeps an owned producer alive independently of the tool.
+  const checkJob = steps.join('-') === 'stop-answer-finish'
+  const jobDone = Promise.withResolvers<JobOutcome>()
+  let producer: JobHandle | undefined
+  let launchSignal: AbortSignal | undefined
+  let jobCancels = 0
   let entered = false
   let allowedEntries = 0
   try {
     const ctx = host.ctx
+    if (checkJob) ctx.jobs.attachController('shared-session-regression')
     const parentId = brandString<SessionId>('system-stop-parent')
     const provider = 'system-stop'
     const model = new MockAdapter([batch(), options => {
@@ -59,7 +75,22 @@ for (const steps of schedules) it(steps.join(' → '), async () => {
     ctx.tools.register(defineTool({ name: hold, description: 'Wait for the test to release the batch.',
       parameters: {}, isConcurrencySafe: () => true,
       output: { schema: { type: 'string' }, render: (_args, v) => [{ type: 'text', text: v }] },
-      async execute() { entered = true; await gate.promise; return value },
+      async execute(_args, exec) {
+        if (checkJob) {
+          if (!exec.agent) throw new Error('Expected a live owner')
+          launchSignal = exec.signal
+          ctx.jobs.start({ owner: exec.agent.id, kind: 'bash', label: 'Detached stop regression',
+            toolCall: { callId: exec.callId, rootCallId: exec.rootCallId },
+            run(handle) {
+              producer = handle
+              return { done: jobDone.promise, cancel() { jobCancels++; jobDone.resolve({ status: 'killed' }) } }
+            },
+          })
+        }
+        entered = true
+        await gate.promise
+        return value
+      },
     }))
     ctx.tools.register(defineTool({ name: probe, description: 'Record whether approval permitted entry.',
       parameters: {}, isConcurrencySafe: () => true,
@@ -117,10 +148,40 @@ for (const steps of schedules) it(steps.join(' → '), async () => {
     }
     if (!defaultPolicy) expect(observe()).toEqual({ decisions: [], phase: 'running', notices: [] })
     const snapshots = []
+    const jobSteps: string[] = []
+    const jobFrames: { stopped: boolean, status: string, chunks: string[] }[] = []
+    function captureJob(step: string) {
+      if (!producer || !launchSignal) throw new Error('Missing job or launching invocation')
+      const view = ctx.jobs.get(producer.id, child.childId)
+      expect(view.owner).toBe(child.childId)
+      expect(view.id).toBe(producer.id)
+      expect(jobCancels).toBe(0)
+      jobSteps.push(step)
+      jobFrames.push({ stopped: launchSignal.aborted, status: view.status,
+        chunks: ctx.jobs.readAt(producer.id, 0, child.childId).chunks.map(c => c.text) })
+    }
+    if (checkJob) captureJob('start')
     for (const op of steps) {
       if (op === 'stop') expect(ctx.subagents.interruptByUser(child.childId).accepted).toBe(true)
-      if (op === 'answer') {
-        reply.resolve('allowed-once')
+      if (checkJob && op === 'stop') {
+        if (!producer) throw new Error('Owned job did not register before stop')
+        expect(signal.aborted).toBe(true)
+        captureJob('stop')
+        producer.append('')
+        captureJob('empty')
+        producer.append('after turn stop')
+        captureJob('late')
+        jobDone.resolve({ status: 'completed' })
+        await expect.poll(() => ctx.jobs.get(producer!.id, child.childId).status).toBe('completed')
+        captureJob('complete')
+        producer.append('after job settlement')
+        captureJob('settledAppend')
+        await appendFile(process.env.DSH_JOB_RECORDING!, JSON.stringify({
+          input: { steps: jobSteps }, output: { steps: jobFrames },
+        }) + '\n')
+      }
+      if (op === 'answer' || op === 'deny') {
+        reply.resolve(op === 'answer' ? 'allowed-once' : 'rejected')
         await returned.promise
         // In the allow-first controls, dispatch has started before the next
         // scheduled operation. A later answer has no body entry to wait for.
@@ -144,6 +205,7 @@ for (const steps of schedules) it(steps.join(' → '), async () => {
       name: steps.join('-'), input: { key, value, steps }, output: { steps: snapshots },
     }) + '\n')
   } finally {
+    jobDone.resolve({ status: 'killed' })
     reply.resolve('allowed-once')
     gate.resolve()
     await host.close()

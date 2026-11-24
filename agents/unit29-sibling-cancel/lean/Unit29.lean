@@ -4,6 +4,8 @@ import Lean.Data.Json
 open Lean
 namespace Unit29
 
+attribute [local simp] Model.childNotice
+
 local instance : FromJson Model.InvocationKey := ⟨Model.decodeInvocationKey "session"⟩
 
 abbrev Children := Model.InvocationKey → Model.ChildPhase
@@ -38,10 +40,7 @@ theorem sibling_completes_with_own_value (s : Children) (a b : Model.InvocationK
   simp [finish, requestStop, hba, hb]
 
 
-def notice (k : Model.InvocationKey) : Model.ChildPhase → Option Model.ChildNotice
-  | .aborted => some ⟨k.sessionId, "aborted", []⟩
-  | .completed v => some ⟨k.sessionId, "completed", [v]⟩
-  | _ => none
+def notice (k : Model.InvocationKey) := Model.childNotice k.sessionId
 
 theorem late_value_absent_from_notice (s : Children) (k : Model.InvocationKey) (v : String) (h : s k = .running) :
     notice k (finish (requestStop s k) k v k) = some ⟨k.sessionId, "aborted", []⟩ := by
@@ -165,11 +164,6 @@ def completionRefinement (s : Children) (owner : Model.InvocationKey) : Smh.FnRe
   output := id
   agrees v := by cases h : s owner <;> simp [finish, Model.finishChild, h]
 
-def noticeRefinement (k : Model.InvocationKey) : Smh.FnRefinement (Model.childNotice k.sessionId) (notice k) where
-  input := id
-  output := id
-  agrees p := by cases p <;> rfl
-
 inductive ChildOp | stop (k : Model.InvocationKey) | finish (k : Model.InvocationKey) (value : String)
 
 def childMachine (initial : Children) : Smh.Machine Children ChildOp where
@@ -214,5 +208,49 @@ theorem cancelled_approval_has_no_success_notice (s : Model.SystemState α) (k :
   obtain ⟨hd, h | h⟩ := Model.stopped_child_rejects_late_results s k pending running events
   · exact ⟨hd, Or.inl (by simp only [Model.childView] at h; rw [h]; rfl)⟩
   · exact ⟨hd, Or.inr (by simp only [Model.childView] at h; rw [h]; rfl)⟩
+
+def routedChildRefinement (b : Model.JournalScope) (initial : {h // b.ready h}) :
+    Smh.Refinement (Model.scopedHost b initial) (childMachine (b.view initial.val).children) :=
+  (Model.journalSystemProjection b initial).trans (systemRefinement _)
+
+theorem noticeAtMixed (key : Model.InvocationKey) (k : Model.CardOccurrence) :
+    Model.directorySlice.Tracks (fun s => (s.runs k).bind (fun r => notice key r.phase)) :=
+  Model.directorySlice.tracks _ (fun _ => rfl)
+
+def completionInputs (key : Model.InvocationKey) (k : Model.CardOccurrence) : Smh.Refinement
+    (Model.sessionProtocol {} (Model.SessionOp.finish k))
+    (⟨none,fun (st : Option Model.ChildPhase) v => st.map fun p => finish (fun _ => p) key v key⟩ :
+      Smh.Machine _ String) where
+  state s := (s.runs k).map Model.RunSlot.phase
+  event := some
+  init := rfl
+  step s v := by
+    cases h : s.runs k with
+    | none => simp [Model.sessionProtocol,Model.sessionStep,Model.updateRun,Model.putAt,h]
+    | some row => cases phase : row.phase <;>
+        simp [Model.sessionProtocol,Model.sessionStep,Model.updateRun,Model.putAt,h,phase,finish,Model.finishChild]
+
+theorem completionInputsMixed (key : Model.InvocationKey) (k : Model.CardOccurrence) :
+    Model.directorySlice.Tracks ((completionInputs key k).state) :=
+  Model.directorySlice.tracks _ (fun _ => rfl)
+
+private def completionDecoder (key : Model.InvocationKey) (k : Model.CardOccurrence) :
+    Model.DecoderFor (completionInputs key k) where
+  read | .finish j v => if j = k then some v else none | _ => none
+  sound := by intro e x h; split at h <;> simp_all <;> grind
+  covers x := by simp
+
+def completionExecution (key : Model.InvocationKey) (k : Model.CardOccurrence) : Smh.Refinement Model.hostJournal
+    (Model.protocolExecution Model.directorySlice (completionInputs key k) (completionDecoder key k)) :=
+  (Model.journalProjection key.sessionId).trans (Model.protocolExecutionProjection Model.directorySlice
+    (completionInputs key k) (Model.directorySlice.tracks _ (fun _ => rfl)) (completionDecoder key k))
+
+theorem systemRefinementInHost (initial : Model.SystemState α) :
+    Model.HostSubstitution (systemRefinement initial) :=
+  Model.substituteInHost _
+
+theorem completionInputsInHost (key : Model.InvocationKey) (k : Model.CardOccurrence) :
+    Model.HostReplayLaw (completionExecution key k) :=
+  Model.replayInHost _
 
 end Unit29

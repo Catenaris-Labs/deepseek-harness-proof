@@ -364,4 +364,48 @@ def guardHistoryRefinement : Smh.Refinement (Model.historyFeed (α := Bool) []) 
   init := rfl
   step xs v := by simp [Model.historyFeed, Model.guardScan,firstDeny_snoc]
 
+def sessionField (k : Model.CardOccurrence) : Smh.Refinement
+    (Model.sessionProtocol {} (fun e => .signal k (Model.SurfaceOp.guard e))) Model.guardScan :=
+  Model.surfaceProjection k _ (fun s => (s.guards.length, firstDeny s.guards)) Model.SurfaceOp.guard rfl (by intro s d; simp [Model.surfaceStep,Model.guardScan,firstDeny_snoc])
+
+theorem sessionFieldMixed (k : Model.CardOccurrence) :
+    (Model.surfaceSlice k).Tracks ((sessionField k).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+def guardsAcrossSession (k : Model.CardOccurrence) : Smh.Refinement Model.sessionMachine Model.guardScan :=
+  (Model.guardHistory k).trans guardHistoryRefinement
+
+theorem guardHistoryRefinementInHost :
+    Model.HostSubstitution (guardHistoryRefinement) :=
+  Model.substituteInHost _
+
+theorem sessionFieldInHost (k : Model.CardOccurrence) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (guardsAcrossSession k)) :=
+  Model.replayInHost _
+
+theorem guardHistoryRefinementNative (k : Model.CardOccurrence) :
+    Model.NativeAgreement guardHistoryRefinement (guardsAcrossSession k) (Model.guardInput k) :=
+  Model.nativeAgreement _ _ _ (fun op => by simp [guardsAcrossSession,Smh.Refinement.trans,
+    guardHistoryRefinement,Model.guardHistory])
+
+/-- A client that settles a pending ask on the first guard denial. The
+    example exercises feedback into the Host; stop/restart still take the
+    ordinary hostJournal path. -/
+def guardClient (sid : Model.SessionId) (k : Model.CardOccurrence) (a : Model.ApprovalId) :
+    Model.HostClient (Nat × Option Nat) Bool where
+  deliver _ _ e := if e.session = sid then (Model.guardInput k e.op).toList else []
+  feedback h verdict e :=
+    if e.session = sid ∧ (Model.guardInput k e.op).isSome ∧ verdict.2.isSome ∧
+       (h sid).asks a = some ⟨k,none⟩ then [⟨sid,.answer a .rejected⟩] else []
+
+theorem guard_feedback_reaches_journal (sid : Model.SessionId) (k : Model.CardOccurrence)
+    (a : Model.ApprovalId) :
+    let client := guardClient sid k a
+    let run := Model.hostedComponent (Model.historyFeed (α := Bool) []) guardHistoryRefinement.state client some
+    let setup : List Model.RoutedOp := [⟨sid,.declare k ⟨"tool",""⟩⟩,⟨sid,.ask k a⟩]
+    ((run.run (setup ++ [⟨sid,.signal k (.guard false)⟩])).1 sid).asks a = some ⟨k,none⟩ ∧
+    ((run.run (setup ++ [⟨sid,.signal k (.guard true)⟩])).1 sid).asks a = some ⟨k,some .rejected⟩ := by
+  simp [guardClient,Model.hostedComponent,Smh.Machine.run,Smh.Machine.runFrom,guardHistoryRefinement,
+        Model.historyFeed,Model.guardInput,Model.hostJournal,Model.putAt,Model.sessionStep,Model.insertRun,firstDeny]
+
 end Unit1

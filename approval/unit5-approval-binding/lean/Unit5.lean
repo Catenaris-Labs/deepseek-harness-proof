@@ -230,4 +230,51 @@ def systemRefinement (steered ordinary : List α) (a b : Model.InvocationKey) (d
       (Smh.Machine.mk (fun _ => (none : SdkDecision)) step) :=
   (Model.approvalProjection steered ordinary).trans (sharedRefinement a b distinct)
 
+def routedApprovalRefinement (scope : Model.JournalScope) (initial : {h // scope.ready h})
+    (pending : (scope.view initial.val).decisions = Model.approvals.init)
+    (a b : Model.InvocationKey) (distinct : a ≠ b) :
+    Smh.Refinement (Model.scopedHost scope initial) (Smh.Machine.mk (fun _ => (none : SdkDecision)) step) :=
+  (Model.journalApprovals scope initial pending).trans (sharedRefinement a b distinct)
+
+theorem decisionAtMixed (id : Model.ApprovalId) :
+    Model.directorySlice.Tracks (fun s => (s.asks id).bind Model.ApprovalRecord.decision) :=
+  Model.directorySlice.tracks _ (fun _ => rfl)
+
+def answerInputs (id : Model.ApprovalId) : Smh.Refinement
+    (Model.sessionProtocol {} (Model.SessionOp.answer id))
+    (⟨none,fun (s : Option SdkDecision) cmd => s.map (advance · cmd)⟩ : Smh.Machine _ ReplyCommand) where
+  state s := (s.asks id).map Model.ApprovalRecord.decision
+  event d := some (replyEvent d)
+  init := rfl
+  step s d := by
+    cases h : s.asks id with
+    | none => simp [Model.sessionProtocol,Model.sessionStep,Model.putAt,h]
+    | some row => simp [Model.sessionProtocol,Model.sessionStep,Model.putAt,h,statusOfAnswer]
+
+theorem answerInputsMixed (id : Model.ApprovalId) :
+    Model.directorySlice.Tracks ((answerInputs id).state) :=
+  Model.directorySlice.tracks _ (fun _ => rfl)
+
+private def answerDecoder (id : Model.ApprovalId) : Model.DecoderFor (answerInputs id) where
+  read | .answer ticket d => if ticket = id then some d else none | _ => none
+  sound := by intro e x h; split at h <;> simp_all <;> grind
+  covers x := by simp
+
+def answerExecution (sid : Model.SessionId) (id : Model.ApprovalId) : Smh.Refinement Model.hostJournal
+    (Model.protocolExecution Model.directorySlice (answerInputs id) (answerDecoder id)) :=
+  (Model.journalProjection sid).trans (Model.protocolExecutionProjection Model.directorySlice (answerInputs id)
+    (Model.directorySlice.tracks _ (fun _ => rfl)) (answerDecoder id))
+
+theorem sharedRefinementInHost (a b : Model.InvocationKey) (distinct : a ≠ b) :
+    Model.HostSubstitution (sharedRefinement a b distinct) :=
+  Model.substituteInHost _
+
+theorem systemRefinementInHost (steered ordinary : List α) (a b : Model.InvocationKey) (distinct : a ≠ b) :
+    Model.HostSubstitution (systemRefinement steered ordinary a b distinct) :=
+  Model.substituteInHost _
+
+theorem answerInputsInHost (sid : Model.SessionId) (id : Model.ApprovalId) :
+    Model.HostReplayLaw (answerExecution sid id) :=
+  Model.replayInHost _
+
 end Unit5

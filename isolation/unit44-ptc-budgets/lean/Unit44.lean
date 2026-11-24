@@ -3,8 +3,10 @@ import Lean.Data.Json
 open Lean
 namespace Unit44
 
+attribute [local simp] Model.clipBudget
+
 /-- Length of a retained prefix of ASCII text, given an available payload budget. -/
-def retained (n limit : Nat) := min n limit
+def retained (n limit : Nat) := Model.clipBudget limit n
 theorem bounded (n limit : Nat) : retained n limit ≤ limit := Nat.min_le_right ..
 theorem short_preserved (n limit : Nat) (h : n ≤ limit) : retained n limit = n := Nat.min_eq_left h
 theorem overflows (n limit : Nat) (h : limit < n) : retained n limit < n := Nat.lt_of_le_of_lt (bounded n limit) h
@@ -175,20 +177,60 @@ def ledgerStages (i : LedgerPlan) : List Json := Id.run do
   let terminal := s.entries.foldl offerText ⟨i.cap-2-charge,[],false⟩
   return (rows.push (row terminal.entries (s.truncated || cropped || terminal.truncated))).toList
 
-/-- The retained output length is bounded by the configured budget. -/
-def sharedRefinement (limit : Nat) : Smh.FnRefinement
-    (Model.clipBudget limit) (fun n => retained n limit) where
-  input := id
-  output := id
-  agrees := by
-    intro x
-    rfl
-
 def callbackDeadlineRefinement : Smh.Refinement
     (⟨{},advance⟩ : Smh.Machine Program RunEvent) Model.liveOutput where
   state s := (!s.timedOut,s.calls)
   event | .callback label => some (.write label) | .deadline => some .stop | .print _ => none
   init := rfl
   step s e := by cases h : s.timedOut <;> cases e <;> simp [advance,Model.liveOutput,h]
+
+def sessionTrace (k : Model.CardOccurrence) : Smh.Refinement Model.observedSession
+    Model.liveOutput :=
+  Model.observeUnit (callbackDeadlineRefinement) fun
+    | .stop j | .signal j .deadline => if j = k then some .deadline else none
+    | .signal j (.callback x) => if j = k then some (.callback x) else none
+    | _ => none
+
+def callbackReservations (k : Model.CardOccurrence) (cap limit : Nat) : Smh.Refinement Model.observedSession
+    (Model.reservationBook cap limit) :=
+  Model.observeSession _ (Model.onSurface k fun
+    | .reservation op => some op
+    | _ => none)
+
+def sessionDeadlines (k : Model.CardOccurrence) : Smh.Refinement
+    (Model.inFlightProtocol k {} (fun e : Model.OutputOp => match e with
+      | .write x => .callback x | .stop => .deadline))
+    Model.liveOutput where
+  state s := (s.val.surfaces k).callbacks
+  event := some
+  init := rfl
+  step s e := by
+    cases e <;> simp [Model.inFlightProtocol,s.property,Model.sessionStep,Model.surfaceStep,Model.putAt]
+
+theorem sessionDeadlinesMixed (k : Model.CardOccurrence) :
+    (Model.surfaceSlice k).Tracks (Model.whenLive k (sessionDeadlines k).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+private def sessionDeadlinesDecoder (k : Model.CardOccurrence) : Model.LiveDecoderFor (sessionDeadlines k) where
+  read
+    | .signal j (.callback v) => if j = k then some (.write v) else none
+    | .signal j .deadline => if j = k then some .stop else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; cases x <;> simp
+
+def sessionDeadlinesExecution (k : Model.CardOccurrence) : Smh.Refinement Model.sessionMachine
+    (Model.liveExecution k (Model.surfaceSlice k) (sessionDeadlines k) (sessionDeadlinesDecoder k)) :=
+  Model.liveExecutionProjection k (Model.surfaceSlice k) (sessionDeadlines k) (sessionDeadlinesMixed k) (sessionDeadlinesDecoder k)
+
+theorem callbackDeadlineRefinementInHost :
+    Model.HostSubstitution (callbackDeadlineRefinement) :=
+  Model.substituteInHost _
+
+theorem sessionDeadlinesInHost (k : Model.CardOccurrence) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionDeadlinesExecution k)) :=
+  Model.replayInHost _
 
 end Unit44

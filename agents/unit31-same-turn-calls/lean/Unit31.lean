@@ -4,6 +4,8 @@ open Lean
 open Model (LoggedCall LoggedResult LoggedToolPayload)
 namespace Unit31
 
+attribute [local simp] Model.occurrence
+
 structure SplitScript where
   id : Model.ToolCallId
   firstTool : String
@@ -199,7 +201,7 @@ theorem session_settled_batch_readable (checked : Bool) (t n : Nat)
     rw [log,criterion]
     cases checked <;> simp_all
 
-def stepKey (turn step : Nat) (id : Model.ToolCallId) := (turn, step, id)
+def stepKey (turn step : Nat) (id : Model.ToolCallId) := Model.occurrence turn step id
 
 /-- A per-session chat index. A result updates only its own step and call ID. -/
 def writeResult (before : Nat × Nat × Model.ToolCallId → Option LoggedToolPayload) (r : LoggedResult) :=
@@ -354,15 +356,6 @@ def recoverySteps (i : RecoveryScript) : List Json := Id.run do
       ("effects", toJson (starts.map LoggedCall.arg)), ("requests", toJson ([[], [s.id]] : List (List Model.ToolCallId)))]]
   return frames
 
-/-- A call occurrence is scoped by both turn and model step. -/
-def sharedRefinement (turn step : Nat) : Smh.FnRefinement
-    (Model.occurrence turn step) (stepKey turn step) where
-  input := id
-  output := id
-  agrees := by
-    intro x
-    rfl
-
 private def occurrenceOf (c : LoggedCall) : Model.CardOccurrence := ⟨c.turn, c.step, c.id⟩
 
 /-- Across distinct steps (including within one turn), the same two tool results drive the shared machines
@@ -417,5 +410,42 @@ def outstandingRefinement : Smh.Refinement (Model.historyFeed (α := CallLogActi
   event := some
   init := rfl
   step xs e := by simp [pendingAfter,Model.historyFeed,Model.checkedJournal,List.foldlM_append]
+
+/-- Read the actual batch writer's persisted call edges after each accepted or
+    rejected proposal. The projection ignores rejected proposals atomically. -/
+def sessionWriter (turn step : Nat) : Smh.Refinement
+    (Model.sessionProtocol {} (fun cs => .batch turn step cs))
+    (⟨[],fun history ids => history ++ ids.map advertiseId⟩ :
+       Smh.Machine (List CallLogAction) (List Model.ToolCallId)) where
+  state s := s.history
+  event cs := if (cs.map Prod.fst).Nodup then some (cs.map Prod.fst) else none
+  init := rfl
+  step s cs := by by_cases h : (cs.map Prod.fst).Nodup <;>
+    simp [Model.sessionProtocol,Model.sessionStep,Model.admitSessionBatch,advertiseId,h]
+
+theorem sessionWriterMixed (turn step : Nat) :
+    Model.logSlice.Tracks ((sessionWriter turn step).state) :=
+  Model.logSlice.tracks _ (fun _ => rfl)
+
+private def sessionWriterDecoder (turn step : Nat) : Model.DecoderFor (sessionWriter turn step) where
+  read
+    | .batch t n cs => if t = turn ∧ n = step then some cs else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; simp
+
+def sessionWriterExecution (turn step : Nat) : Smh.Refinement Model.sessionMachine
+    (Model.protocolExecution Model.logSlice (sessionWriter turn step) (sessionWriterDecoder turn step)) :=
+  Model.protocolExecutionProjection Model.logSlice (sessionWriter turn step) (sessionWriterMixed turn step) (sessionWriterDecoder turn step)
+
+theorem outstandingRefinementInHost :
+    Model.HostSubstitution (outstandingRefinement) :=
+  Model.substituteInHost _
+
+theorem sessionWriterInHost (turn step : Nat) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionWriterExecution turn step)) :=
+  Model.replayInHost _
 
 end Unit31

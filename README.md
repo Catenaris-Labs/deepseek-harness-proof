@@ -8,7 +8,7 @@ Version 2 covers runtime authorization and isolation. Each unit states and prove
 
 The [model coverage for units 9–52](docs/LEAN-MODEL-COVERAGE.md) maps each specification to Lean theorems, runtime evidence and tested input bounds (in Chinese).
 
-**Current status.** Units 1–8 check the tool-call gate and isolation. Units 9–52 follow requests end to end through approval, queues, crash recovery, file delivery and the Web UI. The internal review of all 52 units found seven implementation issues; [issue_summary.md](issue_summary.md) (in Chinese) explains each one and links its fix patch. These findings have not been reported upstream. Sections 1–3 below are the version 1 report and cover units 1–4 unless noted otherwise; section 3.2 also lists the seven issues.
+**Current status.** Units 1–8 check the tool-call gate and isolation. Units 9–52 follow requests end to end through approval, queues, crash recovery, file delivery and the Web UI. The 52-unit review and its queue-recovery follow-up confirmed eight implementation issues. Seven have patches. Issue 8 remains reproducible on both Host baselines. The [internal summary](issue_summary.md) records the evidence and patch status. These findings have not been reported upstream. Sections 1–3 below are the version 1 report and cover units 1–4 unless noted otherwise; section 3.2 also lists the eight issues.
 
 ## Abstract
 
@@ -92,7 +92,7 @@ These properties are proved on the Lean models (35 theorems across units 1–4; 
 
 ### 3.2 Issues found
 
-The end-to-end units found seven implementation issues. Details, triggers and fix patches are in [issue_summary.md](issue_summary.md).
+System tests confirmed eight implementation issues. The internal summary includes the triggers, seven patched findings and two proposed approaches for issue 8. [Internal summary](issue_summary.md)
 
 | # | Issue | Unit | Impact |
 |---|---|---|---|
@@ -103,6 +103,7 @@ The end-to-end units found seven implementation issues. Details, triggers and fi
 | 5 | Plugins can rewrite tool name and arguments (Issue 1 below) | 4 | Audit disagrees with execution |
 | 6 | Approvals pending at a crash never get a decision record | 23 | Audit only |
 | 7 | An old version URL can serve replaced file content | 25 | Minor |
+| 8 | A torn JSONL append during steering loses an accepted prompt, including with default zstd | 14 / 21 follow-up | Same-ID retry acknowledges the lost input without requeuing it |
 
 The rest of this section is the version 1 analysis of units 1–4.
 
@@ -132,7 +133,7 @@ A code comment shows this is intentional, but the documentation does not say so.
 
 ### 3.3 Limitations
 
-This report covers only what was actually checked. Not covered:
+Units 1–4 establish the original gate and lookup results above. The following limits apply to those units. Later Host, PTC and concurrency checks are listed in the [specification inventory](docs/LEAN-MODEL-COVERAGE.md).
 
 - the real PTC Node runtime (subprocesses, sandbox, timeouts);
 - concurrency and interleaving: smh replays each case sequentially from a fresh state;
@@ -257,7 +258,7 @@ Units are grouped by topic. Each folder name keeps the unit number used througho
 | [smh-lean/](smh-lean/) · [smh.rev](smh.rev) | Vendored smh protocol, machine and refinement library, and its source revision |
 | [docs/PLAN.md](docs/PLAN.md) | Project plan, environment notes, open questions for the team |
 | [docs/LEAN-MODEL-COVERAGE.md](docs/LEAN-MODEL-COVERAGE.md) | Units 9–52: theorems, differential evidence and input bounds per specification |
-| [issue_summary.md](issue_summary.md) | Internal triage of the seven implementation issues |
+| [issue_summary.md](issue_summary.md) | Internal triage of the eight implementation issues |
 | [test-support/](test-support/) | Shared drivers, the fix series and check scripts |
 | [check.sh](check.sh) | Runs the baseline, build, axiom and component-diff checks in one go |
 
@@ -280,9 +281,11 @@ The side check is smaller and has only `domain.json`, `probe.ts`, `lean/`, `smh.
 
 ## Shared model and recorded checks
 
-Forty-six numbered units have a shared state-machine refinement. The 57 state-machine refinements check entire event sequences, including disconnects during approval, discarded proposals during model retries, and the loss of a live output buffer on Host restart. The inventory also lists 56 function-level checks. Each row names the specific behavior its proof preserves. [Shared protocols](model/Model/Protocols.lean) · [Specification inventory](docs/LEAN-MODEL-COVERAGE.md)
+Every registered encoded protocol has a companion that consumes arbitrary session or routed Host events. All 52 units and side-lookup have at least one such full-event execution. Of the 61 full-event refinements, 18 project directly and 43 keep a smaller domain state alongside the unit state. The latter execute the original unit transition on a recognized input and recover the unit view from the domain on external events such as restart. Lean checks each decoder for soundness and coverage of its encoder. The extra state can be necessary. Two calls with the same empty callback list can respond differently to the next callback depending on whether a declaration exists. [Execution and counterexample](model/Model/ProtocolExecution.lean) · [Per-unit inventory](docs/LEAN-MODEL-COVERAGE.md#protocol-consumers)
 
-Of the 25 machines in `Protocols.lean`, 9 appear in refinements in multiple numbered units and 16 appear in one unit each. Of the 57 unit state-machine refinements, 26 use at least one of the nine reused protocols, 15 use only a single-unit protocol, and 16 use machines defined elsewhere. The inventory lists the consumers. [Protocol usage](docs/LEAN-MODEL-COVERAGE.md#protocol-consumers)
+The inventory includes 58 protocols on encoded inputs and 50 component refinements. Each encoded protocol has a theorem for every finite routed Host history. For each component, Lean proves that substituting its public model preserves the complete Host state after every prefix for clients that use its declared interface. Clients may inspect the current Host, select inputs from the component’s public state, and publish new Host actions. Concrete and abstract installations issue identical sequences of Host actions. Replaying those actions in the original Host reconstructs its state, including on histories containing only native events. Per-session installations additionally accept explicit local input and model persistence, process restart, or retirement of an invocation. Eight component proofs independently decode native input and compare a concrete replay with an existing Host field. Unit 15 proves why browser generations require gateway input: two different mounts leave identical journal states, yet accept different future replies. The inventory keeps these guarantees separate. [Host composition](model/Model/HostContext.lean) · [Per-specification theorems](docs/LEAN-MODEL-COVERAGE.md#protocol-consumers)
+
+Live text requires a declared, running occurrence with no settled result. A PTC timeout also requires a running occurrence. An early timeout cannot close the callback channel of a future declaration. A registered background job has its own lifetime. A real Web Host test stops the initiating child, appends to the same owned job, settles it, and checks that further appends preserve the buffer. An empty append also preserves it. Cold restart drops the in-memory producer. Client pages and journal observations can still arrive during recovery. [Admission rules](model/Model/Session.lean) · [Lifetime proofs](model/Model/FullSession.lean) · [Web Host regression](test-support/system-stop.e2e.ts)
 
 For registered calls with a fixed occurrence and approval ID during an observation, projecting the Host journal reproduces the decisions, child phases and selected inbox of `Model.system` after every trace of replies, claims, stops and completions. With ID reuse, a separate theorem covers every routed session event after stopping a pending child. Its cancelled card and approval persist, and its parent can receive only an aborted notice or no notice. [Journal projection](model/Model/JournalSystem.lean) · [Stop under reuse](model/Model/RetiredCall.lean)
 
@@ -290,7 +293,11 @@ The session also models batch admission and execution identity. The original bat
 
 The Host routes each event to a session. Within the session, a declaration is addressed by turn, step and tool-call ID. Approval replies carry an approval ID. A single cold transition restores outstanding inbox claims, settles pending approvals by their original IDs, and closes missing results using the same occurrence's start or declaration. The session also tracks an open file response across path replacement. Lean proves that late messages for an old occurrence preserve the newer occurrence and its approval. For every finite chain of fresh PTC child occurrences, each child records its immediate parent and inherits the root. Unit 27 exercises registered compositions through depth four in a real Web Host. For a policy requiring consent at each level, a missing grant prevents the write. Six identifier domains require explicit construction from wire strings. [Session semantics and proofs](model/Model/Session.lean) · [PTC regression](agents/unit27-concurrent-lineage/REPORT.md) · [Identifier checks](test-support/check-lean-models.py)
 
-Seven suites run the same schedules on a clean build of `2e39e70` and the patched Host or components. Each baseline supplies 1,115 traces and 4,033 checkpoints. The SDK approval, queue-claim and Web Host stop recordings agree across versions. The differing schedules are card ID reuse (8/16), claimed-prompt recovery (2/6), the combined inbox and approval recovery cut (6/8), and a missing start in the cold card header (2/4). The driver checks the exact case sets. Other component comparisons and browser suites have the baselines listed in the inventory. [Dual-baseline driver](test-support/check-recorded-cases.py) · [Web Host fixture](test-support/system-stop.e2e.ts)
+The restricted-command model tracks runner stages, grants at launch, TCP proxy routes, published files and open responses. Stopping a pending child prevents that occurrence from issuing further writes or proxy forwards after any routed suffix. The production HTTP differential checks 1,408 schedules, computing SHA-256 from the input bytes in Lean. A second machine distinguishes the open file descriptor, the current inode at the path, and the copied snapshot. A local file and TCP peer reproduce its predictions after every operation in 720 permutations of replacement, overwrite, capture, send from either source, and half-close. Unit 7 tests directory enforcement against actual writes. Unit 8 tests native Seatbelt rules against two loopback servers. The proofs cover these observable interfaces. The probes exercise the installed OS on the listed configurations. [Service proofs](model/Model/ServiceLaws.lean) · [Descriptor model](model/Model/DescriptorIO.lean) · [Deployment results](docs/LEAN-MODEL-COVERAGE.md#受限执行与文件服务的部署回归)
+
+The lower-level file-server model tracks an inode table, the directory entry, accepted TCP writes, unread bytes and reader EOF. A Host write enters this process only for the configured file and an admitted command; a successful forward to the configured peer queues the held file's bytes. Induction covers every finite sequence and arbitrary byte values, read limits and intermediate Host events. A separate loopback test checks 720 send/read/FIN schedules at 4,320 checkpoints, including FIN while bytes are still unread. For Unit 1, Lean exhausts all 21,000 inputs with up to three guards and compares all seven recorded output fields with the model’s late tool-lookup policy. For Units 7 and 8 the real probes also supply total Lean functions, checked by case analysis on all 24 workspace and 80 macOS Seatbelt configurations. [Process and Host boundary](model/Model/ProcessIO.lean) · [Kernel-checked recordings](test-support/check-kernel-recordings.py)
+
+Eight suites run the same schedules on a clean build of `2e39e70` and the patched Host or components. Each baseline supplies 2,909 traces and 16,785 checkpoints. The SDK approval, queue-claim published-job lifetime and Web Host stop recordings agree across versions. The differing schedules are card ID reuse (136/176), claimed-prompt recovery (60/180), the combined inbox and approval recovery cut (630/1,416), and a missing start in the cold card header (2/4). The driver checks the exact case sets. Other component comparisons and browser suites have the baselines listed in the inventory. [Dual-baseline driver](test-support/check-recorded-cases.py) · [Web Host fixture](test-support/system-stop.e2e.ts)
 
 To inspect which upstream source and rules a unit cites, generate its local trace view.
 
@@ -332,4 +339,8 @@ sh test-support/apply-fixes.sh
 ./check.sh
 ```
 
-`check.sh` confirms that `upstream/` equals 2e39e70 plus the series, builds every Lean unit, audits theorem dependencies in the shared model and all 53 unit packages, checks shared refinements, builds a temporary zero-patch Host using the installed workspace pnpm and its offline store, replays seven suites on both baselines, and runs the component comparisons. Additional finite-domain, mutation and browser suites have individual commands in the unit reports.
+`check.sh` confirms that `upstream/` equals 2e39e70 plus the series, builds every Lean unit, audits theorem dependencies in the shared model and all 53 unit packages, checks shared refinements, builds temporary original and patched Hosts using the installed workspace pnpm and its offline store, replays eight suites and checks cold delivery across torn queue moves on both baselines, and runs the component comparisons. Unit 1 and 7 kernel certificates run by default, as does the Unit 8 Seatbelt certificate on macOS. Unit 8 certifies only the macOS Seatbelt reference profile. The pinned upstream provider also ships Linux bwrap and Landlock, and the Windows restricted-token/ACL runner. Those backends have no corresponding deployment certificate here. On other platforms the run prints `SKIPPED` and lists the certificate in its closing summary. Use `REQUIRE_ALL_CERTIFICATES=1 ./check.sh` to require it. [Upstream runner selection](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70496aa02986ca6a820c5d497e816b69d7e/packages/sandbox/sandbox-local/README.md#runner-selection) · [Environmental assumptions and evidence](docs/TRUST-BASE.md)
+
+The default run also certifies production batch handling (31), queued request and approval recovery (21, 23), file version responses (25) and SDK approval binding (5). Each affected unit is measured separately on both builds. [Input domains and limits](docs/LEAN-MODEL-COVERAGE.md#新增有限域证书)
+
+Additional finite-domain, mutation and browser suites have individual commands in the unit reports.

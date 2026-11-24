@@ -86,4 +86,57 @@ theorem chunked_download_admission (chunks : List (List UInt8)) (limit : Nat) :
   rw [← h]
   simp [downloadBytes,deliver]; split <;> simp_all
 
+theorem session_open_obeys_limit (s : Model.SessionState) (reader : Model.Reader)
+    (slot limit : Nat) (version : Option String) (digest : List UInt8 → String) (d : Model.Download)
+    (opened : Model.openDelivery s.services reader slot limit version digest = .content d) :
+    deliver limit d.bytes.length d.bytes = some d.bytes := by
+  have fits := (Model.opened_bytes_come_from_manifest _ _ _ _ _ _ _ opened).2.2.1
+  simp [deliver,fits]
+
+def sessionTrace (k : Model.CardOccurrence) : Smh.Refinement Model.observedSession
+    Model.byteCursor :=
+  Model.observeUnit (sizeRefinement) (Model.onSurface k fun
+    | .downloadChunk bytes => some bytes
+    | _ => none)
+
+def sessionResponseSize (k : Model.CardOccurrence) : Smh.Refinement
+    (Model.sessionProtocol {} (fun bytes => .signal k (.downloadChunk bytes)))
+    Model.byteCursor where
+  state s := (s.surfaces k).downloadSize
+  event := fun bytes => some bytes.length
+  init := rfl
+  step s e := by
+    simp [Model.sessionProtocol,Model.sessionStep,Model.surfaceStep,Model.putAt,Model.byteCursor]
+
+theorem sessionResponseSizeMixed (k : Model.CardOccurrence) :
+    (Model.surfaceSlice k).Tracks ((sessionResponseSize k).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+def sessionResponseSizeExecution (k : Model.CardOccurrence) : Smh.Refinement Model.sessionMachine Model.byteCursor :=
+  Model.responseBytesChannel.project k
+
+theorem sizeRefinementInHost :
+    Model.HostSubstitution (sizeRefinement) :=
+  Model.substituteInHost _
+
+theorem sessionResponseSizeInHost (k : Model.CardOccurrence) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionResponseSizeExecution k)) :=
+  Model.replayInHost _
+
+def nativeInput (k : Model.CardOccurrence) : Model.SessionOp → Option (List UInt8)
+  | .signal j (.downloadChunk bs) => if k = j then some (bs) else none
+  | _ => none
+
+theorem sizeRefinementNative (k : Model.CardOccurrence) :
+    Model.NativeAgreement (sizeRefinement) (sessionResponseSizeExecution k) (nativeInput k) := by
+  apply Model.nativeAgreement
+  intro e
+  cases e <;> try rfl
+  case signal j op =>
+    by_cases same : k = j <;> cases op <;>
+      simp [nativeInput,sizeRefinement,sessionResponseSizeExecution,Model.SurfaceChannel.project,
+        Model.responseBytesChannel,same]
+  case stop j => by_cases same : k = j <;> simp [nativeInput,sessionResponseSizeExecution,Model.SurfaceChannel.project,
+      Model.responseBytesChannel,same]
+
 end Unit45

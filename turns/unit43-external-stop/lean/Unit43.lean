@@ -113,4 +113,50 @@ def drainRefinement : Smh.Refinement (⟨{},step⟩ : Smh.Machine Run ExternalEv
   init := rfl
   step s e := by obtain ⟨body,cancelled,xs⟩ := s; cases body <;> cases cancelled <;> cases e <;> rfl
 
+def sessionTrace (k : Model.CardOccurrence) : Smh.Refinement Model.observedSession
+    (⟨Model.ChildPhase.running, fun p finish =>
+      if finish then Model.finishChild "" p else Model.stopChild p⟩ : Smh.Machine Model.ChildPhase Bool) :=
+  Model.observeUnit (drainRefinement) fun
+    | .stop j => if j = k then some .cancel else none
+    | .finish j _ => if j = k then some .exit else none
+    | _ => none
+
+def sessionProcessExit (k : Model.CardOccurrence) : Smh.Refinement
+    (Model.sessionProtocol (Model.sessionStep {} (.declare k ⟨"process",""⟩)) (fun exit : Bool => if exit then .finish k "" else .stop k))
+    (⟨some .running,fun (st : Option Model.ChildPhase) (exit : Bool) => st.map (fun p =>
+      if exit then Model.finishChild "" p else Model.stopChild p)⟩ : Smh.Machine _ Bool) where
+  state s := (s.runs k).map Model.RunSlot.phase
+  event := some
+  init := by simp [Model.sessionProtocol,Model.sessionStep,Model.insertRun,Model.putAt]
+  step s e := by
+    cases e <;> cases h : s.runs k with
+    | none => simp [Model.sessionProtocol,Model.sessionStep,Model.updateRun,Model.putAt,h]
+    | some r => cases hph : r.phase <;> simp [Model.sessionProtocol,Model.sessionStep,Model.updateRun,Model.putAt,h,Model.RunSlot.stop,Model.stopChild,hph]
+
+theorem sessionProcessExitMixed (k : Model.CardOccurrence) :
+    Model.directorySlice.Tracks ((sessionProcessExit k).state) :=
+  Model.directorySlice.tracks _ (fun _ => rfl)
+
+private def sessionProcessExitDecoder (k : Model.CardOccurrence) : Model.DecoderFor (sessionProcessExit k) where
+  read
+    | .stop j => if j = k then some false else none
+    | .finish j "" => if j = k then some true else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; cases x <;> simp
+
+def sessionProcessExitExecution (k : Model.CardOccurrence) : Smh.Refinement Model.sessionMachine
+    (Model.protocolExecution Model.directorySlice (sessionProcessExit k) (sessionProcessExitDecoder k)) :=
+  Model.protocolExecutionProjection Model.directorySlice (sessionProcessExit k) (sessionProcessExitMixed k) (sessionProcessExitDecoder k)
+
+theorem drainRefinementInHost :
+    Model.HostSubstitution (drainRefinement) :=
+  Model.substituteInHost _
+
+theorem sessionProcessExitInHost (k : Model.CardOccurrence) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionProcessExitExecution k)) :=
+  Model.replayInHost _
+
 end Unit43

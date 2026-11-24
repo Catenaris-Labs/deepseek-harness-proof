@@ -30,16 +30,29 @@ def check_unit(project, module, lake):
     audit = f"""import {module}
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
-open Lean Elab Command
+open Lean Elab Command Meta
 run_cmd
   let mut checked : Nat := 0
+  let mut contracts : Nat := 0
   for (name, info) in (← getEnv).constants.toList do
-    if Name.isPrefixOf `{module} name && info.isTheorem then
+    if !Name.isPrefixOf `{module} name then continue
+    if info.type.getForallBody.getAppFn.constName? == some `Smh.FnRefinement then
+      contracts := contracts + 1
+      liftTermElabM do
+        let c ← mkConstWithFreshMVarLevels name
+        forallTelescopeReducing (← inferType c) fun xs _ => do
+          let agrees ← mkAppM `Smh.FnRefinement.agrees #[mkAppN c xs]
+          forallTelescopeReducing (← inferType agrees) fun _ equation => do
+            let some (_, lhs, rhs) := equation.eq? | throwError "expected equality in {{name}}"
+            if ← withTransparency .all (isDefEq lhs rhs) then
+              throwError "definitionally identical function contract {{name}}"
+    if info.isTheorem then
       let axioms ← collectAxioms name
       for ax in axioms do
         unless [`propext, `Classical.choice, `Quot.sound].contains ax do
           throwError "unexpected axiom {{ax}} in {{name}}"
       checked := checked + 1
+  if contracts > 0 then logInfo m!"{module}: checked {{contracts}} function contracts for definitional equality"
   if checked == 0 then throwError "no theorem constants in {module}"
   logInfo m!"{module}: checked {{checked}} theorem constants"
 """

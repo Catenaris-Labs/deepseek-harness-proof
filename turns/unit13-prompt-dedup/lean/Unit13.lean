@@ -287,4 +287,37 @@ def receiptRefinement : Smh.Refinement
     | submit valid => cases p <;> cases valid <;> rfl
     | claim | execute | remove => cases p <;> rfl
 
+def sessionTrace (p : Model.PromptIdentity) : Smh.Refinement Model.observedSession
+    Model.receiptIndex :=
+  Model.observeUnit (receiptRefinement) fun
+    | .submit q _ => if q.requestId = p.requestId then some (.submit true) else none
+    | _ => none
+
+def durableReceipt (p : Model.PromptIdentity) : Smh.Refinement
+    (Model.sessionProtocol {} (fun submit : Bool => if submit then .submit p true else .restart))
+    Model.receiptIndex :=
+  Model.receiptProjection p
+
+theorem durableReceiptMixed (p : Model.PromptIdentity) :
+    Model.promptsSlice.Tracks ((durableReceipt p).state) :=
+  Model.promptsSlice.tracks _ (fun _ => rfl)
+
+/-- With the full session alphabet, a receipt also survives claims, user
+    admission to the transcript and arbitrary activity for other request IDs. -/
+def receiptAcrossSession (p : Model.PromptIdentity) :
+    Smh.Refinement Model.sessionMachine Model.receiptIndex := Model.receiptFor p.requestId
+
+theorem receiptRefinementInHost :
+    Model.HostSubstitution (receiptRefinement) :=
+  Model.substituteInHost _
+
+theorem durableReceiptInHost (p : Model.PromptIdentity) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (receiptAcrossSession p)) :=
+  Model.replayInHost _
+
+theorem receiptRefinementNative (p : Model.PromptIdentity) :
+    Model.NativeAgreement receiptRefinement (receiptAcrossSession p)
+      (fun op => ((receiptAcrossSession p).event op).map SubmissionAction.submit) :=
+  Model.nativeBySection _ _ _ (fun _ => rfl)
+
 end Unit13

@@ -265,4 +265,82 @@ def generationRefinement (watched : BrowserWindow) : Smh.Refinement
     | respond slot w g c =>
       by_cases ok : h.generation w = some g <;> cases slot <;> simp [trafficStep,answer,ok]
 
+def sessionTrace (id : Model.ApprovalId) : Smh.Refinement Model.observedSession
+    (Model.firstDecision (α := Choice) none) :=
+  Model.observeUnit (firstReplyRefinement) fun
+    | .answer a .allowed => if a = id then some .allow else none
+    | .answer a .rejected => if a = id then some .deny else none
+    | _ => none
+
+def windowReconnect (k : Model.CardOccurrence) (id : Model.ApprovalId) : Smh.Refinement Model.observedSession
+    Model.approvalWindow :=
+  Model.observeSession _ fun
+    | .ask j a => if j = k ∧ a = id then some .ask else none
+    | .answer a d => if a = id then some (.reply (d == .allowed)) else none
+    | .start j _ => if j = k then some .dispatch else none
+    | .signal j .disconnected => if j = k then some (.connection false) else none
+    | .signal j .reconnected => if j = k then some (.connection true) else none
+    | _ => none
+
+def sessionWindow (k : Model.CardOccurrence) : Smh.Refinement
+    (Model.sessionProtocol {} (fun e => .signal k (.panel e)))
+    Model.approvalWindow where
+  state s := (s.surfaces k).panel
+  event := some
+  init := rfl
+  step s e := by
+    simp [Model.sessionProtocol,Model.sessionStep,Model.surfaceStep,Model.putAt]
+
+theorem sessionWindowMixed (k : Model.CardOccurrence) :
+    (Model.surfaceSlice k).Tracks ((sessionWindow k).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+def sessionWindowExecution (k : Model.CardOccurrence) : Smh.Refinement Model.sessionMachine Model.approvalWindow :=
+  Model.panelChannel.project k
+
+theorem firstReplyRefinementInHost :
+    Model.HostSubstitution (firstReplyRefinement) :=
+  Model.substituteInHost _
+
+theorem generationRefinementInHost (watched : BrowserWindow) :
+    Model.HostSubstitution (generationRefinement watched) :=
+  Model.substituteInHost _
+
+theorem sessionWindowInHost (k : Model.CardOccurrence) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionWindowExecution k)) :=
+  Model.replayInHost _
+
+/-- The gateway supplies mount generations; the durable approval records a
+    decision only when the current window replies to its pending request. -/
+def windowPort (w : BrowserWindow) (slot : RequestSlot) (k : Model.CardOccurrence) (a : Model.ApprovalId) :
+    Model.ComponentPort (Option Nat) WindowTraffic where
+  lifetime := .process
+  receive _ _ := []
+  publish s generation
+    | .respond n origin g c =>
+      if w = origin ∧ slot = n ∧ generation = some g ∧ s.asks a = some ⟨k,none⟩
+      then some (.answer a (if c = .allow then .allowed else .rejected)) else none
+    | .mount .. => none
+
+theorem refresh_rejects_stale_generation (s : Model.SessionState) (a : Model.ApprovalId)
+    (k : Model.CardOccurrence) (old fresh : Nat) (apart : old ≠ fresh) (pending : s.asks a = some ⟨k,none⟩) :
+    let advance := Model.installedStep (Model.currentValue (none : Option Nat)) id
+      (windowPort .left .first k a) (generationRefinement .left).event
+    let mounted := advance (s,some old) (.component (.mount .left (some fresh)))
+    (advance mounted (.component (.respond .first .left old .allow))).1 = s ∧
+      (advance mounted (.component (.respond .first .left fresh .allow))).1.asks a =
+        some ⟨k,some .allowed⟩ := by
+  simp [Model.installedStep,Model.portTransition,windowPort,Model.ComponentLifetime.admits,Model.ComponentLifetime.discard,
+    Model.currentValue,Smh.Machine.runFrom,generationRefinement,pending,Ne.symm apart,Model.sessionStep,Model.putAt]
+
+/-- A native journal alone cannot recover the mounted generation: distinct
+    explicit gateway events have equal journal states and unequal public views. -/
+theorem mount_generation_not_in_journal (s : Model.SessionState) (a : Model.ApprovalId)
+    (k : Model.CardOccurrence) (i j : Nat) (apart : i ≠ j) :
+    let mount := fun g => Model.installedStep (Model.currentValue (none : Option Nat)) id
+      (windowPort .left .first k a) (generationRefinement .left).event (s,none) (.component (.mount .left (some g)))
+    (mount i).1 = (mount j).1 ∧ (mount i).2 ≠ (mount j).2 := by
+  simp [Model.installedStep,Model.portTransition,windowPort,Model.ComponentLifetime.admits,Model.ComponentLifetime.discard,
+    Model.currentValue,Smh.Machine.runFrom,generationRefinement,apart]
+
 end Unit15

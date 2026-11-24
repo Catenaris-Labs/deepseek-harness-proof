@@ -4,6 +4,8 @@ import Lean.Data.Json
 open Lean
 namespace Unit28
 
+attribute [local simp] Model.scopedRows
+
 local instance : FromJson Model.InvocationKey := ⟨Model.decodeInvocationKey "child"⟩
 
 structure ChildCallResult where
@@ -13,7 +15,7 @@ structure ChildCallResult where
   deriving FromJson, DecidableEq
 
 /-- Pair a tool result with the invocation in its originating child's log. -/
-def matching (k : Model.InvocationKey) (log : List ChildCallResult) := log.filter (fun r => decide (r.key = k))
+def matching (k : Model.InvocationKey) (log : List ChildCallResult) := Model.scopedRows ChildCallResult.key k log
 
 theorem siblings_have_distinct_keys (a b : Model.SessionId) (callId : Model.ToolCallId) (h : a ≠ b) :
     (Model.InvocationKey.mk a callId) ≠ ⟨b, callId⟩ := fun eq => h (congrArg Model.InvocationKey.sessionId eq)
@@ -146,15 +148,6 @@ def laneSteps (s : Case) : List Json :=
     Json.mkObj [("lanes",toJson (["ALPHA","BRAVO"].map lane)), ("notices",toJson notified),
       ("signals",toJson (([] : List String)))]
 
-/-- A child sees only the results owned by its invocation key. -/
-def sharedRefinement (k : Model.InvocationKey) : Smh.FnRefinement
-    (Model.scopedRows ChildCallResult.key k) (matching k) where
-  input := id
-  output := id
-  agrees := by
-    intro x
-    rfl
-
 def siblingMailboxRefinement (k : Model.InvocationKey) : Smh.Refinement
     (⟨{},receive⟩ : Smh.Machine Mailbox ChildCallResult) (Model.historyFeed (α := ChildCallResult) []) where
   state m := matching k m.results
@@ -170,5 +163,51 @@ def parentMailboxRefinement : Smh.Refinement
   event r := some (notice r)
   init := rfl
   step _ _ := rfl
+
+def sessionTrace (sid : Model.SessionId) (watched : Model.InvocationKey) : Smh.Refinement Model.observedSession
+    (Model.historyFeed (α := ChildCallResult) []) :=
+  Model.observeUnit (siblingMailboxRefinement watched) fun
+    | .result k failed [value] => some ⟨⟨sid,k.callId⟩,value,failed⟩
+    | _ => none
+
+def sessionSlotResult (initial : Model.SessionState) (k : Model.CardOccurrence) (other : Model.CardOccurrence) : Smh.Refinement
+    (Model.sessionProtocol initial (fun e : Bool × Bool × List String => .result (if e.1 then k else other) e.2.1 e.2.2))
+    (⟨(initial.runs k).map Model.RunSlot.result,fun st (value : Model.CardEnd) => st.map (fun r => r.or (some value))⟩ :
+      Smh.Machine (Option (Option Model.CardEnd)) _) where
+  state s := (s.runs k).map Model.RunSlot.result
+  event := fun e => if e.1 || decide (k = other) then some (.returned e.2.1 e.2.2) else none
+  init := rfl
+  step s e := by
+    obtain ⟨pick,f,vs⟩ := e
+    cases pick <;> by_cases h : k = other <;> simp [Model.sessionProtocol,Model.sessionStep,Model.updateRun,Model.putAt,h,Option.map_map,Function.comp_def]
+
+theorem sessionSlotResultMixed (initial : Model.SessionState) (k : Model.CardOccurrence) (other : Model.CardOccurrence) :
+    Model.directorySlice.Tracks ((sessionSlotResult initial k other).state) :=
+  Model.directorySlice.tracks _ (fun _ => rfl)
+
+private def sessionSlotResultDecoder (initial : Model.SessionState) (k : Model.CardOccurrence) (other : Model.CardOccurrence) : Model.DecoderFor (sessionSlotResult initial k other) where
+  read
+    | .result j f vs => if j = k then some (true,f,vs) else if j = other then some (false,f,vs) else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; obtain ⟨b,f,vs⟩ := x; cases b <;> simp <;> grind
+
+def sessionSlotResultExecution (initial : Model.SessionState) (k : Model.CardOccurrence) (other : Model.CardOccurrence) : Smh.Refinement Model.sessionMachine
+    (Model.protocolExecution Model.directorySlice (sessionSlotResult initial k other) (sessionSlotResultDecoder initial k other)) :=
+  Model.protocolExecutionProjection Model.directorySlice (sessionSlotResult initial k other) (sessionSlotResultMixed initial k other) (sessionSlotResultDecoder initial k other)
+
+theorem siblingMailboxRefinementInHost (k : Model.InvocationKey) :
+    Model.HostSubstitution (siblingMailboxRefinement k) :=
+  Model.substituteInHost _
+
+theorem parentMailboxRefinementInHost :
+    Model.HostSubstitution (parentMailboxRefinement) :=
+  Model.substituteInHost _
+
+theorem sessionSlotResultInHost (initial : Model.SessionState) (k : Model.CardOccurrence) (other : Model.CardOccurrence) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionSlotResultExecution initial k other)) :=
+  Model.replayInHost _
 
 end Unit28

@@ -267,4 +267,102 @@ def sharedRefinement (i : PtcInput) : Smh.FnRefinement
     intro x
     cases x <;> cases h : i.secretHidden <;> simp_all [bound, Model.snapshotGate, Model.acceptedValue]
 
+/-- Registry revisions arriving after a PTC capture leave the program's bindings fixed. -/
+def sessionBinding (k : Model.CardOccurrence) (t : PT) (i : PtcInput) :
+    Smh.Refinement
+      (Model.sessionProtocol
+        (Model.sessionStep ({surfaces := fun _ => {definitions := fun name =>
+          if name = "echo" ∨ (name = "secret" ∧ !i.secretHidden) then some 1 else none}} : Model.SessionState)
+          (.signal k (.snapshot true)))
+        (fun rev : Option Nat => .signal k (.registry t.name rev)))
+      (⟨bound i t,fun visible (_ : Option Nat) => visible⟩ : Smh.Machine Bool _) where
+  state s := ((s.surfaces k).captured.bind (fun lookup => lookup t.name)).isSome
+  event := some
+  init := by cases t <;> cases h : i.secretHidden <;> simp [Model.sessionProtocol,Model.sessionStep,
+    Model.surfaceStep,Model.putAt,PT.name,bound,h]
+  step s e := by simp [Model.sessionProtocol,Model.sessionStep,Model.surfaceStep,Model.putAt]
+
+def nestedPolicy (k : Model.CardOccurrence) : Smh.Refinement
+    (Model.inFlightProtocol k {} Model.SurfaceOp.grantLevel) (Model.orderedConsent ([0,1] : List Nat)) :=
+  Model.consentProjection k {}
+
+theorem missing_child_consent_prevents_perform (k : Model.CardOccurrence)
+    (events : List (Model.GateEvent Nat))
+    (missing : .answer 1 true ∉ events) :
+    (((Model.inFlightProtocol k {} Model.SurfaceOp.grantLevel).run events).val.surfaces k).consent ≠ .performed := by
+  have projected := (nestedPolicy k).run events
+  change _ = (Model.orderedConsent [0,1]).run (events.filterMap some) at projected
+  simp only [List.filterMap_some] at projected
+  change (nestedPolicy k).state _ ≠ .performed
+  rw [projected]
+  exact Model.missing_level_blocks_write ([0,1] : List Nat) 1 (by simp) _ missing
+
+/-- A nested program can acquire and release its tool snapshot repeatedly. -/
+def bindingLifetime (k : Model.CardOccurrence) : Smh.Refinement
+    (Model.sessionProtocol {} (fun take => .signal k (.snapshot take))) Model.snapshotLifetime :=
+  Model.surfaceProjection k _ Model.CallSurface.snapshot Model.SurfaceOp.snapshot rfl (by intros; rfl)
+
+theorem sessionBindingMixed (k : Model.CardOccurrence) (t : PT) (i : PtcInput) :
+    (Model.surfaceSlice k).Tracks ((sessionBinding k t i).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+theorem nestedPolicyMixed (k : Model.CardOccurrence) :
+    (Model.surfaceSlice k).Tracks (Model.whenLive k (nestedPolicy k).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+theorem bindingLifetimeMixed (k : Model.CardOccurrence) :
+    (Model.surfaceSlice k).Tracks ((bindingLifetime k).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+private def sessionBindingDecoder (k : Model.CardOccurrence) (t : PT) (i : PtcInput) : Model.DecoderFor (sessionBinding k t i) where
+  read
+    | .signal j (.registry nm val) => if j = k ∧ nm = t.name then some val else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; simp
+
+def sessionBindingExecution (k : Model.CardOccurrence) (t : PT) (i : PtcInput) : Smh.Refinement Model.sessionMachine
+    (Model.protocolExecution (Model.surfaceSlice k) (sessionBinding k t i) (sessionBindingDecoder k t i)) :=
+  Model.protocolExecutionProjection (Model.surfaceSlice k) (sessionBinding k t i) (sessionBindingMixed k t i) (sessionBindingDecoder k t i)
+
+private def nestedPolicyDecoder (k : Model.CardOccurrence) : Model.LiveDecoderFor (nestedPolicy k) where
+  read
+    | .signal j (.grantLevel val) => if j = k then some val else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; simp
+
+def nestedPolicyExecution (k : Model.CardOccurrence) : Smh.Refinement Model.sessionMachine
+    (Model.liveExecution k (Model.surfaceSlice k) (nestedPolicy k) (nestedPolicyDecoder k)) :=
+  Model.liveExecutionProjection k (Model.surfaceSlice k) (nestedPolicy k) (nestedPolicyMixed k) (nestedPolicyDecoder k)
+
+private def bindingLifetimeDecoder (k : Model.CardOccurrence) : Model.DecoderFor (bindingLifetime k) where
+  read
+    | .signal j (.snapshot val) => if j = k then some val else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; simp
+
+def bindingLifetimeExecution (k : Model.CardOccurrence) : Smh.Refinement Model.sessionMachine
+    (Model.protocolExecution (Model.surfaceSlice k) (bindingLifetime k) (bindingLifetimeDecoder k)) :=
+  Model.protocolExecutionProjection (Model.surfaceSlice k) (bindingLifetime k) (bindingLifetimeMixed k) (bindingLifetimeDecoder k)
+
+theorem sessionBindingInHost (k : Model.CardOccurrence) (t : PT) (i : PtcInput) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionBindingExecution k t i)) :=
+  Model.replayInHost _
+
+theorem nestedPolicyInHost (k : Model.CardOccurrence) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (nestedPolicyExecution k)) :=
+  Model.replayInHost _
+
+theorem bindingLifetimeInHost (k : Model.CardOccurrence) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (bindingLifetimeExecution k)) :=
+  Model.replayInHost _
+
 end Unit3

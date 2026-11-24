@@ -39,7 +39,14 @@ private theorem retired_step (s : SessionState) (k : CardOccurrence) (id : Appro
     · refine keep _ ?_ ?_
       · rfl
       by_cases eq : k = childOccurrence p n t step <;> simp_all [insertRun,putAt]
-  | dispatch => exact keep _ rfl run
+  | steer | commandWrite | service | dispatch => exact keep _ rfl run
+  | signal j op =>
+    refine keep _ ?_ run
+    cases op <;> try rfl
+    rename_i peer a owner answer
+    by_cases eq : id = a
+    · subst a; simp [sessionStep,eligiblePeer,ask]
+    · simp only [sessionStep,decidePeer]; split <;> simp [putAt,eq]
   | ask j a =>
     simp only [sessionStep]
     split
@@ -107,5 +114,64 @@ theorem RetiredCall.parent_notice {id : ApprovalId} (retired : RetiredCall s k i
     let notice := (s.runs k).bind fun row => childNotice sender row.phase
     notice = none ∨ notice = some ⟨sender,"aborted",[]⟩ := by
   obtain ⟨_,r,seen,_,hp | hp⟩ := retired <;> simp [seen,hp,childNotice]
+
+
+/-- A declared occurrence never re-enters running after it has stopped. This
+    invariant does not require an approval request to have existed. -/
+def ClosedOccurrence (s : SessionState) (k : CardOccurrence) :=
+  ∃ r, s.runs k = some r ∧ r.phase ≠ .running
+
+theorem ClosedOccurrence.step (closed : ClosedOccurrence s k) (e : SessionOp) :
+    ClosedOccurrence (sessionStep s e) k := by
+  obtain ⟨r,seen,phase⟩ := closed
+  have keep (next : SessionState) (same : next.runs k = some r) :
+      ClosedOccurrence next k := ⟨r,same,phase⟩
+  cases e with
+  | batch t n cs =>
+    simp only [sessionStep,admitSessionBatch]; split
+    · exact keep _ seen
+    · exact keep _ (batch_keeps_slot _ _ _ seen cs t n)
+  | declare j h =>
+    apply keep; by_cases eq : k = j <;> simp_all [sessionStep,insertRun,putAt]
+  | spawn p n t step h =>
+    simp only [sessionStep]; split
+    · exact keep _ seen
+    · apply keep; by_cases eq : k = childOccurrence p n t step <;> simp_all [insertRun,putAt]
+  | ask | submit => simp only [sessionStep]; split <;> exact keep _ seen
+  | stop j =>
+    by_cases eq : k = j
+    · subst j; refine ⟨r.stop,by simp [sessionStep,updateRun,putAt,seen],?_⟩
+      cases hp : r.phase <;> simp_all [RunSlot.stop]
+    · exact keep _ (by simp [sessionStep,updateRun,putAt,eq,seen])
+  | finish j v =>
+    by_cases eq : k = j
+    · subst j; refine ⟨{r with phase := finishChild v r.phase},by simp [sessionStep,updateRun,putAt,seen],?_⟩
+      cases hp : r.phase <;> simp_all [finishChild]
+    · exact keep _ (by simp [sessionStep,updateRun,putAt,eq,seen])
+  | start j h =>
+    apply keep; by_cases eq : k = j <;> simp_all [sessionStep,updateRun,putAt]
+  | result j f vs =>
+    by_cases eq : k = j
+    · subst j; exact ⟨{r with result := r.result.or (some (.returned f vs))},by simp [sessionStep,updateRun,putAt,seen],phase⟩
+    · exact keep _ (by simp [sessionStep,updateRun,putAt,eq,seen])
+  | restart =>
+    exact ⟨r.close,by simp [sessionStep,seen],by cases hp : r.phase <;> simp [RunSlot.close,hp]⟩
+  | _ => exact keep _ seen
+
+theorem closed_after_suffix (h : SessionId → SessionState) (sid : SessionId) (k : CardOccurrence)
+    (closed : ClosedOccurrence (h sid) k) (events : List RoutedOp) :
+    ClosedOccurrence ((hostJournal.runFrom h events) sid) k := by
+  induction events generalizing h with
+  | nil => exact closed
+  | cons e es ih =>
+    apply ih (hostJournal.step h e)
+    by_cases eq : sid = e.session
+    · simpa [hostJournal,putAt,eq] using closed.step e.op
+    · simpa [hostJournal,putAt,eq] using closed
+
+theorem stopped_declared_slot (s : SessionState) (k : CardOccurrence) (r : RunSlot)
+    (seen : s.runs k = some r) : ClosedOccurrence (sessionStep s (.stop k)) k := by
+  refine ⟨r.stop,by simp [sessionStep,updateRun,putAt,seen],?_⟩
+  cases hp : r.phase <;> simp [RunSlot.stop,hp]
 
 end Model

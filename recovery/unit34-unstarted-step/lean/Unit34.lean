@@ -100,7 +100,7 @@ theorem scripted_second_status_follows_start (s : SplitScript) :
     ((scriptedCards s)[1]?).map (fun c => (c.1.values, c.2)) =
       some ([if s.secondStarted then "unknown" else "notStarted"], [s.secondArg]) := by
   cases h : s.secondStarted <;> simp [scriptedCards, scriptedPrefix, repair, webCards, key, resultKey,
-    missing, headFor, writeResult, stepKey, card, h]
+    missing, headFor, writeResult, stepKey, Model.occurrence, card, h]
 
 structure UnstartedStepTrace extends Model.ToolCrashObservation where
   declarations : List LoggedCall
@@ -261,5 +261,27 @@ def headerRefinement (s : Model.SessionState) (k : Model.CardOccurrence) : Smh.R
         | some r => cases phase : r.phase <;> cases result : r.result <;> simp [Model.sessionProtocol,cardCutInput,
             Model.sessionStep,Model.updateRun,Model.putAt,slot,headerMachine,headerEvidence,phase,result]
       · simp [Model.sessionProtocol,cardCutInput,Model.sessionStep,Model.updateRun,Model.putAt,same]
+
+theorem headerRefinementMixed (s : Model.SessionState) (k : Model.CardOccurrence) :
+    Model.directorySlice.Tracks ((headerRefinement s k).state) :=
+  Model.directorySlice.tracks _ (fun _ => rfl)
+
+private def headerRefinementDecoder (s : Model.SessionState) (k : Model.CardOccurrence) : Model.DecoderFor (headerRefinement s k) where
+  read
+    | .restart => some .restart
+    | .start j hdr => some (.start j hdr)
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all [cardCutInput] <;> grind
+  covers := by intro x; cases x <;> simp [cardCutInput]
+
+def headerRefinementExecution (s : Model.SessionState) (k : Model.CardOccurrence) : Smh.Refinement Model.sessionMachine
+    (Model.protocolExecution Model.directorySlice (headerRefinement s k) (headerRefinementDecoder s k)) :=
+  Model.protocolExecutionProjection Model.directorySlice (headerRefinement s k) (headerRefinementMixed s k) (headerRefinementDecoder s k)
+
+theorem headerRefinementInHost (s : Model.SessionState) (k : Model.CardOccurrence) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (headerRefinementExecution s k)) :=
+  Model.replayInHost _
 
 end Unit34

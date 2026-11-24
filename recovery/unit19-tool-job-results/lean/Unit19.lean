@@ -5,8 +5,10 @@ open Lean
 
 namespace Unit19
 
+attribute [local simp] Model.putAt
+
 def updateAt [DecidableEq κ] (items : κ → α) (key : κ) (value : α) : κ → α :=
-  fun id => if id = key then value else items id
+  Model.putAt items key value
 
 theorem update_preserves_other_identity (items : String → α) (key other : String) (value : α)
     (apart : other ≠ key) : updateAt items key value other = items other := by
@@ -90,7 +92,7 @@ def finishJob (jobs : Registry) (id : Model.JobId) (status : JobPhase) : Registr
   else jobs
 
 def writeJob (jobs : Registry) (id : Model.JobId) (text : String) : Registry :=
-  if (jobs id).status = .running then updateAt jobs id { jobs id with output := (jobs id).output ++ [text] }
+  if (jobs id).status = .running then updateAt jobs id { jobs id with output := (jobs id).output ++ Model.jobChunk text }
   else jobs
 
 def view (jobs : Registry) (id : Model.JobId) : List String × Registry := ((jobs id).output, jobs)
@@ -130,7 +132,7 @@ theorem second_read_without_new_output_is_empty (jobs : Registry) (id : Model.Jo
 
 theorem later_read_returns_only_the_new_suffix (jobs : Registry) (id : Model.JobId) (text : String)
     (running : (jobs id).status = .running) :
-    (consume (writeJob (consume jobs id).2 id text) id).1 = [text] := by
+    (consume (writeJob (consume jobs id).2 id text) id).1 = Model.jobChunk text := by
   simp [consume, writeJob, updateAt, running]
 
 inductive ToolBatchScenario | nativeReads | ptcReads | nativeJobs | ptcJobs
@@ -274,15 +276,6 @@ def webJobs (labels : List String) : List Json := Id.run do
     rows := rows.push (row jobs)
   return rows.toList
 
-/-- BufferedJob registration replaces only the named entry. -/
-def sharedRefinement (items : String → α) (k : String) : Smh.FnRefinement
-    (Model.putAt items k) (updateAt items k) where
-  input := id
-  output := id
-  agrees := by
-    intro x
-    rfl
-
 inductive JobEvent | append (text : String) | settle (phase : JobPhase) | read
 
 def jobStep (jobs : Registry) (input : Model.JobId × JobEvent) : Registry :=
@@ -313,6 +306,45 @@ def jobFeedRefinement (k : Model.JobId) (jobs : Registry) : Smh.Refinement
       | settle p => cases p <;> cases h : (s k).status <;>
           simp [jobStep, finishJob, observedBuffer, updateAt, Model.followBuffer, h]
     · cases op <;> simp [jobStep, writeJob, finishJob, consume, observedBuffer, same, updateAt, Ne.symm same]
-      all_goals split <;> simp_all [updateAt, Ne.symm same]
+      all_goals split <;> simp_all [Ne.symm same]
+
+def sessionTrace (k : Model.CardOccurrence) (id : Model.JobId) (jobs : Registry) : Smh.Refinement Model.observedSession
+    (Model.followBuffer (observedBuffer id jobs)) :=
+  Model.observeUnit (jobFeedRefinement id jobs) (Model.onSurface k fun
+    | .job j (.append x) => some (j,.append x)
+    | .job j .finish => some (j,.settle .completed)
+    | _ => none)
+
+def sessionJobBuffer (k : Model.CardOccurrence) (job : Model.JobId) : Smh.Refinement
+    (Model.sessionProtocol (Model.startSessionJob k job) (fun e : Model.FollowOp => match e with
+      | .crash => .restart | op => .signal k (.job job op)))
+    (Model.followBuffer (some (true,[]))) :=
+  Model.jobBufferProjection k job
+
+theorem sessionJobBufferMixed (k : Model.CardOccurrence) (job : Model.JobId) :
+    (Model.surfaceSlice k).Tracks ((sessionJobBuffer k job).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+private def sessionJobBufferDecoder (k : Model.CardOccurrence) (job : Model.JobId) : Model.DecoderFor (sessionJobBuffer k job) where
+  read
+    | .restart => some .crash
+    | .signal j (.job key x) => if j = k ∧ key = job then match x with | .append v => some (.append v) | .finish => some .finish | .crash => none else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; cases x <;> simp <;> grind
+
+def sessionJobBufferExecution (k : Model.CardOccurrence) (job : Model.JobId) : Smh.Refinement Model.sessionMachine
+    (Model.protocolExecution (Model.surfaceSlice k) (sessionJobBuffer k job) (sessionJobBufferDecoder k job)) :=
+  Model.protocolExecutionProjection (Model.surfaceSlice k) (sessionJobBuffer k job) (sessionJobBufferMixed k job) (sessionJobBufferDecoder k job)
+
+theorem jobFeedRefinementInHost (k : Model.JobId) (jobs : Registry) :
+    Model.HostSubstitution (jobFeedRefinement k jobs) :=
+  Model.substituteInHost _
+
+theorem sessionJobBufferInHost (k : Model.CardOccurrence) (job : Model.JobId) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionJobBufferExecution k job)) :=
+  Model.replayInHost _
 
 end Unit19

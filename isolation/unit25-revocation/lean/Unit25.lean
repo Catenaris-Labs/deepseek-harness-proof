@@ -380,4 +380,27 @@ def routedFileRefinement (digest : List UInt8 → String) (sid : Model.SessionId
     Model.hostJournal (responseMachine digest (mediaView digest {})) :=
   (Model.journalProjection sid).trans (fileProjection digest)
 
+theorem responseRefinementMixed (digest : List UInt8 → String) (s : Model.SessionState) :
+    Model.transferSlice.Tracks ((responseRefinement digest s).state) :=
+  Model.transferSlice.tracks _ (fun _ => rfl)
+
+private def responseRefinementDecoder (digest : List UInt8 → String) (s : Model.SessionState) : Model.DecoderFor (responseRefinement digest s) where
+  read
+    | .fileEvent (.replace bs) => some (.replace bs)
+    | .fileEvent (.openUrl url) => some (.openUrl url)
+    | .restart => some .restart
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all [fileOp] <;> grind
+  covers := by intro x; cases x <;> simp [fileOp]
+
+def responseRefinementExecution (digest : List UInt8 → String) (s : Model.SessionState) : Smh.Refinement Model.sessionMachine
+    (Model.protocolExecution Model.transferSlice (responseRefinement digest s) (responseRefinementDecoder digest s)) :=
+  Model.protocolExecutionProjection Model.transferSlice (responseRefinement digest s) (responseRefinementMixed digest s) (responseRefinementDecoder digest s)
+
+theorem responseRefinementInHost (digest : List UInt8 → String) (s : Model.SessionState) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (responseRefinementExecution digest s)) :=
+  Model.replayInHost _
+
 end Unit25

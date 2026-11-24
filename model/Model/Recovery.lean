@@ -9,7 +9,7 @@ structure PromptIdentity where
 
 /-- A single request in its durable deduplication index, queue, outstanding
     claim or user history. The tracked prompt retains both original IDs. -/
-inductive PromptLocation | unseen | queued | claimed | recorded | lost
+inductive PromptLocation | unseen | queued | claimed | recorded | lost | steering
   deriving DecidableEq
 
 inductive ClaimRecoveryOp | submit | claim | recordUser | restart
@@ -22,13 +22,15 @@ def promptJournal (restore : Bool) : Smh.Machine PromptLocation ClaimRecoveryOp 
     | .claim, .queued => .claimed
     | .recordUser, .claimed => .recorded
     | .restart, .claimed => if restore then .queued else .lost
+    | .restart, .steering => .lost
     | _, other => other
 
 theorem original_loses_claim_on_retry :
     (promptJournal false).run [.submit, .claim, .restart, .submit] = .lost := rfl
 
 /-- After acceptance, arbitrary retries, claims, durable admissions and
-    restarts preserve a live copy or the committed user message. -/
+    restarts preserve a live copy or the committed user message. The alphabet
+    ClaimRecoveryOp excludes the two durable halves of a steer (bug 8). -/
 theorem repaired_preserves_prompt (suffix : List ClaimRecoveryOp) :
     let endPlace := (promptJournal true).run (.submit :: suffix)
     endPlace = .queued ∨ endPlace = .claimed ∨ endPlace = .recorded := by

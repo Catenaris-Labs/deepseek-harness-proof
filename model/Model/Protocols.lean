@@ -1,4 +1,4 @@
-import Model.Session
+import Model.Core
 
 namespace Model
 
@@ -55,12 +55,14 @@ def historyFeed (initial : List α := []) : Smh.Machine (List α) α :=
 inductive FollowOp | append (text : String) | finish | crash
 /-- A live output ring accepts producer writes until settlement; restart drops
     the ring even if a durable job settlement exists. -/
+def jobChunk (text : String) : List String := if text = "" then [] else [text]
+
 def followBuffer (initial : Option (Bool × List String)) :
     Smh.Machine (Option (Bool × List String)) FollowOp where
   init := initial
   step state e := match state, e with
     | _, .crash => none
-    | some (true, xs), .append x => some (true, xs ++ [x])
+    | some (true, xs), .append x => some (true, xs ++ jobChunk x)
     | some (_, xs), .finish => some (false, xs)
     | _, _ => state
 

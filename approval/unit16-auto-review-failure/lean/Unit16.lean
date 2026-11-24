@@ -274,4 +274,41 @@ def dispatchRefinement (p : Policy) : Smh.Refinement
     | answer d => cases d <;> cases phase <;> rfl
     | dispatch => cases phase <;> rfl
 
+def sessionField (k : Model.CardOccurrence) : Smh.Refinement
+    (Model.inFlightProtocol k {} Model.SurfaceOp.reviewResult) (Model.reviewedDispatch true) :=
+  Model.reviewProjection k
+
+theorem session_matches_component (k : Model.CardOccurrence)  (events : List (ReviewAction)) :
+    let r := dispatchRefinement .ask
+    let inputs := events.filterMap r.event
+    r.state ((⟨{},step .ask⟩ : Smh.Machine ReviewedCall _).run events) = (sessionField k).state
+      ((Model.inFlightProtocol k {} Model.SurfaceOp.reviewResult).run inputs) := by
+  apply Model.same_protocol_trace (dispatchRefinement .ask) (sessionField k)
+  simp [sessionField,Model.reviewProjection]
+
+theorem sessionFieldMixed (k : Model.CardOccurrence) :
+    (Model.surfaceSlice k).Tracks (Model.whenLive k (sessionField k).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+private def sessionFieldDecoder (k : Model.CardOccurrence) : Model.LiveDecoderFor (sessionField k) where
+  read
+    | .signal j (.reviewResult val) => if j = k then some val else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; simp
+
+def sessionFieldExecution (k : Model.CardOccurrence) : Smh.Refinement Model.sessionMachine
+    (Model.liveExecution k (Model.surfaceSlice k) (sessionField k) (sessionFieldDecoder k)) :=
+  Model.liveExecutionProjection k (Model.surfaceSlice k) (sessionField k) (sessionFieldMixed k) (sessionFieldDecoder k)
+
+theorem dispatchRefinementInHost (p : Policy) :
+    Model.HostSubstitution (dispatchRefinement p) :=
+  Model.substituteInHost _
+
+theorem sessionFieldInHost (k : Model.CardOccurrence) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (sessionFieldExecution k)) :=
+  Model.replayInHost _
+
 end Unit16

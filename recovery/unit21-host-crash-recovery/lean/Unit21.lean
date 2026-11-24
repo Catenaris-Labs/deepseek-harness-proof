@@ -409,7 +409,7 @@ def promptView (msg : Prompt) : Model.PromptLocation → InboxView
   | .queued => { seen := true, queued := some msg }
   | .claimed => { seen := true, unconsumed := some msg }
   | .recorded => { seen := true, user := some msg }
-  | .lost => { seen := true }
+  | .lost | .steering => { seen := true }
 
 def journalRefinement (restore : Bool) (msg : Prompt) : Smh.Refinement
     (Model.promptJournal restore) (requestMachine restore msg) where
@@ -435,5 +435,43 @@ theorem accepted_prompt_survives_any_suffix (msg : Prompt) (ops : List Model.Cla
   simp only [List.filterMap_some] at eqn
   rw [← eqn]
   rcases Model.repaired_preserves_prompt ops with h | h | h <;> simp [h, promptView]
+
+def routedRestoredQueues (scope : Model.JournalScope) (initial : {h // scope.ready h}) :
+    Smh.Refinement (Model.scopedHost scope initial)
+      (Smh.Machine.mk (RestoredQueues.mk (scope.view initial.val).waiting.1 (scope.view initial.val).waiting.2)
+        (fun q b => (takeRestored q b).2)) :=
+  (Model.journalQueues scope initial).trans (claimsRefinement ⟨(scope.view initial.val).waiting.1,(scope.view initial.val).waiting.2⟩)
+
+theorem restoredAtMixed  :
+    Model.promptsSlice.Tracks (fun s => RestoredQueues.mk (Model.queuedAt s.prompts true) (Model.queuedAt s.prompts false)) :=
+  Model.promptsSlice.tracks _ (fun _ => rfl)
+
+def claimInputs : Smh.Refinement (Model.sessionProtocol {} Model.SessionOp.claim)
+    (Smh.Machine.mk (RestoredQueues.mk [] []) (fun q atTurn => (takeRestored q atTurn).2)) := Model.claimInputs.trans (claimsRefinement ⟨[],[]⟩)
+
+theorem claimInputsMixed  :
+    Model.promptsSlice.Tracks (claimInputs.state) :=
+  Model.promptsSlice.tracks _ (fun _ => rfl)
+
+def claimExecution (sid : Model.SessionId) : Smh.Refinement Model.hostJournal
+    (Model.protocolExecution Model.promptsSlice claimInputs Model.claimDecoder) :=
+  (Model.journalProjection sid).trans (Model.protocolExecutionProjection Model.promptsSlice claimInputs
+    (Model.promptsSlice.tracks _ (fun _ => rfl)) Model.claimDecoder)
+
+theorem claimsRefinementInHost (initial : RestoredQueues) :
+    Model.HostSubstitution (claimsRefinement initial) :=
+  Model.substituteInHost _
+
+theorem systemRefinementInHost (q : RestoredQueues) :
+    Model.HostSubstitution (systemRefinement q) :=
+  Model.substituteInHost _
+
+theorem journalRefinementInHost (restore : Bool) (msg : Prompt) :
+    Model.HostSubstitution (journalRefinement restore msg) :=
+  Model.substituteInHost _
+
+theorem claimInputsInHost (sid : Model.SessionId) :
+    Model.HostReplayLaw (claimExecution sid) :=
+  Model.replayInHost _
 
 end Unit21

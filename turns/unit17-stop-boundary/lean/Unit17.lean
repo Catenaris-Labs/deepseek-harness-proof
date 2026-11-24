@@ -271,4 +271,47 @@ def outputRefinement : Smh.Refinement
     cases turn <;> cases e <;>
       simp [step,liveStep,drainingStep,stop,Model.liveOutput] <;> grind
 
+def sessionTrace (k : Model.CardOccurrence) : Smh.Refinement Model.observedSession
+    Model.liveOutput :=
+  Model.observeUnit (outputRefinement) fun
+    | .stop j => if j = k then some .stop else none
+    | .signal j (.text x) => if j = k then some (.output x) else none
+    | _ => none
+
+theorem stopped_review_cannot_dispatch (s : Model.SessionState) (k : Model.CardOccurrence)
+    (notRun : (s.surfaces k).dispatch ≠ .executed) :
+    let cut := Model.sessionMachine.runFrom s [.stop k,.signal k (.reviewResult .dispatch)]
+    (cut.surfaces k).dispatch = .closed := by
+  simp [Model.sessionMachine,Smh.Machine.runFrom,Model.sessionStep,Model.surfaceStep,Model.putAt,
+    Model.closeSurface,Model.reviewedDispatch,notRun] <;> split <;> simp_all [Model.surfaceStep,Model.closeSurface,Model.reviewedDispatch]
+
+def reviewBeforeStop (k : Model.CardOccurrence) : Smh.Refinement
+    (Model.inFlightProtocol k {} Model.SurfaceOp.reviewResult) (Model.reviewedDispatch true) :=
+  Model.reviewProjection k
+
+theorem reviewBeforeStopMixed (k : Model.CardOccurrence) :
+    (Model.surfaceSlice k).Tracks (Model.whenLive k (reviewBeforeStop k).state) :=
+  (Model.surfaceSlice k).tracks _ (fun _ => rfl)
+
+private def reviewBeforeStopDecoder (k : Model.CardOccurrence) : Model.LiveDecoderFor (reviewBeforeStop k) where
+  read
+    | .signal j (.reviewResult val) => if j = k then some val else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; simp
+
+def reviewBeforeStopExecution (k : Model.CardOccurrence) : Smh.Refinement Model.sessionMachine
+    (Model.liveExecution k (Model.surfaceSlice k) (reviewBeforeStop k) (reviewBeforeStopDecoder k)) :=
+  Model.liveExecutionProjection k (Model.surfaceSlice k) (reviewBeforeStop k) (reviewBeforeStopMixed k) (reviewBeforeStopDecoder k)
+
+theorem outputRefinementInHost :
+    Model.HostSubstitution (outputRefinement) :=
+  Model.substituteInHost _
+
+theorem reviewBeforeStopInHost (k : Model.CardOccurrence) (watchSession : Model.SessionId) :
+    Model.HostReplayLaw ((Model.journalProjection watchSession).trans (reviewBeforeStopExecution k)) :=
+  Model.replayInHost _
+
 end Unit17

@@ -11,7 +11,7 @@
 
 - `session.append` 只把事件放入内存缓冲，并启动最多 200ms 的定时器（`packages/session/session-persistence-jsonl/src/storage.ts` 的 `enqueueLive`）。定时器在之后的事件循环中整体取走缓冲（`drainBuffered` 中的 `buffered.splice(0)`）。因此，同一同步片段里的多次 append 一定落在同一批；中间隔着 `await` 的 append 可能分属不同批。
 - JSONL 每批写入一次 `writeFile`，再调用一次 `fsync`（`session-persistence-jsonl/src/index.ts` 的 `appendLines`）。普通进程崩溃只会丢掉整批。
-- JSONL 冷加载会恢复被截断末尾帧中已经完整的记录（同文件约 1130 行）。所以断电或系统崩溃后，最后一批可以只落盘任意数量的完整记录。默认 zstd 压缩下，可恢复的前缀受压缩块边界限制（见 `issue_summary.md` 第 8 节）。
+- JSONL 冷加载会恢复被截断末尾帧中已经完整的记录（同文件约 1130 行）。所以断电或系统崩溃后，最后一批可以只落盘任意数量的完整记录。默认 zstd 压缩下，可恢复的前缀受压缩块边界限制（见 `summary.md` 第 8 节）。
 - SQLite 每批一个事务，崩溃时整批回滚。
 - 冷启动执行 `persisted ++ interruptedTurnClosers(persisted)`，补出的记录作为一个普通批次追加（`packages/core/agent-loop/src/index.ts` 约 806–810 行）。这一批同样可能被截断，下次启动再补一次。
 
@@ -55,7 +55,7 @@
 
 检查脚本按基线限定允许出现的类型：修复版只允许 `steer-split` 和 `job-unsettled`，原版另外允许 `claim-split` 和 `approval-open`。每种允许的类型都必须至少出现一次，否则说明扫描没有覆盖到对应路径；任何其他违反都会让 `check.sh` 失败。
 
-**未成对的任务审计记录（第 9 项）。** 任务登记之后、结算之前崩溃，冷恢复不补结算，日志里留下一条永远不会结束的登记。这两种事件在上游类型注释中标为仅用于日志（log-only），生产代码不从它们重建运行状态，任务的实时状态只存在内存中。因此重启后界面和模型都不会看到一个卡住的任务，影响限于审计记录，性质与 bug 6 相同。`issue_summary.md` 把它记为第 9 项，严重度低，未报告给上游。
+**未成对的任务审计记录（第 9 项）。** 任务登记之后、结算之前崩溃，冷恢复不补结算，日志里留下一条永远不会结束的登记。这两种事件在上游类型注释中标为仅用于日志（log-only），生产代码不从它们重建运行状态，任务的实时状态只存在内存中。因此重启后界面和模型都不会看到一个卡住的任务，影响限于审计记录，性质与 bug 6 相同。`summary.md` 把它记为第 9 项，严重度低，未报告给上游。
 
 ## 有界活性
 

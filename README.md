@@ -8,7 +8,7 @@ Version 2 covers runtime authorization and isolation. Each unit states and prove
 
 The [model coverage for units 9–52](docs/LEAN-MODEL-COVERAGE.md) maps each specification to Lean theorems, runtime evidence and tested input bounds (in Chinese).
 
-**Current status.** Units 1–8 check the tool-call gate and isolation. Units 9–52 follow requests end to end through approval, queues, crash recovery, file delivery and the Web UI. The 52-unit review and its follow-ups confirmed nine implementation issues. Seven have patches. Issues 8 and 9 remain reproducible on both Host baselines. The [internal summary](issue_summary.md) records the evidence and patch status. These findings have not been reported upstream. Sections 1–3 below are the version 1 report and cover units 1–4 unless noted otherwise; section 3.2 also lists the nine issues.
+**Current status.** Units 1–8 check the tool-call gate and isolation. Units 9–52 follow requests end to end through approval, queues, crash recovery, file delivery and the Web UI. The 52-unit review and its follow-ups confirmed nine implementation issues. Seven have patches. Issues 8 and 9 remain reproducible on both Host baselines. The [summary](summary.md) states what the Lean proofs establish and which specifications the implementation violates, with the evidence and patch status for each. These findings have not been reported upstream. Sections 1–3 below are the version 1 report and cover units 1–4 unless noted otherwise; section 3.2 also lists the nine issues.
 
 ## Abstract
 
@@ -92,7 +92,7 @@ These properties are proved on the Lean models (35 theorems across units 1–4; 
 
 ### 3.2 Issues found
 
-System tests confirmed nine implementation issues. The internal summary includes the triggers, seven patched findings, two proposed approaches for issue 8 and one for issue 9. [Internal summary](issue_summary.md)
+System tests confirmed nine implementation issues. Each one is a specification we wrote that fails on the real implementation. The summary gives the violated property, the counterexample, the triggers, seven patched findings, two proposed approaches for issue 8 and one for issue 9. [Summary](summary.md)
 
 | # | Issue | Unit | Impact |
 |---|---|---|---|
@@ -146,7 +146,7 @@ Whether any particular policy plugin is written correctly is also out of scope; 
 
 ### 3.4 Recommendations
 
-Upstream reporting is on hold; the findings are tracked internally in [issue_summary.md](issue_summary.md). If they are reported later:
+Upstream reporting is on hold; the findings are tracked internally in [summary.md](summary.md). If they are reported later:
 
 1. Report Issue 1 upstream, with the two-line fix and the smh reproduction steps.
 2. Ask upstream whether Issue 2 is intended. If it is, document it; if not, make calls without an executable definition fail before policy.
@@ -261,7 +261,7 @@ Units are grouped by topic. Each folder name keeps the unit number used througho
 | [docs/LEAN-MODEL-COVERAGE.md](docs/LEAN-MODEL-COVERAGE.md) | Units 9–52: theorems, differential evidence and input bounds per specification |
 | [docs/EVENT-ATOMICITY.md](docs/EVENT-ATOMICITY.md) | Per-event atomicity inventory, crash-prefix sweep results and bounded liveness (in Chinese) |
 | [docs/TRUST-BASE.md](docs/TRUST-BASE.md) | Environmental assumptions, their evidence and what remains unverified (in Chinese) |
-| [issue_summary.md](issue_summary.md) | Internal triage of the nine implementation issues |
+| [summary.md](summary.md) | What the Lean proofs establish, and the nine specifications the implementation violates (in Chinese) |
 | [test-support/](test-support/README.md) | Shared drivers, the fix series and check scripts, indexed in its README |
 | [check.sh](check.sh) | Runs the baseline, build, axiom, coverage, recording, crash-prefix, certificate and component-diff checks in one go |
 

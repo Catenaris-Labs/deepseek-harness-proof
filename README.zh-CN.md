@@ -8,7 +8,7 @@
 
 单元 9–52 的逐项结论、真实用例和有限域差分范围见[模型与实现证据](docs/LEAN-MODEL-COVERAGE.md)。
 
-**当前进展。** 单元 1–8 检查工具调用关卡与隔离；单元 9–52 沿审批、队列、崩溃恢复、文件交付和 Web 界面端到端跟踪请求。52 个单元的复核与后续测试共确认 9 个实现问题。其中 7 项已有补丁，第 8、9 项在两条 Host 基线上均可复现。详见 [issue_summary.md](issue_summary.md)。这些问题尚未报告给上游。下文第 1–3 节是第一版报告，除特别说明外只涉及单元 1–4；3.2 节同时列出这 9 个问题。
+**当前进展。** 单元 1–8 检查工具调用关卡与隔离；单元 9–52 沿审批、队列、崩溃恢复、文件交付和 Web 界面端到端跟踪请求。52 个单元的复核与后续测试共确认 9 个实现问题。其中 7 项已有补丁，第 8、9 项在两条 Host 基线上均可复现。[summary.md](summary.md) 分两部分说明 Lean 证明了什么、哪些规格在实现上不成立，并给出各自的证据和补丁状态。这些问题尚未报告给上游。下文第 1–3 节是第一版报告，除特别说明外只涉及单元 1–4；3.2 节同时列出这 9 个问题。
 
 ## 摘要
 
@@ -92,7 +92,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 
 ### 3.2 发现的问题
 
-系统测试确认了 9 个实现问题。前 7 项有补丁，第 8 项有两种候选修复思路，第 9 项有一种。证据见 [issue_summary.md](issue_summary.md)。
+系统测试确认了 9 个实现问题。前 7 项有补丁，第 8 项有两种候选修复思路，第 9 项有一种。每一处都是一条我们写下的、在真实实现上不成立的规格。被违反的性质、反例和证据见 [summary.md](summary.md)。
 
 | # | 问题 | 单元 | 影响 |
 |---|---|---|---|
@@ -146,7 +146,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 
 ### 3.4 建议
 
-目前暂不向上游报告，问题在 [issue_summary.md](issue_summary.md) 内部跟踪。若以后报告：
+目前暂不向上游报告，问题在 [summary.md](summary.md) 内部跟踪。若以后报告：
 
 1. 把问题 1 报给上游，附上两行修复和 smh 复现步骤。
 2. 请上游确认问题 2 是否为期望的设计：是的话写进文档；不是的话，让查不到定义的调用在策略之前失败。
@@ -261,7 +261,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 | [docs/LEAN-MODEL-COVERAGE.md](docs/LEAN-MODEL-COVERAGE.md) | 单元 9–52：逐项规格的定理、差分证据与输入范围 |
 | [docs/EVENT-ATOMICITY.md](docs/EVENT-ATOMICITY.md) | 逐事件的原子性清单、崩溃前缀扫描结果与有界活性 |
 | [docs/TRUST-BASE.md](docs/TRUST-BASE.md) | 环境假设、对应证据和尚未验证的部分 |
-| [issue_summary.md](issue_summary.md) | 9 个实现问题的内部分诊 |
+| [summary.md](summary.md) | Lean 证明了什么，以及实现上不成立的 9 处规格 |
 | [test-support/](test-support/README.md) | 共用驱动、修复补丁序列和检查脚本，目录内 README 有逐个文件的索引 |
 | [check.sh](check.sh) | 一次运行基线、构建、公理、覆盖、录制、崩溃前缀、证书和组件差分检查 |
 

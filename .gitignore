@@ -4,17 +4,17 @@
 .DS_Store
 
 # Local smh output. Reviewed baselines are tracked separately.
-/*/unit*/report.json
-/*/unit*/report.*.json
-/*/unit*/mutate.*.json
-/*/unit*/mutate.*.log
-/isolation/unit7-session-isolation/.fixtures-*/
-/gate/side-lookup/report.json
-/gate/side-lookup/report.*.json
-/gate/side-lookup/mutate.json
-/gate/side-lookup/mutate.log
-/gate/side-lookup/mutate.*.json
-/gate/side-lookup/mutate.*.log
+/evidence/*/unit*/report.json
+/evidence/*/unit*/report.*.json
+/evidence/*/unit*/mutate.*.json
+/evidence/*/unit*/mutate.*.log
+/evidence/isolation/unit7-session-isolation/.fixtures-*/
+/evidence/gate/side-lookup/report.json
+/evidence/gate/side-lookup/report.*.json
+/evidence/gate/side-lookup/mutate.json
+/evidence/gate/side-lookup/mutate.log
+/evidence/gate/side-lookup/mutate.*.json
+/evidence/gate/side-lookup/mutate.*.log
 
 # Lake regenerates these; every dependency is a local path, so they pin nothing.
 **/lake-manifest.json

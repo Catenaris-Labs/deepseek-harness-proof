@@ -1,0 +1,17 @@
+name = "unit1"
+defaultTargets = ["unit1-semantics"]
+
+[[require]]
+name = "smh"
+path = "../../../smh"
+
+[[require]]
+name = "model"
+path = "../../../model"
+
+[[lean_lib]]
+name = "Unit1"
+
+[[lean_exe]]
+name = "unit1-semantics"
+root = "Replay"

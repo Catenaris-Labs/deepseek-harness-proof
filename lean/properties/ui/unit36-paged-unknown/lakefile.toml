@@ -1,0 +1,17 @@
+name = "unit36"
+defaultTargets = ["unit36-judge"]
+
+[[require]]
+name = "unit35"
+path = "../unit35-paged-card"
+
+[[require]]
+name = "model"
+path = "../../../model"
+
+[[lean_lib]]
+name = "Unit36"
+
+[[lean_exe]]
+name = "unit36-judge"
+root = "Replay"

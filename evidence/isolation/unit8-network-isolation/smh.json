@@ -1,0 +1,7 @@
+{
+  "domain": "domain.json",
+  "semantics": "../../../lean/properties/isolation/unit8-network-isolation/.lake/build/bin/unit8-semantics",
+  "implementations": {
+    "dsh-seatbelt-2e39e70": "../../../upstream/node_modules/.bin/tsx --tsconfig ../../../upstream/tsconfig.json probe.ts"
+  }
+}

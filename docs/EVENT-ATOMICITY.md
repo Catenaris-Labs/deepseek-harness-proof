@@ -5,7 +5,7 @@
 - **崩溃原子性**：一个逻辑操作写出的多条日志记录，崩溃后是否可能只有一部分落盘，冷恢复能否处理每个中间前缀。
 - **交错原子性**：一个操作在读写共享状态之间是否有 `await`，其他请求能否插进来。
 
-源码位置均指 `upstream/`（2e39e70 加 `test-support/fixes.series`）。
+源码位置均指 `upstream/`（2e39e70 加 `evidence/baseline/fixes.series`）。
 
 ## 持久化给出的前缀
 
@@ -39,7 +39,7 @@
 
 ## 前缀扫描
 
-[`crash-prefix-sweep.ts`](../test-support/crash-prefix-sweep.ts) 在原版和修复版的临时 Host 中各运行一次，读取 system-stop（60 种调度，父子两个会话）和插话冷恢复（6 种）两组真实 Web Host 测试导出的完整日志。对每个记录级前缀 P，它调用该基线自己的 `openTurnClosers` 和 inbox 投影，得到冷启动结果 R；再对 P 加上补记的每个部分前缀做第二次冷恢复。然后检查：
+[`crash-prefix-sweep.ts`](../evidence/shared/crash-prefix-sweep.ts) 在原版和修复版的临时 Host 中各运行一次，读取 system-stop（60 种调度，父子两个会话）和插话冷恢复（6 种）两组真实 Web Host 测试导出的完整日志。对每个记录级前缀 P，它调用该基线自己的 `openTurnClosers` 和 inbox 投影，得到冷启动结果 R；再对 P 加上补记的每个部分前缀做第二次冷恢复。然后检查：
 
 - 没有未结束的回合；
 - 每个 `approval/asked` 都有 `approval/decided`；
@@ -59,7 +59,7 @@
 
 ## 有界活性
 
-[`Liveness.lean`](../model/Model/Liveness.lean) 中的四条性质都写成“触发之后，环境给出指定集合中的一个事件，就进入好状态，并且之后的事件不会离开它”。它们不保证环境一定会给出这样的事件：模型流可能不返回，用户可能不答复。
+[`Liveness.lean`](../lean/model/Model/Liveness.lean) 中的四条性质都写成“触发之后，环境给出指定集合中的一个事件，就进入好状态，并且之后的事件不会离开它”。它们不保证环境一定会给出这样的事件：模型流可能不返回，用户可能不答复。
 
 | 性质 | 触发与界限 | 修复版定理 | 原版 | 实测证据 |
 | --- | --- | --- | --- | --- |

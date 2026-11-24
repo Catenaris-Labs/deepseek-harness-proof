@@ -114,7 +114,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 - 包装层在审批和守卫之后运行，它改写的调用从来没被审查过；
 - 结果观察者和会话日志，两份审计记录互相矛盾。
 
-256 种组合里有 170 种出现这种不一致。在创建执行对象时把这两个字段设为不可写，两行代码就能消除全部差异，已经验证（[gate/unit4-args/bugs/fix-freeze-identity.diff](gate/unit4-args/bugs/fix-freeze-identity.diff)）。上游把插件视为可信代码，目前也没有插件这样做，所以这不是外部可利用的漏洞，而是“文档声明了、运行时没有强制”的差距。
+256 种组合里有 170 种出现这种不一致。在创建执行对象时把这两个字段设为不可写，两行代码就能消除全部差异，已经验证（[evidence/gate/unit4-args/bugs/fix-freeze-identity.diff](evidence/gate/unit4-args/bugs/fix-freeze-identity.diff)）。上游把插件视为可信代码，目前也没有插件这样做，所以这不是外部可利用的漏洞，而是“文档声明了、运行时没有强制”的差距。
 
 **问题 2：注定失败的调用先走策略和审批（待确认）。** 查不到可执行定义的调用，不会被立即拒绝，而是先经过策略、审批、守卫，最后才报 `UNKNOWN_TOOL`。因此用户可能被要求批准一个根本不存在、或者已经被限制掉的工具，批准了也不会执行。这出现在三个地方：
 
@@ -156,160 +156,170 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 
 ## 仓库结构
 
-单元按主题分组，目录名保留各报告中使用的单元编号。
-
-**[gate/](gate/)** · 工具调用关卡、可见性与调用身份
+顶层按用途区分。每种用途之下先按主题、再按单元分目录；单元保留各报告中使用的编号。
 
 | 目录 | 内容 |
 |---|---|
-| [unit1-gate/](gate/unit1-gate/REPORT.md) | 单元 1：单次调用的策略、审批、守卫与取消 |
-| [unit2-visibility/](gate/unit2-visibility/REPORT.md) | 单元 2：工具作用域、继承、限制与步骤快照 |
-| [unit3-ptc/](gate/unit3-ptc/REPORT.md) | 单元 3：代码模式下的直接调用与工具子调用 |
-| [unit4-args/](gate/unit4-args/REPORT.md) | 单元 4：实际执行、会话日志与结果观察者的一致性 |
-| [unit12-tool-removal/](gate/unit12-tool-removal/REPORT.md) | 后续复查：运行中移除工具和停用会话投影服务 |
-| [unit26-call-identity/](gate/unit26-call-identity/REPORT.md) | 工具调用的执行与审计归属 |
-| [unit37-hook-identity/](gate/unit37-hook-identity/REPORT.md) | 可信插件的调用身份与审批绑定 |
-| [unit49-tool-contract/](gate/unit49-tool-contract/REPORT.md) | 固定版本的工具契约选择 |
-| [side-lookup/](gate/side-lookup/REPORT.md) | 附带检查：注册表在调用准备和执行之间发生变化 |
-
-**[isolation/](isolation/)** · 沙箱、网络、会话授权与 PTC 限制
-
-| 目录 | 内容 |
-|---|---|
-| [unit6-sandbox-failure/](isolation/unit6-sandbox-failure/REPORT.md) | 单元 6：Bash 沙箱不可用时拒绝执行的 Lean 模型与进程集成测试 |
-| [unit7-session-isolation/](isolation/unit7-session-isolation/REPORT.md) | 单元 7：会话额外写权限隔离、撤销与逐调用策略快照 |
-| [unit8-network-isolation/](isolation/unit8-network-isolation/REPORT.md) | 单元 8：macOS Seatbelt 下 Bash 的回环端口允许列表 |
-| [unit24-web-identity/](isolation/unit24-web-identity/REPORT.md) | 端到端：owner 与查看者的审批和文件下载授权边界 |
-| [unit25-revocation/](isolation/unit25-revocation/REPORT.md) | 会话授权撤销、下载快照、运行中任务与文件版本一致性 |
-| [unit44-ptc-budgets/](isolation/unit44-ptc-budgets/REPORT.md) | Node PTC 输出预算与运行期限 |
-| [unit50-ptc-network/](isolation/unit50-ptc-network/REPORT.md) | Node PTC、固定资源代理与非回环目的端 |
-| [unit51-ptc-admission/](isolation/unit51-ptc-admission/REPORT.md) | Node PTC 启动与宿主回调上限 |
-
-**[approval/](approval/)** · 用户审批与自动审核
-
-| 目录 | 内容 |
-|---|---|
-| [unit5-approval-binding/](approval/unit5-approval-binding/REPORT.md) | 单元 5：单次审批绑定和取消后的迟到答复 |
-| [unit9-web-approval/](approval/unit9-web-approval/REPORT.md) | 后续复查：真实 Web 审批的并发请求与断线恢复 |
-| [unit10-auto-review-switch/](approval/unit10-auto-review-switch/REPORT.md) | 后续复查：同一轮切换 Auto review 与派发前取消 |
-| [unit11-auto-review-reload/](approval/unit11-auto-review-reload/REPORT.md) | 后续复查：同一轮重载 Auto review 插件后的工具执行 |
-| [unit15-approval-recovery/](approval/unit15-approval-recovery/REPORT.md) | 端到端：Web 审批刷新恢复、多窗口抢答和迟到答复 |
-| [unit16-auto-review-failure/](approval/unit16-auto-review-failure/REPORT.md) | 端到端：Auto review 技术失败、人工接续和同轮后续审核 |
-| [unit23-approval-host-crash/](approval/unit23-approval-host-crash/REPORT.md) | 端到端：Host 崩溃后的旧审批答复与审批审计终态 |
-| [unit52-ptc-child-consent/](approval/unit52-ptc-child-consent/REPORT.md) | PTC 父程序与子工具的独立审批 |
-
-**[turns/](turns/)** · 提交、队列、停止与模型重试
-
-| 目录 | 内容 |
-|---|---|
-| [unit13-prompt-dedup/](turns/unit13-prompt-dedup/REPORT.md) | 端到端：并发提交和受理回执丢失时的任务去重 |
-| [unit14-queue-claim/](turns/unit14-queue-claim/REPORT.md) | 端到端：队列编辑、移除和插话与领取的并发验证 |
-| [unit17-stop-boundary/](turns/unit17-stop-boundary/REPORT.md) | 端到端：分派前停止、取消运行中的 Bash 和迟到模型输出 |
-| [unit18-model-stream-retry/](turns/unit18-model-stream-retry/REPORT.md) | 端到端：模型流失败、重试、输出截断和用户停止 |
-| [unit42-manual-retry/](turns/unit42-manual-retry/REPORT.md) | 供应商故障、停止与手动重试 |
-| [unit43-external-stop/](turns/unit43-external-stop/REPORT.md) | 停止一个不响应取消的外部工具 |
-| [unit46-stop-crash-redelivery/](turns/unit46-stop-crash-redelivery/REPORT.md) | 断线、同请求重投、停止与崩溃的组合 |
-
-**[recovery/](recovery/)** · 崩溃恢复、工具结果与后台任务
-
-| 目录 | 内容 |
-|---|---|
-| [unit19-tool-job-results/](recovery/unit19-tool-job-results/REPORT.md) | 端到端：Native 与 Node PTC 并行调用及后台任务的结果归属 |
-| [unit20-result-stream-recovery/](recovery/unit20-result-stream-recovery/REPORT.md) | 端到端：回复与工具结果在断线、刷新及切换会话后的恢复 |
-| [unit21-host-crash-recovery/](recovery/unit21-host-crash-recovery/REPORT.md) | 端到端：Host 崩溃冷恢复、领取后丢失请求与工具结果未知 |
-| [unit32-call-restart/](recovery/unit32-call-restart/REPORT.md) | 重启后继续会话与恢复工具卡片 |
-| [unit33-interrupted-step/](recovery/unit33-interrupted-step/REPORT.md) | 同轮复用 callId 时恢复尚未落盘的第二个结果 |
-| [unit34-unstarted-step/](recovery/unit34-unstarted-step/REPORT.md) | 同轮复用 callId，第二步已声明但尚未启动 |
-| [unit38-job-host-crash/](recovery/unit38-job-host-crash/REPORT.md) | 后台 Job 跨 Host 崩溃 |
-| [unit39-torn-result/](recovery/unit39-torn-result/REPORT.md) | 日志撕裂与结果未知后的再次提议 |
-| [unit40-job-follow/](recovery/unit40-job-follow/REPORT.md) | 后台输出断线续读 |
-
-**[agents/](agents/)** · 子 agent 与调用 ID 复用
-
-| 目录 | 内容 |
-|---|---|
-| [unit27-concurrent-lineage/](agents/unit27-concurrent-lineage/REPORT.md) | 多 agent 并发与 PTC 调用层级 |
-| [unit28-sibling-agents/](agents/unit28-sibling-agents/REPORT.md) | 同一父 agent 下的子调用归属 |
-| [unit29-sibling-cancel/](agents/unit29-sibling-cancel/REPORT.md) | 兄弟子会话复用调用 ID 时的取消与迟到结果 |
-| [unit30-child-rewake/](agents/unit30-child-rewake/REPORT.md) | 取消后唤醒同一子会话并复用调用 ID |
-| [unit31-same-turn-calls/](agents/unit31-same-turn-calls/REPORT.md) | 同一轮内复用工具调用 ID |
-
-**[ui/](ui/)** · 工具卡与历史记录的 Web 分页
-
-| 目录 | 内容 |
-|---|---|
-| [unit35-paged-card/](ui/unit35-paged-card/REPORT.md) | 未启动工具卡的分页恢复 |
-| [unit36-paged-unknown/](ui/unit36-paged-unknown/REPORT.md) | 已执行工具的未知结果如何分页恢复 |
-| [unit41-live-pagination/](ui/unit41-live-pagination/REPORT.md) | 长历史分页与实时消息 |
-
-**[delivery/](delivery/)** · 文件交付
-
-| 目录 | 内容 |
-|---|---|
-| [unit22-file-delivery/](delivery/unit22-file-delivery/REPORT.md) | 端到端：文件交付归属、预览下载、失败状态与冷启动恢复 |
-| [unit45-large-delivery/](delivery/unit45-large-delivery/REPORT.md) | 大文件交付的整文件读取边界 |
-| [unit47-helper-delivery/](delivery/unit47-helper-delivery/REPORT.md) | 本机受控文件服务的交付 |
-| [unit48-desktop-handoff/](delivery/unit48-desktop-handoff/REPORT.md) | macOS 桌面应用接手交付 |
-
-**共用文件**
-
-| 目录 | 内容 |
-|---|---|
-| [model/](model/) | 共享语义和真实记录的回放程序 |
-| [smh-lean/](smh-lean/) · [smh.rev](smh.rev) | smh 的 Lean 协议、状态机与精化库，以及锁定的源码版本 |
-| [docs/PLAN.md](docs/PLAN.md) | 项目计划、环境记录、待团队确认的问题 |
-| [docs/LEAN-MODEL-COVERAGE.md](docs/LEAN-MODEL-COVERAGE.md) | 单元 9–52：逐项规格的定理、差分证据与输入范围 |
-| [docs/EVENT-ATOMICITY.md](docs/EVENT-ATOMICITY.md) | 逐事件的原子性清单、崩溃前缀扫描结果与有界活性 |
-| [docs/TRUST-BASE.md](docs/TRUST-BASE.md) | 环境假设、对应证据和尚未验证的部分 |
+| [spec/](spec/README.md) | 从官方文档整理的规则，每个单元一个文件（`spec/<主题>/<单元>.md`），以及性质登记表 [`spec/properties.json`](spec/properties.json) |
+| [lean/model/](lean/README.md) | 共享语义模型：`Model/*.lean` 是类型和可执行定义，`Model/Proofs/*.lean` 是关于它们的定理和精化，`Replay.lean` 是回放实测记录的可执行程序 |
+| [lean/properties/](lean/README.md) | 每个单元一个 Lean 包（`lean/properties/<主题>/<单元>/`）：`UnitN/Model.lean` 是单元自己的模型，`UnitN/Proofs.lean` 是证明，`Replay.lean` 是实现对照调用的可执行程序 |
+| [lean/smh/](lean/smh/) | 引入的 smh 库，版本由 [smh.rev](smh.rev) 锁定 |
+| [evidence/](evidence/README.md) | 与真实实现的对照：上游基线与修复补丁序列（`evidence/baseline/`）、共用驱动和检查（`evidence/shared/`）、各单元的探针、测试和补丁（`evidence/<主题>/<单元>/`） |
+| [findings/](findings/README.md) | 实现上不成立的 9 处规格，每处一个文件夹 |
+| [docs/](docs/) | [PROPERTIES.md](docs/PROPERTIES.md)（自动生成的追溯表：每个性质对应的规则、定理、证据和结论）、[LEAN-MODEL-COVERAGE.md](docs/LEAN-MODEL-COVERAGE.md)、[EVENT-ATOMICITY.md](docs/EVENT-ATOMICITY.md)、[TRUST-BASE.md](docs/TRUST-BASE.md)、[PLAN.md](docs/PLAN.md)，以及保存各单元原始报告的 [history/](docs/history/README.md) |
 | [summary.md](summary.md) | Lean 证明了什么，以及实现上不成立的 9 处规格 |
-| [test-support/](test-support/README.md) | 共用驱动、修复补丁序列和检查脚本，目录内 README 有逐个文件的索引 |
-| [check.sh](check.sh) | 一次运行基线、构建、公理、覆盖、录制、崩溃前缀、证书和组件差分检查 |
+| [check.sh](check.sh) | 一次运行全部检查：基线、Lean 构建与公理审计、覆盖、性质登记表、录制、崩溃前缀、证书和组件差分 |
 
-使用 Lean 和 smh 的单元包含以下文件：
+按问题查找：
 
-| 文件 | 作用 |
+| 想知道的事 | 去哪里 |
 |---|---|
-| `RULES.md` | 从文档写出的编号规则，逐条注明出处；待确认的问题 |
-| `domain*.json` | 输入空间 |
-| `probe.ts` | 把输入翻译成对真实代码的调用，不含关卡逻辑 |
-| `lean/` | Lean 语义模型（或判定器）和定理 |
-| `smh.json` | smh 配置：输入空间、模型、实现 |
-| `triage.py` | 逐条解释模型和代码的差异（有差异的单元才有） |
-| `baseline*.json` | 已归类的差异 |
-| `bugs/` | 手写的 bug 补丁（单元 4 还有修复补丁） |
-| `trace.json` | 模型到上游文档行和源码行的对应，已 pin 哈希 |
-| `REPORT.md` | 该单元的详细结果和复现命令 |
+| 系统应该满足哪些规则 | `spec/<主题>/<单元>.md` |
+| 系统是怎样用数学描述的 | `lean/model/Model/` 和各单元的 `UnitN/Model.lean` |
+| 证明了哪些性质、由哪些定理证明 | [docs/PROPERTIES.md](docs/PROPERTIES.md)，再到 `Model/Proofs/` 或 `UnitN/Proofs.lean` |
+| 哪些性质在实现上不成立 | [findings/](findings/README.md) 和 [summary.md](summary.md) 第二部分 |
+| 模型和实现是怎样对照的 | `evidence/<主题>/<单元>/` 和 `evidence/shared/` |
+| 某个单元当初的调查发现了什么 | `docs/history/<主题>/<单元>.md` |
 
-附带检查规模较小，只有 `domain.json`、`probe.ts`、`lean/`、`smh.json` 和 `REPORT.md`。各单元报告目前只有中文版。smh 生成的原始报告（`report*.json`）和变异测试日志（`mutate.*`）不进仓库，按下面的命令在本地生成。
+一个单元的文件按用途分布在：
+
+| 用途 | 位置 |
+|---|---|
+| 从文档整理的规则 | `spec/<主题>/<单元>.md`（24 个单元；其余单元的规则写在历史报告里） |
+| 语义模型 | `lean/properties/<主题>/<单元>/UnitN/Model.lean` |
+| 证明 | `lean/properties/<主题>/<单元>/UnitN/Proofs.lean` |
+| 回放程序 | `lean/properties/<主题>/<单元>/Replay.lean` |
+| 输入空间、探针和 smh 配置 | `evidence/<主题>/<单元>/domain*.json`、`probe.ts`、`smh.json` |
+| 集成测试和组件对照 | `evidence/<主题>/<单元>/*.e2e.ts`、`compare-*.mjs`、`run.sh` |
+| 差异归类、已审阅基线、溯源链接、变异补丁 | `evidence/<主题>/<单元>/triage.py`、`baseline*.json`、`trace.json`、`bugs/` |
+| 修复补丁 | `evidence/<主题>/<单元>/fix-*.diff`，按 `evidence/baseline/fixes.series` 的顺序应用 |
+| 原始报告 | `docs/history/<主题>/<单元>.md` |
+
+smh 的原始报告（`report*.json`）和变异日志（`mutate.*`）不提交，可用下文的命令在本地生成。各单元报告目前只有中文版。
+
+### 按主题列出的单元
+
+**gate** · 工具调用关卡、可见性与调用身份
+
+| 目录 | 内容 |
+|---|---|
+| [unit1-gate/](docs/history/gate/unit1-gate.md) | 单元 1：单次调用的策略、审批、守卫与取消 |
+| [unit2-visibility/](docs/history/gate/unit2-visibility.md) | 单元 2：工具作用域、继承、限制与步骤快照 |
+| [unit3-ptc/](docs/history/gate/unit3-ptc.md) | 单元 3：代码模式下的直接调用与工具子调用 |
+| [unit4-args/](docs/history/gate/unit4-args.md) | 单元 4：实际执行、会话日志与结果观察者的一致性 |
+| [unit12-tool-removal/](docs/history/gate/unit12-tool-removal.md) | 后续复查：运行中移除工具和停用会话投影服务 |
+| [unit26-call-identity/](docs/history/gate/unit26-call-identity.md) | 工具调用的执行与审计归属 |
+| [unit37-hook-identity/](docs/history/gate/unit37-hook-identity.md) | 可信插件的调用身份与审批绑定 |
+| [unit49-tool-contract/](docs/history/gate/unit49-tool-contract.md) | 固定版本的工具契约选择 |
+| [side-lookup/](docs/history/gate/side-lookup.md) | 附带检查：注册表在调用准备和执行之间发生变化 |
+
+**isolation** · 沙箱、网络、会话授权与 PTC 限制
+
+| 目录 | 内容 |
+|---|---|
+| [unit6-sandbox-failure/](docs/history/isolation/unit6-sandbox-failure.md) | 单元 6：Bash 沙箱不可用时拒绝执行的 Lean 模型与进程集成测试 |
+| [unit7-session-isolation/](docs/history/isolation/unit7-session-isolation.md) | 单元 7：会话额外写权限隔离、撤销与逐调用策略快照 |
+| [unit8-network-isolation/](docs/history/isolation/unit8-network-isolation.md) | 单元 8：macOS Seatbelt 下 Bash 的回环端口允许列表 |
+| [unit24-web-identity/](docs/history/isolation/unit24-web-identity.md) | 端到端：owner 与查看者的审批和文件下载授权边界 |
+| [unit25-revocation/](docs/history/isolation/unit25-revocation.md) | 会话授权撤销、下载快照、运行中任务与文件版本一致性 |
+| [unit44-ptc-budgets/](docs/history/isolation/unit44-ptc-budgets.md) | Node PTC 输出预算与运行期限 |
+| [unit50-ptc-network/](docs/history/isolation/unit50-ptc-network.md) | Node PTC、固定资源代理与非回环目的端 |
+| [unit51-ptc-admission/](docs/history/isolation/unit51-ptc-admission.md) | Node PTC 启动与宿主回调上限 |
+
+**approval** · 用户审批与自动审核
+
+| 目录 | 内容 |
+|---|---|
+| [unit5-approval-binding/](docs/history/approval/unit5-approval-binding.md) | 单元 5：单次审批绑定和取消后的迟到答复 |
+| [unit9-web-approval/](docs/history/approval/unit9-web-approval.md) | 后续复查：真实 Web 审批的并发请求与断线恢复 |
+| [unit10-auto-review-switch/](docs/history/approval/unit10-auto-review-switch.md) | 后续复查：同一轮切换 Auto review 与派发前取消 |
+| [unit11-auto-review-reload/](docs/history/approval/unit11-auto-review-reload.md) | 后续复查：同一轮重载 Auto review 插件后的工具执行 |
+| [unit15-approval-recovery/](docs/history/approval/unit15-approval-recovery.md) | 端到端：Web 审批刷新恢复、多窗口抢答和迟到答复 |
+| [unit16-auto-review-failure/](docs/history/approval/unit16-auto-review-failure.md) | 端到端：Auto review 技术失败、人工接续和同轮后续审核 |
+| [unit23-approval-host-crash/](docs/history/approval/unit23-approval-host-crash.md) | 端到端：Host 崩溃后的旧审批答复与审批审计终态 |
+| [unit52-ptc-child-consent/](docs/history/approval/unit52-ptc-child-consent.md) | PTC 父程序与子工具的独立审批 |
+
+**turns** · 提交、队列、停止与模型重试
+
+| 目录 | 内容 |
+|---|---|
+| [unit13-prompt-dedup/](docs/history/turns/unit13-prompt-dedup.md) | 端到端：并发提交和受理回执丢失时的任务去重 |
+| [unit14-queue-claim/](docs/history/turns/unit14-queue-claim.md) | 端到端：队列编辑、移除和插话与领取的并发验证 |
+| [unit17-stop-boundary/](docs/history/turns/unit17-stop-boundary.md) | 端到端：分派前停止、取消运行中的 Bash 和迟到模型输出 |
+| [unit18-model-stream-retry/](docs/history/turns/unit18-model-stream-retry.md) | 端到端：模型流失败、重试、输出截断和用户停止 |
+| [unit42-manual-retry/](docs/history/turns/unit42-manual-retry.md) | 供应商故障、停止与手动重试 |
+| [unit43-external-stop/](docs/history/turns/unit43-external-stop.md) | 停止一个不响应取消的外部工具 |
+| [unit46-stop-crash-redelivery/](docs/history/turns/unit46-stop-crash-redelivery.md) | 断线、同请求重投、停止与崩溃的组合 |
+
+**recovery** · 崩溃恢复、工具结果与后台任务
+
+| 目录 | 内容 |
+|---|---|
+| [unit19-tool-job-results/](docs/history/recovery/unit19-tool-job-results.md) | 端到端：Native 与 Node PTC 并行调用及后台任务的结果归属 |
+| [unit20-result-stream-recovery/](docs/history/recovery/unit20-result-stream-recovery.md) | 端到端：回复与工具结果在断线、刷新及切换会话后的恢复 |
+| [unit21-host-crash-recovery/](docs/history/recovery/unit21-host-crash-recovery.md) | 端到端：Host 崩溃冷恢复、领取后丢失请求与工具结果未知 |
+| [unit32-call-restart/](docs/history/recovery/unit32-call-restart.md) | 重启后继续会话与恢复工具卡片 |
+| [unit33-interrupted-step/](docs/history/recovery/unit33-interrupted-step.md) | 同轮复用 callId 时恢复尚未落盘的第二个结果 |
+| [unit34-unstarted-step/](docs/history/recovery/unit34-unstarted-step.md) | 同轮复用 callId，第二步已声明但尚未启动 |
+| [unit38-job-host-crash/](docs/history/recovery/unit38-job-host-crash.md) | 后台 Job 跨 Host 崩溃 |
+| [unit39-torn-result/](docs/history/recovery/unit39-torn-result.md) | 日志撕裂与结果未知后的再次提议 |
+| [unit40-job-follow/](docs/history/recovery/unit40-job-follow.md) | 后台输出断线续读 |
+
+**agents** · 子 agent 与调用 ID 复用
+
+| 目录 | 内容 |
+|---|---|
+| [unit27-concurrent-lineage/](docs/history/agents/unit27-concurrent-lineage.md) | 多 agent 并发与 PTC 调用层级 |
+| [unit28-sibling-agents/](docs/history/agents/unit28-sibling-agents.md) | 同一父 agent 下的子调用归属 |
+| [unit29-sibling-cancel/](docs/history/agents/unit29-sibling-cancel.md) | 兄弟子会话复用调用 ID 时的取消与迟到结果 |
+| [unit30-child-rewake/](docs/history/agents/unit30-child-rewake.md) | 取消后唤醒同一子会话并复用调用 ID |
+| [unit31-same-turn-calls/](docs/history/agents/unit31-same-turn-calls.md) | 同一轮内复用工具调用 ID |
+
+**ui** · 工具卡与历史记录的 Web 分页
+
+| 目录 | 内容 |
+|---|---|
+| [unit35-paged-card/](docs/history/ui/unit35-paged-card.md) | 未启动工具卡的分页恢复 |
+| [unit36-paged-unknown/](docs/history/ui/unit36-paged-unknown.md) | 已执行工具的未知结果如何分页恢复 |
+| [unit41-live-pagination/](docs/history/ui/unit41-live-pagination.md) | 长历史分页与实时消息 |
+
+**delivery** · 文件交付
+
+| 目录 | 内容 |
+|---|---|
+| [unit22-file-delivery/](docs/history/delivery/unit22-file-delivery.md) | 端到端：文件交付归属、预览下载、失败状态与冷启动恢复 |
+| [unit45-large-delivery/](docs/history/delivery/unit45-large-delivery.md) | 大文件交付的整文件读取边界 |
+| [unit47-helper-delivery/](docs/history/delivery/unit47-helper-delivery.md) | 本机受控文件服务的交付 |
+| [unit48-desktop-handoff/](docs/history/delivery/unit48-desktop-handoff.md) | macOS 桌面应用接手交付 |
 
 ## 共享模型与实测回放
 
-52 个单元和 side-lookup 都有接收任意会话或路由 Host 事件的精化。每个已登记的指定输入协议也都有完整事件版本。61 条中有 18 条直接投影到目标状态机，43 条还保留影响单元的领域状态。后者遇到协议内输入，用单元原来的转移更新本地状态；遇到重启等外部输入，从领域状态恢复单元读值。Lean 检查每个解码器是否覆盖编码器的输出，以及解码所得输入能否还原原事件。例如，调用声明前后，回调列表都可以为空，但收到同一个回调会产生不同结果。Lean 证明了只看原列表的机器无法区分这两种情况。[完整事件转移与反例](model/Model/ProtocolExecution.lean) · [逐单元清单](docs/LEAN-MODEL-COVERAGE.md#protocol-consumers)
+52 个单元和 side-lookup 都有接收任意会话或路由 Host 事件的精化。每个已登记的指定输入协议也都有完整事件版本。61 条中有 18 条直接投影到目标状态机，43 条还保留影响单元的领域状态。后者遇到协议内输入，用单元原来的转移更新本地状态；遇到重启等外部输入，从领域状态恢复单元读值。Lean 检查每个解码器是否覆盖编码器的输出，以及解码所得输入能否还原原事件。例如，调用声明前后，回调列表都可以为空，但收到同一个回调会产生不同结果。Lean 证明了只看原列表的机器无法区分这两种情况。[完整事件转移与反例](lean/model/Model/ProtocolExecution.lean) · [逐单元清单](docs/LEAN-MODEL-COVERAGE.md#protocol-consumers)
 
-58 条指定输入协议逐项有了任意路由 Host 序列上的重放定理。50 条组件精化也逐项有了替换定理。客户端可以根据当前 Host 和组件公开状态选择下一步，也可以把组件结果写回 Host。两种组件实现面对相同输入，每个前缀后的整个 Host 状态相等，向 Host 发出的操作序列也相同。用原 Host 重放这些操作即可还原其状态。只输入原生事件时，这些事件会原样传递。按会话安装的实例还接收显式组件输入，并区分持久、随进程重启、随调用退役三种生命周期。8 条组件规格另有固定的原生事件解码，能把具体组件独立重放的结果与 Host 已有字段直接对照。单元 15 证明了两次不同代际的窗口挂载会留下相同的 Host 日志，随后哪个答复有效还取决于网关的挂载输入。[Host 组合证明](model/Model/HostContext.lean) · [逐规格定理](docs/LEAN-MODEL-COVERAGE.md#protocol-consumers)
+58 条指定输入协议逐项有了任意路由 Host 序列上的重放定理。50 条组件精化也逐项有了替换定理。客户端可以根据当前 Host 和组件公开状态选择下一步，也可以把组件结果写回 Host。两种组件实现面对相同输入，每个前缀后的整个 Host 状态相等，向 Host 发出的操作序列也相同。用原 Host 重放这些操作即可还原其状态。只输入原生事件时，这些事件会原样传递。按会话安装的实例还接收显式组件输入，并区分持久、随进程重启、随调用退役三种生命周期。8 条组件规格另有固定的原生事件解码，能把具体组件独立重放的结果与 Host 已有字段直接对照。单元 15 证明了两次不同代际的窗口挂载会留下相同的 Host 日志，随后哪个答复有效还取决于网关的挂载输入。[Host 组合证明](lean/model/Model/HostContext.lean) · [逐规格定理](docs/LEAN-MODEL-COVERAGE.md#protocol-consumers)
 
-实时文本只接受来自已声明、仍在运行且尚无结果的调用。PTC 的超时信号也要求调用仍在运行。声明前迟到的超时信号不会关掉随后新建调用的回调通道。已登记的后台任务有独立的生命周期。真实 Web Host 停掉发起调用的子 agent 后，同一任务仍能追加非空输出；任务自身结束后，再写也会保留原缓冲区。冷重启会清除内存中的生产者。分页及日志事件允许在恢复时到达。[准入规则](model/Model/Session.lean) · [生命周期定理](model/Model/FullSession.lean) · [Host 回归](test-support/system-stop.e2e.ts)
+实时文本只接受来自已声明、仍在运行且尚无结果的调用。PTC 的超时信号也要求调用仍在运行。声明前迟到的超时信号不会关掉随后新建调用的回调通道。已登记的后台任务有独立的生命周期。真实 Web Host 停掉发起调用的子 agent 后，同一任务仍能追加非空输出；任务自身结束后，再写也会保留原缓冲区。冷重启会清除内存中的生产者。分页及日志事件允许在恢复时到达。[准入规则](lean/model/Model/Session.lean) · [生命周期定理](lean/model/Model/FullSession.lean) · [Host 回归](evidence/shared/system-stop.e2e.ts)
 
-对已经登记的调用，只要观察期间每个调用键对应固定的调用位置和审批 ID，Lean 证明，从 Host 日志投影出的审批决定、子调用阶段和指定会话的队列，与 `Model.system` 在任意答复、领取、停止、完成序列后完全相同。另一个定理允许后续轮次或步骤复用 ID。待批且在运行的旧调用被停止后，任意会话事件都保留旧卡的取消结果及审批决定，父会话只能看到中止通知或暂时没有通知。[日志投影](model/Model/JournalSystem.lean) · [ID 复用后的停止性质](model/Model/RetiredCall.lean)
+对已经登记的调用，只要观察期间每个调用键对应固定的调用位置和审批 ID，Lean 证明，从 Host 日志投影出的审批决定、子调用阶段和指定会话的队列，与 `Model.system` 在任意答复、领取、停止、完成序列后完全相同。另一个定理允许后续轮次或步骤复用 ID。待批且在运行的旧调用被停止后，任意会话事件都保留旧卡的取消结果及审批决定，父会话只能看到中止通知或暂时没有通知。[日志投影](lean/model/Model/JournalSystem.lean) · [ID 复用后的停止性质](lean/model/Model/RetiredCall.lean)
 
-会话模型还记录批次准入和执行身份。原版写入器可产生无法回读的日志，修复版在分派前整批拒绝重复 ID。对可信扩展赋值的情形，模型从赋值顺序推导工具体和结果观察者的名字、参数，再与同一调用声明核对。单元 4 的身份冻结补丁独立于 Host 补丁序列验证。[执行策略](model/Model/SessionExecution.lean) · [单元 4](gate/unit4-args/REPORT.md)
+会话模型还记录批次准入和执行身份。原版写入器可产生无法回读的日志，修复版在分派前整批拒绝重复 ID。对可信扩展赋值的情形，模型从赋值顺序推导工具体和结果观察者的名字、参数，再与同一调用声明核对。单元 4 的身份冻结补丁独立于 Host 补丁序列验证。[执行策略](lean/model/Model/SessionExecution.lean) · [单元 4](docs/history/gate/unit4-args.md)
 
-Host 按会话路由事件。会话内用轮次、步骤、工具调用 ID 定位声明，用审批 ID 定位答复。一次冷恢复同时归还已领取的消息、按原 ID 结算待批审批，并从同次调用的启动或声明补回未完成卡片。会话还记录已打开的附件响应。Lean 证明旧调用的迟到消息会保留新调用和新审批，打开后替换路径也会保留已选响应的版本与字节。对任意有限条新建 PTC 调用，Lean 证明每层保留直接父调用和根 ID。单元 27 的真实 Web Host 实测已注册的组合到第四层。在要求逐层审批的策略下，缺少任意一层的批准都无法写入。六种 ID 在字符串边界都需要显式构造。[会话定理](model/Model/Session.lean) · [PTC 回归](agents/unit27-concurrent-lineage/REPORT.md) · [类型检查](test-support/check-lean-models.py)
+Host 按会话路由事件。会话内用轮次、步骤、工具调用 ID 定位声明，用审批 ID 定位答复。一次冷恢复同时归还已领取的消息、按原 ID 结算待批审批，并从同次调用的启动或声明补回未完成卡片。会话还记录已打开的附件响应。Lean 证明旧调用的迟到消息会保留新调用和新审批，打开后替换路径也会保留已选响应的版本与字节。对任意有限条新建 PTC 调用，Lean 证明每层保留直接父调用和根 ID。单元 27 的真实 Web Host 实测已注册的组合到第四层。在要求逐层审批的策略下，缺少任意一层的批准都无法写入。六种 ID 在字符串边界都需要显式构造。[会话定理](lean/model/Model/Session.lean) · [PTC 回归](docs/history/agents/unit27-concurrent-lineage.md) · [类型检查](evidence/shared/check-lean-models.py)
 
-受限命令模型跟踪启动阶段、启动时取得的目录授权、TCP 代理路由、交付清单及已打开的响应。停止待批子调用后，原调用不能再发起写文件或代理转发。生产 HTTP 路由的 1,408 条差分由 Lean 从原始字节计算 SHA-256。另一个模型区分已打开的文件描述符、路径当下指向的文件和已复制的快照。真实文件与 TCP 对端在替换、覆写、抓取快照、从两个来源发送和半关闭这六步的全部 720 种顺序下逐步核对。目录授权另跑单元 7 的真实写入，端口授权另跑单元 8 的原生 Seatbelt 与回环服务。Lean 定理覆盖这些可观察行为，部署证据对应清单中的操作系统和配置。[服务定理](model/Model/ServiceLaws.lean) · [文件描述符模型](model/Model/DescriptorIO.lean) · [部署结果](docs/LEAN-MODEL-COVERAGE.md#受限执行与文件服务的部署回归)
+受限命令模型跟踪启动阶段、启动时取得的目录授权、TCP 代理路由、交付清单及已打开的响应。停止待批子调用后，原调用不能再发起写文件或代理转发。生产 HTTP 路由的 1,408 条差分由 Lean 从原始字节计算 SHA-256。另一个模型区分已打开的文件描述符、路径当下指向的文件和已复制的快照。真实文件与 TCP 对端在替换、覆写、抓取快照、从两个来源发送和半关闭这六步的全部 720 种顺序下逐步核对。目录授权另跑单元 7 的真实写入，端口授权另跑单元 8 的原生 Seatbelt 与回环服务。Lean 定理覆盖这些可观察行为，部署证据对应清单中的操作系统和配置。[服务定理](lean/model/Model/ServiceLaws.lean) · [文件描述符模型](lean/model/Model/DescriptorIO.lean) · [部署结果](docs/LEAN-MODEL-COVERAGE.md#受限执行与文件服务的部署回归)
 
-文件服务进程模型跟踪 inode 表、路径指向、TCP 已接收写入、尚未读出的字节和读端 EOF。指定文件的命令写入要经过 Host 授权；向指定对端转发成功后，进程才会将原文件描述符的内容放入发送队列。Lean 对任意有限时序、字节值、读取长度和中间的 Host 事件证明字节守恒。另以真实文件和回环 TCP 比较了 720 种发送、分段读取和半关闭顺序的 4,320 个检查点，包含 FIN 已发但仍有未读数据。单元 1 的 Lean 证书穷举守卫数至多为三的全部 21,000 个输入，核对真实探针的七个输出字段与延后查找工具的策略。单元 7、8 的真实探针结果被构造成 Lean 全函数，由内核对全部 24 种目录配置、80 种 macOS Seatbelt 配置逐项证明相等。[进程与 Host 边界](model/Model/ProcessIO.lean) · [全域录制证书](test-support/check-kernel-recordings.py)
+文件服务进程模型跟踪 inode 表、路径指向、TCP 已接收写入、尚未读出的字节和读端 EOF。指定文件的命令写入要经过 Host 授权；向指定对端转发成功后，进程才会将原文件描述符的内容放入发送队列。Lean 对任意有限时序、字节值、读取长度和中间的 Host 事件证明字节守恒。另以真实文件和回环 TCP 比较了 720 种发送、分段读取和半关闭顺序的 4,320 个检查点，包含 FIN 已发但仍有未读数据。单元 1 的 Lean 证书穷举守卫数至多为三的全部 21,000 个输入，核对真实探针的七个输出字段与延后查找工具的策略。单元 7、8 的真实探针结果被构造成 Lean 全函数，由内核对全部 24 种目录配置、80 种 macOS Seatbelt 配置逐项证明相等。[进程与 Host 边界](lean/model/Model/ProcessIO.lean) · [全域录制证书](evidence/shared/check-kernel-recordings.py)
 
-八组录制分别在零补丁 `2e39e70` 和修复版上执行，每边 2,909 条序列、16,785 个检查点。SDK 审批、队列领取、已发布后台任务、真实 Web Host 停止四组在两个版本上一致。其余四组出现差异的是复用卡片 ID 的 136/176 条、已领取请求恢复的 60/180 条、队列和审批联合恢复的 630/1,416 条、缺少启动记录的卡头 2/4 条。驱动逐一核对发生差异的序列。其余组件差分和 Chrome 用例的基线见逐规格清单。[双基线驱动](test-support/check-recorded-cases.py) · [Web Host 用例](test-support/system-stop.e2e.ts)
+八组录制分别在零补丁 `2e39e70` 和修复版上执行，每边 2,909 条序列、16,785 个检查点。SDK 审批、队列领取、已发布后台任务、真实 Web Host 停止四组在两个版本上一致。其余四组出现差异的是复用卡片 ID 的 136/176 条、已领取请求恢复的 60/180 条、队列和审批联合恢复的 630/1,416 条、缺少启动记录的卡头 2/4 条。驱动逐一核对发生差异的序列。其余组件差分和 Chrome 用例的基线见逐规格清单。[双基线驱动](evidence/shared/check-recorded-cases.py) · [Web Host 用例](evidence/shared/system-stop.e2e.ts)
 
-**崩溃一致性。** 持久化层可能暴露会话日志的任意记录前缀：已完整写入的批次，以及 JSONL 被截断的末尾帧中已经完整的记录。冷启动把修复记录作为一个新批次追加，这一批也可能被截断。扫描在每个基线上取 60 种 Web Host 停止调度（父子两个会话）和 6 种插话场景的最终日志，用该版本自己的 `openTurnClosers` 和 inbox 投影逐个打开每个记录前缀及每个部分修复，检查回合都已结束、审批都有决定、声明的调用都有结果、再次打开不追加记录、已受理的消息除非被用户删除都仍在、任务登记都有结算。修复版上 2,534 个前缀、6,749 次冷启动只出现第 8 项的截断（15 次）和第 9 项的未结算任务登记（11 次）。原版在同样的日志上另外出现第 2 项的已领取消息丢失（42 次）和第 6 项的未决审批（305 次）。出现其他任何违反，检查即失败。逐事件清单记录了哪些操作会写多条记录、记录之间是否隔着 `await`，以及各自的证据。[事件原子性](docs/EVENT-ATOMICITY.md) · [扫描脚本](test-support/crash-prefix-sweep.ts)
+**崩溃一致性。** 持久化层可能暴露会话日志的任意记录前缀：已完整写入的批次，以及 JSONL 被截断的末尾帧中已经完整的记录。冷启动把修复记录作为一个新批次追加，这一批也可能被截断。扫描在每个基线上取 60 种 Web Host 停止调度（父子两个会话）和 6 种插话场景的最终日志，用该版本自己的 `openTurnClosers` 和 inbox 投影逐个打开每个记录前缀及每个部分修复，检查回合都已结束、审批都有决定、声明的调用都有结果、再次打开不追加记录、已受理的消息除非被用户删除都仍在、任务登记都有结算。修复版上 2,534 个前缀、6,749 次冷启动只出现第 8 项的截断（15 次）和第 9 项的未结算任务登记（11 次）。原版在同样的日志上另外出现第 2 项的已领取消息丢失（42 次）和第 6 项的未决审批（305 次）。出现其他任何违反，检查即失败。逐事件清单记录了哪些操作会写多条记录、记录之间是否隔着 `await`，以及各自的证据。[事件原子性](docs/EVENT-ATOMICITY.md) · [扫描脚本](evidence/shared/crash-prefix-sweep.ts)
 
-**有界活性。** 四条 Lean 性质说明环境给出指定集合中的一个事件后会发生什么。任意历史之后再重启一次，已受理的消息在队列中或已记录，再经过一次正常回合一定已记录。答复、停止所属调用或重启都会给待定审批一个决定，且决定之后不再改变。停止的调用在下一次完成或重启时以 `aborted` 结束。后台任务在结算或重启时进入终态，之后的输出不再改变它。两个版本行为不同的性质，原版另有反例定理。这些性质都不假设环境最终会行动。[有界活性](model/Model/Liveness.lean)
+**有界活性。** 四条 Lean 性质说明环境给出指定集合中的一个事件后会发生什么。任意历史之后再重启一次，已受理的消息在队列中或已记录，再经过一次正常回合一定已记录。答复、停止所属调用或重启都会给待定审批一个决定，且决定之后不再改变。停止的调用在下一次完成或重启时以 `aborted` 结束。后台任务在结算或重启时进入终态，之后的输出不再改变它。两个版本行为不同的性质，原版另有反例定理。这些性质都不假设环境最终会行动。[有界活性](lean/model/Model/Liveness.lean)
 
 可用下面的命令在本地查看单元的规则、Lean 声明和上游源码位置。
 
 ```sh
-../semantic-modeling-harness/bin/smh trace view gate/unit1-gate/trace.json --root upstream --out /tmp/unit1-trace.html
+../semantic-modeling-harness/bin/smh trace view evidence/gate/unit1-gate/trace.json --root upstream --out /tmp/unit1-trace.html
 ```
 
 ### 语义模型的范围
@@ -335,22 +345,22 @@ git clone https://github.com/VeriInfra-Lab/semantic-modeling-harness.git ../sema
 git -C ../semantic-modeling-harness checkout --detach "$(cat smh.rev)"
 ```
 
-然后进入某个单元目录，先构建 Lean 模型，再运行检查。以单元 1 为例：
+然后先构建单元的 Lean 包，再在单元的证据目录里运行检查。以单元 1 为例：
 
 ```sh
-cd gate/unit1-gate
-(cd lean && lake build)
-../../../semantic-modeling-harness/bin/smh check smh.json \
-  --semantics 'lean/.lake/build/bin/unit1-semantics late' \
+(cd lean/properties/gate/unit1-gate && lake build)
+cd evidence/gate/unit1-gate
+../../../../semantic-modeling-harness/bin/smh check smh.json \
+  --semantics '../../../lean/properties/gate/unit1-gate/.lake/build/bin/unit1-semantics late' \
   --report report.late.json
 ```
 
-其余单元的命令和预期结果见各自的 `REPORT.md`。变异测试尽可能使用隔离的工作区副本，若原地修改文件则会在结束时恢复。运行期间请保持 `upstream/` 不变。
+其余单元的命令和预期结果见 `docs/history/` 下各单元的报告。变异测试尽可能使用隔离的工作区副本，若原地修改文件则会在结束时恢复。运行期间请保持 `upstream/` 不变。
 
-单元 9–52 的被测实现是 2e39e70 加 [test-support/fixes.series](test-support/fixes.series) 列出的修复补丁。在新克隆的上游上打补丁，然后在仓库根目录运行统一检查：
+单元 9–52 的被测实现是 2e39e70 加 [evidence/baseline/fixes.series](evidence/baseline/fixes.series) 列出的修复补丁。在新克隆的上游上打补丁，然后在仓库根目录运行统一检查：
 
 ```sh
-sh test-support/apply-fixes.sh
+sh evidence/baseline/apply-fixes.sh
 ./check.sh
 ```
 

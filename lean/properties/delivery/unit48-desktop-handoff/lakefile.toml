@@ -1,0 +1,17 @@
+name = "unit48"
+defaultTargets = ["unit48-judge"]
+
+[[require]]
+name = "smh"
+path = "../../../smh"
+
+[[require]]
+name = "model"
+path = "../../../model"
+
+[[lean_lib]]
+name = "Unit48"
+
+[[lean_exe]]
+name = "unit48-judge"
+root = "Replay"

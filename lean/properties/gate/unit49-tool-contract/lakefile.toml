@@ -1,0 +1,25 @@
+name = "unit49"
+defaultTargets = ["Unit49","unit49-judge"]
+
+[[require]]
+name = "unit1"
+path = "../unit1-gate"
+
+[[require]]
+name = "unit2"
+path = "../unit2-visibility"
+
+[[require]]
+name = "unit37"
+path = "../unit37-hook-identity"
+
+[[require]]
+name = "model"
+path = "../../../model"
+
+[[lean_lib]]
+name = "Unit49"
+
+[[lean_exe]]
+name = "unit49-judge"
+root = "Replay"

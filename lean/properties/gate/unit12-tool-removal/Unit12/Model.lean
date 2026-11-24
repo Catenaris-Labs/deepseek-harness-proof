@@ -1,0 +1,162 @@
+import Model
+import Lean.Data.Json
+
+
+/-! Semantic model: the types and executable definitions this unit's proofs are about. -/
+
+open Lean
+
+namespace Unit12
+
+inductive RegisteredTool | bash | write | read
+  deriving DecidableEq
+
+inductive ProjectionLifetime | active | disposed
+  deriving DecidableEq
+
+inductive ToolLookupResult | ran | unknownTool | cancelled
+  deriving DecidableEq
+
+structure RegistryState where
+  bashAvailable : Bool := true
+  projectionsAvailable : Bool := true
+  turn : ProjectionLifetime := .active
+  preset : Model.ReviewPreset := .auto
+
+def removeTools (s : RegistryState) : RegistryState := { s with bashAvailable := false }
+
+def withdrawProjections (s : RegistryState) : RegistryState :=
+  { s with projectionsAvailable := false, turn := .disposed, preset := .fullAccess }
+
+def mayStart (s : RegistryState) : Bool := decide (s.turn = .active)
+
+def finishAllowedReview (s : RegistryState) (tool : RegisteredTool) : ToolLookupResult :=
+  if !mayStart s then .cancelled
+  else if tool = .bash && !s.bashAvailable then .unknownTool
+  else .ran
+
+inductive Change | removeRegistration | withdrawService
+
+def change (s : RegistryState) : Change → RegistryState
+  | .removeRegistration => removeTools s
+  | .withdrawService => withdrawProjections s
+
+structure ToolRemovalInput where
+  removeDuringReview : Bool
+  stopProjections : Bool
+  deriving FromJson
+
+structure RemovedToolResult extends Model.ReviewCallResult where
+  id : Model.ToolCallId
+  inactiveProjection : Bool
+  deriving DecidableEq, FromJson
+
+structure ToolRemovalOutput where
+  removals : List String
+  oldGetterInactive : Bool
+  hostInactiveProjection : Bool
+  reviewAbort : Option String
+  retainedPreset : Option String
+  oldAutoAvailable : Option Bool
+  presets : List String
+  reviews : List Nat
+  callCount : Nat
+  turnEnd : Model.TurnEndKind
+  cancelCause : Option String
+  results : List RemovedToolResult
+  deriving FromJson
+
+def observe (index : Nat) (result : ToolLookupResult) : RemovedToolResult :=
+  let callId := s!"unit12-call-{index}"
+  match result with
+  | .ran => ⟨⟨true, false, none⟩, ⟨callId⟩, false⟩
+  | .unknownTool => ⟨⟨false, true, some "UNKNOWN_TOOL"⟩, ⟨callId⟩, false⟩
+  | .cancelled => ⟨⟨false, true, some "ABORTED_BEFORE_DISPATCH"⟩, ⟨callId⟩, false⟩
+
+def judge (i : ToolRemovalInput) (out : ToolRemovalOutput) : Option String := do
+  let initial : RegistryState := {}
+  let removed := removeTools initial
+  let after := if i.stopProjections then withdrawProjections removed else removed
+  let first := finishAllowedReview (if i.removeDuringReview then removed else initial) .bash
+  let completed :=
+    [first, finishAllowedReview removed .write, finishAllowedReview after .write]
+  let expected := if mayStart after then completed ++ [finishAllowedReview after .read] else completed
+  if out.removals != ["bash", "glob", "grep"] then
+    return "the production tool registry did not report the three removals"
+  if out.oldGetterInactive != !after.projectionsAvailable || out.hostInactiveProjection then
+    return "the stale getter and the live Host did not have the expected projection behavior"
+  let stopped := after.turn = .disposed
+  if out.reviewAbort != (if stopped then some "auto-review integration disposed" else none)
+      || out.retainedPreset != (if stopped then some "danger-full-access" else none)
+      || out.oldAutoAvailable != (if stopped then some false else none) then
+    return "the pending review, retained permission read, or old Auto catalog did not settle as expected"
+  if out.presets != (if stopped then ["workspace-write", "auto", "danger-full-access"] else ["workspace-write", "auto"]) then
+    return "the permission history did not match the lifecycle"
+  if out.turnEnd != (if stopped then "aborted" else "completed")
+      || out.cancelCause != (if stopped then some "disposed" else none) then
+    return "the effective turn state and the persisted turn ending disagree"
+  if out.callCount != expected.length || out.reviews != List.range expected.length
+      || out.results != expected.zipIdx.map (fun (result, index) => observe index result) then
+    return "a tool was unexpectedly cancelled, wrongly dispatched, or produced a missing effect"
+  none
+
+inductive ToolWithdrawal | remove | withdraw
+  deriving FromJson
+
+abbrev ToolWithdrawalStep := Model.ReviewWebStep (Fin 3) ToolWithdrawal
+
+instance : FromJson ToolWithdrawalStep := ⟨Model.decodeReviewStep Model.reviewSlotsABC⟩
+
+private inductive RemovalReviewSlot | idle | reviewing | done (result : ToolLookupResult)
+
+private def RemovalReviewSlot.label : RemovalReviewSlot → String
+  | .idle => "idle" | .reviewing => "review"
+  | .done .ran => "ok" | .done .unknownTool => "missing" | .done .cancelled => "cancelled"
+
+/-- An already-started review completes against the registry at dispatch time.
+Disposing the turn settles only its outstanding reviews. -/
+def traceSteps (ops : List ToolWithdrawalStep) : List Json := Id.run do
+  let mut s : RegistryState := {}
+  let mut slots := #[RemovalReviewSlot.idle, .idle, .idle]
+  let mut rows := #[]
+  for op in ops do
+    match op with
+    | .other .remove => s := removeTools s
+    | .other .withdraw =>
+      s := withdrawProjections s
+      slots := slots.map fun slot => match slot with
+        | .reviewing => .done .cancelled
+        | previous => previous
+    | .start slot =>
+      let id := slot.val
+      if mayStart s then
+        slots := slots.modify id fun slot => match slot with
+          | .idle => .reviewing
+          | previous => previous
+    | .allow slot =>
+      let id := slot.val
+      let tool : RegisteredTool := match slot with | 0 => .bash | 1 => .write | 2 => .read
+      slots := slots.modify id fun slot => match slot with
+        | .reviewing => .done (finishAllowedReview s tool)
+        | previous => previous
+    let effects := slots.map fun slot => match slot with | .done .ran => 1 | _ => 0
+    rows := rows.push <| Json.mkObj [("preset", toJson (if s.preset = .auto then "auto" else "danger-full-access")),
+      ("registered", toJson s.bashAvailable), ("projection", toJson s.projectionsAvailable),
+      ("disposed", toJson (!mayStart s)), ("slots", toJson (slots.map RemovalReviewSlot.label)), ("effects", toJson effects)]
+  return rows.toList
+
+def browserStages (i : ToolRemovalInput) : List Json :=
+  let s : RegistryState := {}
+  let removed := removeTools s
+  let last := if i.stopProjections then withdrawProjections removed else removed
+  let ran := fun (s : RegistryState) t => decide (finishAllowedReview s t = .ran)
+  let first := ran (if i.removeDuringReview then removed else s) RegisteredTool.bash
+  let row := fun (s : RegistryState) (files : List Bool) => Json.mkObj [
+    ("files",toJson files),("oldReader",toJson s.projectionsAvailable),
+    ("preset",toJson (if s.preset = .auto then "auto" else "danger-full-access"))]
+  [row s [false,false,false], row removed [!i.removeDuringReview,false,false]] ++
+    (if i.stopProjections then [row removed [first,true,false]] else []) ++
+    [row last [first,true,ran last .write]] ++
+    (if i.stopProjections then [row {last with projectionsAvailable := true} [first,true,false]] else [])
+
+end Unit12

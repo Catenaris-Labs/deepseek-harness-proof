@@ -1,0 +1,17 @@
+name = "side"
+defaultTargets = ["side-judge"]
+
+[[require]]
+name = "smh"
+path = "../../../smh"
+
+[[require]]
+name = "model"
+path = "../../../model"
+
+[[lean_lib]]
+name = "Side"
+
+[[lean_exe]]
+name = "side-judge"
+root = "Replay"

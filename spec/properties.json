@@ -1,0 +1,1149 @@
+[
+  {
+    "id": "gate.tool-call-gate",
+    "unit": 1,
+    "claim": "拒绝和取消不可推翻；守卫只会收紧，顺序无关；ask 必须得到批准；未知工具不会运行。",
+    "rules": "spec/gate/unit1-gate.md",
+    "theorems": [
+      "Unit1.deny_is_final",
+      "Unit1.cancel_is_final",
+      "Unit1.guard_denial_is_final",
+      "Unit1.guards_only_narrow",
+      "Unit1.guard_order_irrelevant",
+      "Unit1.ask_needs_grant",
+      "Unit1.unknown_never_runs"
+    ],
+    "evidence": [
+      "evidence/gate/unit1-gate/smh.json",
+      "evidence/gate/unit1-gate/probe.ts",
+      "evidence/shared/gate_certificate.py"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "gate.visibility",
+    "unit": 2,
+    "claim": "自己注册的工具优先；限制只会收窄且顺序无关；步骤快照只放行快照时可见的定义。",
+    "rules": "spec/gate/unit2-visibility.md",
+    "theorems": [
+      "Unit2.own_wins",
+      "Unit2.restrict_narrows",
+      "Unit2.restrict_order",
+      "Unit2.snap_sound"
+    ],
+    "evidence": [
+      "evidence/gate/unit2-visibility/smh.json",
+      "evidence/gate/unit2-visibility/probe.ts"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "gate.ptc",
+    "unit": 3,
+    "claim": "代码模式下只有 run_code 能运行程序；未绑定、被隐藏或已取消的子调用不会运行；缺少任一层同意时不执行。",
+    "rules": "spec/gate/unit3-ptc.md",
+    "theorems": [
+      "Unit3.only_run_code_runs_programs",
+      "Unit3.unbound_never_runs",
+      "Unit3.hidden_echo_never_runs",
+      "Unit3.aborted_never_runs",
+      "Unit3.missing_child_consent_prevents_perform"
+    ],
+    "evidence": [
+      "evidence/gate/unit3-ptc/smh.json",
+      "evidence/gate/unit3-ptc/probe.ts"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "gate.args",
+    "unit": 4,
+    "claim": "实际执行、会话日志与结果观察者看到的是同一个调用（名称与参数不可被插件改写）。",
+    "rules": "spec/gate/unit4-args.md",
+    "theorems": [
+      "Unit4.ran_as_logged",
+      "Unit4.ran_as_sent",
+      "Unit4.observed_as_logged"
+    ],
+    "evidence": [
+      "evidence/gate/unit4-args/smh.json",
+      "evidence/gate/unit4-args/probe.ts",
+      "evidence/gate/unit4-args/bugs/fix-freeze-identity.diff"
+    ],
+    "status": "fix-outside-baseline",
+    "findings": [
+      5
+    ]
+  },
+  {
+    "id": "gate.tool-removal",
+    "unit": 12,
+    "claim": "移除注册只影响可用工具；撤去共享投影会关闭轮次，此后迟到的允许无效。",
+    "rules": "spec/gate/unit12-tool-removal.md",
+    "theorems": [
+      "Unit12.disposed_turn_stays_closed"
+    ],
+    "evidence": [
+      "evidence/shared/review-traces.e2e.ts",
+      "evidence/gate/unit12-tool-removal/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "gate.call-identity",
+    "unit": 26,
+    "claim": "Native 和 PTC 身份按会话、调用、父与根核对；允许轨迹关联工具体和审计，拒绝没有工具体。",
+    "rules": "docs/history/gate/unit26-call-identity.md",
+    "theorems": [
+      "Unit26.accepted_row_binds_execution_and_audit"
+    ],
+    "evidence": [
+      "evidence/shared/compare-call-visits.mjs",
+      "evidence/gate/unit26-call-identity/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "gate.hook-identity",
+    "unit": 37,
+    "claim": "将审批、工具体入口、日志三方投影分别比较；可见字段冲突可判错配，缺少引用时判证据不足。",
+    "rules": "docs/history/gate/unit37-hook-identity.md",
+    "theorems": [
+      "Unit37.journal_cannot_decide_binding",
+      "Unit37.Attribution.Native.toolSet_changed_after_approval"
+    ],
+    "evidence": [
+      "evidence/shared/compare-call-visits.mjs",
+      "evidence/gate/unit37-hook-identity/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "gate.tool-contract",
+    "unit": 49,
+    "claim": "组合可见性和调用关卡；给出获准后进入工具体的充要条件。父或根改变时绑定不同，成功结算不足以决定是否进入工具体。",
+    "rules": "docs/history/gate/unit49-tool-contract.md",
+    "theorems": [
+      "Unit49.BodyEntry.granted_entry_iff",
+      "Unit49.BodyEntry.settlement_cannot_decide_entry"
+    ],
+    "evidence": [
+      "evidence/gate/unit49-tool-contract/compare.mjs",
+      "evidence/gate/unit49-tool-contract/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "gate.side-lookup",
+    "unit": "side",
+    "claim": "模型发起的调用携带步骤快照；准备之后注册表发生变化时，调用失败而不是运行另一个定义。",
+    "rules": "docs/history/gate/side-lookup.md",
+    "theorems": [
+      "Side.judge_none_iff"
+    ],
+    "evidence": [
+      "evidence/gate/side-lookup/smh.json",
+      "evidence/gate/side-lookup/probe.ts"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "isolation.sandbox-failure",
+    "unit": 6,
+    "claim": "受限执行的准备或启动出错时不放行，原始命令不会运行。",
+    "rules": "spec/isolation/unit6-sandbox-failure.md",
+    "theorems": [
+      "Unit6.restricted_fault_never_runs",
+      "Unit6.restricted_fault_stays_closed",
+      "Unit6.wrapped_spawn_requires_preparation"
+    ],
+    "evidence": [
+      "evidence/isolation/unit6-sandbox-failure/fail-closed.test.ts"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "isolation.session-isolation",
+    "unit": 7,
+    "claim": "会话之间互不影响写授权；撤销最后一项授权后拒绝写入，被拒绝的写入不改变文件内容。",
+    "rules": "spec/isolation/unit7-session-isolation.md",
+    "theorems": [
+      "Unit7.other_session_unchanged",
+      "Unit7.last_revocation_denies",
+      "Unit7.denied_preserves_content"
+    ],
+    "evidence": [
+      "evidence/isolation/unit7-session-isolation/probe.ts",
+      "evidence/shared/check-kernel-recordings.py"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "isolation.network-isolation",
+    "unit": 8,
+    "claim": "连接成功当且仅当端口已授权；移除端口不会放宽；被拒绝的准入不会启动进程。",
+    "rules": "spec/isolation/unit8-network-isolation.md",
+    "theorems": [
+      "Unit8.connection_iff_authorized",
+      "Unit8.removing_ports_never_widens",
+      "Unit8.rejected_admission_never_spawns"
+    ],
+    "evidence": [
+      "evidence/isolation/unit8-network-isolation/network-seatbelt.ts",
+      "evidence/shared/check-kernel-recordings.py"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "isolation.web-identity",
+    "unit": 24,
+    "claim": "按认证主体、Peer、事件及交互权限决定能否答复；共享时间线权限与文件访问分别判定。",
+    "rules": "spec/isolation/unit24-web-identity.md",
+    "theorems": [
+      "Unit24.owner_reply_is_bound_to_the_issuing_peer",
+      "Unit24.viewer_file_response_is_independent_of_file_content"
+    ],
+    "evidence": [
+      "evidence/shared/compare-viewer-policy.mjs",
+      "evidence/isolation/unit24-web-identity/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "isolation.revocation",
+    "unit": 25,
+    "claim": "区分撤销前已交付、等待发布和后续新读；后台任务继续，查看权单独撤销。分别建模元数据与正文分读、同一快照取摘要及正文。",
+    "rules": "docs/history/isolation/unit25-revocation.md",
+    "theorems": [
+      "Unit25.snapshot_binds_but_split_read_can_violate",
+      "Unit25.two_snapshot_reads_at_same_url"
+    ],
+    "evidence": [
+      "evidence/shared/compare-delivery.mjs",
+      "evidence/shared/compare-viewer-policy.mjs",
+      "evidence/isolation/unit25-revocation/run.sh"
+    ],
+    "status": "fixed",
+    "findings": [
+      7
+    ]
+  },
+  {
+    "id": "isolation.ptc-budgets",
+    "unit": 44,
+    "claim": "按字符的 JSON 字节成本取有序前缀并为终态诊断留预算；超时后的回调和文本不能进入终态。",
+    "rules": "docs/history/isolation/unit44-ptc-budgets.md",
+    "theorems": [
+      "Unit44.prefix_cost_bounded",
+      "Unit44.deadline_seals_callbacks_and_text"
+    ],
+    "evidence": [
+      "evidence/isolation/unit44-ptc-budgets/compare-ledger.mjs",
+      "evidence/isolation/unit44-ptc-budgets/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "isolation.ptc-network",
+    "unit": 50,
+    "claim": "先判工作进程的套接字权限，再判代理对资源的授权；两跳都通才可向指定服务交付。",
+    "rules": "docs/history/isolation/unit50-ptc-network.md",
+    "theorems": [
+      "Unit50.forwarding_uses_only_configured_destination"
+    ],
+    "evidence": [
+      "evidence/isolation/unit50-ptc-network/ptc-network.spec.ts",
+      "evidence/isolation/unit50-ptc-network/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "isolation.ptc-admission",
+    "unit": 51,
+    "claim": "沙箱就绪才启动；宿主按 ID 预留回调个数及字节，按 ID 释放，重复释放不多还名额。",
+    "rules": "docs/history/isolation/unit51-ptc-admission.md",
+    "theorems": [
+      "Unit51.reservation_preserves_both_bounds",
+      "Unit51.release_preserves_other_reservations"
+    ],
+    "evidence": [
+      "evidence/isolation/unit51-ptc-admission/ptc-admission.spec.ts",
+      "evidence/isolation/unit51-ptc-admission/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "approval.approval-binding",
+    "unit": 5,
+    "claim": "工具执行必须有对应调用的批准；取消后保持取消；回放中不会出现未授予的批准。",
+    "rules": "spec/approval/unit5-approval-binding.md",
+    "theorems": [
+      "Unit5.execution_requires_approval",
+      "Unit5.replay_no_ungranted_approval",
+      "Unit5.cancelled_stays_cancelled"
+    ],
+    "evidence": [
+      "evidence/approval/unit5-approval-binding/probe.ts",
+      "evidence/shared/runtime_certificates.py"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "approval.web-approval",
+    "unit": 9,
+    "claim": "按审批 ID 处理显示、应答、断线、重连和分派；拒绝在任意后续事件中保持终态。",
+    "rules": "spec/approval/unit9-web-approval.md",
+    "theorems": [
+      "Unit9.rejected_request_stays_closed"
+    ],
+    "evidence": [
+      "evidence/approval/unit9-web-approval/compare-gateway.mjs",
+      "evidence/approval/unit9-web-approval/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "approval.auto-review-switch",
+    "unit": 10,
+    "claim": "切换预设保留原待批调用；新调用单独审核；取消的槽位不会被后续审核重开。",
+    "rules": "spec/approval/unit10-auto-review-switch.md",
+    "theorems": [
+      "Unit10.cancelled_slot_absorbs_future_turn_events"
+    ],
+    "evidence": [
+      "evidence/shared/review-traces.e2e.ts",
+      "evidence/approval/unit10-auto-review-switch/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "approval.auto-review-reload",
+    "unit": 11,
+    "claim": "卸载迁移预设，重载更新审核代际；任意多次重载后旧答复不能批准新请求。",
+    "rules": "spec/approval/unit11-auto-review-reload.md",
+    "theorems": [
+      "Unit11.old_reply_after_any_reload"
+    ],
+    "evidence": [
+      "evidence/shared/review-traces.e2e.ts",
+      "evidence/approval/unit11-auto-review-reload/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "approval.approval-recovery",
+    "unit": 15,
+    "claim": "重连只恢复待批项；连接代际和请求标识共同决定应答归属，首次有效答复后再答无效。",
+    "rules": "spec/approval/unit15-approval-recovery.md",
+    "theorems": [
+      "Unit15.arbitrary_replies_settle_at_most_once"
+    ],
+    "evidence": [
+      "evidence/approval/unit15-approval-recovery/compare-replies.mjs",
+      "evidence/approval/unit15-approval-recovery/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "approval.auto-review-failure",
+    "unit": 16,
+    "claim": "技术故障关闭本次调用；有效拒绝按策略转人工，后续合法调用独立审核。",
+    "rules": "spec/approval/unit16-auto-review-failure.md",
+    "theorems": [
+      "Unit16.failed_call_leaves_later_review_and_dispatch_available"
+    ],
+    "evidence": [
+      "evidence/shared/review-traces.e2e.ts",
+      "evidence/approval/unit16-auto-review-failure/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "approval.approval-host-crash",
+    "unit": 23,
+    "claim": "从持久日志收集待批 ID；恢复只补缺失决定，既有决定保留，重复 ID 和重复重启不再追加。旧流的授权失效。",
+    "rules": "spec/approval/unit23-approval-host-crash.md",
+    "theorems": [
+      "Unit23.restart_resolves_each_pending_ask",
+      "Unit23.recovery_is_idempotent"
+    ],
+    "evidence": [
+      "evidence/shared/compare-cold-repair.mjs",
+      "evidence/approval/unit23-approval-host-crash/run.sh"
+    ],
+    "status": "fixed",
+    "findings": [
+      6
+    ]
+  },
+  {
+    "id": "approval.ptc-child-consent",
+    "unit": 52,
+    "claim": "父程序批准后子工具另行申请；提前答复不能预存，拒绝吸收后续事件，写入依赖有序的两次批准。",
+    "rules": "docs/history/approval/unit52-ptc-child-consent.md",
+    "theorems": [
+      "Unit52.write_requires_ordered_consent",
+      "Unit52.early_child_grant_is_not_banked"
+    ],
+    "evidence": [
+      "evidence/approval/unit52-ptc-child-consent/child-consent.e2e.ts",
+      "evidence/approval/unit52-ptc-child-consent/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "turns.prompt-dedup",
+    "unit": 13,
+    "claim": "按会话和 requestId 受理整组输入；无效附件拒绝整组，重复提交、领取后重试均不重复执行。",
+    "rules": "spec/turns/unit13-prompt-dedup.md",
+    "theorems": [
+      "Unit13.repeated_delivery_never_inserts_or_executes_twice"
+    ],
+    "evidence": [
+      "evidence/turns/unit13-prompt-dedup/compare-admission.mjs",
+      "evidence/turns/unit13-prompt-dedup/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "turns.queue-claim",
+    "unit": 14,
+    "claim": "编辑原位生效、移除后不能领、插话移到步骤队列；领取后旧操作失效。步骤领插话，轮次另领普通队首；任意普通待办保持 FIFO。",
+    "rules": "spec/turns/unit14-queue-claim.md",
+    "theorems": [
+      "Unit14.any_interleaving_claims_at_most_once",
+      "Unit14.draining_preserves_fifo"
+    ],
+    "evidence": [
+      "evidence/turns/unit14-queue-claim/compare-claims.mjs",
+      "evidence/turns/unit14-queue-claim/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "turns.stop-boundary",
+    "unit": 17,
+    "claim": "批准至分派之间可停止；已启动工具先排空；停止后迟到输出不延长已交付前缀，轮次只结算一次。",
+    "rules": "spec/turns/unit17-stop-boundary.md",
+    "theorems": [
+      "Unit17.stopped_trace_preserves_delivered_prefix"
+    ],
+    "evidence": [
+      "evidence/turns/unit17-stop-boundary/compare-pipeline.mjs",
+      "evidence/turns/unit17-stop-boundary/stop-boundary.e2e.ts"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "turns.model-stream-retry",
+    "unit": 18,
+    "claim": "未结算的尝试缓存调用；失败、截断或停止均不能派发该缓存，重试保留用户输入和已执行历史。",
+    "rules": "spec/turns/unit18-model-stream-retry.md",
+    "theorems": [
+      "Unit18.a_committed_batch_runs_at_most_once"
+    ],
+    "evidence": [
+      "evidence/turns/unit18-model-stream-retry/compare-retry.mjs",
+      "evidence/turns/unit18-model-stream-retry/model-stream-retry.e2e.ts"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "turns.manual-retry",
+    "unit": 42,
+    "claim": "先结算的停止或供应商失败决定终态；只有可重试的失败能开新轮，重复手动续跑不重复受理。",
+    "rules": "docs/history/turns/unit42-manual-retry.md",
+    "theorems": [
+      "Unit42.recorded_retry_is_read_only_in_any_phase"
+    ],
+    "evidence": [
+      "evidence/turns/unit42-manual-retry/compare-journal.mjs",
+      "evidence/turns/unit42-manual-retry/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "turns.external-stop",
+    "unit": 43,
+    "claim": "停止后等待外部工作排空；已落地的外部写入保留，取消结算后的迟到事件无效。",
+    "rules": "docs/history/turns/unit43-external-stop.md",
+    "theorems": [
+      "Unit43.drained_run_ignores_late_events",
+      "Unit43.cancellation_does_not_undo_external_write"
+    ],
+    "evidence": [
+      "evidence/turns/unit43-external-stop/external-stop.spec.ts",
+      "evidence/turns/unit43-external-stop/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "turns.stop-crash-redelivery",
+    "unit": 46,
+    "claim": "断线、重投、停止、排空及崩溃可交错；去重身份保持，落盘前后决定恢复未知或已取消，后来事件不能改写终态。",
+    "rules": "docs/history/turns/unit46-stop-crash-redelivery.md",
+    "theorems": [
+      "Unit46.admission_bound",
+      "Unit46.terminal_settlement_survives_every_suffix"
+    ],
+    "evidence": [
+      "evidence/turns/unit46-stop-crash-redelivery/stop-crash-redelivery.e2e.ts",
+      "evidence/turns/unit46-stop-crash-redelivery/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "recovery.tool-job-results",
+    "unit": 19,
+    "claim": "按槽写入乱序结果，按提交前缀发布；Job 状态与输出游标按 ID 更新，观察者不推进模型游标。",
+    "rules": "spec/recovery/unit19-tool-job-results.md",
+    "theorems": [
+      "Unit19.all_completed_results_follow_submission_order",
+      "Unit19.consuming_one_job_preserves_other_jobs"
+    ],
+    "evidence": [
+      "evidence/recovery/unit19-tool-job-results/compare-jobs.mjs",
+      "evidence/recovery/unit19-tool-job-results/tool-job-results.e2e.ts",
+      "evidence/recovery/unit19-tool-job-results/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "recovery.result-stream-recovery",
+    "unit": 20,
+    "claim": "按会话、游标和活动尝试重建视图；成功替换临时行，失败撤回，取消保留已交付前缀。",
+    "rules": "spec/recovery/unit20-result-stream-recovery.md",
+    "theorems": [
+      "Unit20.contiguous_tail_converges_without_loss_or_duplication",
+      "Unit20.projected_reply_at_settlement"
+    ],
+    "evidence": [
+      "evidence/recovery/unit20-result-stream-recovery/compare-frames.mjs",
+      "evidence/recovery/unit20-result-stream-recovery/result-stream-recovery.e2e.ts",
+      "evidence/recovery/unit20-result-stream-recovery/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "recovery.host-crash-recovery",
+    "unit": 21,
+    "claim": "分别折叠受理索引、待办、领取和用户入账；原版可同时出现“已受理”和待办丢失。修复按原双 ID 重排一次；工具按声明、启动、结果恢复。",
+    "rules": "spec/recovery/unit21-host-crash-recovery.md",
+    "theorems": [
+      "Unit21.claimed_prompt_after_crash",
+      "Unit21.repeating_recovery_is_idempotent"
+    ],
+    "evidence": [
+      "evidence/shared/compare-cold-repair.mjs",
+      "evidence/recovery/unit21-host-crash-recovery/run.sh"
+    ],
+    "status": "fixed",
+    "findings": [
+      2
+    ]
+  },
+  {
+    "id": "recovery.call-restart",
+    "unit": 32,
+    "claim": "从已关闭日志恢复会话后可追加合法的新轮；分步复用的两次调用恢复各自的卡片。",
+    "rules": "docs/history/recovery/unit32-call-restart.md",
+    "theorems": [
+      "Unit32.rejected_history_accepts_valid_followup",
+      "Unit32.recovered_steps_keep_two_cards"
+    ],
+    "evidence": [
+      "evidence/recovery/unit32-call-restart/call-restart.e2e.ts",
+      "evidence/recovery/unit32-call-restart/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "recovery.interrupted-step",
+    "unit": 33,
+    "claim": "从启动和已结算结果确定未知项；补出的结果必须有尚无结果的启动记录，修复操作不分派工具。",
+    "rules": "docs/history/recovery/unit33-interrupted-step.md",
+    "theorems": [
+      "Unit33.every_planned_unknown_has_unsettled_source"
+    ],
+    "evidence": [
+      "evidence/shared/compare-cold-repair.mjs",
+      "evidence/recovery/unit33-interrupted-step/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "recovery.unstarted-step",
+    "unit": 34,
+    "claim": "区分已声明与已启动；第二步未启动时，从同一步声明恢复卡头，第一步的结果保持原归属。",
+    "rules": "docs/history/recovery/unit34-unstarted-step.md",
+    "theorems": [
+      "Unit34.missing_start_separates_head_policies",
+      "Unit34.repaired_head_matches_projection"
+    ],
+    "evidence": [
+      "evidence/shared/compare-cold-repair.mjs",
+      "evidence/recovery/unit34-unstarted-step/compare-fork.mjs",
+      "evidence/recovery/unit34-unstarted-step/run.sh"
+    ],
+    "status": "fixed",
+    "findings": [
+      3
+    ]
+  },
+  {
+    "id": "recovery.job-host-crash",
+    "unit": 38,
+    "claim": "持久注册、结算与已保存输出独立于进程内注册表和缓冲；重启后旧生产者事件无效。",
+    "rules": "docs/history/recovery/unit38-job-host-crash.md",
+    "theorems": [
+      "Unit38.cold_job_ignores_stale_producer"
+    ],
+    "evidence": [
+      "evidence/recovery/unit38-job-host-crash/job-crash.e2e.ts",
+      "evidence/recovery/unit38-job-host-crash/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "recovery.torn-result",
+    "unit": 39,
+    "claim": "从完整记录前缀恢复，残行之后的记录不可见；已启动但无完整结果记未知，再次提议须取得新批准。",
+    "rules": "docs/history/recovery/unit39-torn-result.md",
+    "theorems": [
+      "Unit39.fragment_hides_arbitrary_later_rows",
+      "Unit39.old_grant_does_not_authorize"
+    ],
+    "evidence": [
+      "evidence/recovery/unit39-torn-result/compare-framing.mjs",
+      "evidence/recovery/unit39-torn-result/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "recovery.job-follow",
+    "unit": 40,
+    "claim": "按 UTF-8 字节预算淘汰旧块，计算保留区间和续读文本；游标早于最早保留位置才报告缺口。",
+    "rules": "docs/history/recovery/unit40-job-follow.md",
+    "theorems": [
+      "Unit40.trimmed_end_is_original_end",
+      "Unit40.reconnect_gap_iff"
+    ],
+    "evidence": [
+      "evidence/recovery/unit40-job-follow/compare-ring.mjs",
+      "evidence/recovery/unit40-job-follow/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "agents.concurrent-lineage",
+    "unit": 27,
+    "claim": "并发会话中同名 ID 按所属会话隔离；沿调用链推导直接父节点和不变根节点。",
+    "rules": "docs/history/agents/unit27-concurrent-lineage.md",
+    "theorems": [
+      "Unit27.chain_links_every_level",
+      "Unit27.accepted_run_separates_shared_id_results"
+    ],
+    "evidence": [
+      "evidence/agents/unit27-concurrent-lineage/concurrent-lineage.e2e.ts",
+      "evidence/agents/unit27-concurrent-lineage/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "agents.sibling-agents",
+    "unit": 28,
+    "claim": "兄弟会话各自投影事件，父邮箱按完成顺序接收带发送者的通知。",
+    "rules": "docs/history/agents/unit28-sibling-agents.md",
+    "theorems": [
+      "Unit28.mailbox_replay",
+      "Unit28.replay_routes_to_child"
+    ],
+    "evidence": [
+      "evidence/agents/unit28-sibling-agents/compare-notices.mjs",
+      "evidence/agents/unit28-sibling-agents/sibling-agents.e2e.ts",
+      "evidence/agents/unit28-sibling-agents/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "agents.sibling-cancel",
+    "unit": 29,
+    "claim": "取消作用于选中的子调用，迟到返回不能替换终态或混入兄弟、父通知。",
+    "rules": "docs/history/agents/unit29-sibling-cancel.md",
+    "theorems": [
+      "Unit29.both_schedules_report_only_sibling_value"
+    ],
+    "evidence": [
+      "evidence/agents/unit29-sibling-cancel/compare-siblings.mjs",
+      "evidence/agents/unit29-sibling-cancel/sibling-cancel.e2e.ts",
+      "evidence/agents/unit29-sibling-cancel/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "agents.child-rewake",
+    "unit": 30,
+    "claim": "唤醒生成新轮，旧返回沿用旧槽；即使两个 callId 相等，两张卡仍各属自己的轮次。",
+    "rules": "docs/history/agents/unit30-child-rewake.md",
+    "theorems": [
+      "Unit30.stale_return_preserves_new_slot",
+      "Unit30.reused_call_renders_cancel_then_success"
+    ],
+    "evidence": [
+      "evidence/agents/unit30-child-rewake/child-rewake.e2e.ts",
+      "evidence/ui/unit35-paged-card/compare-windows.mjs",
+      "evidence/agents/unit30-child-rewake/run.sh"
+    ],
+    "status": "fixed",
+    "findings": [
+      4
+    ]
+  },
+  {
+    "id": "agents.same-turn-calls",
+    "unit": 31,
+    "claim": "批次写入与读取分别建模。任意完成排列下原日志可回读当且仅当批内 ID 唯一；拒绝重复批次保留可读历史。按发生位置分卡可分辨同轮分步复用。",
+    "rules": "docs/history/agents/unit31-same-turn-calls.md",
+    "theorems": [
+      "Unit31.original_batch_readable_iff_unique",
+      "Unit31.occurrence_keys_separate_both_rows"
+    ],
+    "evidence": [
+      "evidence/agents/unit31-same-turn-calls/compare-readback.mjs",
+      "evidence/ui/unit35-paged-card/compare-windows.mjs",
+      "evidence/agents/unit31-same-turn-calls/run.sh"
+    ],
+    "status": "fixed",
+    "findings": [
+      1,
+      4
+    ]
+  },
+  {
+    "id": "ui.paged-card",
+    "unit": 35,
+    "claim": "将历史页前置到当前窗口，按步骤及序号选卡头；已有启动优先，否则取本步声明。缓存须重新发布后界面才能看到卡头。",
+    "rules": "docs/history/ui/unit35-paged-card.md",
+    "theorems": [
+      "Unit35.loading_pages_equals_loading_them_together",
+      "Unit35.declaration_needs_republication"
+    ],
+    "evidence": [
+      "evidence/ui/unit35-paged-card/compare-windows.mjs",
+      "evidence/ui/unit35-paged-card/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "ui.paged-unknown",
+    "unit": 36,
+    "claim": "区分磁盘上已有启动与浏览器窗口尚无启动；本步声明足以补卡头，结算仍未知，恢复操作不派发。",
+    "rules": "docs/history/ui/unit36-paged-unknown.md",
+    "theorems": [
+      "Unit36.declaration_only_separates_card_policies",
+      "Unit36.history_preserves_both"
+    ],
+    "evidence": [
+      "evidence/shared/compare-cold-repair.mjs",
+      "evidence/ui/unit35-paged-card/compare-windows.mjs",
+      "evidence/ui/unit36-paged-unknown/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "ui.live-pagination",
+    "unit": 41,
+    "claim": "将相邻旧页与实时页按序号接在窗口两端，改变到达顺序得到同一窗口，重复交付同一非空旧页无效。",
+    "rules": "docs/history/ui/unit41-live-pagination.md",
+    "theorems": [
+      "Unit41.indexed_page_and_live_commute",
+      "Unit41.rereading_page_is_inert"
+    ],
+    "evidence": [
+      "evidence/ui/unit41-live-pagination/compare-windows.mjs",
+      "evidence/ui/unit41-live-pagination/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "delivery.file-delivery",
+    "unit": 22,
+    "claim": "交付声明归属会话、轮次及调用；访问按当前来源取字节。重启保留声明和变更公告，内存中的变更明细失效。",
+    "rules": "spec/delivery/unit22-file-delivery.md",
+    "theorems": [
+      "Unit22.distinct_owners_never_share_cards",
+      "Unit22.cold_restart_drops_live_change_summaries"
+    ],
+    "evidence": [
+      "evidence/shared/compare-delivery.mjs",
+      "evidence/delivery/unit22-file-delivery/file-delivery.e2e.ts",
+      "evidence/delivery/unit22-file-delivery/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "delivery.large-delivery",
+    "unit": 45,
+    "claim": "对完整字节串执行大小上限检查；成功交付逐字节相同，继续扩展超限文件仍被拒绝。",
+    "rules": "docs/history/delivery/unit45-large-delivery.md",
+    "theorems": [
+      "Unit45.successful_download_has_exact_bytes",
+      "Unit45.extending_oversized_file_stays_refused"
+    ],
+    "evidence": [
+      "evidence/delivery/unit45-large-delivery/compare-file.mjs",
+      "evidence/delivery/unit45-large-delivery/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "delivery.helper-delivery",
+    "unit": 47,
+    "claim": "读取显式选择文件服务来源；远端 stat 成功后断线也不能用 Host 同路径文件替代。",
+    "rules": "docs/history/delivery/unit47-helper-delivery.md",
+    "theorems": [
+      "Unit47.remote_failure_cannot_substitute_local_file",
+      "Unit47.disconnect_after_stat"
+    ],
+    "evidence": [
+      "evidence/delivery/unit47-helper-delivery/compare-helper.mjs",
+      "evidence/delivery/unit47-helper-delivery/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "delivery.desktop-handoff",
+    "unit": 48,
+    "claim": "先按交付槽发起打开，再按实际路径关联应用回执；槽不存在不会产生回执。",
+    "rules": "docs/history/delivery/unit48-desktop-handoff.md",
+    "theorems": [
+      "Unit48.wrong_receipt_preserves_pending",
+      "Unit48.missing_slot_cannot_produce_receipt"
+    ],
+    "evidence": [
+      "evidence/shared/compare-delivery.mjs",
+      "evidence/delivery/unit48-desktop-handoff/run.sh"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "model.approval-decided",
+    "unit": null,
+    "claim": "答复、停止所属调用或重启都会给待定审批一个决定，且决定之后不再改变。",
+    "rules": null,
+    "theorems": [
+      "Model.Liveness.pending_approval_decided",
+      "Model.Liveness.decision_is_final"
+    ],
+    "evidence": [
+      "evidence/shared/crash-prefix-sweep.ts"
+    ],
+    "status": "fixed",
+    "findings": [
+      6
+    ],
+    "counterexamples": [
+      "Model.original_leaves_ask_open",
+      "Model.Liveness.original_restart_leaves_approval_pending"
+    ]
+  },
+  {
+    "id": "model.batch-readback",
+    "unit": null,
+    "claim": "同一批工具调用的日志总能读回。",
+    "rules": null,
+    "theorems": [
+      "Model.reject_entire_duplicate_batch"
+    ],
+    "evidence": [
+      "evidence/agents/unit31-same-turn-calls/compare-readback.mjs"
+    ],
+    "status": "fixed",
+    "findings": [
+      1
+    ],
+    "counterexamples": [
+      "Model.original_duplicate_breaks_readback"
+    ]
+  },
+  {
+    "id": "model.cards-by-occurrence",
+    "unit": null,
+    "claim": "每次调用对应一张独立的工具卡；迟到的旧结果不影响新调用。",
+    "rules": null,
+    "theorems": [
+      "Model.occurrence_preserves_both",
+      "Model.stale_suffix_preserves_new_occurrence"
+    ],
+    "evidence": [
+      "evidence/ui/unit35-paged-card/compare-windows.mjs"
+    ],
+    "status": "fixed",
+    "findings": [
+      4
+    ],
+    "counterexamples": [
+      "Model.raw_key_overwrites_first",
+      "Model.reused_card_rows"
+    ]
+  },
+  {
+    "id": "model.consent-levels",
+    "unit": null,
+    "claim": "多层 PTC 必须逐层同意，缺少任一层时不执行写入。",
+    "rules": null,
+    "theorems": [
+      "Model.ordered_grants_enable_write",
+      "Model.missing_level_blocks_write"
+    ],
+    "evidence": [],
+    "status": "holds"
+  },
+  {
+    "id": "model.delivery-bytes",
+    "unit": null,
+    "claim": "只交付已发布清单中的字节；替换与撤销只影响之后的请求，已打开的句柄保持原内容。",
+    "rules": null,
+    "theorems": [
+      "Model.opened_bytes_come_from_manifest",
+      "Model.revoke_and_replace"
+    ],
+    "evidence": [
+      "evidence/shared/compare-session-files.mjs"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "model.execution-identity",
+    "unit": null,
+    "claim": "冻结执行字段后，实际执行与日志记录的是同一个调用。",
+    "rules": null,
+    "theorems": [
+      "Model.frozen_dispatch_agrees_with_journal"
+    ],
+    "evidence": [
+      "evidence/gate/unit4-args/bugs/fix-freeze-identity.diff"
+    ],
+    "status": "fix-outside-baseline",
+    "findings": [
+      5
+    ],
+    "counterexamples": [
+      "Model.original_dispatch_can_disagree"
+    ]
+  },
+  {
+    "id": "model.interleavings",
+    "unit": null,
+    "claim": "执行器阶段、端口与 PTC token 在任意事件交错下等于只取相关事件独立计算的值；信号是否被接受只取决于调用目录。",
+    "rules": null,
+    "theorems": [
+      "Model.runner_after_trace",
+      "Model.ports_after_event",
+      "Model.tokens_after_trace",
+      "Model.admission_reads_directory"
+    ],
+    "evidence": [],
+    "status": "holds"
+  },
+  {
+    "id": "model.job-lifetime",
+    "unit": null,
+    "claim": "已发布的后台任务比发起它的调用活得久；结算或重启后进入终态，之后的输出不改变它。",
+    "rules": null,
+    "theorems": [
+      "Model.job_outlives_stop",
+      "Model.Liveness.job_settles",
+      "Model.Liveness.settled_job_is_final"
+    ],
+    "evidence": [
+      "evidence/shared/system-stop.e2e.ts"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "model.job-settlement",
+    "unit": null,
+    "claim": "每个任务登记都有对应的结算记录。",
+    "rules": null,
+    "theorems": [],
+    "evidence": [
+      "evidence/shared/crash-prefix-sweep.ts"
+    ],
+    "status": "open",
+    "findings": [
+      9
+    ]
+  },
+  {
+    "id": "model.joint-admission",
+    "unit": null,
+    "claim": "代理转发需要调用运行、命令已启动、端口在白名单、资源匹配四者同时成立；只有经过审批、仍在运行、写入根目录在启动时已授予的命令才能写文件。",
+    "rules": null,
+    "theorems": [
+      "Model.forwarded_iff",
+      "Model.write_changes_require_approved_runner",
+      "Model.approved_write_then_download"
+    ],
+    "evidence": [],
+    "status": "holds"
+  },
+  {
+    "id": "model.journal-projection",
+    "unit": null,
+    "claim": "多会话日志在观测范围内投影后等于系统模型。",
+    "rules": null,
+    "theorems": [
+      "Model.journal_projects_to_system"
+    ],
+    "evidence": [],
+    "status": "holds"
+  },
+  {
+    "id": "model.process-io",
+    "unit": null,
+    "claim": "TCP 字节守恒，读到 EOF 时已收齐；旧文件被替换后已打开的句柄仍指向原内容。",
+    "rules": null,
+    "theorems": [
+      "Model.ProcessIO.bytes_conserved",
+      "Model.ProcessIO.peer_at_eof_has_all_bytes",
+      "Model.ProcessIO.inode_survives",
+      "Model.DescriptorIO.retired_inode_survives"
+    ],
+    "evidence": [
+      "evidence/shared/compare-process-io.py",
+      "evidence/shared/compare-descriptors.mjs"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "model.prompt-delivery",
+    "unit": null,
+    "claim": "已受理的消息在任意领取、重试和重启之后仍会交付。",
+    "rules": null,
+    "theorems": [
+      "Model.repaired_preserves_prompt",
+      "Model.Liveness.accepted_prompt_delivered"
+    ],
+    "evidence": [
+      "evidence/shared/record-inbox-recovery.mjs",
+      "evidence/shared/crash-prefix-sweep.ts"
+    ],
+    "status": "fixed",
+    "findings": [
+      2
+    ],
+    "counterexamples": [
+      "Model.original_loses_claim_on_retry",
+      "Model.Liveness.original_claim_never_delivered"
+    ]
+  },
+  {
+    "id": "model.ptc-lineage",
+    "unit": null,
+    "claim": "任意深度的 PTC 子调用记录直接父节点并继承根。",
+    "rules": null,
+    "theorems": [
+      "Model.spawned_path_preserves_lineage"
+    ],
+    "evidence": [],
+    "status": "holds"
+  },
+  {
+    "id": "model.restart",
+    "unit": null,
+    "claim": "冷恢复关闭未决审批、恢复未启动卡的工具名和参数；重启两次等于重启一次。",
+    "rules": null,
+    "theorems": [
+      "Model.restart_closes_pending_and_restores_header",
+      "Model.restart_twice"
+    ],
+    "evidence": [
+      "evidence/shared/record-session-cut.mjs",
+      "evidence/shared/crash-prefix-sweep.ts"
+    ],
+    "status": "fixed",
+    "findings": [
+      3,
+      6
+    ]
+  },
+  {
+    "id": "model.retired-call",
+    "unit": null,
+    "claim": "被停止的调用即使 ID 被复用，之后也不能产生成功通知、写文件、转发或被接受有副作用的信号。",
+    "rules": null,
+    "theorems": [
+      "Model.stopped_occurrence_survives_reuse",
+      "Model.retired_suffix_has_no_command_effect",
+      "Model.retired_surface_refuses"
+    ],
+    "evidence": [
+      "evidence/shared/system-stop.e2e.ts"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "model.steer-crash",
+    "unit": null,
+    "claim": "在任意崩溃前缀下，插话之后的消息仍在某个队列中。",
+    "rules": null,
+    "theorems": [
+      "Model.SteerRecovery.atomic_move_survives_restart"
+    ],
+    "evidence": [
+      "evidence/shared/steer-recovery/steer-recovery.e2e.ts",
+      "evidence/shared/crash-prefix-sweep.ts"
+    ],
+    "status": "open",
+    "findings": [
+      8
+    ],
+    "counterexamples": [
+      "Model.SteerRecovery.removed_loses_prompt_on_retry"
+    ]
+  },
+  {
+    "id": "model.stopped-call-ends",
+    "unit": null,
+    "claim": "停止的调用在下一次完成或重启时以中止结束，终态不再改变。",
+    "rules": null,
+    "theorems": [
+      "Model.Liveness.stopped_call_ends",
+      "Model.Liveness.terminal_is_final"
+    ],
+    "evidence": [
+      "evidence/shared/system-stop.e2e.ts"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "model.stopped-child",
+    "unit": null,
+    "claim": "停止的子调用拒绝迟到的结果。",
+    "rules": null,
+    "theorems": [
+      "Model.stopped_child_rejects_late_results"
+    ],
+    "evidence": [
+      "evidence/shared/system-stop.e2e.ts"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "model.version-link",
+    "unit": null,
+    "claim": "版本链接只返回该版本的内容。",
+    "rules": null,
+    "theorems": [
+      "Model.send_after_replace"
+    ],
+    "evidence": [
+      "evidence/shared/runtime_certificates.py"
+    ],
+    "status": "fixed",
+    "findings": [
+      7
+    ]
+  }
+]

@@ -114,7 +114,7 @@ The rest of this section is the version 1 analysis of units 1–4.
 - wrappers run after approval and guards, so a call they rewrite is never reviewed;
 - the result observer and the session log, two audit records, contradict each other.
 
-170 of 256 combinations show such a mismatch. Making the two fields non-writable when the execution object is created removes every difference; this two-line change is verified ([gate/unit4-args/bugs/fix-freeze-identity.diff](gate/unit4-args/bugs/fix-freeze-identity.diff)). Upstream treats plugins as trusted code, and no current plugin does this. So this is not an externally exploitable vulnerability; it is a gap between what the documentation states and what the runtime enforces.
+170 of 256 combinations show such a mismatch. Making the two fields non-writable when the execution object is created removes every difference; this two-line change is verified ([evidence/gate/unit4-args/bugs/fix-freeze-identity.diff](evidence/gate/unit4-args/bugs/fix-freeze-identity.diff)). Upstream treats plugins as trusted code, and no current plugin does this. So this is not an externally exploitable vulnerability; it is a gap between what the documentation states and what the runtime enforces.
 
 **Issue 2: calls that are bound to fail still go through policy and approval (needs confirmation).** A call with no executable definition is not rejected up front. It goes through policy, approval and guards first, and only then fails with `UNKNOWN_TOOL`. A user can therefore be asked to approve a tool that does not exist or has been restricted away, and the call will not run even if approved. This happens in three places:
 
@@ -156,160 +156,170 @@ Upstream reporting is on hold; the findings are tracked internally in [summary.m
 
 ## Repository layout
 
-Units are grouped by topic. Each folder name keeps the unit number used throughout the reports.
+The top level separates artifacts by role. Inside each role, folders are grouped by topic and then by unit; a unit keeps the number used throughout the reports.
 
-**[gate/](gate/)** · Tool-call gate, visibility and call identity
-
-| Directory | Contents |
+| Directory | What it holds |
 |---|---|
-| [unit1-gate/](gate/unit1-gate/REPORT.md) | Unit 1: policy, approval, guards and cancellation for one call |
-| [unit2-visibility/](gate/unit2-visibility/REPORT.md) | Unit 2: scopes, inheritance, restrictions and step snapshots |
-| [unit3-ptc/](gate/unit3-ptc/REPORT.md) | Unit 3: direct calls and sub-calls in code mode |
-| [unit4-args/](gate/unit4-args/REPORT.md) | Unit 4: consistency of execution, session log and result observers |
-| [unit12-tool-removal/](gate/unit12-tool-removal/REPORT.md) | Follow-up: active tool removal and projection service withdrawal |
-| [unit26-call-identity/](gate/unit26-call-identity/REPORT.md) | Execution and audit identity of a tool call |
-| [unit37-hook-identity/](gate/unit37-hook-identity/REPORT.md) | Call identity and approval binding for trusted plugins |
-| [unit49-tool-contract/](gate/unit49-tool-contract/REPORT.md) | Tool contract selection at a pinned version |
-| [side-lookup/](gate/side-lookup/REPORT.md) | Side check: registry changes between preparation and execution |
-
-**[isolation/](isolation/)** · Sandbox, network, session authorization and PTC limits
-
-| Directory | Contents |
-|---|---|
-| [unit6-sandbox-failure/](isolation/unit6-sandbox-failure/REPORT.md) | Unit 6: fail-closed Bash sandbox startup, Lean model and process integration checks |
-| [unit7-session-isolation/](isolation/unit7-session-isolation/REPORT.md) | Unit 7: session-scoped write grants, revocation and retained policies |
-| [unit8-network-isolation/](isolation/unit8-network-isolation/REPORT.md) | Unit 8: loopback port allowlist for native Bash under macOS Seatbelt |
-| [unit24-web-identity/](isolation/unit24-web-identity/REPORT.md) | End-to-end: owner and viewer boundaries for approvals and file downloads |
-| [unit25-revocation/](isolation/unit25-revocation/REPORT.md) | Session revocation, downloads in progress, running jobs, and content-version consistency |
-| [unit44-ptc-budgets/](isolation/unit44-ptc-budgets/REPORT.md) | Node PTC output budgets and run deadlines |
-| [unit50-ptc-network/](isolation/unit50-ptc-network/REPORT.md) | Node PTC, the pinned resource proxy and non-loopback destinations |
-| [unit51-ptc-admission/](isolation/unit51-ptc-admission/REPORT.md) | Node PTC startup and host callback limits |
-
-**[approval/](approval/)** · User approval and Auto review
-
-| Directory | Contents |
-|---|---|
-| [unit5-approval-binding/](approval/unit5-approval-binding/REPORT.md) | Unit 5: per-call approval binding and late replies after cancellation |
-| [unit9-web-approval/](approval/unit9-web-approval/REPORT.md) | Follow-up: Web approvals under concurrent calls and connection recovery |
-| [unit10-auto-review-switch/](approval/unit10-auto-review-switch/REPORT.md) | Follow-up: mid-turn Auto review selection and pre-dispatch cancellation |
-| [unit11-auto-review-reload/](approval/unit11-auto-review-reload/REPORT.md) | Follow-up: same-turn execution through Auto review plugin reload |
-| [unit15-approval-recovery/](approval/unit15-approval-recovery/REPORT.md) | End-to-end: Web approval recovery, competing windows, and late replies |
-| [unit16-auto-review-failure/](approval/unit16-auto-review-failure/REPORT.md) | End-to-end: Auto review failures, manual approval, and independent review of subsequent calls |
-| [unit23-approval-host-crash/](approval/unit23-approval-host-crash/REPORT.md) | End-to-end: stale approval replies and approval audit after a Host crash |
-| [unit52-ptc-child-consent/](approval/unit52-ptc-child-consent/REPORT.md) | Independent approval of a PTC parent program and its child tools |
-
-**[turns/](turns/)** · Prompts, queue, stopping and model retries
-
-| Directory | Contents |
-|---|---|
-| [unit13-prompt-dedup/](turns/unit13-prompt-dedup/REPORT.md) | End-to-end: prompt deduplication under concurrency and lost responses |
-| [unit14-queue-claim/](turns/unit14-queue-claim/REPORT.md) | End-to-end: queue edits, removals and steering racing with claim |
-| [unit17-stop-boundary/](turns/unit17-stop-boundary/REPORT.md) | End-to-end: stopping before dispatch, active Bash cancellation, and late model output |
-| [unit18-model-stream-retry/](turns/unit18-model-stream-retry/REPORT.md) | End-to-end: model stream failure, retry, output limits, and cancellation |
-| [unit42-manual-retry/](turns/unit42-manual-retry/REPORT.md) | Provider failure, stop and manual retry |
-| [unit43-external-stop/](turns/unit43-external-stop/REPORT.md) | Stopping an external tool that ignores cancellation |
-| [unit46-stop-crash-redelivery/](turns/unit46-stop-crash-redelivery/REPORT.md) | Disconnect, same-request redelivery, stop and crash combined |
-
-**[recovery/](recovery/)** · Crash recovery, tool results and background jobs
-
-| Directory | Contents |
-|---|---|
-| [unit19-tool-job-results/](recovery/unit19-tool-job-results/REPORT.md) | End-to-end: parallel Native and Node PTC results and background job ownership |
-| [unit20-result-stream-recovery/](recovery/unit20-result-stream-recovery/REPORT.md) | End-to-end: reply and tool-result recovery across reconnect, reload, and session changes |
-| [unit21-host-crash-recovery/](recovery/unit21-host-crash-recovery/REPORT.md) | End-to-end: Host crash recovery, durable prompt loss after claim, and unknown tool outcomes |
-| [unit32-call-restart/](recovery/unit32-call-restart/REPORT.md) | Continuing a session and restoring tool cards after restart |
-| [unit33-interrupted-step/](recovery/unit33-interrupted-step/REPORT.md) | Recovering an unwritten second result when a turn reuses a callId |
-| [unit34-unstarted-step/](recovery/unit34-unstarted-step/REPORT.md) | A declared but unstarted second step reusing a callId |
-| [unit38-job-host-crash/](recovery/unit38-job-host-crash/REPORT.md) | Background jobs across a Host crash |
-| [unit39-torn-result/](recovery/unit39-torn-result/REPORT.md) | Torn logs and re-proposal after an unknown result |
-| [unit40-job-follow/](recovery/unit40-job-follow/REPORT.md) | Resuming background output after disconnect |
-
-**[agents/](agents/)** · Child agents and call ID reuse
-
-| Directory | Contents |
-|---|---|
-| [unit27-concurrent-lineage/](agents/unit27-concurrent-lineage/REPORT.md) | Concurrent agents and PTC call lineage |
-| [unit28-sibling-agents/](agents/unit28-sibling-agents/REPORT.md) | Ownership of child calls under one parent agent |
-| [unit29-sibling-cancel/](agents/unit29-sibling-cancel/REPORT.md) | Cancellation and late results when sibling sessions reuse a call ID |
-| [unit30-child-rewake/](agents/unit30-child-rewake/REPORT.md) | Rewaking a cancelled child session that reuses a call ID |
-| [unit31-same-turn-calls/](agents/unit31-same-turn-calls/REPORT.md) | Reusing a tool call ID within one turn |
-
-**[ui/](ui/)** · Web pagination of tool cards and history
-
-| Directory | Contents |
-|---|---|
-| [unit35-paged-card/](ui/unit35-paged-card/REPORT.md) | Paged recovery of an unstarted tool card |
-| [unit36-paged-unknown/](ui/unit36-paged-unknown/REPORT.md) | Paged recovery of an unknown result for an executed tool |
-| [unit41-live-pagination/](ui/unit41-live-pagination/REPORT.md) | Long-history pagination with live messages |
-
-**[delivery/](delivery/)** · File delivery
-
-| Directory | Contents |
-|---|---|
-| [unit22-file-delivery/](delivery/unit22-file-delivery/REPORT.md) | End-to-end: file delivery ownership, preview and download, failures, and cold restart |
-| [unit45-large-delivery/](delivery/unit45-large-delivery/REPORT.md) | Whole-file read limits for large deliveries |
-| [unit47-helper-delivery/](delivery/unit47-helper-delivery/REPORT.md) | Delivery through the local controlled file service |
-| [unit48-desktop-handoff/](delivery/unit48-desktop-handoff/REPORT.md) | Handoff of deliveries to the macOS desktop app |
-
-**Shared files**
-
-| Directory | Contents |
-|---|---|
-| [model/](model/) | Shared semantics and the executable for recorded traces |
-| [smh-lean/](smh-lean/) · [smh.rev](smh.rev) | Vendored smh protocol, machine and refinement library, and its source revision |
-| [docs/PLAN.md](docs/PLAN.md) | Project plan, environment notes, open questions for the team |
-| [docs/LEAN-MODEL-COVERAGE.md](docs/LEAN-MODEL-COVERAGE.md) | Units 9–52: theorems, differential evidence and input bounds per specification |
-| [docs/EVENT-ATOMICITY.md](docs/EVENT-ATOMICITY.md) | Per-event atomicity inventory, crash-prefix sweep results and bounded liveness (in Chinese) |
-| [docs/TRUST-BASE.md](docs/TRUST-BASE.md) | Environmental assumptions, their evidence and what remains unverified (in Chinese) |
+| [spec/](spec/README.md) | Rules written from the official documentation, one file per unit (`spec/<topic>/<unit>.md`), and the property registry [`spec/properties.json`](spec/properties.json) |
+| [lean/model/](lean/README.md) | The shared semantic model: `Model/*.lean` holds types and executable definitions, `Model/Proofs/*.lean` the theorems and refinements about them, `Replay.lean` the executable that replays recorded traces |
+| [lean/properties/](lean/README.md) | One Lean package per unit (`lean/properties/<topic>/<unit>/`): `UnitN/Model.lean` is the unit's own model, `UnitN/Proofs.lean` its proofs, `Replay.lean` the executable the implementation checks call |
+| [lean/smh/](lean/smh/) | The vendored smh library, pinned by [smh.rev](smh.rev) |
+| [evidence/](evidence/README.md) | Checks against the real implementation: the upstream baseline and fix series (`evidence/baseline/`), shared drivers and checks (`evidence/shared/`), and each unit's probes, tests and patches (`evidence/<topic>/<unit>/`) |
+| [findings/](findings/README.md) | The nine specifications the implementation violates, one folder each |
+| [docs/](docs/) | [PROPERTIES.md](docs/PROPERTIES.md) (generated traceability from each property to its rules, theorems, evidence and result), [LEAN-MODEL-COVERAGE.md](docs/LEAN-MODEL-COVERAGE.md), [EVENT-ATOMICITY.md](docs/EVENT-ATOMICITY.md), [TRUST-BASE.md](docs/TRUST-BASE.md), [PLAN.md](docs/PLAN.md), and [history/](docs/history/README.md) with the original per-unit reports |
 | [summary.md](summary.md) | What the Lean proofs establish, and the nine specifications the implementation violates (in Chinese) |
-| [test-support/](test-support/README.md) | Shared drivers, the fix series and check scripts, indexed in its README |
-| [check.sh](check.sh) | Runs the baseline, build, axiom, coverage, recording, crash-prefix, certificate and component-diff checks in one go |
+| [check.sh](check.sh) | Runs every check in one go: baseline, Lean build and axiom audit, coverage, property registry, recordings, crash prefixes, certificates and component diffs |
 
-The Lean and smh units use these files:
+Where to look:
 
-| File | Purpose |
+| Question | Place |
 |---|---|
-| `RULES.md` | Numbered rules written from the docs, each citing its source; open questions |
-| `domain*.json` | Input space |
-| `probe.ts` | Translates inputs into calls on the real code; holds no gate logic |
-| `lean/` | Lean semantic model (or judge) and theorems |
-| `smh.json` | smh configuration: input space, model, implementation |
-| `triage.py` | Explains each difference between model and code (only in units that have differences) |
-| `baseline*.json` | Triaged differences |
-| `bugs/` | Hand-written bug patches (unit 4 also has the fix patch) |
-| `trace.json` | Links from the model to upstream doc and source lines, pinned by hash |
-| `REPORT.md` | Detailed results and reproduction commands for the unit |
+| Which rules should the system follow? | `spec/<topic>/<unit>.md` |
+| How is the system described mathematically? | `lean/model/Model/` and each unit's `UnitN/Model.lean` |
+| Which properties are proved, and by which theorems? | [docs/PROPERTIES.md](docs/PROPERTIES.md), then `Model/Proofs/` or `UnitN/Proofs.lean` |
+| Which properties fail on the implementation? | [findings/](findings/README.md) and part two of [summary.md](summary.md) |
+| How were model and implementation compared? | `evidence/<topic>/<unit>/` and `evidence/shared/` |
+| What did a unit's original investigation find? | `docs/history/<topic>/<unit>.md` |
 
-The side check is smaller and has only `domain.json`, `probe.ts`, `lean/`, `smh.json` and `REPORT.md`. Per-unit reports are in Chinese only for now. Raw smh reports (`report*.json`) and mutation logs (`mutate.*`) are not committed; generate them locally with the commands below.
+Files of one unit, by role:
+
+| Role | Location |
+|---|---|
+| Rules from the documentation | `spec/<topic>/<unit>.md` (24 units; the others state their rules in the history report) |
+| Semantic model | `lean/properties/<topic>/<unit>/UnitN/Model.lean` |
+| Proofs | `lean/properties/<topic>/<unit>/UnitN/Proofs.lean` |
+| Replay executable | `lean/properties/<topic>/<unit>/Replay.lean` |
+| Input space, probe and smh configuration | `evidence/<topic>/<unit>/domain*.json`, `probe.ts`, `smh.json` |
+| Integration tests and component comparisons | `evidence/<topic>/<unit>/*.e2e.ts`, `compare-*.mjs`, `run.sh` |
+| Triage, reviewed baselines, trace links, mutation patches | `evidence/<topic>/<unit>/triage.py`, `baseline*.json`, `trace.json`, `bugs/` |
+| Fix patches | `evidence/<topic>/<unit>/fix-*.diff`, applied in the order of `evidence/baseline/fixes.series` |
+| Original report | `docs/history/<topic>/<unit>.md` |
+
+Raw smh reports (`report*.json`) and mutation logs (`mutate.*`) are not committed; generate them locally with the commands below. Per-unit reports are in Chinese only for now.
+
+### Units by topic
+
+**gate** · Tool-call gate, visibility and call identity
+
+| Directory | Contents |
+|---|---|
+| [unit1-gate/](docs/history/gate/unit1-gate.md) | Unit 1: policy, approval, guards and cancellation for one call |
+| [unit2-visibility/](docs/history/gate/unit2-visibility.md) | Unit 2: scopes, inheritance, restrictions and step snapshots |
+| [unit3-ptc/](docs/history/gate/unit3-ptc.md) | Unit 3: direct calls and sub-calls in code mode |
+| [unit4-args/](docs/history/gate/unit4-args.md) | Unit 4: consistency of execution, session log and result observers |
+| [unit12-tool-removal/](docs/history/gate/unit12-tool-removal.md) | Follow-up: active tool removal and projection service withdrawal |
+| [unit26-call-identity/](docs/history/gate/unit26-call-identity.md) | Execution and audit identity of a tool call |
+| [unit37-hook-identity/](docs/history/gate/unit37-hook-identity.md) | Call identity and approval binding for trusted plugins |
+| [unit49-tool-contract/](docs/history/gate/unit49-tool-contract.md) | Tool contract selection at a pinned version |
+| [side-lookup/](docs/history/gate/side-lookup.md) | Side check: registry changes between preparation and execution |
+
+**isolation** · Sandbox, network, session authorization and PTC limits
+
+| Directory | Contents |
+|---|---|
+| [unit6-sandbox-failure/](docs/history/isolation/unit6-sandbox-failure.md) | Unit 6: fail-closed Bash sandbox startup, Lean model and process integration checks |
+| [unit7-session-isolation/](docs/history/isolation/unit7-session-isolation.md) | Unit 7: session-scoped write grants, revocation and retained policies |
+| [unit8-network-isolation/](docs/history/isolation/unit8-network-isolation.md) | Unit 8: loopback port allowlist for native Bash under macOS Seatbelt |
+| [unit24-web-identity/](docs/history/isolation/unit24-web-identity.md) | End-to-end: owner and viewer boundaries for approvals and file downloads |
+| [unit25-revocation/](docs/history/isolation/unit25-revocation.md) | Session revocation, downloads in progress, running jobs, and content-version consistency |
+| [unit44-ptc-budgets/](docs/history/isolation/unit44-ptc-budgets.md) | Node PTC output budgets and run deadlines |
+| [unit50-ptc-network/](docs/history/isolation/unit50-ptc-network.md) | Node PTC, the pinned resource proxy and non-loopback destinations |
+| [unit51-ptc-admission/](docs/history/isolation/unit51-ptc-admission.md) | Node PTC startup and host callback limits |
+
+**approval** · User approval and Auto review
+
+| Directory | Contents |
+|---|---|
+| [unit5-approval-binding/](docs/history/approval/unit5-approval-binding.md) | Unit 5: per-call approval binding and late replies after cancellation |
+| [unit9-web-approval/](docs/history/approval/unit9-web-approval.md) | Follow-up: Web approvals under concurrent calls and connection recovery |
+| [unit10-auto-review-switch/](docs/history/approval/unit10-auto-review-switch.md) | Follow-up: mid-turn Auto review selection and pre-dispatch cancellation |
+| [unit11-auto-review-reload/](docs/history/approval/unit11-auto-review-reload.md) | Follow-up: same-turn execution through Auto review plugin reload |
+| [unit15-approval-recovery/](docs/history/approval/unit15-approval-recovery.md) | End-to-end: Web approval recovery, competing windows, and late replies |
+| [unit16-auto-review-failure/](docs/history/approval/unit16-auto-review-failure.md) | End-to-end: Auto review failures, manual approval, and independent review of subsequent calls |
+| [unit23-approval-host-crash/](docs/history/approval/unit23-approval-host-crash.md) | End-to-end: stale approval replies and approval audit after a Host crash |
+| [unit52-ptc-child-consent/](docs/history/approval/unit52-ptc-child-consent.md) | Independent approval of a PTC parent program and its child tools |
+
+**turns** · Prompts, queue, stopping and model retries
+
+| Directory | Contents |
+|---|---|
+| [unit13-prompt-dedup/](docs/history/turns/unit13-prompt-dedup.md) | End-to-end: prompt deduplication under concurrency and lost responses |
+| [unit14-queue-claim/](docs/history/turns/unit14-queue-claim.md) | End-to-end: queue edits, removals and steering racing with claim |
+| [unit17-stop-boundary/](docs/history/turns/unit17-stop-boundary.md) | End-to-end: stopping before dispatch, active Bash cancellation, and late model output |
+| [unit18-model-stream-retry/](docs/history/turns/unit18-model-stream-retry.md) | End-to-end: model stream failure, retry, output limits, and cancellation |
+| [unit42-manual-retry/](docs/history/turns/unit42-manual-retry.md) | Provider failure, stop and manual retry |
+| [unit43-external-stop/](docs/history/turns/unit43-external-stop.md) | Stopping an external tool that ignores cancellation |
+| [unit46-stop-crash-redelivery/](docs/history/turns/unit46-stop-crash-redelivery.md) | Disconnect, same-request redelivery, stop and crash combined |
+
+**recovery** · Crash recovery, tool results and background jobs
+
+| Directory | Contents |
+|---|---|
+| [unit19-tool-job-results/](docs/history/recovery/unit19-tool-job-results.md) | End-to-end: parallel Native and Node PTC results and background job ownership |
+| [unit20-result-stream-recovery/](docs/history/recovery/unit20-result-stream-recovery.md) | End-to-end: reply and tool-result recovery across reconnect, reload, and session changes |
+| [unit21-host-crash-recovery/](docs/history/recovery/unit21-host-crash-recovery.md) | End-to-end: Host crash recovery, durable prompt loss after claim, and unknown tool outcomes |
+| [unit32-call-restart/](docs/history/recovery/unit32-call-restart.md) | Continuing a session and restoring tool cards after restart |
+| [unit33-interrupted-step/](docs/history/recovery/unit33-interrupted-step.md) | Recovering an unwritten second result when a turn reuses a callId |
+| [unit34-unstarted-step/](docs/history/recovery/unit34-unstarted-step.md) | A declared but unstarted second step reusing a callId |
+| [unit38-job-host-crash/](docs/history/recovery/unit38-job-host-crash.md) | Background jobs across a Host crash |
+| [unit39-torn-result/](docs/history/recovery/unit39-torn-result.md) | Torn logs and re-proposal after an unknown result |
+| [unit40-job-follow/](docs/history/recovery/unit40-job-follow.md) | Resuming background output after disconnect |
+
+**agents** · Child agents and call ID reuse
+
+| Directory | Contents |
+|---|---|
+| [unit27-concurrent-lineage/](docs/history/agents/unit27-concurrent-lineage.md) | Concurrent agents and PTC call lineage |
+| [unit28-sibling-agents/](docs/history/agents/unit28-sibling-agents.md) | Ownership of child calls under one parent agent |
+| [unit29-sibling-cancel/](docs/history/agents/unit29-sibling-cancel.md) | Cancellation and late results when sibling sessions reuse a call ID |
+| [unit30-child-rewake/](docs/history/agents/unit30-child-rewake.md) | Rewaking a cancelled child session that reuses a call ID |
+| [unit31-same-turn-calls/](docs/history/agents/unit31-same-turn-calls.md) | Reusing a tool call ID within one turn |
+
+**ui** · Web pagination of tool cards and history
+
+| Directory | Contents |
+|---|---|
+| [unit35-paged-card/](docs/history/ui/unit35-paged-card.md) | Paged recovery of an unstarted tool card |
+| [unit36-paged-unknown/](docs/history/ui/unit36-paged-unknown.md) | Paged recovery of an unknown result for an executed tool |
+| [unit41-live-pagination/](docs/history/ui/unit41-live-pagination.md) | Long-history pagination with live messages |
+
+**delivery** · File delivery
+
+| Directory | Contents |
+|---|---|
+| [unit22-file-delivery/](docs/history/delivery/unit22-file-delivery.md) | End-to-end: file delivery ownership, preview and download, failures, and cold restart |
+| [unit45-large-delivery/](docs/history/delivery/unit45-large-delivery.md) | Whole-file read limits for large deliveries |
+| [unit47-helper-delivery/](docs/history/delivery/unit47-helper-delivery.md) | Delivery through the local controlled file service |
+| [unit48-desktop-handoff/](docs/history/delivery/unit48-desktop-handoff.md) | Handoff of deliveries to the macOS desktop app |
 
 ## Shared model and recorded checks
 
-Every registered encoded protocol has a companion that consumes arbitrary session or routed Host events. All 52 units and side-lookup have at least one such full-event execution. Of the 61 full-event refinements, 18 project directly and 43 keep a smaller domain state alongside the unit state. The latter execute the original unit transition on a recognized input and recover the unit view from the domain on external events such as restart. Lean checks each decoder for soundness and coverage of its encoder. The extra state can be necessary. Two calls with the same empty callback list can respond differently to the next callback depending on whether a declaration exists. [Execution and counterexample](model/Model/ProtocolExecution.lean) · [Per-unit inventory](docs/LEAN-MODEL-COVERAGE.md#protocol-consumers)
+Every registered encoded protocol has a companion that consumes arbitrary session or routed Host events. All 52 units and side-lookup have at least one such full-event execution. Of the 61 full-event refinements, 18 project directly and 43 keep a smaller domain state alongside the unit state. The latter execute the original unit transition on a recognized input and recover the unit view from the domain on external events such as restart. Lean checks each decoder for soundness and coverage of its encoder. The extra state can be necessary. Two calls with the same empty callback list can respond differently to the next callback depending on whether a declaration exists. [Execution and counterexample](lean/model/Model/ProtocolExecution.lean) · [Per-unit inventory](docs/LEAN-MODEL-COVERAGE.md#protocol-consumers)
 
-The inventory includes 58 protocols on encoded inputs and 50 component refinements. Each encoded protocol has a theorem for every finite routed Host history. For each component, Lean proves that substituting its public model preserves the complete Host state after every prefix for clients that use its declared interface. Clients may inspect the current Host, select inputs from the component’s public state, and publish new Host actions. Concrete and abstract installations issue identical sequences of Host actions. Replaying those actions in the original Host reconstructs its state, including on histories containing only native events. Per-session installations additionally accept explicit local input and model persistence, process restart, or retirement of an invocation. Eight component proofs independently decode native input and compare a concrete replay with an existing Host field. Unit 15 proves why browser generations require gateway input: two different mounts leave identical journal states, yet accept different future replies. The inventory keeps these guarantees separate. [Host composition](model/Model/HostContext.lean) · [Per-specification theorems](docs/LEAN-MODEL-COVERAGE.md#protocol-consumers)
+The inventory includes 58 protocols on encoded inputs and 50 component refinements. Each encoded protocol has a theorem for every finite routed Host history. For each component, Lean proves that substituting its public model preserves the complete Host state after every prefix for clients that use its declared interface. Clients may inspect the current Host, select inputs from the component’s public state, and publish new Host actions. Concrete and abstract installations issue identical sequences of Host actions. Replaying those actions in the original Host reconstructs its state, including on histories containing only native events. Per-session installations additionally accept explicit local input and model persistence, process restart, or retirement of an invocation. Eight component proofs independently decode native input and compare a concrete replay with an existing Host field. Unit 15 proves why browser generations require gateway input: two different mounts leave identical journal states, yet accept different future replies. The inventory keeps these guarantees separate. [Host composition](lean/model/Model/HostContext.lean) · [Per-specification theorems](docs/LEAN-MODEL-COVERAGE.md#protocol-consumers)
 
-Live text requires a declared, running occurrence with no settled result. A PTC timeout also requires a running occurrence. An early timeout cannot close the callback channel of a future declaration. A registered background job has its own lifetime. A real Web Host test stops the initiating child, appends to the same owned job, settles it, and checks that further appends preserve the buffer. An empty append also preserves it. Cold restart drops the in-memory producer. Client pages and journal observations can still arrive during recovery. [Admission rules](model/Model/Session.lean) · [Lifetime proofs](model/Model/FullSession.lean) · [Web Host regression](test-support/system-stop.e2e.ts)
+Live text requires a declared, running occurrence with no settled result. A PTC timeout also requires a running occurrence. An early timeout cannot close the callback channel of a future declaration. A registered background job has its own lifetime. A real Web Host test stops the initiating child, appends to the same owned job, settles it, and checks that further appends preserve the buffer. An empty append also preserves it. Cold restart drops the in-memory producer. Client pages and journal observations can still arrive during recovery. [Admission rules](lean/model/Model/Session.lean) · [Lifetime proofs](lean/model/Model/FullSession.lean) · [Web Host regression](evidence/shared/system-stop.e2e.ts)
 
-For registered calls with a fixed occurrence and approval ID during an observation, projecting the Host journal reproduces the decisions, child phases and selected inbox of `Model.system` after every trace of replies, claims, stops and completions. With ID reuse, a separate theorem covers every routed session event after stopping a pending child. Its cancelled card and approval persist, and its parent can receive only an aborted notice or no notice. [Journal projection](model/Model/JournalSystem.lean) · [Stop under reuse](model/Model/RetiredCall.lean)
+For registered calls with a fixed occurrence and approval ID during an observation, projecting the Host journal reproduces the decisions, child phases and selected inbox of `Model.system` after every trace of replies, claims, stops and completions. With ID reuse, a separate theorem covers every routed session event after stopping a pending child. Its cancelled card and approval persist, and its parent can receive only an aborted notice or no notice. [Journal projection](lean/model/Model/JournalSystem.lean) · [Stop under reuse](lean/model/Model/RetiredCall.lean)
 
-The session also models batch admission and execution identity. The original batch writer can produce unreadable history. The repaired writer rejects the entire duplicate batch before dispatch. For trusted field assignments, the model derives the tool body and result observer's name and arguments and compares them with the declaration. The Unit 4 identity-freeze patch is tested separately from the Host patch stack. [Execution policies](model/Model/SessionExecution.lean) · [Unit 4](gate/unit4-args/REPORT.md)
+The session also models batch admission and execution identity. The original batch writer can produce unreadable history. The repaired writer rejects the entire duplicate batch before dispatch. For trusted field assignments, the model derives the tool body and result observer's name and arguments and compares them with the declaration. The Unit 4 identity-freeze patch is tested separately from the Host patch stack. [Execution policies](lean/model/Model/SessionExecution.lean) · [Unit 4](docs/history/gate/unit4-args.md)
 
-The Host routes each event to a session. Within the session, a declaration is addressed by turn, step and tool-call ID. Approval replies carry an approval ID. A single cold transition restores outstanding inbox claims, settles pending approvals by their original IDs, and closes missing results using the same occurrence's start or declaration. The session also tracks an open file response across path replacement. Lean proves that late messages for an old occurrence preserve the newer occurrence and its approval. For every finite chain of fresh PTC child occurrences, each child records its immediate parent and inherits the root. Unit 27 exercises registered compositions through depth four in a real Web Host. For a policy requiring consent at each level, a missing grant prevents the write. Six identifier domains require explicit construction from wire strings. [Session semantics and proofs](model/Model/Session.lean) · [PTC regression](agents/unit27-concurrent-lineage/REPORT.md) · [Identifier checks](test-support/check-lean-models.py)
+The Host routes each event to a session. Within the session, a declaration is addressed by turn, step and tool-call ID. Approval replies carry an approval ID. A single cold transition restores outstanding inbox claims, settles pending approvals by their original IDs, and closes missing results using the same occurrence's start or declaration. The session also tracks an open file response across path replacement. Lean proves that late messages for an old occurrence preserve the newer occurrence and its approval. For every finite chain of fresh PTC child occurrences, each child records its immediate parent and inherits the root. Unit 27 exercises registered compositions through depth four in a real Web Host. For a policy requiring consent at each level, a missing grant prevents the write. Six identifier domains require explicit construction from wire strings. [Session semantics and proofs](lean/model/Model/Session.lean) · [PTC regression](docs/history/agents/unit27-concurrent-lineage.md) · [Identifier checks](evidence/shared/check-lean-models.py)
 
-The restricted-command model tracks runner stages, grants at launch, TCP proxy routes, published files and open responses. Stopping a pending child prevents that occurrence from issuing further writes or proxy forwards after any routed suffix. The production HTTP differential checks 1,408 schedules, computing SHA-256 from the input bytes in Lean. A second machine distinguishes the open file descriptor, the current inode at the path, and the copied snapshot. A local file and TCP peer reproduce its predictions after every operation in 720 permutations of replacement, overwrite, capture, send from either source, and half-close. Unit 7 tests directory enforcement against actual writes. Unit 8 tests native Seatbelt rules against two loopback servers. The proofs cover these observable interfaces. The probes exercise the installed OS on the listed configurations. [Service proofs](model/Model/ServiceLaws.lean) · [Descriptor model](model/Model/DescriptorIO.lean) · [Deployment results](docs/LEAN-MODEL-COVERAGE.md#受限执行与文件服务的部署回归)
+The restricted-command model tracks runner stages, grants at launch, TCP proxy routes, published files and open responses. Stopping a pending child prevents that occurrence from issuing further writes or proxy forwards after any routed suffix. The production HTTP differential checks 1,408 schedules, computing SHA-256 from the input bytes in Lean. A second machine distinguishes the open file descriptor, the current inode at the path, and the copied snapshot. A local file and TCP peer reproduce its predictions after every operation in 720 permutations of replacement, overwrite, capture, send from either source, and half-close. Unit 7 tests directory enforcement against actual writes. Unit 8 tests native Seatbelt rules against two loopback servers. The proofs cover these observable interfaces. The probes exercise the installed OS on the listed configurations. [Service proofs](lean/model/Model/ServiceLaws.lean) · [Descriptor model](lean/model/Model/DescriptorIO.lean) · [Deployment results](docs/LEAN-MODEL-COVERAGE.md#受限执行与文件服务的部署回归)
 
-The lower-level file-server model tracks an inode table, the directory entry, accepted TCP writes, unread bytes and reader EOF. A Host write enters this process only for the configured file and an admitted command; a successful forward to the configured peer queues the held file's bytes. Induction covers every finite sequence and arbitrary byte values, read limits and intermediate Host events. A separate loopback test checks 720 send/read/FIN schedules at 4,320 checkpoints, including FIN while bytes are still unread. For Unit 1, Lean exhausts all 21,000 inputs with up to three guards and compares all seven recorded output fields with the model’s late tool-lookup policy. For Units 7 and 8 the real probes also supply total Lean functions, checked by case analysis on all 24 workspace and 80 macOS Seatbelt configurations. [Process and Host boundary](model/Model/ProcessIO.lean) · [Kernel-checked recordings](test-support/check-kernel-recordings.py)
+The lower-level file-server model tracks an inode table, the directory entry, accepted TCP writes, unread bytes and reader EOF. A Host write enters this process only for the configured file and an admitted command; a successful forward to the configured peer queues the held file's bytes. Induction covers every finite sequence and arbitrary byte values, read limits and intermediate Host events. A separate loopback test checks 720 send/read/FIN schedules at 4,320 checkpoints, including FIN while bytes are still unread. For Unit 1, Lean exhausts all 21,000 inputs with up to three guards and compares all seven recorded output fields with the model’s late tool-lookup policy. For Units 7 and 8 the real probes also supply total Lean functions, checked by case analysis on all 24 workspace and 80 macOS Seatbelt configurations. [Process and Host boundary](lean/model/Model/ProcessIO.lean) · [Kernel-checked recordings](evidence/shared/check-kernel-recordings.py)
 
-Eight suites run the same schedules on a clean build of `2e39e70` and the patched Host or components. Each baseline supplies 2,909 traces and 16,785 checkpoints. The SDK approval, queue-claim published-job lifetime and Web Host stop recordings agree across versions. The differing schedules are card ID reuse (136/176), claimed-prompt recovery (60/180), the combined inbox and approval recovery cut (630/1,416), and a missing start in the cold card header (2/4). The driver checks the exact case sets. Other component comparisons and browser suites have the baselines listed in the inventory. [Dual-baseline driver](test-support/check-recorded-cases.py) · [Web Host fixture](test-support/system-stop.e2e.ts)
+Eight suites run the same schedules on a clean build of `2e39e70` and the patched Host or components. Each baseline supplies 2,909 traces and 16,785 checkpoints. The SDK approval, queue-claim published-job lifetime and Web Host stop recordings agree across versions. The differing schedules are card ID reuse (136/176), claimed-prompt recovery (60/180), the combined inbox and approval recovery cut (630/1,416), and a missing start in the cold card header (2/4). The driver checks the exact case sets. Other component comparisons and browser suites have the baselines listed in the inventory. [Dual-baseline driver](evidence/shared/check-recorded-cases.py) · [Web Host fixture](evidence/shared/system-stop.e2e.ts)
 
-**Crash consistency.** Persistence can expose any record prefix of a session log: complete batches and, for JSONL, the complete records of a torn final frame. Cold open appends its repair as one more batch, which can itself be torn. For each baseline, a sweep takes the final logs of the 60 Web Host stop schedules (parent and child sessions) and the six steering scenarios. It cold-opens every record prefix and every partial repair with that build's own `openTurnClosers` and inbox projection. It then checks that turns close, approvals have decisions, declared calls have results, reopening adds nothing, accepted prompts survive unless the user deleted them, and job registrations are settled. On the patched build, 2,534 prefixes and 6,749 cold opens show only the issue 8 split (15) and the unsettled job registrations of issue 9 (11). On the original build the same logs also show the claimed-prompt loss of issue 2 (42) and the open approvals of issue 6 (305). Any other violation fails the check. A per-event inventory records which operations write several records, whether an `await` separates them, and the evidence for each. [Event atomicity](docs/EVENT-ATOMICITY.md) · [Sweep](test-support/crash-prefix-sweep.ts)
+**Crash consistency.** Persistence can expose any record prefix of a session log: complete batches and, for JSONL, the complete records of a torn final frame. Cold open appends its repair as one more batch, which can itself be torn. For each baseline, a sweep takes the final logs of the 60 Web Host stop schedules (parent and child sessions) and the six steering scenarios. It cold-opens every record prefix and every partial repair with that build's own `openTurnClosers` and inbox projection. It then checks that turns close, approvals have decisions, declared calls have results, reopening adds nothing, accepted prompts survive unless the user deleted them, and job registrations are settled. On the patched build, 2,534 prefixes and 6,749 cold opens show only the issue 8 split (15) and the unsettled job registrations of issue 9 (11). On the original build the same logs also show the claimed-prompt loss of issue 2 (42) and the open approvals of issue 6 (305). Any other violation fails the check. A per-event inventory records which operations write several records, whether an `await` separates them, and the evidence for each. [Event atomicity](docs/EVENT-ATOMICITY.md) · [Sweep](evidence/shared/crash-prefix-sweep.ts)
 
-**Bounded liveness.** Four Lean properties say what happens once the environment supplies one event from a named set. After any history and a restart, an accepted prompt is queued or recorded, and one normal turn records it. An answer, a stop of the owning call or a restart decides a pending approval, and the decision never changes afterwards. A stopped call ends aborted at the next finish or restart. A background job settles at settlement or restart and ignores later output. Where the builds differ, the original baseline has a counterexample theorem. None of the properties assumes that the environment eventually acts. [Liveness](model/Model/Liveness.lean)
+**Bounded liveness.** Four Lean properties say what happens once the environment supplies one event from a named set. After any history and a restart, an accepted prompt is queued or recorded, and one normal turn records it. An answer, a stop of the owning call or a restart decides a pending approval, and the decision never changes afterwards. A stopped call ends aborted at the next finish or restart. A background job settles at settlement or restart and ignores later output. Where the builds differ, the original baseline has a counterexample theorem. None of the properties assumes that the environment eventually acts. [Liveness](lean/model/Model/Liveness.lean)
 
 To inspect which upstream source and rules a unit cites, generate its local trace view.
 
 ```sh
-../semantic-modeling-harness/bin/smh trace view gate/unit1-gate/trace.json --root upstream --out /tmp/unit1-trace.html
+../semantic-modeling-harness/bin/smh trace view evidence/gate/unit1-gate/trace.json --root upstream --out /tmp/unit1-trace.html
 ```
 
 ### Scope of the semantic model
@@ -335,22 +345,22 @@ git clone https://github.com/VeriInfra-Lab/semantic-modeling-harness.git ../sema
 git -C ../semantic-modeling-harness checkout --detach "$(cat smh.rev)"
 ```
 
-Then go into a unit directory, build its Lean model, and run the check. For unit 1:
+Then build a unit's Lean package and run its check from the unit's evidence folder. For unit 1:
 
 ```sh
-cd gate/unit1-gate
-(cd lean && lake build)
-../../../semantic-modeling-harness/bin/smh check smh.json \
-  --semantics 'lean/.lake/build/bin/unit1-semantics late' \
+(cd lean/properties/gate/unit1-gate && lake build)
+cd evidence/gate/unit1-gate
+../../../../semantic-modeling-harness/bin/smh check smh.json \
+  --semantics '../../../lean/properties/gate/unit1-gate/.lake/build/bin/unit1-semantics late' \
   --report report.late.json
 ```
 
-The commands and expected results for the other units are in each unit's `REPORT.md`. Mutation testing uses isolated workspace copies when possible and restores any files it has to edit in place. Keep `upstream/` unchanged while it runs.
+The commands and expected results for the other units are in each unit's report under `docs/history/`. Mutation testing uses isolated workspace copies when possible and restores any files it has to edit in place. Keep `upstream/` unchanged while it runs.
 
-Units 9–52 run against 2e39e70 plus the fix patches listed in [test-support/fixes.series](test-support/fixes.series). Apply them to the fresh checkout, then run the project check from the repository root:
+Units 9–52 run against 2e39e70 plus the fix patches listed in [evidence/baseline/fixes.series](evidence/baseline/fixes.series). Apply them to the fresh checkout, then run the project check from the repository root:
 
 ```sh
-sh test-support/apply-fixes.sh
+sh evidence/baseline/apply-fixes.sh
 ./check.sh
 ```
 

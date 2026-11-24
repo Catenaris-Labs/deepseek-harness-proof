@@ -85,7 +85,7 @@ def main():
         for i in range(0, len(cases), 60):
             batch = cases[i:i + 60]
             wire = "".join(json.dumps(dict(id=j, input=ops)) + "\n" for j, ops in enumerate(batch))
-            result = subprocess.run([ROOT / "model/.lake/build/bin/model-replay", "--process-io"],
+            result = subprocess.run([ROOT / "model/.lake/build/bin/model-replay", "process-io"],
                                     input=wire, text=True, capture_output=True, check=True)
             predictions = list(map(json.loads, result.stdout.splitlines()))
             assert len(predictions) == len(batch)

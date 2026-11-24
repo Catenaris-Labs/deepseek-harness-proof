@@ -179,19 +179,9 @@ theorem sessionJobBufferMixed (k : Model.CardOccurrence) (job : Model.JobId) :
     (Model.surfaceSlice k).Tracks ((sessionJobBuffer k job).state) :=
   (Model.surfaceSlice k).tracks _ (fun _ => rfl)
 
-private def sessionJobBufferDecoder (k : Model.CardOccurrence) (job : Model.JobId) : Model.DecoderFor (sessionJobBuffer k job) where
-  read
-    | .restart => some .crash
-    | .signal j (.job key x) => if j = k ∧ key = job then match x with | .append v => some (.append v) | .finish => some .finish | .crash => none else none
-    | _ => none
-  sound := by
-    intro e x decoded
-    split at decoded <;> simp_all <;> grind
-  covers := by intro x; cases x <;> simp <;> grind
-
 def sessionJobBufferExecution (k : Model.CardOccurrence) (job : Model.JobId) : Smh.Refinement Model.sessionMachine
-    (Model.protocolExecution (Model.surfaceSlice k) (sessionJobBuffer k job) (sessionJobBufferDecoder k job)) :=
-  Model.protocolExecutionProjection (Model.surfaceSlice k) (sessionJobBuffer k job) (sessionJobBufferMixed k job) (sessionJobBufferDecoder k job)
+    (Model.protocolExecution (Model.surfaceSlice k) (sessionJobBuffer k job) (Model.jobBufferDecoder k job)) :=
+  Model.protocolExecutionProjection (Model.surfaceSlice k) (sessionJobBuffer k job) (sessionJobBufferMixed k job) (Model.jobBufferDecoder k job)
 
 theorem ringEndRefinementInHost (budget : Nat) :
     Model.HostSubstitution (ringEndRefinement budget) :=

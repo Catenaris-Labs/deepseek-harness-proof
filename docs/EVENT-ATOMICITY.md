@@ -33,7 +33,7 @@
 | `answer`（审批） | `interaction/user-approval/src/index.ts` 的 `request`：写 `approval/asked`，`await decide`，再写 `approval/decided` | 两条 | **不同步** | 修复版冷恢复把未决审批记为 `cancelled`；原版不补（bug 6） | 停止、答复、拒绝、完成在等待期间的交错由 system-stop 60 种调度覆盖 | 前缀扫描：`approval-open` 修复版 0 次、原版 305 次；system-stop 双基线 |
 | `stop`（停止） | `agent.ts` 的 `cancel` 触发 abort；回合循环在 `finally` 中写剩余结果、`step/end`、`turn/end` | 若干条，跨 `await` | 不同步 | 冷恢复补齐结果、步骤结束和回合结束 | 同上 | 前缀扫描中 `turn-open` 为 0；system-stop 双基线 |
 | `restart`（冷恢复） | `agent-loop/src/index.ts` 约 806–810 行 | 补记作为一批追加 | 是 | 补记被截断后再次打开，结果与一次补全相同 | 打开期间持有写句柄 | 前缀扫描覆盖每个部分补记；`not-idempotent` 为 0 |
-| 后台任务登记与结算 | `jobs/jobs-local/src/index.ts` 的 `recordSessionEvent` | `job/registered`、`job/settled` | 不同步（中间是任务运行） | 冷恢复没有任务记录的补记，日志留下未结算的登记 | 任务实时状态只在内存中 | 前缀扫描两版均出现 `job-unsettled`（见下文） |
+| 后台任务登记与结算 | `jobs/jobs-local/src/index.ts` 的 `recordSessionEvent` | `job/registered`、`job/settled` | 不同步（中间是任务运行） | 冷恢复没有任务记录的补记，日志留下未结算的登记 | 任务实时状态只在内存中 | 前缀扫描两版均出现 `job-unsettled`（第 9 项，见下文） |
 | `commandWrite`（受限命令写文件） | 沙箱内的命令；写授权在启动时捕获 | 文件副作用，之后才有 `tool/result` | 不同步 | 文件已写、结果未落盘时，冷恢复补“结果未知” | 授权在启动时固定，之后撤销不影响该命令 | 单元 7 内核证书；`ProcessIO.lean` |
 | `openFile`（文件交付） | `session-controller/src/media-references.ts` | 不写会话日志 | — | — | 修复版用实际读到的字节计算版本，替换发生在中间也不会让旧版本号返回新内容 | 单元 25 双基线证书；文件服务差分 |
 
@@ -55,7 +55,7 @@
 
 检查脚本按基线限定允许出现的类型：修复版只允许 `steer-split` 和 `job-unsettled`，原版另外允许 `claim-split` 和 `approval-open`。每种允许的类型都必须至少出现一次，否则说明扫描没有覆盖到对应路径；任何其他违反都会让 `check.sh` 失败。
 
-**未成对的任务审计记录。** 任务登记之后、结算之前崩溃，冷恢复不补结算，日志里留下一条永远不会结束的登记。这两种事件在上游类型注释中标为仅用于日志（log-only），生产代码不从它们重建运行状态，任务的实时状态只存在内存中。因此重启后界面和模型都不会看到一个卡住的任务，影响限于审计记录，性质与 bug 6 相同。本项目把它记录为观察结果，没有编号，也未报告给上游。
+**未成对的任务审计记录（第 9 项）。** 任务登记之后、结算之前崩溃，冷恢复不补结算，日志里留下一条永远不会结束的登记。这两种事件在上游类型注释中标为仅用于日志（log-only），生产代码不从它们重建运行状态，任务的实时状态只存在内存中。因此重启后界面和模型都不会看到一个卡住的任务，影响限于审计记录，性质与 bug 6 相同。`issue_summary.md` 把它记为第 9 项，严重度低，未报告给上游。
 
 ## 有界活性
 

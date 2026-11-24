@@ -4,41 +4,12 @@ import os
 import itertools
 import json
 from pathlib import Path
-import re
-import shutil
 import subprocess
 import sys
 
+from lean_terms import LAKE, count, ctor, record, seq, string
+
 ROOT = Path(__file__).resolve().parents[1]
-LAKE = shutil.which("lake") or str(Path.home() / ".elan/bin/lake")
-
-
-def ctor(value):
-    if type(value) is bool:
-        return str(value).lower()
-    if not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9]*", value):
-        raise ValueError(value)
-    return "." + value
-
-
-def string(value):
-    if type(value) is not str or not value.isascii() or (value and not value.isprintable()):
-        raise ValueError(value)
-    return json.dumps(value)
-
-
-def count(n):
-    if type(n) is not int or n < 0:
-        raise ValueError(n)
-    return str(n)
-
-
-def seq(xs, f):
-    return "[" + ", ".join(map(f, xs)) + "]"
-
-
-def record(*xs):
-    return "⟨" + ", ".join(xs) + "⟩"
 
 
 def workspace(row):

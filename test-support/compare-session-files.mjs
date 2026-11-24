@@ -68,7 +68,7 @@ async function compareCap(cap) {
     try {
       const read = async reply => reply.response ? [...new Uint8Array(await reply.response.arrayBuffer())] : null
       await compareInputs(new URL('../model/.lake/build/bin/model-replay', import.meta.url),
-        '--file-service', inputs.filter(i => i.cap === cap), async i => {
+        'file-service', inputs.filter(i => i.cap === cap), async i => {
           await Promise.all([a.replace(i.first), b.replace(i.second)])
           const owner = i.selected ? a : b
           const changed = i.replaced ? a : b

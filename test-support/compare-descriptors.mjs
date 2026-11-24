@@ -95,7 +95,7 @@ try {
   const events = [{ replace: { bytes: [0, 0xff, 0xc0] } }, { overwrite: { bytes: [0xe6, 0x96, 0xb0, 0] } },
     'capture', 'sendHeld', 'sendPath', 'shutdown']
   await compareInputs(new URL('../model/.lake/build/bin/model-replay', import.meta.url),
-    '--descriptors', [...permutations(events)], ops => observe(directory, ops))
+    'descriptors', [...permutations(events)], ops => observe(directory, ops))
 } finally {
   await rm(directory, { recursive: true, force: true })
 }

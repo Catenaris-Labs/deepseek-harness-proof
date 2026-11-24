@@ -221,4 +221,16 @@ theorem callback_needs_registration (k : CardOccurrence) :
   have conflict := absent.trans live.symm
   simp [event,sessionStep,liveOccurrence,insertRun,putAt,surfaceStep,liveOutput] at conflict
 
+/-- Decode a session event into one live job's buffer input. Cold restart drops
+    the in-memory producer, so it decodes as a crash. -/
+def jobBufferDecoder (k : CardOccurrence) (job : JobId) : DecoderFor (jobBufferProjection k job) where
+  read
+    | .restart => some .crash
+    | .signal j (.job key x) => if j = k ∧ key = job then match x with | .append v => some (.append v) | .finish => some .finish | .crash => none else none
+    | _ => none
+  sound := by
+    intro e x decoded
+    split at decoded <;> simp_all <;> grind
+  covers := by intro x; cases x <;> simp <;> grind
+
 end Model

@@ -2,7 +2,7 @@
 
 对象：DeepSeek Harness，提交 `2e39e70496aa02986ca6a820c5d497e816b69d7e`（`0.2.2-rc.5`）。下文的代码链接都指向这个提交。
 
-原来的 10 项候选中，8 项有真实实现偏离规格的运行记录。单元 30 和 31② 合并报告，得到前 7 个实现问题。余下 2 项保留为分页回归用例。后续插话冷恢复测试另确认第 8 项。以下 **8 个实现问题**由**以 Lean 规格作判据的真实实现测试**发现或确认。复核方法和边界见文末。
+原来的 10 项候选中，8 项有真实实现偏离规格的运行记录。单元 30 和 31② 合并报告，得到前 7 个实现问题。余下 2 项保留为分页回归用例。后续插话冷恢复测试另确认第 8 项，崩溃前缀扫描确认第 9 项。以下 **9 个实现问题**由**以 Lean 规格作判据的真实实现测试**发现或确认。复核方法和边界见文末。
 
 ## 一览
 
@@ -16,12 +16,13 @@
 | 6 | 崩溃时还在等审批的请求，日志里永远缺一条「决定」 | 单元 23 | 只影响审计记录，没有安全后果 | 低 | 可上报 |
 | 7 | 文件被替换时，旧版本链接返回新内容并被长期缓存 | 单元 25 | 版本标签不准，实际危害很小 | 低 | 可不报，或作为小问题附带 |
 | 8 | 插话日志截断，已受理消息消失 | 单元 14 / 21 后续复核 | 同 ID 重试仍不能交付 | 中低 | 未报告给上游 |
+| 9 | 崩溃后后台任务的登记永远没有结算记录 | 崩溃前缀扫描 | 只影响审计记录 | 低 | 未报告给上游 |
 | — | 只补入声明页时，未启动卡不刷新 | 单元 35 | 在原版上不能单独观察到 | — | 不算问题，留作 #3 的回归用例 |
 | — | 只补入声明页时，结果未知卡缺字段 | 单元 36 | 只在人为构造的分页里出现 | — | 不算问题，留作回归用例 |
 
 严重度看两点：后果多重，触发是否需要罕见条件。#1 排在 #2 前面，是因为 #1 的后果不可逆（会话打不开），而 #2 需要进程崩溃。
 
-按影响分三类。#1 会导致会话打不开。#2 和 #8 都会丢失用户消息。#2 在领取后进程崩溃即可触发，#8 需要日志批次只持久化到插话的移除记录。#3、#4 影响界面显示，日志本身正确。#5、#6、#7 违反文档承诺，未观察到实际危害。
+按影响分三类。#1 会导致会话打不开。#2 和 #8 都会丢失用户消息。#2 在领取后进程崩溃即可触发，#8 需要日志批次只持久化到插话的移除记录。#3、#4 影响界面显示，日志本身正确。#5、#6、#7、#9 违反文档承诺，未观察到实际危害；其中 #6 和 #9 只影响审计记录。
 
 ## 编号对照
 
@@ -37,6 +38,7 @@
 | #6 审批缺终态 | 第 6 项（23） | [approval/unit23-approval-host-crash](approval/unit23-approval-host-crash/REPORT.md) | `Unit23.lean`：`closeAudit`，`judge` 的 `missingTerminalReason` | [fix-pending-approvals-standalone.diff](approval/unit23-approval-host-crash/fix-pending-approvals-standalone.diff) |
 | #7 旧版本链接 | 第 3 项（25） | [isolation/unit25-revocation](isolation/unit25-revocation/REPORT.md) | `Unit25.lean`：`checkVersion` | [fix-media-content-version.diff](isolation/unit25-revocation/fix-media-content-version.diff) |
 | #8 插话截断丢消息 | 后续发现 | [插话冷恢复回归](test-support/steer-recovery/steer-recovery.e2e.ts) | [removed_loses_prompt_on_retry](model/Model/SteerRecovery.lean) | 仅有设计方案 |
+| #9 任务登记无结算 | 后续发现 | [崩溃前缀扫描](test-support/crash-prefix-sweep.ts) | 扫描的 `job-unsettled` 配对检查 | 仅有设计方案 |
 | 不再列为问题 | 第 9 项（35） | [ui/unit35-paged-card](ui/unit35-paged-card/REPORT.md) | — | 作为 #3 的分页回归用例 |
 | 不再列为问题 | 第 10 项（36） | [ui/unit36-paged-unknown](ui/unit36-paged-unknown/REPORT.md) | — | 作为回归用例 |
 
@@ -226,6 +228,20 @@ DSH_UNIT23_EXPECT_APPROVAL_GAP=1 ./approval/unit23-approval-host-crash/run.sh --
 
 ---
 
+## 9. 崩溃后后台任务的登记永远没有结算记录
+
+**现象。** 后台任务开始时写 `job/registered`，结束时写 `job/settled`，两条记录之间是任务的整个运行期（`jobs-local` 的 `recordSessionEvent`）。上游类型注释说结算记录与登记按同一个 jobId 成对出现。如果 Host 在两者之间崩溃，冷恢复只补回合、步骤、工具结果、审批和已领取的消息，不处理任务记录，于是日志里留下一条永远不会结束的登记。重启后任务的实时状态已经随进程消失，日志却仍显示它已登记、未结算。[任务记录](upstream/packages/jobs/jobs-local/src/index.ts) · [任务事件类型](upstream/packages/jobs/jobs/src/types.ts) · [冷恢复](upstream/packages/core/session/src/repair.ts)
+
+**为什么危害很小。** 这两种事件被标为仅用于日志（log-only），生产代码不从它们重建运行状态，所以界面和模型都不会看到一个卡住的任务。受影响的只有审计记录，性质与 #6 相同。
+
+**证据。** 崩溃前缀扫描用两条基线各自的冷恢复打开 system-stop 停止调度中带后台任务那一组日志的每个记录前缀：修复版 11 次、原版 10 次冷启动停在登记之后、结算之前，打开后都没有结算记录。九个修复补丁都不涉及任务记录，所以两版行为相同。[前缀扫描](test-support/crash-prefix-sweep.ts) · [Web Host 用例](test-support/system-stop.e2e.ts) · [事件原子性](docs/EVENT-ATOMICITY.md)
+
+**候选修复。** 冷恢复时为没有结算的登记补一条 `job/settled`，状态记为失败并注明进程中断。任务不属于某个回合，登记可能出现在更早的回合里，所以补记需要扫描整个日志，而不只是最后一个未结束的回合。未修改上游实现。
+
+**复核意见。严重度低，未报告给上游。** 只影响审计记录，没有用户可见的后果；触发只需要任务运行期间进程崩溃。
+
+---
+
 ## 不再列为问题
 
 **单元 35 · 分页只补入声明时，未启动卡不刷新。** 在干净原版上，不管怎么分页，未启动卡本来就缺字段（就是 #3）；单打 35 的补丁没有任何变化。只有先打了 #3 的补丁，这个刷新时机问题才看得见，而且触发它的「结果先到、声明后补」分页是测试夹具截出来的。真实 Host 的一页里，声明和结果是一起的。结论：不是原版上的独立缺陷，作为 #3 的分页回归用例保留。
@@ -236,7 +252,6 @@ DSH_UNIT23_EXPECT_APPROVAL_GAP=1 ./approval/unit23-approval-host-crash/run.sh --
 
 ## 其他发现（不是缺陷，供参考）
 
-**崩溃后的任务审计记录可能不成对（观察，未编号）。** 后台任务先写 `job/registered`，任务结束时再写 `job/settled`，中间是任务的整个运行期。在两者之间崩溃，冷恢复不补结算记录，日志里留下一条永远不会结束的登记。崩溃前缀扫描在两条基线上都观察到这种前缀（修复版 11 次、原版 10 次冷启动）。上游类型注释把这两种事件标为仅用于日志（log-only），生产代码不从它们重建运行状态，任务的实时状态只存在内存中，所以重启后界面和模型都不会看到卡住的任务，影响只在审计记录上，性质与 #6 相同。是否计为问题待定，未报告给上游。[任务记录](upstream/packages/jobs/jobs-local/src/index.ts) · [前缀扫描](test-support/crash-prefix-sweep.ts) · [事件原子性](docs/EVENT-ATOMICITY.md)
 
 **文档自相矛盾，需要维护者决定。**
 - **工具作用域是否继承**（Q4）：Glossary 说是两层扁平结构；工具文档和代码是「预设 → agent」的链式继承。按 Glossary 建模有 12,320 个用例与实现不符。[单元 2](gate/unit2-visibility/REPORT.md)
@@ -256,7 +271,7 @@ DSH_UNIT23_EXPECT_APPROVAL_GAP=1 ./approval/unit23-approval-host-crash/run.sh --
 
 **模型定理与有限输入比对。** 单元 1 的 Lean 定理对模型中的任意守卫列表成立。任一守卫拒绝，工具体就不会运行；增加守卫只能收紧放行条件；重排同一组守卫不改变工具体是否运行。实现侧另外枚举了 21,000 个输入并比较模型和 TypeScript 的输出。单元 2–5 也枚举了各自定义的有限输入域，其中单元 4 的 256 种插件动作组合直接用于核对执行和审计。单元 6–8 在模型中证明性质，再与指定环境和场景的真实运行比较，分别覆盖 21 个沙箱用例、24 组文件权限回放和 80 组 Seatbelt 网络用例。[守卫定理](gate/unit1-gate/lean/Unit1.lean) · [单元 4](gate/unit4-args/REPORT.md) · [单元 6](isolation/unit6-sandbox-failure/REPORT.md) · [单元 7](isolation/unit7-session-isolation/REPORT.md) · [单元 8](isolation/unit8-network-isolation/REPORT.md)
 
-**系统测试中的 Lean 判定器。** 从单元 9 起，许多单元把可执行的 Lean 规格用作测试预言机（oracle）。测试驱动真实 Host、浏览器或文件系统，采集日志、界面和副作用，再用判定器及测试断言核对这条实际轨迹。例如，单元 31① 在原版上观察到两个工具体均已执行，正式读取器随后拒绝打开该会话；修复后，同一场景在执行前拒绝了重复 ID，日志仍可读。模型定理证明的是所定义规则的性质，运行结果给出实现偏离规格的具体反例，补丁回归说明已测场景恢复了预期行为。八项实现结论的证据来自这些运行记录；本项目没有建立 Lean 模型与完整 TypeScript 实现之间的等价性证明。[单元 9](approval/unit9-web-approval/REPORT.md) · [单元 31](agents/unit31-same-turn-calls/REPORT.md)
+**系统测试中的 Lean 判定器。** 从单元 9 起，许多单元把可执行的 Lean 规格用作测试预言机（oracle）。测试驱动真实 Host、浏览器或文件系统，采集日志、界面和副作用，再用判定器及测试断言核对这条实际轨迹。例如，单元 31① 在原版上观察到两个工具体均已执行，正式读取器随后拒绝打开该会话；修复后，同一场景在执行前拒绝了重复 ID，日志仍可读。模型定理证明的是所定义规则的性质，运行结果给出实现偏离规格的具体反例，补丁回归说明已测场景恢复了预期行为。九项实现结论的证据来自这些运行记录；本项目没有建立 Lean 模型与完整 TypeScript 实现之间的等价性证明。[单元 9](approval/unit9-web-approval/REPORT.md) · [单元 31](agents/unit31-same-turn-calls/REPORT.md)
 
 这次复核（2026-11-22）在一份干净的 `2e39e70` 检出上逐条阅读相关源码，确认每个现象都有对应的代码原因，并核对了文档原文。#5 重新运行了探针，结果与原记录一致。其余各项的 Chrome / 真实 Host 结果沿用各单元原有的实测记录，这次没有重跑。#3 中「分叉也会触发」的结论只来自读代码。
 

@@ -8,7 +8,7 @@ Version 2 covers runtime authorization and isolation. Each unit states and prove
 
 The [model coverage for units 9–52](docs/LEAN-MODEL-COVERAGE.md) maps each specification to Lean theorems, runtime evidence and tested input bounds (in Chinese).
 
-**Current status.** Units 1–8 check the tool-call gate and isolation. Units 9–52 follow requests end to end through approval, queues, crash recovery, file delivery and the Web UI. The 52-unit review and its queue-recovery follow-up confirmed eight implementation issues. Seven have patches. Issue 8 remains reproducible on both Host baselines. The [internal summary](issue_summary.md) records the evidence and patch status. These findings have not been reported upstream. Sections 1–3 below are the version 1 report and cover units 1–4 unless noted otherwise; section 3.2 also lists the eight issues.
+**Current status.** Units 1–8 check the tool-call gate and isolation. Units 9–52 follow requests end to end through approval, queues, crash recovery, file delivery and the Web UI. The 52-unit review and its follow-ups confirmed nine implementation issues. Seven have patches. Issues 8 and 9 remain reproducible on both Host baselines. The [internal summary](issue_summary.md) records the evidence and patch status. These findings have not been reported upstream. Sections 1–3 below are the version 1 report and cover units 1–4 unless noted otherwise; section 3.2 also lists the nine issues.
 
 ## Abstract
 
@@ -92,7 +92,7 @@ These properties are proved on the Lean models (35 theorems across units 1–4; 
 
 ### 3.2 Issues found
 
-System tests confirmed eight implementation issues. The internal summary includes the triggers, seven patched findings and two proposed approaches for issue 8. [Internal summary](issue_summary.md)
+System tests confirmed nine implementation issues. The internal summary includes the triggers, seven patched findings, two proposed approaches for issue 8 and one for issue 9. [Internal summary](issue_summary.md)
 
 | # | Issue | Unit | Impact |
 |---|---|---|---|
@@ -104,6 +104,7 @@ System tests confirmed eight implementation issues. The internal summary include
 | 6 | Approvals pending at a crash never get a decision record | 23 | Audit only |
 | 7 | An old version URL can serve replaced file content | 25 | Minor |
 | 8 | A torn JSONL append during steering loses an accepted prompt, including with default zstd | 14 / 21 follow-up | Same-ID retry acknowledges the lost input without requeuing it |
+| 9 | A crash while a background job runs leaves its registration without a settlement record | crash-prefix sweep | Audit only |
 
 The rest of this section is the version 1 analysis of units 1–4.
 
@@ -260,8 +261,8 @@ Units are grouped by topic. Each folder name keeps the unit number used througho
 | [docs/LEAN-MODEL-COVERAGE.md](docs/LEAN-MODEL-COVERAGE.md) | Units 9–52: theorems, differential evidence and input bounds per specification |
 | [docs/EVENT-ATOMICITY.md](docs/EVENT-ATOMICITY.md) | Per-event atomicity inventory, crash-prefix sweep results and bounded liveness (in Chinese) |
 | [docs/TRUST-BASE.md](docs/TRUST-BASE.md) | Environmental assumptions, their evidence and what remains unverified (in Chinese) |
-| [issue_summary.md](issue_summary.md) | Internal triage of the eight implementation issues and one unnumbered observation |
-| [test-support/](test-support/) | Shared drivers, the fix series and check scripts |
+| [issue_summary.md](issue_summary.md) | Internal triage of the nine implementation issues |
+| [test-support/](test-support/README.md) | Shared drivers, the fix series and check scripts, indexed in its README |
 | [check.sh](check.sh) | Runs the baseline, build, axiom, coverage, recording, crash-prefix, certificate and component-diff checks in one go |
 
 The Lean and smh units use these files:
@@ -301,7 +302,7 @@ The lower-level file-server model tracks an inode table, the directory entry, ac
 
 Eight suites run the same schedules on a clean build of `2e39e70` and the patched Host or components. Each baseline supplies 2,909 traces and 16,785 checkpoints. The SDK approval, queue-claim published-job lifetime and Web Host stop recordings agree across versions. The differing schedules are card ID reuse (136/176), claimed-prompt recovery (60/180), the combined inbox and approval recovery cut (630/1,416), and a missing start in the cold card header (2/4). The driver checks the exact case sets. Other component comparisons and browser suites have the baselines listed in the inventory. [Dual-baseline driver](test-support/check-recorded-cases.py) · [Web Host fixture](test-support/system-stop.e2e.ts)
 
-**Crash consistency.** Persistence can expose any record prefix of a session log: complete batches and, for JSONL, the complete records of a torn final frame. Cold open appends its repair as one more batch, which can itself be torn. For each baseline, a sweep takes the final logs of the 60 Web Host stop schedules (parent and child sessions) and the six steering scenarios. It cold-opens every record prefix and every partial repair with that build's own `openTurnClosers` and inbox projection. It then checks that turns close, approvals have decisions, declared calls have results, reopening adds nothing, accepted prompts survive unless the user deleted them, and job registrations are settled. On the patched build, 2,534 prefixes and 6,749 cold opens show only the issue 8 split (15) and unpaired job audit records (11). On the original build the same logs also show the claimed-prompt loss of issue 2 (42) and the open approvals of issue 6 (305). Any other violation fails the check. A per-event inventory records which operations write several records, whether an `await` separates them, and the evidence for each. [Event atomicity](docs/EVENT-ATOMICITY.md) · [Sweep](test-support/crash-prefix-sweep.ts)
+**Crash consistency.** Persistence can expose any record prefix of a session log: complete batches and, for JSONL, the complete records of a torn final frame. Cold open appends its repair as one more batch, which can itself be torn. For each baseline, a sweep takes the final logs of the 60 Web Host stop schedules (parent and child sessions) and the six steering scenarios. It cold-opens every record prefix and every partial repair with that build's own `openTurnClosers` and inbox projection. It then checks that turns close, approvals have decisions, declared calls have results, reopening adds nothing, accepted prompts survive unless the user deleted them, and job registrations are settled. On the patched build, 2,534 prefixes and 6,749 cold opens show only the issue 8 split (15) and the unsettled job registrations of issue 9 (11). On the original build the same logs also show the claimed-prompt loss of issue 2 (42) and the open approvals of issue 6 (305). Any other violation fails the check. A per-event inventory records which operations write several records, whether an `await` separates them, and the evidence for each. [Event atomicity](docs/EVENT-ATOMICITY.md) · [Sweep](test-support/crash-prefix-sweep.ts)
 
 **Bounded liveness.** Four Lean properties say what happens once the environment supplies one event from a named set. After any history and a restart, an accepted prompt is queued or recorded, and one normal turn records it. An answer, a stop of the owning call or a restart decides a pending approval, and the decision never changes afterwards. A stopped call ends aborted at the next finish or restart. A background job settles at settlement or restart and ignores later output. Where the builds differ, the original baseline has a counterexample theorem. None of the properties assumes that the environment eventually acts. [Liveness](model/Model/Liveness.lean)
 

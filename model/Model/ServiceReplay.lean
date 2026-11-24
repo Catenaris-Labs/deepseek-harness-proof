@@ -1,8 +1,9 @@
-import Model
+import Model.ServiceLaws
+import Model.Sha256
+import Model.WireBytes
 import Lean.Data.Json
 
-namespace ServiceReplay
-open Model
+namespace Model.ServiceReplay
 
 open scoped Model.WireBytes
 
@@ -42,4 +43,4 @@ def frames (i : Scenario) : List Lean.Json := Id.run do
   host := hostJournal.step host (start 1)
   return [opening,held,status (host (sid i.selected)),read (host (sid i.selected)) 1]
 
-end ServiceReplay
+end Model.ServiceReplay

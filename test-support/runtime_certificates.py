@@ -8,45 +8,10 @@ import shutil
 import subprocess
 import time
 
+from lean_terms import LAKE, boolean, ctor, record, seq, string, tup, word
+
 ROOT = Path(__file__).resolve().parents[1]
 SUPPORT = ROOT / "test-support"
-LAKE = shutil.which("lake") or str(Path.home() / ".elan/bin/lake")
-
-
-def ctor(x):
-    if not isinstance(x, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9]*", x):
-        raise ValueError(x)
-    return "." + x
-
-
-def boolean(x):
-    if type(x) is not bool:
-        raise ValueError(x)
-    return "true" if x else "false"
-
-
-def string(x):
-    if not isinstance(x, str) or not x.isascii() or (x and not x.isprintable()):
-        raise ValueError(x)
-    return json.dumps(x)
-
-
-def seq(xs, encode):
-    return "[" + ",".join(map(encode, xs)) + "]"
-
-
-def tup(*values):
-    return "(" + ",".join(values) + ")"
-
-
-def word(xs, encode):
-    if len(xs) > 4:
-        raise ValueError(xs)
-    return " ".join([ctor(["empty", "one", "two", "three", "four"][len(xs)]), *map(encode, xs)])
-
-
-def record(*terms):
-    return "⟨" + ",".join(terms) + "⟩"
 
 
 def sdk_output(observation):

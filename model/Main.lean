@@ -1,5 +1,4 @@
 import Model
-import ServiceReplay
 
 private def decisionText : Model.ReplyDecision → String
   | .allowed => "allowed-once"
@@ -207,9 +206,9 @@ def main : List String → IO Unit
   | ["headers-original"] => Smh.serve (replayHeaders false)
   | ["session-cut"] => Smh.serve (replayCut true)
   | ["session-cut-original"] => Smh.serve (replayCut false)
-  | ["--process-io"] => Smh.serve Model.ProcessIO.frames
-  | ["--descriptors"] => Smh.serve Model.DescriptorIO.frames
-  | ["--file-service"] => Smh.serve ServiceReplay.frames
+  | ["process-io"] => Smh.serve Model.ProcessIO.frames
+  | ["descriptors"] => Smh.serve Model.DescriptorIO.frames
+  | ["file-service"] => Smh.serve Model.ServiceReplay.frames
   | ["detached-job"] => Smh.serve replayDetachedJob
   | ["system"] => Smh.serve replaySystem
   | ["cards"] => Smh.serve replaySessionCards

@@ -15,3 +15,6 @@
 /gate/side-lookup/mutate.log
 /gate/side-lookup/mutate.*.json
 /gate/side-lookup/mutate.*.log
+
+# Lake regenerates these; every dependency is a local path, so they pin nothing.
+**/lake-manifest.json

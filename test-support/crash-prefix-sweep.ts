@@ -107,8 +107,8 @@ function violations(opened: Event[], prefix: Event[], full: Event[], purposeful:
   return found
 }
 
-// Expected classes per baseline. Issue 8 is open on both, as is the unpaired job audit
-// record; the original also lacks the claimed-input restore (issue 2) and the
+// Expected classes per baseline. Issues 8 and 9 (the unsettled job registration) are open
+// on both; the original also lacks the claimed-input restore (issue 2) and the
 // pending-approval closer (issue 6).
 const allowed: Record<string, Kind[]> = {
   patched: ['steer-split', 'job-unsettled'],

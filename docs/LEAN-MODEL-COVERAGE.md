@@ -226,7 +226,7 @@ smh 锁定到 `a2fdf59`。下表按编译通过的精化声明列出各工程的
 
 文件回放只收到原始字节和请求 URL 中的版本。Lean 自行处理 SHA-256 填充、消息扩展、64 轮压缩及十六进制输出。空串和 `abc` 有固定标准向量；生产路由对照含 UTF-8、二进制、55/56、63/64、119/120、127/128 字节及多块文件，同时覆盖容量和版本判定顺序。[Lean 实现](../model/Model/Sha256.lean) · [SHA-256 规范](https://csrc.nist.gov/pubs/fips/180-4/upd1/final)
 
-对任意摘要函数的符号结论另由 `revoke_and_replace` 证明：模型中一次获准的打开取得旧字节后，文件替换并撤销授权会使新请求被拒；重新授权后，旧 URL 会重定向到新摘要，先前打开的句柄仍读旧字节。[回放输入](../model/ServiceReplay.lean) · [符号定理](../model/Model/ServiceLaws.lean)
+对任意摘要函数的符号结论另由 `revoke_and_replace` 证明：模型中一次获准的打开取得旧字节后，文件替换并撤销授权会使新请求被拒；重新授权后，旧 URL 会重定向到新摘要，先前打开的句柄仍读旧字节。[回放输入](../model/Model/ServiceReplay.lean) · [符号定理](../model/Model/ServiceLaws.lean)
 
 | 路径 | 同一组输入下观察到的结果 |
 | --- | --- |

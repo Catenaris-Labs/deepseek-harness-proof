@@ -8,9 +8,6 @@ path = "../smh-lean"
 [[lean_lib]]
 name = "Model"
 
-[[lean_lib]]
-name = "ServiceReplay"
-
 [[lean_exe]]
 name = "model-replay"
 root = "Main"

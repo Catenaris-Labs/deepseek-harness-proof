@@ -3,6 +3,12 @@ import Lean.Data.Json
 open Lean
 namespace Unit48
 
+/-- Only this unit uses this protocol, so it is defined here rather than in the shared model. -/
+def handoffReceipt [DecidableEq α] (offered : Option α) : Smh.Machine (Option α × Bool) α where
+  init := (offered,false)
+  step s target := (s.1,s.2 || decide (s.1 = some target))
+
+
 attribute [local simp] Model.readSlot
 
 def dispatch (records : List α) (slot : Nat) := Model.readSlot records slot
@@ -70,14 +76,14 @@ def receiverChecks (i : OpenRequest) : List Bool := Id.run do
 
 def handoffReceiptRefinement [DecidableEq α] (files : List α) (index : Nat) : Smh.Refinement
     (⟨openSlot files index,receive⟩ : Smh.Machine (Handoff α) α)
-    (Model.handoffReceipt (dispatch files index)) where
+    (handoffReceipt (dispatch files index)) where
   state | .missing => (none,false) | .accepted x => (some x,false) | .received x => (some x,true)
   event := some
-  init := by cases h : dispatch files index <;> simp [openSlot,h,Model.handoffReceipt,Option.elim]
+  init := by cases h : dispatch files index <;> simp [openSlot,h,handoffReceipt,Option.elim]
   step s target := by
     cases s with
-    | missing => simp [receive, Model.handoffReceipt]
-    | accepted x | received x => by_cases same : x = target <;> simp [receive,Model.handoffReceipt,same]
+    | missing => simp [receive, handoffReceipt]
+    | accepted x | received x => by_cases same : x = target <;> simp [receive,handoffReceipt,same]
 
 theorem session_receipt_uses_offered_slot (s : Model.SessionState) (reader : Model.Reader)
     (slot limit : Nat) (version : Option String) (digest : List UInt8 → String) (d : Model.Download)
@@ -88,11 +94,11 @@ theorem session_receipt_uses_offered_slot (s : Model.SessionState) (reader : Mod
 def sessionReceipt (k : Model.CardOccurrence) (files : List Model.FileRef) (index : Nat) :
     Smh.Refinement (Model.sessionProtocol (Model.sessionStep ({services := {manifest := files}} : Model.SessionState)
       (.service (.offer k index))) (fun actual => .service (.receipt k actual)))
-      (Model.handoffReceipt (dispatch files index)) where
+      (handoffReceipt (dispatch files index)) where
   state s := (s.services.offers k,s.services.received k)
   event := some
-  init := by simp [Model.sessionProtocol,Model.sessionStep,Model.serviceStep,Model.putAt,Model.handoffReceipt,dispatch]
-  step s actual := by simp [Model.sessionProtocol,Model.sessionStep,Model.serviceStep,Model.putAt,Model.handoffReceipt]
+  init := by simp [Model.sessionProtocol,Model.sessionStep,Model.serviceStep,Model.putAt,handoffReceipt,dispatch]
+  step s actual := by simp [Model.sessionProtocol,Model.sessionStep,Model.serviceStep,Model.putAt,handoffReceipt]
 
 def receiptAddress (ref : Model.FileRef) : String × String :=
   (if ref.backend = .helper then "helper" else "local",ref.path)
@@ -100,12 +106,6 @@ def receiptAddress (ref : Model.FileRef) : String × String :=
 theorem receipt_address_injective (a b : Model.FileRef) : receiptAddress a = receiptAddress b ↔ a = b := by
   obtain ⟨src,path⟩ := a; obtain ⟨dst,other⟩ := b
   cases src <;> cases dst <;> simp [receiptAddress]
-
-def receiverAddress (k : Model.CardOccurrence) (offered : Model.FileRef) : Smh.Refinement Model.observedSession
-    (Model.addressedReceipt ((receiptAddress offered).1,(receiptAddress offered).2,false)) :=
-  Model.observeSession _ fun
-    | .service (.receipt j actual) => if j = k then some (receiptAddress actual) else none
-    | _ => none
 
 theorem sessionReceiptMixed (k : Model.CardOccurrence) (files : List Model.FileRef) (index : Nat) :
     Model.servicesSlice.Tracks ((sessionReceipt k files index).state) :=

@@ -10,7 +10,6 @@ def unknown (next : Nat) (c : LoggedCall) : LoggedResult :=
   let (reason,sources) := Model.missingToolResult (some c.seq)
   ⟨next, c.turn, c.step, sources, ⟨c.id, true, [reason]⟩⟩
 
-
 /-- Repair only durable starts. A call's log sequence identifies its occurrence within a session. -/
 def plan (known : List LoggedResult) (next : Nat) : List LoggedCall → List (Model.RepairAction LoggedCall LoggedResult)
   | [] => []
@@ -100,14 +99,6 @@ def coldResultRefinement (c : LoggedCall) (next : Nat) : Smh.Refinement
   event e := some (e.getD (unknown next c))
   init := rfl
   step s e := by cases s <;> cases e <;> rfl
-
-def sessionTrace (k : Model.CardOccurrence) (c : LoggedCall) (next : Nat) : Smh.Refinement Model.observedSession
-    (Model.firstDecision (α := LoggedResult) none) :=
-  Model.observeUnit (coldResultRefinement c next) fun
-    | .restart => some none
-    | .signal j (.durableResult r) =>
-      if j = k ∧ r.turn = c.turn ∧ r.step = c.step ∧ r.payload.id = c.id then some (some r) else none
-    | _ => none
 
 def sessionRecoveredResult (initial : Model.SessionState) (k : Model.CardOccurrence) : Smh.Refinement
     (Model.sessionProtocol initial (fun _ : Unit => .restart))

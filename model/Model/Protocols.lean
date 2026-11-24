@@ -211,20 +211,11 @@ def snapshotLifetime : Smh.Machine (Bool × Bool) Bool where
 /-- A projected assignment feed omits edits outside its selected key. -/
 def currentValue (initial : α) : Smh.Machine α α := ⟨initial,fun _ next => next⟩
 
-def addressedReceipt (initial : String × String × Bool) :
-    Smh.Machine (String × String × Bool) (String × String) where
-  init := initial
-  step s e := (s.1,s.2.1,s.2.2 || decide ((s.1,s.2.1) = e))
-
 def tokenLineage (initial : ToolCallId × Option Nat × Nat) :
     Smh.Machine (ToolCallId × Option Nat × Nat) Nat :=
   ⟨initial,fun s token => (s.1,some s.2.2,token)⟩
 
 def byteCursor : Smh.Machine Nat Nat := ⟨0,Nat.add⟩
-
-def handoffReceipt [DecidableEq α] (offered : Option α) : Smh.Machine (Option α × Bool) α where
-  init := (offered,false)
-  step s target := (s.1,s.2 || decide (s.1 = some target))
 
 inductive LaunchStage | idle | prepare | runner | command | success | closed deriving DecidableEq
 inductive LaunchOp | begin | prepared | preparationFailed | runnerFailed | started | exited | cancel
@@ -239,14 +230,6 @@ def launchStages (raw : Bool) : Smh.Machine LaunchStage LaunchOp where
     | .runner,.started => .command
     | .command,.exited => .success
     | _,_ => p
-
-inductive SourceChange (α : Type) | replace (remote : Bool) (bytes : Option α) | link (online : Bool)
-def selectedSource (initial : Bool × Bool × Option α) :
-    Smh.Machine (Bool × Bool × Option α) (SourceChange α) where
-  init := initial
-  step s e := match e with
-    | .replace remote b => if remote == s.1 then (s.1,s.2.1,b) else s
-    | .link online => if s.1 then (true,online,s.2.2) else s
 
 inductive ReservationOp | enter (id bytes : Nat) | release (id : Nat)
 def reservationBook (cap limit : Nat) : Smh.Machine (List (Nat × Nat)) ReservationOp where

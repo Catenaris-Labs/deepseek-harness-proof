@@ -155,13 +155,6 @@ def reservationRefinement (cap limit : Nat) : Smh.Refinement
         cases eq : r.id == id <;>
           simp [pairs,reservationsStep,release,Model.reservationBook,eq, bne] at ih ⊢ <;> exact ih
 
-def sessionTrace (k : Model.CardOccurrence) (cap limit : Nat) : Smh.Refinement Model.observedSession
-    (Model.reservationBook cap limit) :=
-  Model.observeUnit (reservationRefinement cap limit) (Model.onSurface k fun
-    | .reservation (.enter id bytes) => some (.enter ⟨id,bytes⟩)
-    | .reservation (.release id) => some (.release id)
-    | _ => none)
-
 def sessionLimits (k : Model.CardOccurrence) (cap limit : Nat) : Smh.Refinement
     (Model.inFlightProtocol k {capacity := cap,byteLimit := limit} Model.SurfaceOp.reservation)
     (⟨(cap,limit,[]),fun (st : Nat × Nat × List (Nat × Nat)) e =>

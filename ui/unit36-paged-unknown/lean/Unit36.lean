@@ -120,13 +120,6 @@ theorem paged_unknown_matches_full_render (r : LoggedResult) (pages : List (List
   simpa [unknownWindowRefinement,unknownCard,pageCard,Model.effectiveHead,Smh.Machine.run,Smh.Machine.runFrom] using
     congrArg (fun (heads : Option LoggedCall × Option LoggedCall) => row r (heads.1.or heads.2)) same
 
-def sessionTrace (k : Model.CardOccurrence) (r : LoggedResult) : Smh.Refinement Model.observedSession
-    (pageBoth r) :=
-  Model.observeUnit (unknownWindowRefinement r) (Model.onSurface k fun
-    | .declarationPage rows => some ([],rows)
-    | .startPage rows => some (rows,[])
-    | _ => none)
-
 def sessionPageHeads (k : Model.CardOccurrence) (r : LoggedResult) : Smh.Refinement
     (Model.sessionProtocol {} (fun e : Sum (List LoggedCall) (List LoggedCall) => match e with
       | .inl rows => .signal k (.startPage rows) | .inr rows => .signal k (.declarationPage rows)))

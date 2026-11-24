@@ -183,12 +183,6 @@ theorem session_path_parent (s out : Model.SessionState) (p : Model.PtcCursor) (
   obtain ⟨slot,h,hp,_⟩ := Model.spawned_path_preserves_lineage _ _ _ _ seen root parent _ ok
   exact ⟨slot,h,congrArg (Option.map Model.CardOccurrence.callId) hp⟩
 
-def enteredTokens (k : Model.CardOccurrence) (root : Model.ToolCallId) (token : Nat) : Smh.Refinement Model.observedSession
-    (Model.tokenLineage (root,none,token)) :=
-  Model.observeSession _ (Model.onSurface k fun
-    | .ptcEnter _ _ next => some next
-    | _ => none)
-
 def sessionParents (k : Model.CardOccurrence) (id root : Model.ToolCallId) (name : String) (parent : Option Nat) (token : Nat) : Smh.Refinement
     (Model.inFlightProtocol k {} (fun next => .ptcEnter id name next))
     (Model.tokenLineage (root,parent,token)) :=

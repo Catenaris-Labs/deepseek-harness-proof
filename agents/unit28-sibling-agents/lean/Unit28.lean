@@ -164,12 +164,6 @@ def parentMailboxRefinement : Smh.Refinement
   init := rfl
   step _ _ := rfl
 
-def sessionTrace (sid : Model.SessionId) (watched : Model.InvocationKey) : Smh.Refinement Model.observedSession
-    (Model.historyFeed (α := ChildCallResult) []) :=
-  Model.observeUnit (siblingMailboxRefinement watched) fun
-    | .result k failed [value] => some ⟨⟨sid,k.callId⟩,value,failed⟩
-    | _ => none
-
 def sessionSlotResult (initial : Model.SessionState) (k : Model.CardOccurrence) (other : Model.CardOccurrence) : Smh.Refinement
     (Model.sessionProtocol initial (fun e : Bool × Bool × List String => .result (if e.1 then k else other) e.2.1 e.2.2))
     (⟨(initial.runs k).map Model.RunSlot.result,fun st (value : Model.CardEnd) => st.map (fun r => r.or (some value))⟩ :

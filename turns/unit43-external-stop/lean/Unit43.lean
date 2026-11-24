@@ -113,14 +113,6 @@ def drainRefinement : Smh.Refinement (⟨{},step⟩ : Smh.Machine Run ExternalEv
   init := rfl
   step s e := by obtain ⟨body,cancelled,xs⟩ := s; cases body <;> cases cancelled <;> cases e <;> rfl
 
-def sessionTrace (k : Model.CardOccurrence) : Smh.Refinement Model.observedSession
-    (⟨Model.ChildPhase.running, fun p finish =>
-      if finish then Model.finishChild "" p else Model.stopChild p⟩ : Smh.Machine Model.ChildPhase Bool) :=
-  Model.observeUnit (drainRefinement) fun
-    | .stop j => if j = k then some .cancel else none
-    | .finish j _ => if j = k then some .exit else none
-    | _ => none
-
 def sessionProcessExit (k : Model.CardOccurrence) : Smh.Refinement
     (Model.sessionProtocol (Model.sessionStep {} (.declare k ⟨"process",""⟩)) (fun exit : Bool => if exit then .finish k "" else .stop k))
     (⟨some .running,fun (st : Option Model.ChildPhase) (exit : Bool) => st.map (fun p =>

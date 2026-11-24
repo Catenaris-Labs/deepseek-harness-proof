@@ -201,6 +201,15 @@ for (const steps of stopSchedules()) it(steps.join(' → '), async () => {
     await drain()
     expect(observe()).toEqual(snapshots.at(-1))
     expect(allowedEntries).toBe(steps[0] === 'answer' ? 1 : 0)
+    // Every durable state this run passed through is a record prefix of these final logs.
+    if (process.env.DSH_SESSION_DUMP) {
+      for (const [role, log] of [['parent', parent.session], ['child', session]] as const) {
+        expect(Number(log.inheritedEventCount)).toBe(0)
+        await appendFile(process.env.DSH_SESSION_DUMP, JSON.stringify({
+          source: `system-stop:${steps.join('-')}:${role}`, events: log.ownEvents(),
+        }) + '\n')
+      }
+    }
     await appendFile(process.env.DSH_SYSTEM_RECORDING!, JSON.stringify({
       name: steps.join('-'), input: { key, value, steps }, output: { steps: snapshots },
     }) + '\n')

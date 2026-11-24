@@ -51,8 +51,10 @@ def inventory():
             category = {
                 "sessionMachine": "full", "hostJournal": "full", "scopedHost": "scoped",
                 "sessionProtocol": "restricted", "inFlightProtocol": "restricted",
-                "observedSession": "trace",
             }.get(source.group(1) if source else None, "component")
+            if "observedSession" in shared or (source and source.group(1) == "observedSession"):
+                # A trace observer holds for any decoder and target, so it is not semantic evidence.
+                raise ValueError(f"{label}: {r['name']} is a trace observer; project live session state instead")
             if category == "full" and re.search(r"Model\.(?:protocolExecution|liveExecution)\b", r["type"]):
                 category = "coupled"
             implementations[r["name"]] = category
@@ -75,9 +77,8 @@ def inventory():
                 if not re.search(r"\b" + re.escape(field) + r"\b[^()\n]*\)?\.state", companion):
                     raise ValueError(f"{label}: missing arbitrary-trace theorem for {field}.state")
             for name in protocols.keys() & shared:
-                consumer = (label, category == "trace")
-                if consumer not in protocols[name]:
-                    protocols[name].append(consumer)
+                if label not in protocols[name]:
+                    protocols[name].append(label)
             entries[category].append(f"`{r['name']}`")
             counts[category] += 1
         for field, kind in implementations.items():
@@ -99,27 +100,34 @@ def inventory():
                         raise ValueError(f"{label}: {execution} must use {field}'s unit transition")
         entries["mixed"] = [f"`{name}`" for name in mixed]
         counts["mixed"] += len(mixed)
-        categories = ["full", "coupled", "scoped", "restricted", "mixed", "trace", "function"]
+        categories = ["full", "coupled", "scoped", "restricted", "mixed", "function"]
         if not any(entries[key] for key in ("full", "coupled")):
             raise ValueError(f"{label} has no full-alphabet unit execution")
         host_rows.append(f"| {label} | " +
                          " | ".join("、".join(entries[key]) or "—" for key in ("routed", "substitution", "native")) + " |")
         rows.append(f"| [{label}](../{path.relative_to(ROOT)}) | " +
                     " | ".join("、".join(entries[key]) or "—" for key in categories) + " |")
-    semantic = counts['machine'] - counts['trace']
+    # A protocol that the shared session model itself composes counts as one consumer.
+    model_sources = [f.read_text() for f in (ROOT / "model/Model").glob("*.lean") if f.name != "Protocols.lean"]
+    for name, users in protocols.items():
+        if any(re.search(r"\b" + re.escape(name) + r"\b", text) for text in model_sources):
+            users.append("共享会话模型")
+    solitary = sorted(name for name, users in protocols.items() if len(set(users) - {"side-lookup"}) < 2)
+    if solitary:
+        raise ValueError(f"Shared protocols with fewer than two semantic unit consumers: {solitary}")
+    semantic = counts['machine']
     header = (f"按各精化原本接收的输入分类，共 {semantic} 条语义状态机精化。其中 {counts['full']} 条直接投影完整事件，"
               f"{counts['coupled']} 条以完整事件驱动带领域状态的单元机器，"
               f"{counts['scoped']} 条投影已登记的 Host 窗口，{counts['restricted']} 条只允许显式编码的会话事件，"
               f"{counts['component']} 条连接组件或局部协议。前述 {counts['restricted']} 条各有全 Host 事件重放定理，"
               f"{counts['component']} 条各有组件替换后 Host 操作与状态相等的定理，明细见本节末表。另有 {counts['function']} 条函数精化。"
-              f"{counts['trace']} 条记录观察器仅约束事件解码，单独计数。53 个工程另有 {counts['mixed']} 条字段定理把实际读取值接到完整会话事件序列。")
-    lines = [header, "", "| 协议 | 直接引用的语义精化所在工程 | 记录观察器所在工程 |", "| --- | --- | --- |"]
+              f"53 个工程另有 {counts['mixed']} 条字段定理把实际读取值接到完整会话事件序列。"
+              "只过滤事件记录、不读取会话状态的记录观察器不算语义证据，检查会拒绝它们。")
+    lines = [header, "", "| 协议 | 直接引用的语义精化所在工程 |", "| --- | --- |"]
     for name, consumers in sorted(protocols.items()):
-        columns = ["、".join(unit for unit, observer in consumers if observer == flag) or "—"
-                   for flag in (False, True)]
-        lines.append(f"| `{name}` | {columns[0]} | {columns[1]} |")
-    lines += ["", "| 工程 | 完整事件直接投影 | 完整事件带领域状态 | 已登记 Host 窗口 | 指定事件集 | 任意交错的字段定理 | 仅记录观察 | 单次函数等式 |",
-              "| --- | --- | --- | --- | --- | --- | --- | --- |", *rows]
+        lines.append(f"| `{name}` | {'、'.join(consumers) or '—'} |")
+    lines += ["", "| 工程 | 完整事件直接投影 | 完整事件带领域状态 | 已登记 Host 窗口 | 指定事件集 | 任意交错的字段定理 | 单次函数等式 |",
+              "| --- | --- | --- | --- | --- | --- | --- |", *rows]
     lines += ["", f"以下 {counts['restricted']} 条定理从任意起始 Host 和任意长度的路由输入推出原生会话的读值。"
               f"{counts['component']} 条组件替换定理在所有使用公开视图的 Host 客户端中保持整个 Host 状态。"
               f"其中 {counts['native']} 条另给出了固定的原生解码以及独立重放具体组件的等式。", "",

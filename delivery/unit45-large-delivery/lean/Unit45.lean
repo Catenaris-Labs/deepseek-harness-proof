@@ -93,12 +93,6 @@ theorem session_open_obeys_limit (s : Model.SessionState) (reader : Model.Reader
   have fits := (Model.opened_bytes_come_from_manifest _ _ _ _ _ _ _ opened).2.2.1
   simp [deliver,fits]
 
-def sessionTrace (k : Model.CardOccurrence) : Smh.Refinement Model.observedSession
-    Model.byteCursor :=
-  Model.observeUnit (sizeRefinement) (Model.onSurface k fun
-    | .downloadChunk bytes => some bytes
-    | _ => none)
-
 def sessionResponseSize (k : Model.CardOccurrence) : Smh.Refinement
     (Model.sessionProtocol {} (fun bytes => .signal k (.downloadChunk bytes)))
     Model.byteCursor where

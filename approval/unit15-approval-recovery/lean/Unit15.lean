@@ -265,23 +265,6 @@ def generationRefinement (watched : BrowserWindow) : Smh.Refinement
     | respond slot w g c =>
       by_cases ok : h.generation w = some g <;> cases slot <;> simp [trafficStep,answer,ok]
 
-def sessionTrace (id : Model.ApprovalId) : Smh.Refinement Model.observedSession
-    (Model.firstDecision (α := Choice) none) :=
-  Model.observeUnit (firstReplyRefinement) fun
-    | .answer a .allowed => if a = id then some .allow else none
-    | .answer a .rejected => if a = id then some .deny else none
-    | _ => none
-
-def windowReconnect (k : Model.CardOccurrence) (id : Model.ApprovalId) : Smh.Refinement Model.observedSession
-    Model.approvalWindow :=
-  Model.observeSession _ fun
-    | .ask j a => if j = k ∧ a = id then some .ask else none
-    | .answer a d => if a = id then some (.reply (d == .allowed)) else none
-    | .start j _ => if j = k then some .dispatch else none
-    | .signal j .disconnected => if j = k then some (.connection false) else none
-    | .signal j .reconnected => if j = k then some (.connection true) else none
-    | _ => none
-
 def sessionWindow (k : Model.CardOccurrence) : Smh.Refinement
     (Model.sessionProtocol {} (fun e => .signal k (.panel e)))
     Model.approvalWindow where

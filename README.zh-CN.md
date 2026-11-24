@@ -88,7 +88,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 - 单元 3：PTC 模式下只有 `run_code` 能直接调用；每个子调用都走完整管线；被限制的工具在程序里没有绑定；程序运行中途的限制或同名替换立即生效。
 - 附带检查：模型发起的调用带步骤快照，准备之后注册表的任何变化都会让调用失败，不会执行别的定义。
 
-这些性质在 Lean 模型上被证明（单元 1–4 合计 35 条定理；单元 1–52 现有 400 多条显式定理），并且模型和代码在全部用例上一致（按下面 3.2 中问题 2 的读法）。注入的 25 个手写 bug 补丁抓住了 22 个。没抓住的 3 个分别来自单元 1、2、3，各一个，都已查明原因：要么从真实入口不可达，要么在生产配置下和原代码等价。单元 4 的修复补丁消除了全部差异。
+这些性质在 Lean 模型上被证明（单元 1–4 合计 35 条定理；单元 1–52 和附带检查现有 733 条手写定理，共享模型另有 139 条），并且模型和代码在全部用例上一致（按下面 3.2 中问题 2 的读法）。注入的 25 个手写 bug 补丁抓住了 22 个。没抓住的 3 个分别来自单元 1、2、3，各一个，都已查明原因：要么从真实入口不可达，要么在生产配置下和原代码等价。单元 4 的修复补丁消除了全部差异。
 
 ### 3.2 发现的问题
 
@@ -258,9 +258,11 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 | [smh-lean/](smh-lean/) · [smh.rev](smh.rev) | smh 的 Lean 协议、状态机与精化库，以及锁定的源码版本 |
 | [docs/PLAN.md](docs/PLAN.md) | 项目计划、环境记录、待团队确认的问题 |
 | [docs/LEAN-MODEL-COVERAGE.md](docs/LEAN-MODEL-COVERAGE.md) | 单元 9–52：逐项规格的定理、差分证据与输入范围 |
-| [issue_summary.md](issue_summary.md) | 8 个实现问题的内部分诊 |
+| [docs/EVENT-ATOMICITY.md](docs/EVENT-ATOMICITY.md) | 逐事件的原子性清单、崩溃前缀扫描结果与有界活性 |
+| [docs/TRUST-BASE.md](docs/TRUST-BASE.md) | 环境假设、对应证据和尚未验证的部分 |
+| [issue_summary.md](issue_summary.md) | 8 个实现问题和 1 项未编号观察的内部分诊 |
 | [test-support/](test-support/) | 共用驱动、修复补丁序列和检查脚本 |
-| [check.sh](check.sh) | 一次运行基线、构建、公理和组件差分检查 |
+| [check.sh](check.sh) | 一次运行基线、构建、公理、覆盖、录制、崩溃前缀、证书和组件差分检查 |
 
 使用 Lean 和 smh 的单元包含以下文件：
 
@@ -299,11 +301,23 @@ Host 按会话路由事件。会话内用轮次、步骤、工具调用 ID 定�
 
 八组录制分别在零补丁 `2e39e70` 和修复版上执行，每边 2,909 条序列、16,785 个检查点。SDK 审批、队列领取、已发布后台任务、真实 Web Host 停止四组在两个版本上一致。其余四组出现差异的是复用卡片 ID 的 136/176 条、已领取请求恢复的 60/180 条、队列和审批联合恢复的 630/1,416 条、缺少启动记录的卡头 2/4 条。驱动逐一核对发生差异的序列。其余组件差分和 Chrome 用例的基线见逐规格清单。[双基线驱动](test-support/check-recorded-cases.py) · [Web Host 用例](test-support/system-stop.e2e.ts)
 
+**崩溃一致性。** 持久化层可能暴露会话日志的任意记录前缀：已完整写入的批次，以及 JSONL 被截断的末尾帧中已经完整的记录。冷启动把修复记录作为一个新批次追加，这一批也可能被截断。扫描在每个基线上取 60 种 Web Host 停止调度（父子两个会话）和 6 种插话场景的最终日志，用该版本自己的 `openTurnClosers` 和 inbox 投影逐个打开每个记录前缀及每个部分修复，检查回合都已结束、审批都有决定、声明的调用都有结果、再次打开不追加记录、已受理的消息除非被用户删除都仍在、任务登记都有结算。修复版上 2,534 个前缀、6,749 次冷启动只出现第 8 项的截断（15 次）和未成对的任务审计记录（11 次）。原版在同样的日志上另外出现第 2 项的已领取消息丢失（42 次）和第 6 项的未决审批（305 次）。出现其他任何违反，检查即失败。逐事件清单记录了哪些操作会写多条记录、记录之间是否隔着 `await`，以及各自的证据。[事件原子性](docs/EVENT-ATOMICITY.md) · [扫描脚本](test-support/crash-prefix-sweep.ts)
+
+**有界活性。** 四条 Lean 性质说明环境给出指定集合中的一个事件后会发生什么。任意历史之后再重启一次，已受理的消息在队列中或已记录，再经过一次正常回合一定已记录。答复、停止所属调用或重启都会给待定审批一个决定，且决定之后不再改变。停止的调用在下一次完成或重启时以 `aborted` 结束。后台任务在结算或重启时进入终态，之后的输出不再改变它。两个版本行为不同的性质，原版另有反例定理。这些性质都不假设环境最终会行动。[有界活性](model/Model/Liveness.lean)
+
 可用下面的命令在本地查看单元的规则、Lean 声明和上游源码位置。
 
 ```sh
 ../semantic-modeling-harness/bin/smh trace view gate/unit1-gate/trace.json --root upstream --out /tmp/unit1-trace.html
 ```
+
+### 语义模型的范围
+
+在范围内：工具调用关卡、可见性、PTC、审批、队列与领取、回合与步骤边界、冷恢复、子代理与 PTC 父子关系、后台任务生命周期、文件交付、受限命令准入、回环网络和 Web 工具卡。这些部分的 Lean 模型都接到共享会话和 Host 日志上；补丁改变行为的地方，两个基线都有真实实现的证据。
+
+不在范围内：上下文压缩、模型流的内容与时序、远程访问与 SSH 文件系统、设置、除调用身份以外的插件行为，以及 Windows PowerShell 工具。沙箱只建模到准入条件和进程 I/O。内核与文件系统的实现作为假设列在信任基础中，Linux 和 Windows 沙箱后端也是如此，它们没有部署证书。有限域内核证书覆盖单元 1、5、7、8、21、23、25、31；其余单元依靠证明、录制和差分。
+
+有两点约定会影响对结果的理解。修复版基线不包含单元 4 的身份冻结补丁，因此第 5 项问题在修复版中仍然存在。日志到系统模型的投影假设调用的公开 ID 等于工具调用 ID、同一会话内审批票据唯一、领取都来自同一个 inbox；ID 复用在会话层另有证明。[信任基础](docs/TRUST-BASE.md)
 
 ## 复现
 
@@ -339,7 +353,7 @@ sh test-support/apply-fixes.sh
 ./check.sh
 ```
 
-`check.sh` 会确认 `upstream/` 等于 2e39e70 加补丁序列，构建所有 Lean 单元，审计共享模型和 53 个单元工程的定理依赖，检查共享精化，用 upstream 工作区已安装的 pnpm 及其离线缓存分别构建临时零补丁和九补丁 Host，在两个基线上回放八组实测记录并核对插话日志截断后的交付，再运行 Lean 与 TypeScript 的组件差分。单元 1 和 7 的内核证书默认运行，macOS 另跑单元 8 的 Seatbelt 证书。单元 8 仅验证 macOS Seatbelt 的参考配置。固定版本的上游还提供 Linux bwrap、Landlock 和 Windows restricted-token/ACL 后端，这三个后端尚无对应部署证书。在非 macOS 上会看到 `SKIPPED` 和末尾的跳过清单；`REQUIRE_ALL_CERTIFICATES=1 ./check.sh` 要求全部运行。[上游平台选择](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70496aa02986ca6a820c5d497e816b69d7e/packages/sandbox/sandbox-local/README.md#runner-selection) · [信任基础与部署证据](docs/TRUST-BASE.md)
+`check.sh` 会确认 `upstream/` 等于 2e39e70 加补丁序列，构建所有 Lean 单元，审计共享模型和 53 个单元工程的定理依赖，检查共享精化，用 upstream 工作区已安装的 pnpm 及其离线缓存分别构建临时零补丁和九补丁 Host，在两个基线上回放八组实测记录并核对插话日志截断后的交付，用各基线自己的冷恢复逐个打开已导出 Host 日志的全部记录前缀，再运行 Lean 与 TypeScript 的组件差分。单元 1 和 7 的内核证书默认运行，macOS 另跑单元 8 的 Seatbelt 证书。单元 8 仅验证 macOS Seatbelt 的参考配置。固定版本的上游还提供 Linux bwrap、Landlock 和 Windows restricted-token/ACL 后端，这三个后端尚无对应部署证书。在非 macOS 上会看到 `SKIPPED` 和末尾的跳过清单；`REQUIRE_ALL_CERTIFICATES=1 ./check.sh` 要求全部运行。[上游平台选择](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70496aa02986ca6a820c5d497e816b69d7e/packages/sandbox/sandbox-local/README.md#runner-selection) · [信任基础与部署证据](docs/TRUST-BASE.md)
 
 默认检查还为批次处理（31）、队列与审批恢复（21、23）、文件版本响应（25）、SDK 审批绑定（5）生成内核证书。有修复的单元分别运行原版与修复版。[输入域与上限](docs/LEAN-MODEL-COVERAGE.md#新增有限域证书)
 

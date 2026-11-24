@@ -119,7 +119,6 @@ def judgeConfigured (i : RunInput) (t : Trace) :=
   let charge := if timeout then diagnosticCharge cap (executionTimeout i.timeoutMs i.retained i.settlesOnRevoke) else 0
   checkRun i.mode (some charge) t
 
-
 inductive CallbackOp | enterOld | expire | enterFresh | releaseOld | releaseFresh
   deriving FromJson
 /-- A blocked producer may resolve after expiry while a new call is waiting. -/
@@ -183,19 +182,6 @@ def callbackDeadlineRefinement : Smh.Refinement
   event | .callback label => some (.write label) | .deadline => some .stop | .print _ => none
   init := rfl
   step s e := by cases h : s.timedOut <;> cases e <;> simp [advance,Model.liveOutput,h]
-
-def sessionTrace (k : Model.CardOccurrence) : Smh.Refinement Model.observedSession
-    Model.liveOutput :=
-  Model.observeUnit (callbackDeadlineRefinement) fun
-    | .stop j | .signal j .deadline => if j = k then some .deadline else none
-    | .signal j (.callback x) => if j = k then some (.callback x) else none
-    | _ => none
-
-def callbackReservations (k : Model.CardOccurrence) (cap limit : Nat) : Smh.Refinement Model.observedSession
-    (Model.reservationBook cap limit) :=
-  Model.observeSession _ (Model.onSurface k fun
-    | .reservation op => some op
-    | _ => none)
 
 def sessionDeadlines (k : Model.CardOccurrence) : Smh.Refinement
     (Model.inFlightProtocol k {} (fun e : Model.OutputOp => match e with

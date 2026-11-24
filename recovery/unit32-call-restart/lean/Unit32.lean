@@ -165,14 +165,6 @@ theorem rejected_session_batch_can_resume (s : Model.SessionState) (t n : Nat)
   intro h
   exact bad (h.of_map _ (fun _ _ different eq => different (congrArg _ eq)))
 
-def sessionTrace  : Smh.Refinement Model.observedSession
-    (Model.checkedJournal (⟨1,[]⟩ : View) applyTurn) :=
-  Model.observeUnit (readbackRefinement) fun
-    | .batch turn _ calls =>
-      let ids := calls.map (fun c => c.1.raw)
-      if ids.Nodup then none else some ⟨turn,"INVALID_RESPONSE",[ids],[],[]⟩
-    | _ => none
-
 def sessionClosedLog (initial : Model.SessionState)  : Smh.Refinement
     (Model.sessionProtocol initial (fun _ : Unit => .restart))
     (⟨(initial.history,initial.outstanding),fun (st : List Model.CallLogAction × List Model.CardOccurrence) (_ : Unit) =>

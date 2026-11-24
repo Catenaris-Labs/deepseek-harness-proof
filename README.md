@@ -88,7 +88,7 @@ The real code under test includes the tool registry, scopes, the native and PTC 
 - Unit 3: in PTC mode only `run_code` is directly callable; every sub-call goes through the full pipeline; restricted tools have no binding in the program; a restriction or same-name replacement during a program takes effect immediately.
 - Side check: model-initiated calls carry a step snapshot, so any registry change after preparation makes the call fail instead of running a different definition.
 
-These properties are proved on the Lean models (35 theorems across units 1–4; units 1–52 now hold over 400 explicit theorems), and the models agree with the code on every case, under the reading described in Issue 2 below. Of 25 hand-written bug patches, the check caught 22. The 3 that survived, one each in units 1, 2 and 3, are all explained: each is either unreachable from the real entry point or equivalent to the original code in the production configuration. The unit 4 fix patch removes every difference.
+These properties are proved on the Lean models (35 theorems across units 1–4; units 1–52 and side-lookup now hold 733 hand-written theorems, and the shared model another 139), and the models agree with the code on every case, under the reading described in Issue 2 below. Of 25 hand-written bug patches, the check caught 22. The 3 that survived, one each in units 1, 2 and 3, are all explained: each is either unreachable from the real entry point or equivalent to the original code in the production configuration. The unit 4 fix patch removes every difference.
 
 ### 3.2 Issues found
 
@@ -258,9 +258,11 @@ Units are grouped by topic. Each folder name keeps the unit number used througho
 | [smh-lean/](smh-lean/) · [smh.rev](smh.rev) | Vendored smh protocol, machine and refinement library, and its source revision |
 | [docs/PLAN.md](docs/PLAN.md) | Project plan, environment notes, open questions for the team |
 | [docs/LEAN-MODEL-COVERAGE.md](docs/LEAN-MODEL-COVERAGE.md) | Units 9–52: theorems, differential evidence and input bounds per specification |
-| [issue_summary.md](issue_summary.md) | Internal triage of the eight implementation issues |
+| [docs/EVENT-ATOMICITY.md](docs/EVENT-ATOMICITY.md) | Per-event atomicity inventory, crash-prefix sweep results and bounded liveness (in Chinese) |
+| [docs/TRUST-BASE.md](docs/TRUST-BASE.md) | Environmental assumptions, their evidence and what remains unverified (in Chinese) |
+| [issue_summary.md](issue_summary.md) | Internal triage of the eight implementation issues and one unnumbered observation |
 | [test-support/](test-support/) | Shared drivers, the fix series and check scripts |
-| [check.sh](check.sh) | Runs the baseline, build, axiom and component-diff checks in one go |
+| [check.sh](check.sh) | Runs the baseline, build, axiom, coverage, recording, crash-prefix, certificate and component-diff checks in one go |
 
 The Lean and smh units use these files:
 
@@ -299,11 +301,23 @@ The lower-level file-server model tracks an inode table, the directory entry, ac
 
 Eight suites run the same schedules on a clean build of `2e39e70` and the patched Host or components. Each baseline supplies 2,909 traces and 16,785 checkpoints. The SDK approval, queue-claim published-job lifetime and Web Host stop recordings agree across versions. The differing schedules are card ID reuse (136/176), claimed-prompt recovery (60/180), the combined inbox and approval recovery cut (630/1,416), and a missing start in the cold card header (2/4). The driver checks the exact case sets. Other component comparisons and browser suites have the baselines listed in the inventory. [Dual-baseline driver](test-support/check-recorded-cases.py) · [Web Host fixture](test-support/system-stop.e2e.ts)
 
+**Crash consistency.** Persistence can expose any record prefix of a session log: complete batches and, for JSONL, the complete records of a torn final frame. Cold open appends its repair as one more batch, which can itself be torn. For each baseline, a sweep takes the final logs of the 60 Web Host stop schedules (parent and child sessions) and the six steering scenarios. It cold-opens every record prefix and every partial repair with that build's own `openTurnClosers` and inbox projection. It then checks that turns close, approvals have decisions, declared calls have results, reopening adds nothing, accepted prompts survive unless the user deleted them, and job registrations are settled. On the patched build, 2,534 prefixes and 6,749 cold opens show only the issue 8 split (15) and unpaired job audit records (11). On the original build the same logs also show the claimed-prompt loss of issue 2 (42) and the open approvals of issue 6 (305). Any other violation fails the check. A per-event inventory records which operations write several records, whether an `await` separates them, and the evidence for each. [Event atomicity](docs/EVENT-ATOMICITY.md) · [Sweep](test-support/crash-prefix-sweep.ts)
+
+**Bounded liveness.** Four Lean properties say what happens once the environment supplies one event from a named set. After any history and a restart, an accepted prompt is queued or recorded, and one normal turn records it. An answer, a stop of the owning call or a restart decides a pending approval, and the decision never changes afterwards. A stopped call ends aborted at the next finish or restart. A background job settles at settlement or restart and ignores later output. Where the builds differ, the original baseline has a counterexample theorem. None of the properties assumes that the environment eventually acts. [Liveness](model/Model/Liveness.lean)
+
 To inspect which upstream source and rules a unit cites, generate its local trace view.
 
 ```sh
 ../semantic-modeling-harness/bin/smh trace view gate/unit1-gate/trace.json --root upstream --out /tmp/unit1-trace.html
 ```
+
+### Scope of the semantic model
+
+In scope: the tool-call gate, visibility, PTC, approvals, queues and claims, turn and step boundaries, cold recovery, child agents and PTC lineage, background job lifetimes, file delivery, restricted command admission, loopback networking, and Web tool cards. These have Lean models connected to the shared session and Host journal, with real-implementation evidence on both baselines wherever the patches differ.
+
+Out of scope: context compaction, the content and timing of model streams, remote access and SSH filesystems, settings, plugin behavior other than call identity, and the Windows PowerShell tool. Sandboxing is modeled at its admission and process I/O interfaces. Kernel and filesystem implementations are assumptions listed in the trust base, as are the Linux and Windows sandbox backends, which have no deployment certificate. Finite-domain kernel certificates cover units 1, 5, 7, 8, 21, 23, 25 and 31; the other units rely on proofs, recordings and differentials.
+
+Two conventions affect how results read. The patched baseline excludes the Unit 4 identity-freeze patch, so issue 5 is present in it. The journal-to-system projection assumes that a call's public ID equals its tool-call ID, that approval tickets are unique within a session, and that claims come from one inbox; ID reuse is proved separately at the session level. [Trust base](docs/TRUST-BASE.md)
 
 ## Reproduction
 
@@ -339,7 +353,7 @@ sh test-support/apply-fixes.sh
 ./check.sh
 ```
 
-`check.sh` confirms that `upstream/` equals 2e39e70 plus the series, builds every Lean unit, audits theorem dependencies in the shared model and all 53 unit packages, checks shared refinements, builds temporary original and patched Hosts using the installed workspace pnpm and its offline store, replays eight suites and checks cold delivery across torn queue moves on both baselines, and runs the component comparisons. Unit 1 and 7 kernel certificates run by default, as does the Unit 8 Seatbelt certificate on macOS. Unit 8 certifies only the macOS Seatbelt reference profile. The pinned upstream provider also ships Linux bwrap and Landlock, and the Windows restricted-token/ACL runner. Those backends have no corresponding deployment certificate here. On other platforms the run prints `SKIPPED` and lists the certificate in its closing summary. Use `REQUIRE_ALL_CERTIFICATES=1 ./check.sh` to require it. [Upstream runner selection](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70496aa02986ca6a820c5d497e816b69d7e/packages/sandbox/sandbox-local/README.md#runner-selection) · [Environmental assumptions and evidence](docs/TRUST-BASE.md)
+`check.sh` confirms that `upstream/` equals 2e39e70 plus the series, builds every Lean unit, audits theorem dependencies in the shared model and all 53 unit packages, checks shared refinements, builds temporary original and patched Hosts using the installed workspace pnpm and its offline store, replays eight suites and checks cold delivery across torn queue moves on both baselines, sweeps every record prefix of the recorded Host logs through each baseline's cold repair, and runs the component comparisons. Unit 1 and 7 kernel certificates run by default, as does the Unit 8 Seatbelt certificate on macOS. Unit 8 certifies only the macOS Seatbelt reference profile. The pinned upstream provider also ships Linux bwrap and Landlock, and the Windows restricted-token/ACL runner. Those backends have no corresponding deployment certificate here. On other platforms the run prints `SKIPPED` and lists the certificate in its closing summary. Use `REQUIRE_ALL_CERTIFICATES=1 ./check.sh` to require it. [Upstream runner selection](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70496aa02986ca6a820c5d497e816b69d7e/packages/sandbox/sandbox-local/README.md#runner-selection) · [Environmental assumptions and evidence](docs/TRUST-BASE.md)
 
 The default run also certifies production batch handling (31), queued request and approval recovery (21, 23), file version responses (25) and SDK approval binding (5). Each affected unit is measured separately on both builds. [Input domains and limits](docs/LEAN-MODEL-COVERAGE.md#新增有限域证书)
 

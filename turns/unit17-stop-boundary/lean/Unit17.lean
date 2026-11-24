@@ -271,13 +271,6 @@ def outputRefinement : Smh.Refinement
     cases turn <;> cases e <;>
       simp [step,liveStep,drainingStep,stop,Model.liveOutput] <;> grind
 
-def sessionTrace (k : Model.CardOccurrence) : Smh.Refinement Model.observedSession
-    Model.liveOutput :=
-  Model.observeUnit (outputRefinement) fun
-    | .stop j => if j = k then some .stop else none
-    | .signal j (.text x) => if j = k then some (.output x) else none
-    | _ => none
-
 theorem stopped_review_cannot_dispatch (s : Model.SessionState) (k : Model.CardOccurrence)
     (notRun : (s.surfaces k).dispatch ≠ .executed) :
     let cut := Model.sessionMachine.runFrom s [.stop k,.signal k (.reviewResult .dispatch)]

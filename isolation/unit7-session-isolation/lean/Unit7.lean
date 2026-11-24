@@ -225,13 +225,6 @@ def grantRefinement (owner : Owner) (handle : Handle) : Smh.Refinement
 
 def handleId : Handle → Nat | .primary => 0 | .duplicate => 1 | .peer => 2
 
-def sessionGrant (owner : Owner) (handle : Handle) : Smh.Refinement Model.observedSession
-    (Model.currentValue false) :=
-  Model.observeUnit (grantRefinement owner handle) fun
-    | .service (.pathGrant n root active) =>
-      if n = handleId handle then some (.edit ⟨owner,handle,active && root == "extra"⟩) else none
-    | _ => none
-
 def sessionWriteGrant (h : Handle) : Smh.Refinement
     (Model.sessionProtocol {} (fun allow => .service (.pathGrant (handleId h) "extra" allow)))
     (Model.currentValue false) where

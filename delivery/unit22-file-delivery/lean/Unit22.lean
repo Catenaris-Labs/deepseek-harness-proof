@@ -192,7 +192,6 @@ def deliveryCards (ops : List PresentOp) : List (List File) :=
     declare op.owner op.callId (if op.available then .success [op.file] else .failure)
   ops.map fun op => cards op.owner (restart ⟨log,[],[]⟩).durable
 
-
 def changeStages (path : String) : List Json :=
   let owner : Owner := ⟨⟨"A"⟩,1⟩
   let warm : Host := ⟨[],[owner],[(owner,[path])]⟩
@@ -262,20 +261,6 @@ def manifestProjection : Smh.Refinement
   event := some
   init := rfl
   step _ _ := rfl
-
-def backingService (file : Model.FileRef) : Smh.Refinement Model.observedSession
-    (Model.selectedSource (decide (file.backend = .helper),false,(none : Option (List UInt8)))) :=
-  Model.observeSession _ fun
-    | .service (.store source bytes) =>
-      if source.path = file.path then some (.replace (source.backend == .helper) bytes) else none
-    | .service (.link online) => some (.link online)
-    | _ => none
-
-def offeredFileReceipt (k : Model.CardOccurrence) (files : List Model.FileRef) (slot : Nat) : Smh.Refinement Model.observedSession
-    (Model.handoffReceipt files[slot]?) :=
-  Model.observeSession _ fun
-    | .service (.receipt j actual) => if j = k then some actual else none
-    | _ => none
 
 theorem manifestProjectionMixed  :
     Model.servicesSlice.Tracks ((manifestProjection).state) :=

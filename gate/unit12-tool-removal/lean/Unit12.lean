@@ -11,7 +11,6 @@ inductive RegisteredTool | bash | write | read
 inductive ProjectionLifetime | active | disposed
   deriving DecidableEq
 
-
 inductive ToolLookupResult | ran | unknownTool | cancelled
   deriving DecidableEq
 
@@ -177,7 +176,6 @@ def traceSteps (ops : List ToolWithdrawalStep) : List Json := Id.run do
       ("disposed", toJson (!mayStart s)), ("slots", toJson (slots.map RemovalReviewSlot.label)), ("effects", toJson effects)]
   return rows.toList
 
-
 def browserStages (i : ToolRemovalInput) : List Json :=
   let s : RegistryState := {}
   let removed := removeTools s
@@ -212,12 +210,6 @@ def availabilityRefinement (t : RegisteredTool) : Smh.Refinement
   step s e := by
     obtain ⟨available,projections,turn,preset⟩ := s
     cases t <;> cases turn <;> cases available <;> cases e <;> rfl
-
-def sessionTrace (k : Model.CardOccurrence) (t : RegisteredTool) (name : String) : Smh.Refinement Model.observedSession
-    (Model.firstDecision (α := Unit) none) :=
-  Model.observeUnit (availabilityRefinement t) (Model.onSurface k fun
-    | .registry n none => if n = name then some .removeRegistration else none
-    | _ => none)
 
 def providerRegistration (k : Model.CardOccurrence) : Smh.Refinement
     (Model.sessionProtocol {} (fun e => .signal k (Model.SurfaceOp.registration e))) Model.registration :=

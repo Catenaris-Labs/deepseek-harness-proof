@@ -166,14 +166,6 @@ def bufferRefinement (initial : JobRecoveryState) : Smh.Refinement
     cases e <;> cases live : s.live <;> cases settled : s.history.settlement <;>
       simp [step, bufferView, Model.followBuffer, live, settled, restart]
 
-def sessionTrace (k : Model.CardOccurrence) (id : Model.JobId) (initial : JobRecoveryState) : Smh.Refinement Model.observedSession
-    (Model.followBuffer (bufferView initial)) :=
-  Model.observeUnit (bufferRefinement initial) fun
-    | .restart => some .crash
-    | .signal j (.job job (.append x)) => if j = k ∧ job = id then some (.append x) else none
-    | .signal j (.job job .finish) => if j = k ∧ job = id then some (.finish "completed" "" 0) else none
-    | _ => none
-
 def sessionJobBuffer (k : Model.CardOccurrence) (job : Model.JobId) : Smh.Refinement
     (Model.sessionProtocol (Model.startSessionJob k job) (fun e : Model.FollowOp => match e with
       | .crash => .restart | op => .signal k (.job job op)))

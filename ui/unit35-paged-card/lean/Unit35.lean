@@ -174,18 +174,6 @@ theorem paged_head_renders_after_every_prepend (r : LoggedResult) (pages : List 
   have h := (pagedHeadRefinement r).run pages
   simpa [pagedHeadRefinement, Smh.Machine.run, Smh.Machine.runFrom, project] using congrArg (row r) h.symm
 
-def sessionTrace (k : Model.CardOccurrence) (r : LoggedResult) : Smh.Refinement Model.observedSession
-    (Model.pageHead (belongsTo r)) :=
-  Model.observeUnit (pagedHeadRefinement r) (Model.onSurface k fun
-    | .declarationPage rows => some rows
-    | _ => none)
-
-def pageIntervals (k : Model.CardOccurrence) (first next : Nat) : Smh.Refinement Model.observedSession
-    (Model.windowBounds (first,next)) :=
-  Model.observeSession _ (Model.onSurface k fun
-    | .page edge n rows => some ⟨edge,n,rows.length⟩
-    | _ => none)
-
 def sessionDeclaration (k : Model.CardOccurrence) (r : LoggedResult) : Smh.Refinement
     (Model.sessionProtocol {} (fun rows => .signal k (.declarationPage rows)))
     (Model.pageHead (belongsTo r)) where

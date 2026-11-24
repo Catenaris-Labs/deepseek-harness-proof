@@ -151,19 +151,6 @@ def boundsRefinement (w : SequenceWindow α) : Smh.Refinement
     · by_cases h : first = s.first + s.items.length <;>
         simp [pageStep, livePage, Model.windowBounds, h, List.length_append, Nat.add_assoc]
 
-def sessionTrace (k : Model.CardOccurrence) (w : SequenceWindow Model.LoggedCall) : Smh.Refinement Model.observedSession
-    (Model.windowBounds (w.first,w.first + w.items.length)) :=
-  Model.observeUnit (boundsRefinement w) (Model.onSurface k fun
-    | .page edge first rows => some (edge,first,rows)
-    | _ => none)
-
-def liveRowCursor (k : Model.CardOccurrence) (owner : Model.SessionId) : Smh.Refinement Model.observedSession
-    (Model.journalCursor owner) :=
-  Model.observeSession _ (Model.onSurface k fun
-    | .durableRow sid seq _ => some (.row sid seq)
-    | .openJournal sid n => if sid = owner then some (.openAt n) else none
-    | _ => none)
-
 def sessionBounds (k : Model.CardOccurrence) : Smh.Refinement
     (Model.sessionProtocol {} (fun e : Model.PageEdge × Nat × List Model.LoggedCall => .signal k (.page e.1 e.2.1 e.2.2)))
     (Model.windowBounds (0,0)) where

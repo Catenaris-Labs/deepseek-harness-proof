@@ -14,7 +14,7 @@ smh 锁定到 `a2fdf59`。下表按编译通过的精化声明列出各工程的
 
 `sessionMachine` 和 `hostJournal` 的输入类型分别包含所有会话与路由事件。`scopedHost` 需要已登记状态，并通过 `b.allowed` 限制事件。`sessionProtocol` 只接收编码器提供的输入；`inFlightProtocol` 还要求调用已声明且正在运行。组件状态机另行计数。下表按精化类型中**源机器**的声明统计。[检查脚本](../test-support/check-session-coverage.py)
 
-记录观察器的等式对任意解码器和任意目标状态机都成立：过滤尝试过的输入，再重放到目标机器。即使会话忽略了一次输入，观察器也可以消费它。`liveProjection` 只约束记录器的 `live` 字段。记录观察器不计入会话语义验证或语义协议的使用方；协议表分别列出两种直接引用。[记录层定义](../model/Model/SessionObservations.lean)
+早先的 32 条记录观察器已删除。它们只过滤事件记录再重放到目标机器，对任意解码器和任意目标都成立，会话忽略的输入也会被它们消费，因而不能说明会话语义。检查脚本现在拒绝以记录为源的精化。删除后，原先靠观察器凑满两个使用方的协议中，`addressedReceipt`、`handoffReceipt` 和 `selectedSource` 只剩一个单元使用，已分别移入单元 24、48、47；`journalCursor`、`launchStages`、`reservationBook` 和 `windowBounds` 由共享会话模型直接组合，表中以“共享会话模型”计为一个使用方。每个共享协议仍须至少有两个语义使用方。
 
 完整事件的 18 条直接投影包括审批面板断线／重连、流停止及页边界等。另有 43 条保留单元状态及相关的领域状态。协议内输入用原单元转移计算；解码器证明被识别的输入确能编码回同一事件，且覆盖全部可编码输入。遇到其他事件，领域状态机先处理事件，再取单元的读值。单元 2 给出一个可区分的交错：捕获后释放得到 `(true,true)`，中间插入重启再释放得到 `(false,false)`。另有一般反例证明，同一空回调列表无法反推调用是否已登记。63 条 `Tracks` 仅按读值计数，表中完整事件精化另要求逐步转移证明。[完整事件转移](../model/Model/ProtocolExecution.lean) · [单元 2](../gate/unit2-visibility/lean/Unit2.lean) · [字段与路由](../model/Model/FullSession.lean)
 
@@ -28,93 +28,92 @@ smh 锁定到 `a2fdf59`。下表按编译通过的精化声明列出各工程的
 
 表末的“固定原生输入”还要求一条具体的解码等式。例子包括单元 39 把实际日志字节送入具体读取游标、45 把实际响应块送入累积缓冲，以及 9 的审批面板。单元 1 有一个带反馈的客户端，首次守卫拒绝会写入原审批的决定。单元 15 的挂载代际有不同的信息来源。两次不同代际的挂载产生相同的原生日志但不同的网关状态；加入显式挂载通知后，Lean 证明旧答复被忽略、新答复写入原审批。这两条证据使用固定的模型连接方式，未额外声称生产代码中的任意插件均采用该方式。[守卫反馈](../gate/unit1-gate/lean/Unit1.lean) · [窗口代际](../approval/unit15-approval-recovery/lean/Unit15.lean)
 
+**崩溃一致性与有界活性。** 模型事件与上游操作的对应、每个操作写入的记录及记录之间是否隔着 `await`，见逐事件清单。前缀扫描用两条基线各自的冷恢复打开 126 份真实 Host 日志的每个记录前缀和每个部分修复，结果按基线限定允许出现的违反类型。`Liveness.lean` 给出已受理消息、待定审批、停止的调用和后台任务的四条有界活性，以及原版的反例。[事件原子性](EVENT-ATOMICITY.md) · [有界活性](../model/Model/Liveness.lean)
+
 <!-- session-coverage:begin -->
 
-按各精化原本接收的输入分类，共 173 条语义状态机精化。其中 18 条直接投影完整事件，43 条以完整事件驱动带领域状态的单元机器，4 条投影已登记的 Host 窗口，58 条只允许显式编码的会话事件，50 条连接组件或局部协议。前述 58 条各有全 Host 事件重放定理，50 条各有组件替换后 Host 操作与状态相等的定理，明细见本节末表。另有 33 条函数精化。32 条记录观察器仅约束事件解码，单独计数。53 个工程另有 63 条字段定理把实际读取值接到完整会话事件序列。
+按各精化原本接收的输入分类，共 173 条语义状态机精化。其中 18 条直接投影完整事件，43 条以完整事件驱动带领域状态的单元机器，4 条投影已登记的 Host 窗口，58 条只允许显式编码的会话事件，50 条连接组件或局部协议。前述 58 条各有全 Host 事件重放定理，50 条各有组件替换后 Host 操作与状态相等的定理，明细见本节末表。另有 33 条函数精化。53 个工程另有 63 条字段定理把实际读取值接到完整会话事件序列。只过滤事件记录、不读取会话状态的记录观察器不算语义证据，检查会拒绝它们。
 
-| 协议 | 直接引用的语义精化所在工程 | 记录观察器所在工程 |
-| --- | --- | --- |
-| `addressedReceipt` | 24 | 24、48 |
-| `approvalWindow` | 9、15 | 15 |
-| `byteCursor` | 39、40、45 | 39、40、45 |
-| `checkedJournal` | 31、32 | 32 |
-| `currentValue` | 4、7、8、15、30、37、49、50 | 7 |
-| `firstDecision` | 12、15、33、42 | 12、15、33、42 |
-| `followBuffer` | 19、38、40 | 19、38 |
-| `guardScan` | 1、49 | — |
-| `handoffReceipt` | 48 | 22 |
-| `historyFeed` | 1、22、27、28、31、32、39 | 28 |
-| `journalCursor` | 20 | 20、41 |
-| `launchStages` | 6 | — |
-| `liveOutput` | 17、44 | 17、44 |
-| `orderedConsent` | 3、52 | — |
-| `pageHead` | 35、36 | 35 |
-| `receiptIndex` | 13、46 | 13、46 |
-| `registration` | 11、12 | — |
-| `reservationBook` | 51 | 44、51 |
-| `reviewedDispatch` | 16、17 | — |
-| `selectedSource` | 47 | 22 |
-| `snapshotLifetime` | 2、3、side-lookup | — |
-| `streamBuffer` | 18、42 | — |
-| `tokenLineage` | 26、27 | 26、27 |
-| `watchedReview` | 10、11 | — |
-| `windowBounds` | 41 | 35、41 |
+| 协议 | 直接引用的语义精化所在工程 |
+| --- | --- |
+| `approvalWindow` | 9、15、共享会话模型 |
+| `byteCursor` | 39、40、45、共享会话模型 |
+| `checkedJournal` | 31、32 |
+| `currentValue` | 4、7、8、15、30、37、49、50 |
+| `firstDecision` | 12、15、33、42 |
+| `followBuffer` | 19、38、40、共享会话模型 |
+| `guardScan` | 1、49 |
+| `historyFeed` | 1、22、27、28、31、32、39、共享会话模型 |
+| `journalCursor` | 20、共享会话模型 |
+| `launchStages` | 6、共享会话模型 |
+| `liveOutput` | 17、44、共享会话模型 |
+| `orderedConsent` | 3、52、共享会话模型 |
+| `pageHead` | 35、36 |
+| `receiptIndex` | 13、46、共享会话模型 |
+| `registration` | 11、12、共享会话模型 |
+| `reservationBook` | 51、共享会话模型 |
+| `reviewedDispatch` | 16、17、共享会话模型 |
+| `snapshotLifetime` | 2、3、side-lookup、共享会话模型 |
+| `streamBuffer` | 18、42、共享会话模型 |
+| `tokenLineage` | 26、27、共享会话模型 |
+| `watchedReview` | 10、11、共享会话模型 |
+| `windowBounds` | 41、共享会话模型 |
 
-| 工程 | 完整事件直接投影 | 完整事件带领域状态 | 已登记 Host 窗口 | 指定事件集 | 任意交错的字段定理 | 仅记录观察 | 单次函数等式 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| [1](../gate/unit1-gate/lean/Unit1.lean) | `guardsAcrossSession` | — | — | `sessionField` | `sessionFieldMixed` | — | `sharedRefinement` |
-| [2](../gate/unit2-visibility/lean/Unit2.lean) | — | `sessionFieldExecution` | — | `sessionField` | `sessionFieldMixed` | — | `sharedRefinement` |
-| [3](../gate/unit3-ptc/lean/Unit3.lean) | — | `sessionBindingExecution`、`nestedPolicyExecution`、`bindingLifetimeExecution` | — | `sessionBinding`、`nestedPolicy`、`bindingLifetime` | `sessionBindingMixed`、`nestedPolicyMixed`、`bindingLifetimeMixed` | — | `sharedRefinement` |
-| [4](../gate/unit4-args/lean/Unit4.lean) | — | `registryAdmissionExecution` | — | `registryAdmission` | `registryAdmissionMixed` | — | — |
-| [5](../approval/unit5-approval-binding/lean/Unit5.lean) | — | `answerExecution` | `routedApprovalRefinement` | `answerInputs` | `decisionAtMixed`、`answerInputsMixed` | — | — |
-| [6](../isolation/unit6-sandbox-failure/lean/Unit6.lean) | — | `sessionLaunchExecution` | — | `sessionLaunch` | `sessionLaunchMixed` | — | `sharedRefinement` |
-| [7](../isolation/unit7-session-isolation/lean/Unit7.lean) | — | `sessionWriteGrantExecution` | — | `sessionWriteGrant` | `sessionWriteGrantMixed` | `sessionGrant` | — |
-| [8](../isolation/unit8-network-isolation/lean/Unit8.lean) | `sessionAllowlist` | — | — | — | `allowlistMixed` | — | `sharedRefinement` |
-| [9](../approval/unit9-web-approval/lean/Unit9.lean) | `sessionFieldExecution` | — | — | `sessionField` | `sessionFieldMixed` | — | — |
-| [10](../approval/unit10-auto-review-switch/lean/Unit10.lean) | `sessionFieldExecution` | — | — | `sessionField` | `sessionFieldMixed` | — | — |
-| [11](../approval/unit11-auto-review-reload/lean/Unit11.lean) | `sessionFieldExecution`、`reviewAcrossReloadExecution` | — | — | `sessionField`、`reviewAcrossReload` | `sessionFieldMixed`、`reviewAcrossReloadMixed` | — | — |
-| [12](../gate/unit12-tool-removal/lean/Unit12.lean) | `providerRegistrationExecution` | — | — | `providerRegistration` | `providerRegistrationMixed` | `sessionTrace` | `sharedRefinement` |
-| [13](../turns/unit13-prompt-dedup/lean/Unit13.lean) | `receiptAcrossSession` | — | — | `durableReceipt` | `durableReceiptMixed` | `sessionTrace` | `sharedRefinement` |
-| [14](../turns/unit14-queue-claim/lean/Unit14.lean) | — | `claimExecution` | `routedClaims` | `claimInputs` | `waitingAtMixed`、`claimInputsMixed` | — | `sharedRefinement` |
-| [15](../approval/unit15-approval-recovery/lean/Unit15.lean) | `sessionWindowExecution` | — | — | `sessionWindow` | `sessionWindowMixed` | `sessionTrace`、`windowReconnect` | `sharedRefinement` |
-| [16](../approval/unit16-auto-review-failure/lean/Unit16.lean) | — | `sessionFieldExecution` | — | `sessionField` | `sessionFieldMixed` | — | `sharedRefinement` |
-| [17](../turns/unit17-stop-boundary/lean/Unit17.lean) | — | `reviewBeforeStopExecution` | — | `reviewBeforeStop` | `reviewBeforeStopMixed` | `sessionTrace` | `sharedRefinement` |
-| [18](../turns/unit18-model-stream-retry/lean/Unit18.lean) | `sessionFieldExecution` | — | — | `sessionField` | `sessionFieldMixed` | — | `sharedRefinement` |
-| [19](../recovery/unit19-tool-job-results/lean/Unit19.lean) | — | `sessionJobBufferExecution` | — | `sessionJobBuffer` | `sessionJobBufferMixed` | `sessionTrace` | — |
-| [20](../recovery/unit20-result-stream-recovery/lean/Unit20.lean) | — | `sessionNextRowExecution` | — | `sessionNextRow` | `sessionNextRowMixed` | `sessionTrace` | — |
-| [21](../recovery/unit21-host-crash-recovery/lean/Unit21.lean) | — | `claimExecution` | `routedRestoredQueues` | `claimInputs` | `restoredAtMixed`、`claimInputsMixed` | — | `sharedRefinement` |
-| [22](../delivery/unit22-file-delivery/lean/Unit22.lean) | — | `manifestProjectionExecution` | — | `manifestProjection` | `manifestProjectionMixed` | `backingService`、`offeredFileReceipt` | `sharedRefinement` |
-| [23](../approval/unit23-approval-host-crash/lean/Unit23.lean) | — | `coldDeliveryRefinementExecution` | — | `coldDeliveryRefinement` | `coldDeliveryRefinementMixed` | — | `sharedRefinement` |
-| [24](../isolation/unit24-web-identity/lean/Unit24.lean) | — | `sessionPeerReceiptExecution` | — | `sessionPeerReceipt` | `sessionPeerReceiptMixed` | `sessionTrace` | `sharedRefinement` |
-| [25](../isolation/unit25-revocation/lean/Unit25.lean) | `fileProjection`、`routedFileRefinement` | `responseRefinementExecution` | — | `responseRefinement` | `responseRefinementMixed` | — | `sharedRefinement` |
-| [26](../gate/unit26-call-identity/lean/Unit26.lean) | — | `sessionParentsExecution` | — | `sessionParents` | `sessionParentsMixed` | `sessionTrace` | — |
-| [27](../agents/unit27-concurrent-lineage/lean/Unit27.lean) | — | `sessionParentsExecution` | — | `sessionParents` | `sessionParentsMixed` | `enteredTokens` | — |
-| [28](../agents/unit28-sibling-agents/lean/Unit28.lean) | — | `sessionSlotResultExecution` | — | `sessionSlotResult` | `sessionSlotResultMixed` | `sessionTrace` | — |
-| [29](../agents/unit29-sibling-cancel/lean/Unit29.lean) | — | `completionExecution` | `routedChildRefinement` | `completionInputs` | `noticeAtMixed`、`completionInputsMixed` | — | `sharedRefinement`、`completionRefinement` |
-| [30](../agents/unit30-child-rewake/lean/Unit30.lean) | — | `occurrenceRefinementExecution`、`staleRefinementExecution` | — | `occurrenceRefinement`、`staleRefinement` | `occurrenceRefinementMixed`、`staleRefinementMixed` | — | `sharedRefinement`、`completionRefinement`、`noticeRefinement` |
-| [31](../agents/unit31-same-turn-calls/lean/Unit31.lean) | — | `sessionWriterExecution` | — | `sessionWriter` | `sessionWriterMixed` | — | — |
-| [32](../recovery/unit32-call-restart/lean/Unit32.lean) | — | `sessionClosedLogExecution` | — | `sessionClosedLog` | `sessionClosedLogMixed` | `sessionTrace` | — |
-| [33](../recovery/unit33-interrupted-step/lean/Unit33.lean) | — | `sessionRecoveredResultExecution` | — | `sessionRecoveredResult` | `sessionRecoveredResultMixed` | `sessionTrace` | — |
-| [34](../recovery/unit34-unstarted-step/lean/Unit34.lean) | — | `headerRefinementExecution` | — | `headerRefinement` | `headerRefinementMixed` | — | `sharedRefinement` |
-| [35](../ui/unit35-paged-card/lean/Unit35.lean) | — | `sessionDeclarationExecution` | — | `sessionDeclaration` | `sessionDeclarationMixed` | `sessionTrace`、`pageIntervals` | — |
-| [36](../ui/unit36-paged-unknown/lean/Unit36.lean) | — | `sessionPageHeadsExecution` | — | `sessionPageHeads` | `sessionPageHeadsMixed` | `sessionTrace` | `sharedRefinement` |
-| [37](../gate/unit37-hook-identity/lean/Unit37.lean) | — | `sessionIdentityExecution` | — | `sessionIdentity` | `sessionIdentityMixed` | — | — |
-| [38](../recovery/unit38-job-host-crash/lean/Unit38.lean) | — | `sessionJobBufferExecution` | — | `sessionJobBuffer` | `sessionJobBufferMixed` | `sessionTrace` | — |
-| [39](../recovery/unit39-torn-result/lean/Unit39.lean) | `sessionJournalOffsetExecution` | — | — | `sessionJournalOffset` | `sessionJournalOffsetMixed` | `sessionTrace` | — |
-| [40](../recovery/unit40-job-follow/lean/Unit40.lean) | — | `sessionJobBufferExecution` | — | `sessionJobBuffer` | `sessionJobBufferMixed` | `sessionTrace` | — |
-| [41](../ui/unit41-live-pagination/lean/Unit41.lean) | `sessionBoundsExecution` | — | — | `sessionBounds` | `sessionBoundsMixed` | `sessionTrace`、`liveRowCursor` | `sharedRefinement` |
-| [42](../turns/unit42-manual-retry/lean/Unit42.lean) | `retryBufferExecution` | — | — | `retryBuffer` | `retryBufferMixed` | `sessionTrace` | `sharedRefinement` |
-| [43](../turns/unit43-external-stop/lean/Unit43.lean) | — | `sessionProcessExitExecution` | — | `sessionProcessExit` | `sessionProcessExitMixed` | `sessionTrace` | `sharedRefinement` |
-| [44](../isolation/unit44-ptc-budgets/lean/Unit44.lean) | — | `sessionDeadlinesExecution` | — | `sessionDeadlines` | `sessionDeadlinesMixed` | `sessionTrace`、`callbackReservations` | — |
-| [45](../delivery/unit45-large-delivery/lean/Unit45.lean) | `sessionResponseSizeExecution` | — | — | `sessionResponseSize` | `sessionResponseSizeMixed` | `sessionTrace` | `sharedRefinement` |
-| [46](../turns/unit46-stop-crash-redelivery/lean/Unit46.lean) | `receiptAcrossSession` | — | — | `durableReceipt` | `durableReceiptMixed` | `sessionTrace` | `sharedRefinement` |
-| [47](../delivery/unit47-helper-delivery/lean/Unit47.lean) | — | `sessionHelperExecution` | — | `sessionHelper` | `sessionHelperMixed` | — | `sharedRefinement` |
-| [48](../delivery/unit48-desktop-handoff/lean/Unit48.lean) | — | `sessionReceiptExecution` | — | `sessionReceipt` | `sessionReceiptMixed` | `receiverAddress` | — |
-| [49](../gate/unit49-tool-contract/lean/Unit49.lean) | `contractGuardsExecution` | `sessionBindingExecution` | — | `sessionBinding`、`contractGuards` | `sessionBindingMixed`、`contractGuardsMixed` | — | `sharedRefinement` |
-| [50](../isolation/unit50-ptc-network/lean/Unit50.lean) | — | `sessionProxyExecution` | — | `sessionProxy` | `sessionProxyMixed` | — | `sharedRefinement` |
-| [51](../isolation/unit51-ptc-admission/lean/Unit51.lean) | — | `sessionLimitsExecution` | — | `sessionLimits` | `sessionLimitsMixed` | `sessionTrace` | — |
-| [52](../approval/unit52-ptc-child-consent/lean/Unit52.lean) | — | `sessionFieldExecution` | — | `sessionField` | `sessionFieldMixed` | — | — |
-| [side-lookup](../gate/side-lookup/lean/Side.lean) | — | `sessionDefinitionExecution`、`captureLifetimeExecution` | — | `sessionDefinition`、`captureLifetime` | `sessionDefinitionMixed`、`captureLifetimeMixed` | — | `sharedRefinement` |
+| 工程 | 完整事件直接投影 | 完整事件带领域状态 | 已登记 Host 窗口 | 指定事件集 | 任意交错的字段定理 | 单次函数等式 |
+| --- | --- | --- | --- | --- | --- | --- |
+| [1](../gate/unit1-gate/lean/Unit1.lean) | `guardsAcrossSession` | — | — | `sessionField` | `sessionFieldMixed` | `sharedRefinement` |
+| [2](../gate/unit2-visibility/lean/Unit2.lean) | — | `sessionFieldExecution` | — | `sessionField` | `sessionFieldMixed` | `sharedRefinement` |
+| [3](../gate/unit3-ptc/lean/Unit3.lean) | — | `sessionBindingExecution`、`nestedPolicyExecution`、`bindingLifetimeExecution` | — | `sessionBinding`、`nestedPolicy`、`bindingLifetime` | `sessionBindingMixed`、`nestedPolicyMixed`、`bindingLifetimeMixed` | `sharedRefinement` |
+| [4](../gate/unit4-args/lean/Unit4.lean) | — | `registryAdmissionExecution` | — | `registryAdmission` | `registryAdmissionMixed` | — |
+| [5](../approval/unit5-approval-binding/lean/Unit5.lean) | — | `answerExecution` | `routedApprovalRefinement` | `answerInputs` | `decisionAtMixed`、`answerInputsMixed` | — |
+| [6](../isolation/unit6-sandbox-failure/lean/Unit6.lean) | — | `sessionLaunchExecution` | — | `sessionLaunch` | `sessionLaunchMixed` | `sharedRefinement` |
+| [7](../isolation/unit7-session-isolation/lean/Unit7.lean) | — | `sessionWriteGrantExecution` | — | `sessionWriteGrant` | `sessionWriteGrantMixed` | — |
+| [8](../isolation/unit8-network-isolation/lean/Unit8.lean) | `sessionAllowlist` | — | — | — | `allowlistMixed` | `sharedRefinement` |
+| [9](../approval/unit9-web-approval/lean/Unit9.lean) | `sessionFieldExecution` | — | — | `sessionField` | `sessionFieldMixed` | — |
+| [10](../approval/unit10-auto-review-switch/lean/Unit10.lean) | `sessionFieldExecution` | — | — | `sessionField` | `sessionFieldMixed` | — |
+| [11](../approval/unit11-auto-review-reload/lean/Unit11.lean) | `sessionFieldExecution`、`reviewAcrossReloadExecution` | — | — | `sessionField`、`reviewAcrossReload` | `sessionFieldMixed`、`reviewAcrossReloadMixed` | — |
+| [12](../gate/unit12-tool-removal/lean/Unit12.lean) | `providerRegistrationExecution` | — | — | `providerRegistration` | `providerRegistrationMixed` | `sharedRefinement` |
+| [13](../turns/unit13-prompt-dedup/lean/Unit13.lean) | `receiptAcrossSession` | — | — | `durableReceipt` | `durableReceiptMixed` | `sharedRefinement` |
+| [14](../turns/unit14-queue-claim/lean/Unit14.lean) | — | `claimExecution` | `routedClaims` | `claimInputs` | `waitingAtMixed`、`claimInputsMixed` | `sharedRefinement` |
+| [15](../approval/unit15-approval-recovery/lean/Unit15.lean) | `sessionWindowExecution` | — | — | `sessionWindow` | `sessionWindowMixed` | `sharedRefinement` |
+| [16](../approval/unit16-auto-review-failure/lean/Unit16.lean) | — | `sessionFieldExecution` | — | `sessionField` | `sessionFieldMixed` | `sharedRefinement` |
+| [17](../turns/unit17-stop-boundary/lean/Unit17.lean) | — | `reviewBeforeStopExecution` | — | `reviewBeforeStop` | `reviewBeforeStopMixed` | `sharedRefinement` |
+| [18](../turns/unit18-model-stream-retry/lean/Unit18.lean) | `sessionFieldExecution` | — | — | `sessionField` | `sessionFieldMixed` | `sharedRefinement` |
+| [19](../recovery/unit19-tool-job-results/lean/Unit19.lean) | — | `sessionJobBufferExecution` | — | `sessionJobBuffer` | `sessionJobBufferMixed` | — |
+| [20](../recovery/unit20-result-stream-recovery/lean/Unit20.lean) | — | `sessionNextRowExecution` | — | `sessionNextRow` | `sessionNextRowMixed` | — |
+| [21](../recovery/unit21-host-crash-recovery/lean/Unit21.lean) | — | `claimExecution` | `routedRestoredQueues` | `claimInputs` | `restoredAtMixed`、`claimInputsMixed` | `sharedRefinement` |
+| [22](../delivery/unit22-file-delivery/lean/Unit22.lean) | — | `manifestProjectionExecution` | — | `manifestProjection` | `manifestProjectionMixed` | `sharedRefinement` |
+| [23](../approval/unit23-approval-host-crash/lean/Unit23.lean) | — | `coldDeliveryRefinementExecution` | — | `coldDeliveryRefinement` | `coldDeliveryRefinementMixed` | `sharedRefinement` |
+| [24](../isolation/unit24-web-identity/lean/Unit24.lean) | — | `sessionPeerReceiptExecution` | — | `sessionPeerReceipt` | `sessionPeerReceiptMixed` | `sharedRefinement` |
+| [25](../isolation/unit25-revocation/lean/Unit25.lean) | `fileProjection`、`routedFileRefinement` | `responseRefinementExecution` | — | `responseRefinement` | `responseRefinementMixed` | `sharedRefinement` |
+| [26](../gate/unit26-call-identity/lean/Unit26.lean) | — | `sessionParentsExecution` | — | `sessionParents` | `sessionParentsMixed` | — |
+| [27](../agents/unit27-concurrent-lineage/lean/Unit27.lean) | — | `sessionParentsExecution` | — | `sessionParents` | `sessionParentsMixed` | — |
+| [28](../agents/unit28-sibling-agents/lean/Unit28.lean) | — | `sessionSlotResultExecution` | — | `sessionSlotResult` | `sessionSlotResultMixed` | — |
+| [29](../agents/unit29-sibling-cancel/lean/Unit29.lean) | — | `completionExecution` | `routedChildRefinement` | `completionInputs` | `noticeAtMixed`、`completionInputsMixed` | `sharedRefinement`、`completionRefinement` |
+| [30](../agents/unit30-child-rewake/lean/Unit30.lean) | — | `occurrenceRefinementExecution`、`staleRefinementExecution` | — | `occurrenceRefinement`、`staleRefinement` | `occurrenceRefinementMixed`、`staleRefinementMixed` | `sharedRefinement`、`completionRefinement`、`noticeRefinement` |
+| [31](../agents/unit31-same-turn-calls/lean/Unit31.lean) | — | `sessionWriterExecution` | — | `sessionWriter` | `sessionWriterMixed` | — |
+| [32](../recovery/unit32-call-restart/lean/Unit32.lean) | — | `sessionClosedLogExecution` | — | `sessionClosedLog` | `sessionClosedLogMixed` | — |
+| [33](../recovery/unit33-interrupted-step/lean/Unit33.lean) | — | `sessionRecoveredResultExecution` | — | `sessionRecoveredResult` | `sessionRecoveredResultMixed` | — |
+| [34](../recovery/unit34-unstarted-step/lean/Unit34.lean) | — | `headerRefinementExecution` | — | `headerRefinement` | `headerRefinementMixed` | `sharedRefinement` |
+| [35](../ui/unit35-paged-card/lean/Unit35.lean) | — | `sessionDeclarationExecution` | — | `sessionDeclaration` | `sessionDeclarationMixed` | — |
+| [36](../ui/unit36-paged-unknown/lean/Unit36.lean) | — | `sessionPageHeadsExecution` | — | `sessionPageHeads` | `sessionPageHeadsMixed` | `sharedRefinement` |
+| [37](../gate/unit37-hook-identity/lean/Unit37.lean) | — | `sessionIdentityExecution` | — | `sessionIdentity` | `sessionIdentityMixed` | — |
+| [38](../recovery/unit38-job-host-crash/lean/Unit38.lean) | — | `sessionJobBufferExecution` | — | `sessionJobBuffer` | `sessionJobBufferMixed` | — |
+| [39](../recovery/unit39-torn-result/lean/Unit39.lean) | `sessionJournalOffsetExecution` | — | — | `sessionJournalOffset` | `sessionJournalOffsetMixed` | — |
+| [40](../recovery/unit40-job-follow/lean/Unit40.lean) | — | `sessionJobBufferExecution` | — | `sessionJobBuffer` | `sessionJobBufferMixed` | — |
+| [41](../ui/unit41-live-pagination/lean/Unit41.lean) | `sessionBoundsExecution` | — | — | `sessionBounds` | `sessionBoundsMixed` | `sharedRefinement` |
+| [42](../turns/unit42-manual-retry/lean/Unit42.lean) | `retryBufferExecution` | — | — | `retryBuffer` | `retryBufferMixed` | `sharedRefinement` |
+| [43](../turns/unit43-external-stop/lean/Unit43.lean) | — | `sessionProcessExitExecution` | — | `sessionProcessExit` | `sessionProcessExitMixed` | `sharedRefinement` |
+| [44](../isolation/unit44-ptc-budgets/lean/Unit44.lean) | — | `sessionDeadlinesExecution` | — | `sessionDeadlines` | `sessionDeadlinesMixed` | — |
+| [45](../delivery/unit45-large-delivery/lean/Unit45.lean) | `sessionResponseSizeExecution` | — | — | `sessionResponseSize` | `sessionResponseSizeMixed` | `sharedRefinement` |
+| [46](../turns/unit46-stop-crash-redelivery/lean/Unit46.lean) | `receiptAcrossSession` | — | — | `durableReceipt` | `durableReceiptMixed` | `sharedRefinement` |
+| [47](../delivery/unit47-helper-delivery/lean/Unit47.lean) | — | `sessionHelperExecution` | — | `sessionHelper` | `sessionHelperMixed` | `sharedRefinement` |
+| [48](../delivery/unit48-desktop-handoff/lean/Unit48.lean) | — | `sessionReceiptExecution` | — | `sessionReceipt` | `sessionReceiptMixed` | — |
+| [49](../gate/unit49-tool-contract/lean/Unit49.lean) | `contractGuardsExecution` | `sessionBindingExecution` | — | `sessionBinding`、`contractGuards` | `sessionBindingMixed`、`contractGuardsMixed` | `sharedRefinement` |
+| [50](../isolation/unit50-ptc-network/lean/Unit50.lean) | — | `sessionProxyExecution` | — | `sessionProxy` | `sessionProxyMixed` | `sharedRefinement` |
+| [51](../isolation/unit51-ptc-admission/lean/Unit51.lean) | — | `sessionLimitsExecution` | — | `sessionLimits` | `sessionLimitsMixed` | — |
+| [52](../approval/unit52-ptc-child-consent/lean/Unit52.lean) | — | `sessionFieldExecution` | — | `sessionField` | `sessionFieldMixed` | — |
+| [side-lookup](../gate/side-lookup/lean/Side.lean) | — | `sessionDefinitionExecution`、`captureLifetimeExecution` | — | `sessionDefinition`、`captureLifetime` | `sessionDefinitionMixed`、`captureLifetimeMixed` | `sharedRefinement` |
 
 以下 58 条定理从任意起始 Host 和任意长度的路由输入推出原生会话的读值。50 条组件替换定理在所有使用公开视图的 Host 客户端中保持整个 Host 状态。其中 8 条另给出了固定的原生解码以及独立重放具体组件的等式。
 

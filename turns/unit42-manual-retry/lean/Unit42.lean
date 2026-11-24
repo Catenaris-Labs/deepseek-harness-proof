@@ -163,13 +163,6 @@ def terminalRefinement : Smh.Refinement (⟨.active,settle⟩ : Smh.Machine Retr
   init := rfl
   step s e := by cases s <;> cases e <;> rfl
 
-def sessionTrace (k : Model.CardOccurrence) : Smh.Refinement Model.observedSession
-    (Model.firstDecision (α := RetryPhase) none) :=
-  Model.observeUnit (terminalRefinement) fun
-    | .stop j => if j = k then some .stopped else none
-    | .finish j _ => if j = k then some .completed else none
-    | _ => none
-
 theorem stop_discards_uncommitted_proposals (s : Model.SessionState) (k : Model.CardOccurrence)
     (openAttempt : (s.surfaces k).stream.phase = .open) :
     let cut := Model.sessionMachine.runFrom s [.stop k,.signal k (.stream .retry),.signal k (.stream .run)]

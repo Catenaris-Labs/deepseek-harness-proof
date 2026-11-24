@@ -183,6 +183,10 @@ for (const mode of ['jsonl', 'zstd-small', 'zstd-48k', 'zstd-56k', 'claim', 'sql
           }
         }
       }
+      if (process.env.DSH_SESSION_DUMP && !interruptedTransaction) {
+        // The crash-prefix sweep replays every record prefix of this durable log.
+        await appendFile(process.env.DSH_SESSION_DUMP, JSON.stringify({ source: 'steer:' + mode, events: ends }) + '\n')
+      }
       if (!interruptedTransaction) await first.host.crash()
       const snapshot = join(base, 'flushed')
       await rename(world, snapshot)

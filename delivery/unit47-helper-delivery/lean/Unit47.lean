@@ -3,6 +3,16 @@ import Lean.Data.Json
 open Lean
 namespace Unit47
 
+/-- Only this unit uses this protocol, so it is defined here rather than in the shared model. -/
+inductive SourceChange (α : Type) | replace (remote : Bool) (bytes : Option α) | link (online : Bool)
+def selectedSource (initial : Bool × Bool × Option α) :
+    Smh.Machine (Bool × Bool × Option α) (SourceChange α) where
+  init := initial
+  step s e := match e with
+    | .replace remote b => if remote == s.1 then (s.1,s.2.1,b) else s
+    | .link online => if s.1 then (true,online,s.2.2) else s
+
+
 /-- Downloading a remote delivery observes the backing service's reply. -/
 def download (reply : Option α) (_hostCopy : α) := reply
 
@@ -94,7 +104,7 @@ def routeView (s : HelperTransfer α) := match s.source with
 
 def sourceRefinement (initial : HelperTransfer α) : Smh.Refinement
     (⟨initial,applyTransfer⟩ : Smh.Machine (HelperTransfer α) _)
-    (Model.selectedSource (routeView initial)) where
+    (selectedSource (routeView initial)) where
   state := routeView
   event | .localFile b => some (.replace false b) | .remoteFile b => some (.replace true b)
         | .link online => some (.link online)
@@ -113,11 +123,11 @@ theorem session_source_matches_helper (s : Model.SessionState) (path : String) (
   cases src <;> cases h : s.services.helperOnline <;> simp [finishRead,readDelivery,Model.sourceBytes,h]
 
 def sessionHelper (path : String) (src : Source) : Smh.Refinement
-    (Model.sessionProtocol {} (fun e : Model.SourceChange (List UInt8) =>
+    (Model.sessionProtocol {} (fun e : SourceChange (List UInt8) =>
       match e with
       | .replace remote bs => .service (.store ⟨if remote then .helper else .localDisk,path⟩ bs)
       | .link on => .service (.link on)))
-    (Model.selectedSource (decide (src = .remote),false,(none : Option (List UInt8)))) where
+    (selectedSource (decide (src = .remote),false,(none : Option (List UInt8)))) where
   state s := (decide (src = .remote),decide (src = .remote) && s.services.helperOnline,
     s.services.files ⟨if src = .remote then .helper else .localDisk,path⟩)
   event := some
@@ -125,7 +135,7 @@ def sessionHelper (path : String) (src : Source) : Smh.Refinement
   step s e := by
     cases e with
     | replace remote bs => cases src <;> cases remote <;>
-        simp [Model.sessionProtocol,Model.sessionStep,Model.serviceStep,Model.selectedSource,Model.putAt]
+        simp [Model.sessionProtocol,Model.sessionStep,Model.serviceStep,selectedSource,Model.putAt]
     | link on => cases src <;> rfl
 
 theorem sessionHelperMixed (path : String) (src : Source) :

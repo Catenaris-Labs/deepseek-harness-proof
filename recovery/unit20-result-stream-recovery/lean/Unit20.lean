@@ -276,7 +276,6 @@ theorem reopened_cursor_accepts_next_fragment (s : StreamCursor) (n : Nat) :
     frameStep (frameStep s (.openAt n)).1 (.fragment true n) =
       (⟨some (n+1),none,false⟩,"transient") := by simp [frameStep]
 
-
 /-- Count the target on screen, and in A's committed history. The held
 reply is transient; a held tool result already belongs to the journal. -/
 def cutStages (i : ResultStreamInput) : List (Nat × Nat) :=
@@ -335,13 +334,6 @@ def streamCursorRefinement (owner : Session) : Smh.Refinement
       by_cases same : entry.owner = j.owner <;> by_cases old : entry.seq < j.next <;>
         by_cases next : entry.seq = j.next <;>
         simp [journalFrameStep,append,Model.journalCursor,same,old,next]
-
-def sessionTrace (owner : Session) (localId : Model.SessionId) (k : Model.CardOccurrence) : Smh.Refinement Model.observedSession
-    (Model.journalCursor (κ := Session) owner) :=
-  Model.observeUnit (streamCursorRefinement owner) (Model.onSurface k fun
-    | .durableRow sid seq text => some (.row ⟨if sid = localId then owner else (match owner with | .a => .b | .b => .a),seq,text,true⟩)
-    | .openJournal sid n => if sid = localId then some (.openAt [] n none) else none
-    | _ => none)
 
 def sessionNextRow (k : Model.CardOccurrence) (owner : Model.SessionId) : Smh.Refinement
     (Model.sessionProtocol {} (fun e : Model.CursorEvent Model.SessionId => match e with

@@ -111,13 +111,6 @@ def redeliveryRefinement : Smh.Refinement
   init := rfl
   step s e := by obtain ⟨p,n⟩ := s; cases e <;> cases p <;> rfl
 
-def sessionTrace (p : Model.PromptIdentity) : Smh.Refinement Model.observedSession
-    Model.receiptIndex :=
-  Model.observeUnit (redeliveryRefinement) fun
-    | .submit q _ => if q.requestId = p.requestId then some .deliver else none
-    | .restart => some .crash
-    | _ => none
-
 def durableReceipt (p : Model.PromptIdentity) : Smh.Refinement
     (Model.sessionProtocol {} (fun submit : Bool => if submit then .submit p true else .restart))
     Model.receiptIndex :=

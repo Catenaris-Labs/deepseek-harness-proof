@@ -261,7 +261,6 @@ where
       let state := fun key => (statusText (after key).status,(view after key).1)
       Json.mkObj [("reply",toJson lines),("a",toJson (state ⟨"A"⟩)),("b",toJson (state ⟨"B"⟩))] :: go after rest
 
-
 /-- All four producers have published their first line before any of their
 terminal barriers is opened. Model Web's non-consuming view for every job
 after each release, including the producers which are still running. -/
@@ -307,13 +306,6 @@ def jobFeedRefinement (k : Model.JobId) (jobs : Registry) : Smh.Refinement
           simp [jobStep, finishJob, observedBuffer, updateAt, Model.followBuffer, h]
     · cases op <;> simp [jobStep, writeJob, finishJob, consume, observedBuffer, same, updateAt, Ne.symm same]
       all_goals split <;> simp_all [Ne.symm same]
-
-def sessionTrace (k : Model.CardOccurrence) (id : Model.JobId) (jobs : Registry) : Smh.Refinement Model.observedSession
-    (Model.followBuffer (observedBuffer id jobs)) :=
-  Model.observeUnit (jobFeedRefinement id jobs) (Model.onSurface k fun
-    | .job j (.append x) => some (j,.append x)
-    | .job j .finish => some (j,.settle .completed)
-    | _ => none)
 
 def sessionJobBuffer (k : Model.CardOccurrence) (job : Model.JobId) : Smh.Refinement
     (Model.sessionProtocol (Model.startSessionJob k job) (fun e : Model.FollowOp => match e with

@@ -15,6 +15,7 @@ UPSTREAM = ROOT / "upstream"
 ORIGINAL_REV = "2e39e70496aa02986ca6a820c5d497e816b69d7e"
 SDK = ROOT / "approval/unit5-approval-binding"
 INBOX = ROOT / "turns/unit14-queue-claim"
+CRASH_LOGS = "crash-prefix-logs.ndjson"
 
 
 def record_and_check(smh, directory, mode, script, expected_runs, expected_steps, protocol="",
@@ -36,7 +37,23 @@ def record_system(directory, host):
         subprocess.run([host / "node_modules/.bin/vitest", "run", "--config", "vitest.web.config.ts",
                         Path(staged.name).name], cwd=host, check=True, env={**os.environ,
                         "DSH_SNAPSHOT": "replay", "DSH_JOB_RECORDING": str(directory / "detached-job.jsonl"),
-                        "DSH_SYSTEM_RECORDING": str(directory / "system.jsonl")})
+                        "DSH_SYSTEM_RECORDING": str(directory / "system.jsonl"),
+                        "DSH_SESSION_DUMP": str(host / CRASH_LOGS)})
+
+
+def sweep_crash_prefixes(host, patched):
+    """Cold-open every record prefix of the dumped Host logs with this baseline's repair."""
+    with tempfile.TemporaryDirectory(dir=host / "apps/web/tests", prefix="crash-prefix-") as staging:
+        script = Path(staging) / "crash-prefix-sweep.ts"
+        shutil.copyfile(ROOT / "test-support/crash-prefix-sweep.ts", script)
+        run = subprocess.run(["node", "--import", host / "node_modules/tsx/dist/loader.mjs", script,
+                              "patched" if patched else "original", host / CRASH_LOGS],
+                             cwd=host, env={**os.environ, "TSX_TSCONFIG_PATH": str(host / "tsconfig.json")},
+                             text=True, stdout=subprocess.PIPE, check=True)
+    summary = json.loads(run.stdout)
+    print(f"crash prefixes {summary['baseline']}: {summary['logs']} logs from {summary['scenarios']} scenarios, "
+          f"{summary['prefixes']} prefixes, {summary['opens']} cold opens; violations {json.dumps(summary['violations'])}",
+          flush=True)
 
 
 def compare_steer_observations(rows, scans, patched):
@@ -86,6 +103,7 @@ def record_steer_recovery(host, patched):
         subprocess.run([host / "node_modules/.bin/vitest", "run", "--config", "vitest.web.config.ts",
                         f"{stage.name}/steer-recovery.e2e.ts"], cwd=host, check=True,
                        env={**os.environ, "DSH_SNAPSHOT": "replay", "DSH_TEST_PATCHED": str(int(patched)),
+                            "DSH_SESSION_DUMP": str(host / CRASH_LOGS),
                             "DSH_STEER_REPORT": str(report), "DSH_ZSTD_REPORT": str(stage / "scans.ndjson")})
         rows = [json.loads(line) for line in report.read_text().splitlines()]
         scans = [json.loads(line) for line in (stage / "scans.ndjson").read_text().splitlines()]
@@ -200,6 +218,7 @@ def check_original(smh, directory, protocol):
     (base / "upstream").symlink_to(source, target_is_directory=True)
     record_steer_recovery(source, False)
     record_system(base, source)
+    sweep_crash_prefixes(source, False)
     check_recording(smh, base, "detached-job", 1, 6)
     if observations(base / "detached-job.jsonl", "detached-job") != observations(directory / "detached-job.jsonl", "detached-job"):
         raise ValueError("published job lifetime changed across builds")
@@ -268,6 +287,7 @@ def main():
         patched = build_host(Path(tmp), True)
         record_steer_recovery(patched, True)
         record_system(Path(tmp), patched)
+        sweep_crash_prefixes(patched, True)
         check_recording(smh, Path(tmp), "detached-job", 1, 6)
         check_recording(smh, Path(tmp), "system", 60, 255)
         record_and_check(smh, Path(tmp), "approvals", SDK / "probe.ts", len(inputs), 4 * len(inputs), protocol)

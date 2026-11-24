@@ -5,6 +5,13 @@ open Lean
 
 namespace Unit24
 
+/-- Only this unit uses this protocol, so it is defined here rather than in the shared model. -/
+def addressedReceipt (initial : String × String × Bool) :
+    Smh.Machine (String × String × Bool) (String × String) where
+  init := initial
+  step s e := (s.1,s.2.1,s.2.2 || decide ((s.1,s.2.1) = e))
+
+
 abbrev LoginPrincipal := Model.SessionPrincipal String
 
 structure PeerApproval where
@@ -173,7 +180,6 @@ def policyView (i : PolicyInput) : Json :=
   Json.mkObj [("timeline", toJson (mayReadTimeline who f)), ("answer",toJson reply.allowed),
     ("files",toJson ([FileRoute.stat,.read,.readBytes].map fun r => fileResponse r who f != .denied))]
 
-
 /-- A timeline grant and observing it do not deliver an approval decision. -/
 def ownerStages (actions : List Bool) : List Json := Id.run do
   let mut state : PeerApproval := ⟨"owner","original",false,0⟩
@@ -182,7 +188,6 @@ def ownerStages (actions : List Bool) : List Json := Id.run do
     if answer then state := allowOnce state (ownerReply state)
     rows := rows.push <| Json.mkObj [("decisions",toJson (decisions state)),("effects",toJson state.executions)]
   return rows.toList
-
 
 inductive RequestOp | share | unshare | inspectOwner | inspectViewer
   deriving FromJson
@@ -268,20 +273,14 @@ def sharedRefinement (f : FileDelivery) : Smh.FnRefinement
     reuse the owner's first answer. The guarded operation is the ordinary allow reply. -/
 def replyKeyRefinement (initial : PeerApproval) : Smh.Refinement
     (⟨initial,allowOnce⟩ : Smh.Machine PeerApproval Reply)
-    (Model.addressedReceipt (initial.peer,initial.event,initial.allowed)) where
+    (addressedReceipt (initial.peer,initial.event,initial.allowed)) where
   state s := (s.peer,s.event,s.allowed)
   event r := if r.principal = .owner ∧ r.mayAnswer then some (r.peer,r.event) else none
   init := rfl
   step s r := by
     cases principal : r.principal <;> cases access : r.mayAnswer <;>
       by_cases peer : s.peer = r.peer <;> by_cases event : s.event = r.event <;> cases old : s.allowed <;>
-      simp [Model.addressedReceipt,allowOnce,principal,access,peer,event,old]
-
-def sessionTrace (k : Model.CardOccurrence) (initial : PeerApproval) : Smh.Refinement Model.observedSession
-    (Model.addressedReceipt (initial.peer,initial.event,initial.allowed)) :=
-  Model.observeUnit (replyKeyRefinement initial) (Model.onSurface k fun
-    | .peerReply peer id owner allowed => some ⟨if owner then .owner else .viewer peer,allowed,peer,id.raw⟩
-    | _ => none)
+      simp [addressedReceipt,allowOnce,principal,access,peer,event,old]
 
 /-- Track replays of this peer's allow reply from an arbitrary gateway state.
     The first accepted reply closes the actual ask as well as saving the receipt. -/

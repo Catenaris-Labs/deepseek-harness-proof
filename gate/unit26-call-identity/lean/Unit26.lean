@@ -155,12 +155,6 @@ theorem session_body_retains_root (s : Model.SessionState) (k : Model.CardOccurr
       some (body.toToolExecutionIdentity,body.parent,body.rootCallId) := by
   simp [Model.sessionStep,Model.surfaceStep,Model.putAt,live]
 
-def sessionTrace (k : Model.CardOccurrence) (initial : LineageIdentity) : Smh.Refinement Model.observedSession
-    (Model.tokenLineage (initial.rootCallId,initial.parent,initial.token)) :=
-  Model.observeUnit (nestedTokenRefinement initial) (Model.onSurface k fun
-    | .ptcEnter id name token => some (id,name,token)
-    | _ => none)
-
 def sessionParents (k : Model.CardOccurrence) (id root : Model.ToolCallId) (name : String) (parent : Option Nat) (token : Nat) : Smh.Refinement
     (Model.inFlightProtocol k {} (fun next => .ptcEnter id name next))
     (Model.tokenLineage (root,parent,token)) :=

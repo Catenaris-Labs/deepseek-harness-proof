@@ -209,12 +209,6 @@ def physicalCursorRefinement : Smh.Refinement
       rw [ih]
       by_cases lf : byte = 10 <;> simp [byteStep,Model.byteCursor,lf] <;> omega
 
-def sessionTrace (k : Model.CardOccurrence) : Smh.Refinement Model.observedSession
-    Model.byteCursor :=
-  Model.observeUnit (physicalCursorRefinement) (Model.onSurface k fun
-    | .journalBytes bytes => some (bytes.map UInt8.toNat)
-    | _ => none)
-
 def sessionJournalOffset (k : Model.CardOccurrence) : Smh.Refinement
     (Model.sessionProtocol {} (fun bytes => .signal k (.journalBytes bytes)))
     Model.byteCursor where

@@ -142,12 +142,6 @@ def ringEndRefinement (budget : Nat) : Smh.Refinement
     simpa [writeRing, Model.byteCursor, List.map_append, List.sum_append, Nat.add_assoc] using
       trimmed_end_is_original_end (s.2 ++ [x]) s.1 budget
 
-def sessionTrace (k : Model.CardOccurrence) (job : Model.JobId) (budget : Nat) : Smh.Refinement Model.observedSession
-    Model.byteCursor :=
-  Model.observeUnit (ringEndRefinement budget) (Model.onSurface k fun
-    | .job j (.append x) => if j = job then some x else none
-    | _ => none)
-
 def sessionJobBuffer (k : Model.CardOccurrence) (job : Model.JobId) : Smh.Refinement
     (Model.sessionProtocol (Model.startSessionJob k job) (fun e : Model.FollowOp => match e with
       | .crash => .restart | op => .signal k (.job job op)))

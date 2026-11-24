@@ -287,12 +287,6 @@ def receiptRefinement : Smh.Refinement
     | submit valid => cases p <;> cases valid <;> rfl
     | claim | execute | remove => cases p <;> rfl
 
-def sessionTrace (p : Model.PromptIdentity) : Smh.Refinement Model.observedSession
-    Model.receiptIndex :=
-  Model.observeUnit (receiptRefinement) fun
-    | .submit q _ => if q.requestId = p.requestId then some (.submit true) else none
-    | _ => none
-
 def durableReceipt (p : Model.PromptIdentity) : Smh.Refinement
     (Model.sessionProtocol {} (fun submit : Bool => if submit then .submit p true else .restart))
     Model.receiptIndex :=

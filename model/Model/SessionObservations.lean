@@ -2,42 +2,6 @@ import Model.Session
 
 namespace Model
 
-/-- Non-durable trace instrumentation. The live state advances via sessionStep
-    even for an input that none of the trace subscribers consume. -/
-structure ObservedSession where
-  live : SessionState := {}
-  newestFirst : List SessionOp := []
-
-def observedSession : Smh.Machine ObservedSession SessionOp where
-  init := {}
-  step s e := ⟨sessionStep s.live e, e :: s.newestFirst⟩
-
-def liveProjection : Smh.Refinement observedSession sessionMachine where
-  state := ObservedSession.live
-  event := some
-  init := rfl
-  step _ _ := rfl
-
-/-- A monitor of attempted inputs. Any reducer and decoder satisfy this
-    recording law, including a decoder that accepts inputs ignored by the
-    session. A comparison with live state requires a separate semantic proof. -/
-def observeSession (m : Smh.Machine σ ε) (read : SessionOp → Option ε) :
-    Smh.Refinement observedSession m where
-  state s := m.run (s.newestFirst.reverse.filterMap read)
-  event := read
-  init := rfl
-  step s e := by
-    cases h : read e <;> simp [observedSession,Smh.Machine.run,Smh.Machine.runFrom,
-      List.filterMap_append,List.foldl_append,h]
-
-def observeUnit {source : Smh.Machine σ ε} {target : Smh.Machine τ δ}
-    (r : Smh.Refinement source target) (decode : SessionOp → Option ε) :
-    Smh.Refinement observedSession target := (observeSession source decode).trans r
-
-def onSurface (k : CardOccurrence) (read : SurfaceOp → Option ε) : SessionOp → Option ε
-  | .signal j e => if j = k then read e else none
-  | _ => none
-
 /-- Compute the same protocol state from a live occurrence field and a
     detailed unit reducer on the unit's entire input trace. -/
 def surfaceProjection (k : CardOccurrence) (m : Smh.Machine σ ε) (view : CallSurface → σ)

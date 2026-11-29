@@ -23,4 +23,13 @@ theorem hash_instantiation (hash : List UInt8 → String) (vectors : ∀ p, hash
     (statBody body : Payload) (url : Url) :
     Unit25.serveSnapshot hash (requested url) (bytes body) = expected true statBody body url := by
   simp [Unit25.serveSnapshot,expected,vectors]
+
+/-- Reads the version fix is meant to change: the file was replaced between the stat and the body read. -/
+def trigger (statBody body : Payload) : Bool := token statBody != token body
+
+/-- Regression frame: the two read paths serve the same response exactly when the file did not change mid-read. -/
+theorem frame : ∀ (statBody body : Payload) (url : Url),
+    (expected true statBody body url = expected false statBody body url ↔ trigger statBody body = false) := by
+  intro statBody body url
+  rcases url with _ | _ | p <;> cases statBody <;> cases body <;> (try cases p) <;> decide
 end FileVersionCertificate

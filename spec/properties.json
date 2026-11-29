@@ -1189,5 +1189,69 @@
     "findings": [
       7
     ]
+  },
+  {
+    "id": "regression.duplicate-batch",
+    "unit": null,
+    "claim": "第 1 处的修复只在批内有重复调用 ID 时改变写入结果。修复版的单元 31 证书据此由内核证明：其余输入上，修复版实现满足原版规格。",
+    "rules": null,
+    "theorems": [
+      "BatchCertificate.frame"
+    ],
+    "evidence": [
+      "evidence/shared/certificates/Batch.lean",
+      "evidence/shared/runtime_certificates.py"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "regression.cold-restart",
+    "unit": null,
+    "claim": "第 2、6 处的修复只在重启时存在已领取未写入历史的消息、或存在未决审批时改变冷恢复，对任意会话历史成立，且条件是精确的。修复版的单元 21、23 证书据此由内核证明：其余输入上，修复版实现满足原版规格。",
+    "rules": null,
+    "theorems": [
+      "Model.quiet_iff_restart_unchanged",
+      "Model.recovery_frame",
+      "Model.recovery_replay_frame",
+      "RecoveryCertificate.frame",
+      "RecoveryCertificate.trigger_changes",
+      "ApprovalAuditCertificate.frame"
+    ],
+    "evidence": [
+      "evidence/shared/certificates/Recovery.lean",
+      "evidence/shared/certificates/ApprovalAudit.lean",
+      "evidence/shared/runtime_certificates.py",
+      "evidence/shared/check-recorded-cases.py"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "regression.version-link",
+    "unit": null,
+    "claim": "第 7 处的修复只在文件于读取元数据和读取内容之间被替换时改变响应。修复版的单元 25 证书据此由内核证明：其余输入上，修复版实现满足原版规格。",
+    "rules": null,
+    "theorems": [
+      "FileVersionCertificate.frame"
+    ],
+    "evidence": [
+      "evidence/shared/certificates/FileVersion.lean",
+      "evidence/shared/runtime_certificates.py"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "regression.cancel-window",
+    "unit": null,
+    "claim": "第 10 处的修复只在请求序列含停止时改变结果：对任意不含停止的请求序列和任意位置，两版模型相同；在录制的 11 种窗口调度上，含停止的每一种都被改变。",
+    "rules": null,
+    "theorems": [
+      "Model.AwaitWindow.restore_frame",
+      "Model.AwaitWindow.restore_changes_every_window_stop"
+    ],
+    "evidence": [
+      "evidence/shared/await-interleavings.e2e.ts",
+      "evidence/shared/check-recorded-cases.py"
+    ],
+    "status": "holds"
   }
 ]

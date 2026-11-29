@@ -22,4 +22,29 @@ def expected (patched atStep : Bool) (cut : Cut) (rs : Restarts) (seed : Identit
     (receipt.1,receipt.2,if next = .queued && atStep then [seed] else [],
       if next = .queued && !atStep then [seed] else [],if next = .recorded then [seed] else []))
     (schedule cut rs)
+
+/-- Schedules the claimed-prompt fix is meant to change: a restart after the claim, before `user/message`. -/
+def trigger : Cut → Bool | .claimed => true | _ => false
+
+/-- Regression frame: outside the trigger the two journals produce the same frames for every probe identity. -/
+theorem frame : ∀ (atStep : Bool) (cut : Cut) (rs : Restarts) (seed : Identity),
+    trigger cut = false → expected true atStep cut rs seed = expected false atStep cut rs seed := by
+  intro atStep cut rs seed h
+  cases cut
+  · rcases rs with a | ⟨a, b⟩ | ⟨a, b, c⟩ | ⟨a, b, c, d⟩ <;> cases atStep <;>
+      (try cases a) <;> (try cases b) <;> (try cases c) <;> (try cases d) <;> rfl
+  · simp [trigger] at h
+  · rcases rs with a | ⟨a, b⟩ | ⟨a, b, c⟩ | ⟨a, b, c, d⟩ <;> cases atStep <;>
+      (try cases a) <;> (try cases b) <;> (try cases c) <;> (try cases d) <;> rfl
+
+set_option synthInstance.maxSize 1024 in
+/-- The trigger is tight: on every triggering schedule the fix changes the frames. -/
+theorem trigger_changes : ∀ (atStep : Bool) (cut : Cut) (rs : Restarts),
+    trigger cut = true → expected true atStep cut rs ("","") ≠ expected false atStep cut rs ("","") := by
+  intro atStep cut rs h
+  cases cut
+  · simp [trigger] at h
+  · rcases rs with a | ⟨a, b⟩ | ⟨a, b, c⟩ | ⟨a, b, c, d⟩ <;> cases atStep <;>
+      (try cases a) <;> (try cases b) <;> (try cases c) <;> (try cases d) <;> decide
+  · simp [trigger] at h
 end RecoveryCertificate

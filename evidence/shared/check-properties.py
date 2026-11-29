@@ -25,15 +25,17 @@ TOPICS = {
     "ui": "工具卡与分页",
     "delivery": "文件交付",
     "model": "共享会话模型中的跨单元性质",
+    "regression": "修复的回归验证：修复版只在触发条件上与原版不同",
 }
 DECL = re.compile(r"^(?:@\[[^\]]*\]\s*)?(?:(?:private|protected|noncomputable|partial)\s+)*"
                   r"(theorem|lemma|def|abbrev|structure|inductive)\s+([^\s:(\[{]+)")
 
 
 def lean_index():
-    """Full declaration name -> (path relative to ROOT, line)."""
+    """Full declaration name -> (path relative to ROOT, line), including the certificate templates."""
     index = {}
-    for path in sorted((ROOT / "lean").rglob("*.lean")):
+    sources = [*(ROOT / "lean").rglob("*.lean"), *(ROOT / "evidence/shared/certificates").glob("*.lean")]
+    for path in sorted(sources):
         if ".lake" in path.parts:
             continue
         ns = []

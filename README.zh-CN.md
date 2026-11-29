@@ -371,7 +371,9 @@ git -C upstream log --oneline --reverse "$(cat evidence/baseline/original.rev)..
 
 后续修复及对应的 TypeScript 测试直接提交到实验室的 harness 仓库。先将修复提交推到该仓库，再在 proof 暂存新的 `upstream/` 指针，运行全检后提交指针。
 
-`check.sh` 会核对子模块指针、源码树和原版提交的祖先关系，构建所有 Lean 单元，审计共享模型和 53 个单元工程的定理依赖，检查共享精化，用 upstream 工作区已安装的 pnpm 及其离线缓存分别构建临时原版和修复版 Host，在两个基线上回放八组实测记录并核对插话日志截断后的交付，用各基线自己的冷恢复逐个打开已导出 Host 日志的全部记录前缀，再运行 Lean 与 TypeScript 的组件差分。单元 1 和 7 的内核证书默认运行，macOS 另跑单元 8 的 Seatbelt 证书。单元 8 仅验证 macOS Seatbelt 的参考配置。固定版本的上游还提供 Linux bwrap、Landlock 和 Windows restricted-token/ACL 后端，这三个后端尚无对应部署证书。在非 macOS 上会看到 `SKIPPED` 和末尾的跳过清单；`REQUIRE_ALL_CERTIFICATES=1 ./check.sh` 要求全部运行。[上游平台选择](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70496aa02986ca6a820c5d497e816b69d7e/packages/sandbox/sandbox-local/README.md#runner-selection) · [信任基础与部署证据](docs/TRUST-BASE.md)
+`check.sh` 会核对子模块指针、源码树和原版提交的祖先关系，构建所有 Lean 单元，审计共享模型和 53 个单元工程的定理依赖，检查共享精化，用 upstream 工作区已安装的 pnpm 及其离线缓存分别构建原版和修复版 Host（按提交号缓存，见下文），在两个基线上回放八组实测记录并核对插话日志截断后的交付，用各基线自己的冷恢复逐个打开已导出 Host 日志的全部记录前缀，再运行 Lean 与 TypeScript 的组件差分。单元 1 和 7 的内核证书默认运行，macOS 另跑单元 8 的 Seatbelt 证书。单元 8 仅验证 macOS Seatbelt 的参考配置。固定版本的上游还提供 Linux bwrap、Landlock 和 Windows restricted-token/ACL 后端，这三个后端尚无对应部署证书。在非 macOS 上会看到 `SKIPPED` 和末尾的跳过清单；`REQUIRE_ALL_CERTIFICATES=1 ./check.sh` 要求全部运行。[上游平台选择](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70496aa02986ca6a820c5d497e816b69d7e/packages/sandbox/sandbox-local/README.md#runner-selection) · [信任基础与部署证据](docs/TRUST-BASE.md)
+
+构建好的 Host 按 Git 提交号缓存在 `~/.cache/deepseek-harness-proof/hosts/`（两个基线约 6 GB；`HOST_CACHE=<目录>` 可改位置）。只有记录的提交号和 Node 版本都一致时才复用缓存。每次运行前先用 `git checkout --force` 和 `git clean -fd` 重置检出，保留被忽略的依赖和构建产物，再通过与全新构建相同的干净检出检查。其他提交号的缓存会被删除，除非另一个检查正在使用。`HOST_CACHE=off ./check.sh` 仍按原方式构建临时 Host。原版在子进程中录制，与修复版同时进行；两者不共用 Host、目录和端口，两版输出要等都结束后才比较。Lean 精化、性质登记、内核证书和组件差分也与录制并行。并行部分的输出在录制之后打印，每一节都显示耗时，最后显示总耗时。在参考机器上，缓存命中时完整运行约三分钟；没有缓存、也不并行时约十二分钟。
 
 默认检查还为批次处理（31）、队列与审批恢复（21、23）、文件版本响应（25）、SDK 审批绑定（5）生成内核证书。有修复的单元分别运行原版与修复版。[输入域与上限](docs/LEAN-MODEL-COVERAGE.md#新增有限域证书)
 

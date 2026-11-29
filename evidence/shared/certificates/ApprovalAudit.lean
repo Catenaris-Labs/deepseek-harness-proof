@@ -19,4 +19,16 @@ def expected (patched : Bool) (o : Order) (cut : Cut) (a b : Model.ReplyDecision
   let log := auditPrefix o cut a b
   let first := restartAudit patched log
   [decisions log,decisions first] ++ (if twice then [decisions (restartAudit patched first)] else [])
+
+/-- Prefixes the pending-approval fix is meant to change: one ask has no decision yet. -/
+def trigger (o : Order) (c : Cut) : Bool :=
+  let slots := (order o).take (count c)
+  slots.count true == 1 || slots.count false == 1
+
+set_option synthInstance.maxSize 1024 in
+/-- Regression frame: the two restarts produce the same decisions exactly when no ask is pending. -/
+theorem frame : ∀ (o : Order) (c : Cut) (a b : Model.ReplyDecision) (twice : Bool),
+    (expected true o c a b twice = expected false o c a b twice ↔ trigger o c = false) := by
+  intro o c a b twice
+  cases o <;> cases c <;> cases a <;> cases b <;> cases twice <;> decide
 end ApprovalAuditCertificate

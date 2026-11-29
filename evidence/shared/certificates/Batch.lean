@@ -30,4 +30,16 @@ def writer (patched : Bool) (w : Word) : WriterFrame :=
   (out,plan.history.map (fun e => e.id.raw),out,
     replayable [] (plan.history ++ plan.dispatch.map settleId),
     if patched && !decide ids.Nodup then "INVALID_RESPONSE" else "completed")
+
+/-- Batches the duplicate-ID fix is meant to change: a call ID occurs twice. -/
+def trigger (w : Word) : Bool := !decide (w.keys.map Key.id).Nodup
+
+/-- Regression frame: the two writers agree exactly on batches without a duplicate call ID. -/
+theorem frame : ∀ w : Word, (writer true w = writer false w ↔ trigger w = false) := by
+  intro w
+  cases w with
+  | empty => decide
+  | one x => cases x <;> decide
+  | two x y => cases x <;> cases y <;> decide
+  | three x y z => cases x <;> cases y <;> cases z <;> decide
 end BatchCertificate

@@ -1,4 +1,5 @@
 """Replay observed SDK approvals, production inbox claims, cold repair, chat cards and Host child stops with the pinned smh."""
+import fcntl
 import itertools
 import json
 import os
@@ -6,6 +7,7 @@ from pathlib import Path
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 
 from runtime_certificates import certify_baseline
@@ -227,9 +229,32 @@ def check_recording(smh, directory, mode, expected_runs, expected_steps, previou
         print(f"{variant}: differed on exactly {len(expected)}/{len(runs)} designated traces", flush=True)
 
 
-def build_host(directory, patched):
-    host = directory / ("patched-host" if patched else "built-host")
-    revision = pinned_revision(patched)
+def host_cache():
+    """Directory for built Host checkouts keyed by revision, or None when HOST_CACHE=off."""
+    value = os.environ.get("HOST_CACHE")
+    if value == "off":
+        return None
+    if value:
+        return Path(value)
+    return Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "deepseek-harness-proof/hosts"
+
+
+# Locks stay held until this process exits, so concurrent checks never reset or prune a Host in use.
+HELD_LOCKS = []
+
+
+def lock(path, blocking=True):
+    handle = open(path, "a")
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB))
+    except BlockingIOError:
+        handle.close()
+        return None
+    HELD_LOCKS.append(handle)
+    return handle
+
+
+def install_and_build(host, revision):
     subprocess.run(["git", "clone", "--quiet", "--local", "--no-checkout", UPSTREAM, host], check=True)
     subprocess.run(["git", "checkout", "--quiet", "--detach", revision], cwd=host, check=True)
     workspace_bin = UPSTREAM / "node_modules/.bin"
@@ -242,8 +267,53 @@ def build_host(directory, patched):
         host / "node_modules/.bin", workspace_bin, os.environ["PATH"]]))}
     subprocess.run([pnpm, "install", "--frozen-lockfile", "--offline"], cwd=host, env=env, check=True)
     subprocess.run([host / "node_modules/.bin/pnpm", "run", "build:artifacts"], cwd=host, env=env, check=True)
+
+
+def build_key(revision):
+    node = subprocess.check_output(["node", "--version"], text=True).strip()
+    return f"revision {revision}\nnode {node}\n"
+
+
+def build_host(directory, patched):
+    """A clean, built checkout of the pinned revision. Cached builds are reused only when
+    their recorded revision and Node version match and the checkout resets to a clean tree."""
+    revision = pinned_revision(patched)
+    cache = host_cache()
+    if cache is None:
+        host = directory / ("patched-host" if patched else "built-host")
+        install_and_build(host, revision)
+        check_checkout(host, revision)
+        return host
+    cache.mkdir(parents=True, exist_ok=True)
+    lock(cache / f"{revision}.lock")
+    host, stamp = cache / revision, cache / f"{revision}.stamp"
+    key = build_key(revision)
+    if stamp.exists() and stamp.read_text() == key and host.is_dir():
+        # Undo anything a test left behind; build outputs and dependencies are ignored files and stay.
+        subprocess.run(["git", "checkout", "--quiet", "--detach", "--force", revision], cwd=host, check=True)
+        subprocess.run(["git", "clean", "-fdq"], cwd=host, check=True)
+        check_checkout(host, revision)
+        print(f"build: reused cached Host {revision[:12]} from {cache}", flush=True)
+        return host
+    stamp.unlink(missing_ok=True)
+    shutil.rmtree(host, ignore_errors=True)
+    install_and_build(host, revision)
     check_checkout(host, revision)
+    stamp.write_text(key)
     return host
+
+
+def prune_host_cache(keep):
+    """Remove cached Hosts for other revisions unless another check holds them."""
+    cache = host_cache()
+    if cache is None or not cache.is_dir():
+        return
+    for stamp in cache.glob("*.stamp"):
+        revision = stamp.name[:-len(".stamp")]
+        if revision in keep or lock(cache / f"{revision}.lock", blocking=False) is None:
+            continue
+        stamp.unlink()
+        shutil.rmtree(cache / revision, ignore_errors=True)
 
 
 def host_scenarios(path):
@@ -285,58 +355,70 @@ def reuses_card_id(schedule):
     return len(ids) != len(set(ids))
 
 
-def check_original(smh, directory, protocol):
-    base = (directory / "original").resolve()
+ORIGINAL_COPIES = [
+    "evidence/shared/compare-predictions.mjs", "evidence/shared/record-inbox-recovery.mjs",
+    "evidence/shared/record-session-cut.mjs", "evidence/turns/unit14-queue-claim/compare-claims.mjs",
+    "evidence/approval/unit5-approval-binding/package.json", "evidence/approval/unit5-approval-binding/probe.ts",
+    "evidence/ui/unit35-paged-card/compare-windows.mjs",
+]
+EQUAL_MODES = [
+    ("inbox", "evidence/turns/unit14-queue-claim/compare-claims.mjs", 496, 1568),
+    ("approvals", "evidence/approval/unit5-approval-binding/probe.ts", 576, 2304),
+]
+DESIGNATED_MODES = [
+    ("headers", 4, 14, "evidence/ui/unit35-paged-card/compare-windows.mjs", "headers-original",
+     lambda i: "start" not in i["steps"]),
+    ("cards", 176, 512, "evidence/ui/unit35-paged-card/compare-windows.mjs", "cards-raw",
+     reuses_card_id),
+    ("session-cut", 1416, 10704, "evidence/shared/record-session-cut.mjs", "session-cut-original",
+     lambda i: ("claim" in i["steps"] and "recordUser" not in i["steps"]) or ("ask" in i["steps"] and "answer" not in i["steps"])),
+    ("recovery", 180, 1422, "evidence/shared/record-inbox-recovery.mjs", "recovery-original",
+     lambda i: "claim" in i["steps"] and "recordUser" not in i["steps"]),
+]
+
+
+def record_original(smh, base, protocol):
+    """Every original-baseline recording and its own model checks. Reads nothing the patched run writes."""
     base.mkdir()
-    source = build_host(directory, False)
+    source = build_host(base.parent, False)
     (base / "upstream").symlink_to(source, target_is_directory=True)
     check_subagent_interrupt(source, "original")
     check_job_crash(source, "original")
     record_steer_recovery(source, False)
     record_system(base, source)
-    old = record_await(base, source, False)
-    new = observations(directory / "await.jsonl", "await")
-    original = {json.dumps(r["input"], sort_keys=True): r["output"] for r in old}
-    designated = {json.dumps(r["input"], sort_keys=True) for r in old if window_stop(r["input"])}
-    if original.keys() != new.keys() or {k for k in original if original[k] != new[k]} != designated:
-        raise ValueError("await: baseline differences did not match the designated in-window stops")
-    print(f"await: original vs patched Host differed on exactly {len(designated)}/{len(old)} schedules", flush=True)
+    record_await(base, source, False)
     sweep_crash_prefixes(source, False)
     check_recording(smh, base, "detached-job", 1, 6)
+    check_recording(smh, base, "system", 60, 255)
+    for path in map(Path, ORIGINAL_COPIES):
+        (base / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / path, base / path)
+    for mode, script, count, steps in EQUAL_MODES:
+        record_and_check(smh, base, mode, base / script, count, steps, protocol if mode == "approvals" else "",
+                         upstream=source)
+    for mode, count, steps, script, old, affected in DESIGNATED_MODES:
+        record_and_check(smh, base, old, base / script, count, steps,
+                         previous=(mode, affected), upstream=source)
+    certify_baseline(source, base, False)
+
+
+def compare_baselines(base, directory):
+    """Original against patched recordings: equal where no fix applies, different exactly where one does."""
+    original = observations(base / "await.jsonl", "await")
+    new = observations(directory / "await.jsonl", "await")
+    designated = {k for k in original if window_stop(json.loads(k))}
+    if original.keys() != new.keys() or {k for k in original if original[k] != new[k]} != designated:
+        raise ValueError("await: baseline differences did not match the designated in-window stops")
+    print(f"await: original vs patched Host differed on exactly {len(designated)}/{len(original)} schedules", flush=True)
     if observations(base / "detached-job.jsonl", "detached-job") != observations(directory / "detached-job.jsonl", "detached-job"):
         raise ValueError("published job lifetime changed across builds")
     print("detached-job: original and patched Host observations agree at all six boundaries", flush=True)
-    check_recording(smh, base, "system", 60, 255)
     if host_scenarios(base / "system.jsonl") != host_scenarios(directory / "system.jsonl"):
         raise ValueError("original and patched Web Host stop recordings differ")
-
-    for path in map(Path, [
-        "evidence/shared/compare-predictions.mjs", "evidence/shared/record-inbox-recovery.mjs",
-        "evidence/shared/record-session-cut.mjs", "evidence/turns/unit14-queue-claim/compare-claims.mjs",
-        "evidence/approval/unit5-approval-binding/package.json", "evidence/approval/unit5-approval-binding/probe.ts",
-        "evidence/ui/unit35-paged-card/compare-windows.mjs",
-    ]):
-        (base / path).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / path, base / path)
-    for mode, script, count, steps, stdin in [
-        ("inbox", "evidence/turns/unit14-queue-claim/compare-claims.mjs", 496, 1568, ""),
-        ("approvals", "evidence/approval/unit5-approval-binding/probe.ts", 576, 2304, protocol),
-    ]:
-        record_and_check(smh, base, mode, base / script, count, steps, stdin, upstream=source)
+    for mode, *_ in EQUAL_MODES:
         if (base / f"{mode}.jsonl").read_bytes() != (directory / f"{mode}.jsonl").read_bytes():
             raise ValueError(f"{mode}: original and patched recordings differ")
-    for mode, count, steps, script, old, affected in [
-        ("headers", 4, 14, "evidence/ui/unit35-paged-card/compare-windows.mjs", "headers-original",
-         lambda i: "start" not in i["steps"]),
-        ("cards", 176, 512, "evidence/ui/unit35-paged-card/compare-windows.mjs", "cards-raw",
-         reuses_card_id),
-        ("session-cut", 1416, 10704, "evidence/shared/record-session-cut.mjs", "session-cut-original",
-         lambda i: ("claim" in i["steps"] and "recordUser" not in i["steps"]) or ("ask" in i["steps"] and "answer" not in i["steps"])),
-        ("recovery", 180, 1422, "evidence/shared/record-inbox-recovery.mjs", "recovery-original",
-         lambda i: "claim" in i["steps"] and "recordUser" not in i["steps"]),
-    ]:
-        record_and_check(smh, base, old, base / script, count, steps,
-                         previous=(mode, affected), upstream=source)
+    for mode, count, steps, script, old, affected in DESIGNATED_MODES:
         before = observations(base / f"{old}.jsonl", mode)
         after = observations(directory / f"{mode}.jsonl", mode)
         if before.keys() != after.keys() or any(
@@ -358,44 +440,80 @@ def check_original(smh, directory, protocol):
         print(f"{mode}: original vs patched TypeScript differed on exactly "
               f"{sum(before[k] != after[k] for k in before)}/{count} cases", flush=True)
 
-    certify_baseline(source, base, False)
 
-
-def main():
+def setup():
     fields = json.loads((SDK / "domain.json").read_text())["fields"]
     inputs = [dict(zip(fields, row)) for row in itertools.product(*(f["enum"] for f in fields.values()))]
     protocol = "".join(json.dumps({"id": n, "input": case}) + "\n" for n, case in enumerate(inputs))
     smh = Path(os.environ.get("SMH", ROOT.parent / "semantic-modeling-harness/bin/smh")).resolve()
-    with tempfile.TemporaryDirectory(prefix="smh-recorded-") as tmp:
-        patched = build_host(Path(tmp), True)
-        check_subagent_interrupt(patched, "patched")
-        subprocess.run([patched / "node_modules/.bin/vitest", "run",
-                        "packages/core/agent-loop/tests/inbox.spec.ts",
-                        "packages/api/session-controller/tests/session-pending-submissions.client.spec.ts",
-                        "packages/client/ui-chat/tests/conversation-node-definitions.client.spec.ts"],
-                       cwd=patched, check=True)
-        print("queue move: Host projection, cold repair, submission receipts and Chat history passed", flush=True)
-        check_job_crash(patched, "patched")
-        check_claim_crash(patched)
-        print("claim crash: only the missing lane was restored across two cold opens", flush=True)
-        record_steer_recovery(patched, True)
-        record_system(Path(tmp), patched)
-        record_await(Path(tmp), patched, True)
-        sweep_crash_prefixes(patched, True)
-        check_recording(smh, Path(tmp), "detached-job", 1, 6)
-        check_recording(smh, Path(tmp), "system", 60, 255)
-        record_and_check(smh, Path(tmp), "approvals", SDK / "probe.ts", len(inputs), 4 * len(inputs), protocol)
-        record_and_check(smh, Path(tmp), "cards", ROOT / "evidence/ui/unit35-paged-card/compare-windows.mjs", 176, 512,
-                         previous=("cards-raw", reuses_card_id))
-        record_and_check(smh, Path(tmp), "recovery", ROOT / "evidence/shared/record-inbox-recovery.mjs", 180, 1422,
-                         previous=("recovery-original", lambda i: "claim" in i["steps"] and "recordUser" not in i["steps"]))
-        # Zero to three messages in each queue; all boundary schedules of length 0–4.
-        record_and_check(smh, Path(tmp), "inbox", INBOX / "compare-claims.mjs", 4 * 4 * 31, 4 * 4 * sum(n * 2**n for n in range(5)))
-        record_and_check(smh, Path(tmp), "session-cut", ROOT / "evidence/shared/record-session-cut.mjs", 1416, 10704)
-        record_and_check(smh, Path(tmp), "headers", ROOT / "evidence/ui/unit35-paged-card/compare-windows.mjs", 4, 14,
-                         previous=("headers-original", lambda i: "start" not in i["steps"]))
-        certify_baseline(patched, Path(tmp), True)
-        check_original(smh, Path(tmp), protocol)
+    return inputs, protocol, smh
+
+
+def record_patched(smh, tmp, inputs, protocol):
+    patched = build_host(tmp, True)
+    check_subagent_interrupt(patched, "patched")
+    subprocess.run([patched / "node_modules/.bin/vitest", "run",
+                    "packages/core/agent-loop/tests/inbox.spec.ts",
+                    "packages/api/session-controller/tests/session-pending-submissions.client.spec.ts",
+                    "packages/client/ui-chat/tests/conversation-node-definitions.client.spec.ts"],
+                   cwd=patched, check=True)
+    print("queue move: Host projection, cold repair, submission receipts and Chat history passed", flush=True)
+    check_job_crash(patched, "patched")
+    check_claim_crash(patched)
+    print("claim crash: only the missing lane was restored across two cold opens", flush=True)
+    record_steer_recovery(patched, True)
+    record_system(tmp, patched)
+    record_await(tmp, patched, True)
+    sweep_crash_prefixes(patched, True)
+    check_recording(smh, tmp, "detached-job", 1, 6)
+    check_recording(smh, tmp, "system", 60, 255)
+    record_and_check(smh, tmp, "approvals", SDK / "probe.ts", len(inputs), 4 * len(inputs), protocol)
+    record_and_check(smh, tmp, "cards", ROOT / "evidence/ui/unit35-paged-card/compare-windows.mjs", 176, 512,
+                     previous=("cards-raw", reuses_card_id))
+    record_and_check(smh, tmp, "recovery", ROOT / "evidence/shared/record-inbox-recovery.mjs", 180, 1422,
+                     previous=("recovery-original", lambda i: "claim" in i["steps"] and "recordUser" not in i["steps"]))
+    # Zero to three messages in each queue; all boundary schedules of length 0–4.
+    record_and_check(smh, tmp, "inbox", INBOX / "compare-claims.mjs", 4 * 4 * 31, 4 * 4 * sum(n * 2**n for n in range(5)))
+    record_and_check(smh, tmp, "session-cut", ROOT / "evidence/shared/record-session-cut.mjs", 1416, 10704)
+    record_and_check(smh, tmp, "headers", ROOT / "evidence/ui/unit35-paged-card/compare-windows.mjs", 4, 14,
+                     previous=("headers-original", lambda i: "start" not in i["steps"]))
+    certify_baseline(patched, tmp, True)
+
+
+def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--original-into":
+        # Child process: the original baseline, recorded into the parent's directory.
+        _, protocol, smh = setup()
+        record_original(smh, Path(sys.argv[2]), protocol)
+        return
+    inputs, protocol, smh = setup()
+    prune_host_cache({pinned_revision(False), pinned_revision(True)})
+    with tempfile.TemporaryDirectory(prefix="smh-recorded-") as name:
+        tmp = Path(name).resolve()
+        base = tmp / "original"
+        # The two baselines share no Host, directory or port, so the original records concurrently.
+        log = (tmp / "original.log").open("w")
+        child = subprocess.Popen([sys.executable, __file__, "--original-into", base],
+                                 stdout=log, stderr=subprocess.STDOUT)
+        def finish_original(stop):
+            if stop:
+                child.kill()
+            status = child.wait()
+            log.close()
+            print("== original baseline", flush=True)
+            print((tmp / "original.log").read_text(), end="", flush=True)
+            return status
+        print("== patched baseline", flush=True)
+        try:
+            record_patched(smh, tmp, inputs, protocol)
+        except BaseException:
+            finish_original(stop=True)
+            raise
+        status = finish_original(stop=False)
+        if status != 0:
+            raise SystemExit(f"original baseline recording failed with status {status}")
+        print("== original against patched", flush=True)
+        compare_baselines(base, tmp)
 
 
 if __name__ == "__main__":

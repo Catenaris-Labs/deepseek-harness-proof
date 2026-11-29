@@ -25,6 +25,7 @@ import Model.Protocols
 import Model.Proofs.Protocols
 import Model.Recovery
 import Model.Proofs.Recovery
+import Model.Proofs.RecoveryFrame
 import Model.RetiredCall
 import Model.Proofs.RetiredCall
 import Model.ServiceLaws

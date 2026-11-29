@@ -38,7 +38,7 @@ def sdk_output(observation):
     return record(seq(requests, request), seq(asks, request), seq(steps, step))
 
 
-def source(template, label, axes, result, spec, rows, definitionally=False, seeded=False):
+def source(template, label, axes, result, spec, rows, definitionally=False, seeded=False, regression=None):
     # The finite argument types are independent of the probe. No default branch:
     # a missing input is rejected even if all other rows happen to agree.
     lines = [(SUPPORT / "certificates" / (template + ".lean")).read_text(),
@@ -78,27 +78,48 @@ def source(template, label, axes, result, spec, rows, definitionally=False, seed
     lines.append(f"theorem {label} : ∀ {binders}, {eq}")
     proof = "rfl" if seeded or definitionally else "by decide"
     lines.extend(f"  | {', '.join(path)} => {proof}" for path in equations)
-    lines += [f"#print axioms {label}", f"end {template}Certificate"]
+    lines.append(f"#print axioms {label}")
+    if regression is not None:
+        # The fixed implementation meets the original specification outside the fix's trigger.
+        # The template's frame theorem relates the two specifications; this certificate supplies the rest.
+        original = regression["original"]
+        claim = (f"(measured {args}).2 = {original} {args} (measured {args}).1" if seeded
+                 else f"measured {args} = {original} {args}")
+        lines += [f"theorem {label}Regression : ∀ {binders}, {regression['trigger']} = false → {claim} := by",
+                  f"  intro {args} h",
+                  f"  exact ({label} {args}).trans ({regression['frame']})",
+                  f"#print axioms {label}Regression"]
+    lines.append(f"end {template}Certificate")
     return "\n".join(lines) + "\n"
 
 
-def check(unit, template, label, axes, result, spec, rows, *, controls=False, definitionally=False, seeded=False):
+def check(unit, template, label, axes, result, spec, rows, *, controls=False, definitionally=False, seeded=False,
+          regression=None):
     if not rows:
         raise ValueError(f"Unit {unit}: empty certificate input for {label}")
     project, = ROOT.glob(f"lean/properties/*/unit{unit}-*")
     def compile(data):
         return subprocess.run([LAKE, "env", "lean", "--stdin"], cwd=project, text=True, capture_output=True,
-                              input=source(template, label, axes, result, spec, data, definitionally, seeded))
+                              input=source(template, label, axes, result, spec, data, definitionally, seeded,
+                                           regression))
     start = time.monotonic()
     run = compile(rows)
     if run.returncode or "warning:" in run.stdout or label not in run.stdout:
         raise RuntimeError((run.stdout + run.stderr)[:4000])
-    audit = run.stdout.strip()
-    if "does not depend on any axioms" not in audit:
-        axioms = re.search(r"depends on axioms: \[([^\]]*)\]", audit)
+    audit = run.stdout.strip().splitlines()
+    expected_names = [label] + ([label + "Regression"] if regression is not None else [])
+    if [line.split("'")[1].rsplit(".", 1)[-1] for line in audit] != expected_names:
+        raise ValueError(audit)
+    for line in audit:
+        if "does not depend on any axioms" in line:
+            continue
+        axioms = re.search(r"depends on axioms: \[([^\]]*)\]", line)
         if axioms is None or set(axioms[1].split(", ")) - {"propext", "Classical.choice", "Quot.sound"}:
-            raise ValueError(audit)
+            raise ValueError(line)
     print(f"Unit {unit}: {label}, {len(rows)} inputs certified ({time.monotonic()-start:.1f}s)", flush=True)
+    if regression is not None:
+        print(f"Unit {unit}: {label}Regression, the fixed implementation meets the original specification "
+              f"outside the trigger", flush=True)
     if controls:
         for tag, altered, diagnostic in [
                 ("missing input", rows[1:], "missing cases"),
@@ -161,6 +182,11 @@ def recovery_row(row):
     return (boolean(i["atStep"]), ctor(cut), word(retries, boolean)), tup(identity(prompt),seq(frames, frame))
 
 
+def fix(patched, trigger, original, frame):
+    """Regression claim for the fixed baseline: trigger predicate, original specification and frame proof term."""
+    return {"trigger": trigger, "original": original, "frame": frame} if patched else None
+
+
 def certify_baseline(host, directory, patched):
     tag = "patched" if patched else "original"
     flag = boolean(patched)
@@ -180,7 +206,8 @@ def certify_baseline(host, directory, patched):
         o = row["output"]
         fields = [seq(o[k], string) for k in ("bodies", "declarations", "results")]
         rows.append(((word(row["input"], ctor),), tup(*fields, boolean(o["readable"]), string(o["end"]))))
-    check(31, "Batch", tag+"Writer", ["Word"], "WriterFrame", "writer "+flag, rows, controls=True)
+    check(31, "Batch", tag+"Writer", ["Word"], "WriterFrame", "writer "+flag, rows, controls=True,
+          regression=fix(patched, "trigger x0", "writer false", "(frame x0).mpr h"))
     readback = stage_probe("evidence/agents/unit31-same-turn-calls/compare-readback.mjs")
     rows = [(tuple(word(w, ctor) for w in row["input"]), boolean(row["output"]))
             for row in probe(host, readback, args=["--record"])]
@@ -188,7 +215,8 @@ def certify_baseline(host, directory, patched):
 
     recovery = stage_probe("evidence/shared/record-inbox-recovery.mjs")
     rows = [recovery_row(r) for r in probe(host, recovery, args=["--certificate"])]
-    check(21, "Recovery", tag+"Recovery", ["Bool","Cut","Restarts"], "Observation", "expected "+flag, rows, seeded=True)
+    check(21, "Recovery", tag+"Recovery", ["Bool","Cut","Restarts"], "Observation", "expected "+flag, rows, seeded=True,
+          regression=fix(patched, "trigger x1", "expected false", "frame x0 x1 x2 (measured x0 x1 x2).1 h"))
 
     rows = []
     for row in probe(host, stage_probe("evidence/shared/record-approval-audit.mjs")):
@@ -197,7 +225,8 @@ def certify_baseline(host, directory, patched):
         frames = seq(row["output"], lambda ds: seq(ds, lambda v: tup(string(v[0]),decision(v[1]))))
         rows.append((args, frames))
     check(23, "ApprovalAudit", tag+"Audit", ["Order","Cut","Model.ReplyDecision","Model.ReplyDecision","Bool"],
-          "List (List (String × Model.ReplyDecision))", "expected "+flag, rows)
+          "List (List (String × Model.ReplyDecision))", "expected "+flag, rows,
+          regression=fix(patched, "trigger x0 x1", "expected false", "(frame x0 x1 x2 x3 x4).mpr h"))
 
     payloads = [".empty",".alpha",".beta",".abc"]
     urls = [".missing",".stale", *[".version "+x for x in payloads]]
@@ -212,7 +241,8 @@ def certify_baseline(host, directory, patched):
         else:
             response = ".redirect "+string(o["redirect"])
         rows.append(((payloads[meta],payloads[body],urls[url]),response))
-    check(25, "FileVersion", tag+"FileVersion", ["Payload","Payload","Url"], "Unit25.MediaResult", "expected "+flag, rows)
+    check(25, "FileVersion", tag+"FileVersion", ["Payload","Payload","Url"], "Unit25.MediaResult", "expected "+flag, rows,
+          regression=fix(patched, "trigger x0 x1", "expected false", "(frame x0 x1 x2).mpr h"))
 
     if patched:
         sdk = "evidence/approval/unit5-approval-binding/"

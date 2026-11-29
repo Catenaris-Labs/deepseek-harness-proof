@@ -167,7 +167,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 | [lean/model/](lean/README.md) | 共享语义模型：`Model/*.lean` 是类型和可执行定义，`Model/Proofs/*.lean` 是关于它们的定理和精化，`Replay.lean` 是回放实测记录的可执行程序 |
 | [lean/properties/](lean/README.md) | 每个单元一个 Lean 包（`lean/properties/<主题>/<单元>/`）：`UnitN/Model.lean` 是单元自己的模型，`UnitN/Proofs.lean` 是证明，`Replay.lean` 是实现对照调用的可执行程序 |
 | [lean/smh/](lean/smh/) | 引入的 smh 库，版本由 [smh.rev](smh.rev) 锁定 |
-| [upstream/](upstream) | 指向实验室 harness 修复提交的 Git 子模块 |
+| [upstream/](upstream) | Git 子模块，锁定[实验室公开 fork](https://github.com/VeriInfra-Lab/deepseek-harness-fork) 中已验证的修复提交 |
 | [evidence/](evidence/README.md) | 与真实实现的对照：上游原版的固定提交（`evidence/baseline/`）、共用驱动和检查（`evidence/shared/`）、各单元的探针、测试和补丁（`evidence/<主题>/<单元>/`） |
 | [findings/](findings/README.md) | 实现上不成立的 10 处规格，每处一个文件夹 |
 | [docs/](docs/) | [PROPERTIES.md](docs/PROPERTIES.md)（自动生成的追溯表：每个性质对应的规则、定理、证据和结论）、[LEAN-MODEL-COVERAGE.md](docs/LEAN-MODEL-COVERAGE.md)、[EVENT-ATOMICITY.md](docs/EVENT-ATOMICITY.md)、[TRUST-BASE.md](docs/TRUST-BASE.md)、[PLAN.md](docs/PLAN.md)，以及保存各单元原始报告的 [history/](docs/history/README.md) |
@@ -340,7 +340,7 @@ Host 按会话路由事件。会话内用轮次、步骤、工具调用 ID 定�
 
 需要 Git、Node.js 24.9 或更新版本、Python 3，以及 Lean 4.36.0（通过 [elan](https://github.com/leanprover/elan) 安装，确保 `lake` 在 `PATH` 里）。
 
-使用有权读取实验室 harness 仓库的账号，在本仓库根目录初始化子模块、安装依赖并获取 smh。
+在本仓库根目录初始化公开的 harness 子模块，安装依赖并获取 smh。
 
 ```sh
 sh evidence/baseline/init-submodule.sh

@@ -167,7 +167,7 @@ The top level separates artifacts by role. Inside each role, folders are grouped
 | [lean/model/](lean/README.md) | The shared semantic model: `Model/*.lean` holds types and executable definitions, `Model/Proofs/*.lean` the theorems and refinements about them, `Replay.lean` the executable that replays recorded traces |
 | [lean/properties/](lean/README.md) | One Lean package per unit (`lean/properties/<topic>/<unit>/`): `UnitN/Model.lean` is the unit's own model, `UnitN/Proofs.lean` its proofs, `Replay.lean` the executable the implementation checks call |
 | [lean/smh/](lean/smh/) | The vendored smh library, pinned by [smh.rev](smh.rev) |
-| [upstream/](upstream) | Git submodule pointing to the verified harness in the lab repository |
+| [upstream/](upstream) | Git submodule pinning the verified commit in [the lab’s public harness fork](https://github.com/VeriInfra-Lab/deepseek-harness-fork) |
 | [evidence/](evidence/README.md) | Checks against the real implementation: the original reference revision (`evidence/baseline/`), shared drivers and checks (`evidence/shared/`), and each unit's probes, tests and patches (`evidence/<topic>/<unit>/`) |
 | [findings/](findings/README.md) | The ten specifications the implementation violates, one folder each |
 | [docs/](docs/) | [PROPERTIES.md](docs/PROPERTIES.md) (generated traceability from each property to its rules, theorems, evidence and result), [LEAN-MODEL-COVERAGE.md](docs/LEAN-MODEL-COVERAGE.md), [EVENT-ATOMICITY.md](docs/EVENT-ATOMICITY.md), [TRUST-BASE.md](docs/TRUST-BASE.md), [PLAN.md](docs/PLAN.md), and [history/](docs/history/README.md) with the original per-unit reports |
@@ -340,7 +340,7 @@ Two conventions affect how results read. The patched baseline excludes the Unit 
 
 You need Git, Node.js 24.9 or later, Python 3, and Lean 4.36.0 (install with [elan](https://github.com/leanprover/elan) and make sure `lake` is on your `PATH`).
 
-Initialize the pinned harness submodule from the repository root with an account that can read the lab repository, then install its dependencies and fetch smh:
+From the repository root, initialize the public harness submodule, install its dependencies and fetch smh:
 
 ```sh
 sh evidence/baseline/init-submodule.sh

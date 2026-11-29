@@ -2,6 +2,8 @@
 
 English | [中文](README.zh-CN.md)
 
+**Website:** [https://veriinfra-lab.github.io/deepseek-harness-proof/](https://veriinfra-lab.github.io/deepseek-harness-proof/) — what is proved, what was fixed, and how each fix was checked, in English and Chinese.
+
 **Technical report** · Target: [`deepseek-ai/deepseek-harness`](https://github.com/deepseek-ai/deepseek-harness) commit `2e39e70496aa02986ca6a820c5d497e816b69d7e` (2026-11-18)
 
 Version 2 covers runtime authorization and isolation. Each unit states and proves its properties in Lean and checks the implementation with differential or integration tests. [Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1) tracks the work.
@@ -14,7 +16,7 @@ The [model coverage for units 9–52](docs/LEAN-MODEL-COVERAGE.md) maps each spe
 
 DeepSeek Harness is an agent runtime: the model proposes tool calls, and the harness decides whether and how they run. That decision is made at a single *tool-call gate* made up of visibility restrictions, policy, user approval and guards. The gate is the only barrier between the model and real side effects such as file writes, command execution and network access.
 
-We split the gate into four units. For each unit we wrote rules from the official documentation, formalized them as a Lean semantic model and proved safety properties about it. We then used the differential-testing tool smh to check the model against the real TypeScript code, and injected bugs to show that the check itself can catch errors.
+We split the gate into four units. For each unit we translated the code into a Lean semantic model and used the differential-testing tool smh to check that the model matches the real TypeScript code, injecting bugs to show that the check itself catches errors. We then wrote rules from the official documentation and proved that the model meets them.
 
 Result: **assuming plugins follow the rules, we found no path that lets a tool run while bypassing the gate.** We found one gap between what the documentation promises and what the runtime enforces: a plugin can rewrite a call's arguments and tool name, so that what runs, what is logged and what was approved disagree. A two-line change fixes it. We also found several documentation inconsistencies that need a decision from the maintainers.
 
@@ -57,13 +59,18 @@ Our question: **does the real code keep these promises?**
 
 ### 2.2 Method
 
-Proving theorems is not enough on its own. A theorem is about the model, and if the model differs from the code, the proof says nothing about the code. So every unit goes through five steps:
+Proving theorems is not enough on its own. A theorem is about the semantic model, and if the model differs from the code, the proof says nothing about the code. So every unit has two phases: first build a Lean model that faithfully describes what the code does, then check that model against what the documentation says the code should do.
 
-1. **Rules before code.** We wrote numbered rules from the official docs, READMEs, JSDoc and design notes, each citing its source, and only then read the code to fill gaps. This keeps bugs in the code from being copied into the model. Where the docs were ambiguous or contradicted each other, we recorded an open question and wrote one model variant per reading.
-2. **Lean model and theorems.** We wrote the rules as executable Lean functions and proved safety properties about them, such as "no call runs if any guard denies it" and "a restriction only shrinks the visible set". No proof uses `sorry`, and the function smh runs is the same function the theorems are about.
-3. **Differential check.** [semantic-modeling-harness](https://github.com/VeriInfra-Lab/semantic-modeling-harness/tree/a2fdf599edde90d2c5914a8acec6775857849049) (smh) enumerates inputs and gives each one both to the Lean model and to the real code, through a probe that only translates and holds no logic, then compares the outputs. Input spaces are kept finite wherever possible so the check is exhaustive.
-4. **Triage every difference.** Each mismatch is explained as a bug in the code, a mistake in the model, or an ambiguity in the docs. The model is never changed just to make a mismatch go away.
-5. **Show the check works.** We deliberately broke the model, wrote realistic bug patches, and generated mutants automatically, to confirm the check catches them. Every mutant that survives is explained.
+**Phase 1: semantic modelling.**
+
+1. **Translate the code into Lean.** Function by function and state machine by state machine, we wrote executable Lean functions that describe what the TypeScript code actually does, bugs included. Where the original and the patched build differ, each has its own model.
+2. **Check the model against the code.** [semantic-modeling-harness](https://github.com/VeriInfra-Lab/semantic-modeling-harness/tree/dc1155493e2aaacd44895c37325fcb13c63eadbe) (smh) enumerates inputs and gives each one both to the Lean model and to the real code, through a probe that only translates and holds no logic, then compares the outputs. Real Host recordings, Lean kernel certificates and crash-prefix sweeps compare the model with the code in the same way. Input spaces are kept finite wherever possible so the check is exhaustive.
+3. **Fix the model on every mismatch.** In this phase a mismatch means the model is wrong. It is corrected, with the reason recorded, until it matches the code. We deliberately broke models, wrote realistic bug patches and generated mutants to confirm that the checks catch differences; every mutant that survives is explained.
+
+**Phase 2: proof.**
+
+4. **Write the specification from the docs.** We wrote numbered rules from the official docs, READMEs, JSDoc and design notes, each citing its source, stating what the code should do. Where the docs were ambiguous or contradicted each other, we recorded an open question and wrote one rule per reading.
+5. **Prove that the model meets the specification.** Theorems such as "no call runs if any guard denies it" and "a restriction only shrinks the visible set" are proved for every input. No proof uses `sorry`, and the function smh runs is the same function the theorems are about. Where a rule does not hold, a Lean theorem proves the counterexample on the model of the original code, for example `original_duplicate_breaks_readback`: the specification and the model disagree, so the code has a bug. The specification is never weakened to make a proof go through. A fix goes through both phases again, and a regression frame proves that it changes behaviour only where it is meant to.
 
 ### 2.3 Scope
 
@@ -172,6 +179,7 @@ The top level separates artifacts by role. Inside each role, folders are grouped
 | [findings/](findings/README.md) | The ten specifications the implementation violates, one folder each |
 | [docs/](docs/) | [PROPERTIES.md](docs/PROPERTIES.md) (generated traceability from each property to its rules, theorems, evidence and result), [LEAN-MODEL-COVERAGE.md](docs/LEAN-MODEL-COVERAGE.md), [EVENT-ATOMICITY.md](docs/EVENT-ATOMICITY.md), [TRUST-BASE.md](docs/TRUST-BASE.md), [PLAN.md](docs/PLAN.md), and [history/](docs/history/README.md) with the original per-unit reports |
 | [summary.md](summary.md) | What the Lean proofs establish, and the ten specifications the implementation violates (in Chinese) |
+| [site/](site/index.html) | The project website, a single bilingual page published to GitHub Pages by [pages.yml](.github/workflows/pages.yml) |
 | [check.sh](check.sh) | Runs every check in one go: baseline, Lean build and axiom audit, coverage, property registry, recordings, crash prefixes, certificates and component diffs |
 
 Where to look:

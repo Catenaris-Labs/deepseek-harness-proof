@@ -1,6 +1,6 @@
 # 验证总结 · 内部记录
 
-对象：DeepSeek Harness，提交 `2e39e70496aa02986ca6a820c5d497e816b69d7e`（`0.2.2-rc.5`）。下文的代码链接都指向这个提交。修复版由 [upstream 子模块](upstream) 锁定，迁移时的十二项修复各有独立提交。
+对象：DeepSeek Harness，提交 `2e39e70496aa02986ca6a820c5d497e816b69d7e`（`0.2.2-rc.5`）。下文的代码链接都指向这个提交。修复版由 [upstream 子模块](upstream) 锁定，每处修复的问题对应一个提交，共九个。
 
 本文分三部分。第一部分说明 Lean 证明了什么，以及这些证明通过哪些证据接到真实实现上。第二部分列出我们写下的规格中，在真实实现上不成立的 10 处，也就是本项目发现的实现问题。第三部分说明修复有没有引入新问题：每个修复只在它的触发条件上改变行为。这些结论都没有报告给上游。
 
@@ -12,7 +12,7 @@
 
 ### 规模
 
-54 个 Lean 工程共 5,590 个定理常量，只依赖 Lean 的三个标准公理，没有 `sorry`。其中单元中手写的定理 733 条，共享模型 145 条。173 条状态机精化和 33 条函数精化全部证完；函数精化都经过检查，没有一条两边按定义直接相等。[公理与身份检查](evidence/shared/check-lean-models.py) · [覆盖清单](docs/LEAN-MODEL-COVERAGE.md)
+54 个 Lean 工程共 5,628 个定理常量，只依赖 Lean 的三个标准公理，没有 `sorry`。其中单元中手写的定理 733 条，共享模型 160 条。173 条状态机精化和 33 条函数精化全部证完；函数精化都经过检查，没有一条两边按定义直接相等。[公理与身份检查](evidence/shared/check-lean-models.py) · [覆盖清单](docs/LEAN-MODEL-COVERAGE.md)
 
 ### 证明怎样接到实现上
 
@@ -36,7 +36,7 @@
 | 队列与回合 | 领取幂等；已删除的项不会被领取；插话移入下一步，只被领取一次 | `claim_is_idempotent`、`removed_item_cannot_be_claimed`、`steer_then_step_claims_original_once`（[单元 14](lean/properties/turns/unit14-queue-claim/Unit14/Proofs.lean)） | 496 组录制 |
 | 冷恢复 | 恢复后未决审批记为取消、未启动的卡保留工具名和参数；重启两次等于重启一次 | `restart_closes_pending_and_restores_header`、`restart_twice`（[会话](lean/model/Model/Session.lean)） | 恢复 180 组、会话断点 1,416 组；单元 21、23 内核证书 |
 | 子代理与停止 | 停止的子调用拒绝迟到结果；被停止的调用即使 ID 被复用，之后也不能写文件、转发或接受有副作用的信号；任意深度的 PTC 子调用父子关系正确 | `stopped_child_rejects_late_results`（[系统](lean/model/Model/System.lean)）、`stopped_occurrence_survives_reuse`（[复用](lean/model/Model/RetiredCall.lean)）、`retired_suffix_has_no_command_effect`、`retired_surface_refuses`、`spawned_path_preserves_lineage` | Host 停止 60 种调度（两个版本一致） |
-| 工具卡 | 按“轮、步、ID”区分的卡片，ID 复用时两次调用都保留；迟到的旧结果不影响新调用 | `occurrence_preserves_both`（[卡片](lean/model/Model/Cards.lean)）、`stale_suffix_preserves_new_occurrence`（[会话](lean/model/Model/Session.lean)） | 卡片 176 组、卡头 4 组 |
+| 工具卡 | 按“轮、步、ID”区分的卡片，ID 复用时两次调用都保留；迟到的旧结果不影响新调用 | `occurrence_preserves_both`（[卡片](lean/model/Model/Cards.lean)）、`stale_suffix_preserves_new_occurrence`（[会话](lean/model/Model/Session.lean)） | 卡片 176 组、冷启动卡头 24 组 |
 | 文件交付与进程 I/O | 只交付已发布清单中的字节；已打开的句柄在替换后仍返回原内容；TCP 字节守恒，读到 EOF 时已收齐 | `opened_bytes_come_from_manifest`、`revoke_and_replace`（[服务定理](lean/model/Model/ServiceLaws.lean)）、`inode_survives`、`bytes_conserved`、`peer_at_eof_has_all_bytes`（[进程](lean/model/Model/ProcessIO.lean)） | 文件服务差分（真实 SHA-256）；描述符 720 种、进程 I/O 720 种调度；单元 25 内核证书 |
 | 跨层与交错 | 多会话日志投影到系统模型；执行器阶段、端口、PTC token 在任意事件交错下等于独立计算的值；信号是否被接受只取决于调用目录 | `journal_projects_to_system`（[投影](lean/model/Model/JournalSystem.lean)）、`runner_after_trace`、`ports_after_event`、`tokens_after_trace`（[交错](lean/model/Model/SessionInterleavings.lean)）、`admission_reads_directory`（[完整会话](lean/model/Model/FullSession.lean)） | 由上面各项的录制和差分覆盖 |
 | 请求交错 | 领取到写入用户消息之间、提交准入期间完成的其他请求（新提交、插话、同 ID 重试、队列改插话）都等于某个原子顺序 | `window_without_stop_linearizes`、`admission_retry_admits_once`（[交错](lean/model/Model/Proofs/AwaitWindow.lean)） | 6 个真实 await 点、每版 60 种调度；35 种结果相同，25 种窗口内停止见第 10 项 |
@@ -162,7 +162,7 @@
 | #2 已领取消息 | 重启时有已领取、未写入历史的输入 | `recovery_frame`：对任意会话历史成立；`quiet_iff_restart_unchanged`：条件是精确的 | 单元 21 证书（180 个输入）；原版 Host 的 3,550 个日志前缀交给两版冷恢复，修复版改变的 657 个前缀全部是放回的已领取输入，逐条在前缀中核实 |
 | #6 待定审批 | 重启时有未决审批 | 同上，单元 23 证书模板 `frame` | 单元 23 证书（540 个输入）；同一组前缀中改变 61 个，全部是关闭未决审批 |
 | #7 版本链接 | 读取元数据和读取内容之间文件被替换 | 单元 25 证书模板 `frame` | 单元 25 证书（96 个输入） |
-| #3、#4 及单元 35、36 的界面修复 | 分别为：卡片未启动、调用 ID 跨回合复用、同回合跨步骤复用、分页时声明晚于结果到达、结果未知 | `raw_rows_match_occurrence`：调用 ID 不复用时两种键法的卡片行相同 | 从原版到修复版逐个提交录制工具卡组件（卡片 176、冷启动卡头 24、分页窗口 172 组）：五个界面修复各自只在自己的触发条件上改变结果，其余八个提交不改变工具卡 |
+| #3、#4 界面修复 | #3：卡片未启动、分页时声明晚于结果到达、结果未知；#4：调用 ID 跨回合或跨步骤复用 | `raw_rows_match_occurrence`：调用 ID 不复用时两种键法的卡片行相同 | 从原版到修复版逐个提交录制工具卡组件（卡片 176、冷启动卡头 24、分页窗口 172 组）：这两个提交各自只在自己的触发条件上改变结果，其余七个提交不改变工具卡 |
 | #8 插话原子移动 | 插话移动被截断 | 截断前与写完后的两条定理对两版都成立 | 真实 Host 的 10 种截断中，两版只在被截断的移动和领取截断（属于 #2）上不同 |
 | #9 任务结算 | 重启时有未结算的登记 | `closers_only_settle_pending`：只追加结算，没有未结算登记时什么都不补 | 原版日志前缀中只有 2 个前缀多出结算；运行中的任务录制两版相同 |
 | #10 停止丢消息 | 请求序列中含停止 | `restore_frame`：对任意不含停止的请求序列和任意位置，两版相同 | 真实 Host 的 60 种 await 调度，两版恰在 25 种窗口内停止上不同 |

@@ -298,11 +298,12 @@ def unknown_outcome(mode, case):
 
 
 UI_FIXES = {
-    "Keep Web tool cards separate across turns": lambda m, c: reused(card_occurrences(m, c), same_turn=False),
-    "Keep Web tool cards separate across steps": lambda m, c: reused(card_occurrences(m, c), same_turn=True),
-    "Recover unstarted tool headers from their declarations": unstarted,
-    "Update recovered tool cards as declaration pages arrive": lambda m, c: m == "windows" and len(c["pages"]) > 1,
-    "Recover unknown-outcome card headers from declarations": unknown_outcome,
+    # Issue 4: a call ID reused across turns or across steps of one turn.
+    "Issue 4: Keep Web tool cards separate across turns and steps":
+        lambda m, c: reused(card_occurrences(m, c), same_turn=False) or reused(card_occurrences(m, c), same_turn=True),
+    # Issue 3: an unstarted card, a declaration paged in after its result, or an unknown outcome.
+    "Issue 3: Recover tool card headers from their declarations":
+        lambda m, c: unstarted(m, c) or unknown_outcome(m, c) or (m == "windows" and len(c["pages"]) > 1),
 }
 UI_MODES = {"cards": "--record", "headers": "--headers", "windows": "--windows-record"}
 

@@ -6,7 +6,7 @@
 
 ## smh 升级后的共享模型与回放
 
-smh 锁定到 `a2fdf59`。下表按编译通过的精化声明列出各工程的会话投影和协议使用方。函数级精化继续检查原有的单次调用性质；状态机精化另对每条声明的输入字母表及任意长度的序列成立。实际 TypeScript 的对照范围见后面的录制与组件表。[共享会话](../lean/model/Model/Session.lean) · [共享协议](../lean/model/Model/Protocols.lean) · [检查入口](../check.sh)
+smh 锁定到 `dc11554`（与 `a2fdf59` 相比只改了文档和 skill，Lean 库和命令行未变）。下表按编译通过的精化声明列出各工程的会话投影和协议使用方。函数级精化继续检查原有的单次调用性质；状态机精化另对每条声明的输入字母表及任意长度的序列成立。实际 TypeScript 的对照范围见后面的录制与组件表。[共享会话](../lean/model/Model/Session.lean) · [共享协议](../lean/model/Model/Protocols.lean) · [检查入口](../check.sh)
 
 <a id="protocol-consumers"></a>
 

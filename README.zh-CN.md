@@ -2,6 +2,8 @@
 
 [English](README.md) | 中文
 
+**网页：**[https://veriinfra-lab.github.io/deepseek-harness-proof/](https://veriinfra-lab.github.io/deepseek-harness-proof/)——中英双语，介绍证明了什么、修复了什么，以及每个修复怎样做了回归验证。
+
 **技术报告** · 被测版本：[`deepseek-ai/deepseek-harness`](https://github.com/deepseek-ai/deepseek-harness) 提交 `2e39e70496aa02986ca6a820c5d497e816b69d7e`（2026-11-18）
 
 第二版验证运行时授权与隔离。每个单元都用 Lean 陈述并证明性质，再用差分检查或集成测试比对真实实现。[Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1) 跟踪这项工作。
@@ -14,7 +16,7 @@
 
 DeepSeek Harness 是一个 agent 运行框架：模型提出工具调用，框架决定这些调用能不能执行、怎样执行。决定权集中在一道“工具调用关卡”上：可见性限制、策略、用户审批、守卫。它是模型和真实副作用（读写文件、运行命令、访问网络）之间唯一的防线。
 
-我们把这道关卡拆成四个单元，先从官方文档写出规则，形式化为 Lean 语义模型并证明安全性质，再用差分测试工具 smh 在真实的 TypeScript 代码上检查模型和实现是否一致，最后用注入 bug 的方式证明检查本身有效。
+我们把这道关卡拆成四个单元，先把代码翻译成 Lean 语义模型，用差分测试工具 smh 在真实的 TypeScript 代码上核对模型与实现一致，并用注入 bug 的方式证明核对本身有效；再从官方文档写出规则，证明模型满足这些规则。
 
 结论：**在插件守规矩的前提下，没有发现能让工具绕过关卡而被执行的路径。** 发现了一个文档声明与运行时不一致的问题：插件可以改写调用的参数和工具名，让执行、日志和审批对不上，两行代码即可修复。另外还有几处需要设计方确认的文档分歧。
 
@@ -57,13 +59,18 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 
 ### 2.2 方法
 
-光证明定理不够：定理证明的是模型，模型和代码不一致时，证明对代码没有意义。所以每个单元都走完下面五步：
+光证明定理不够：定理证明的是语义模型，语义模型和代码不一致时，证明对代码没有意义。所以每个单元都分两个阶段：先写出一个如实描述代码行为的 Lean 语义模型，再检查它是否满足文档规定的行为。
 
-1. **规则先于代码。** 先从官方文档、README、JSDoc 和设计笔记里写出编号规则，每条注明出处，再读代码补漏。这样代码里的 bug 不会被抄进模型。文档有歧义或互相矛盾的地方，记为待确认的问题，并为不同读法各写一个模型变体。
-2. **Lean 模型和定理。** 把规则写成可执行的 Lean 函数，在上面证明安全性质，例如“任何守卫拒绝都不执行”、“限制只会让可见集合变小”。证明不留 `sorry`；smh 运行的函数就是被证明的那个函数。
-3. **差分检查。** 用 [semantic-modeling-harness](https://github.com/VeriInfra-Lab/semantic-modeling-harness/tree/a2fdf599edde90d2c5914a8acec6775857849049)（smh）枚举输入，同一个输入分别交给 Lean 模型和真实代码（通过一个不含逻辑、只做翻译的 probe），比较输出。输入空间尽量做成有限的，以便穷举。
-4. **逐条归类。** 每个不一致都要解释：是代码的 bug、模型写错了，还是文档有歧义。不允许为了消掉差异去改模型。
-5. **证明检查有效。** 故意改错模型、手写贴近现实的 bug 补丁、自动生成变异体，确认检查能发现它们。每个没被发现的变异体都要说明原因。
+**阶段一：语义建模。**
+
+1. **把代码翻译成 Lean。** 逐个函数、逐个状态机，用可执行的 Lean 函数描述 TypeScript 代码实际怎么做，包括它的 bug。原版和修复版行为不同的地方，各有一份模型。
+2. **用真实代码核对模型。** 用 [semantic-modeling-harness](https://github.com/VeriInfra-Lab/semantic-modeling-harness/tree/dc1155493e2aaacd44895c37325fcb13c63eadbe)（smh）枚举输入，同一个输入分别交给 Lean 模型和真实代码（通过一个不含逻辑、只做翻译的 probe），比较输出。真实 Host 录制、Lean 内核证书和崩溃前缀扫描也以同样的方式比较模型和代码。输入空间尽量做成有限的，以便穷举。
+3. **不一致就改模型。** 这一阶段的不一致说明模型写错了，要写明理由并改到与代码一致为止。我们故意改错模型、手写贴近现实的 bug 补丁、自动生成变异体，确认检查能发现差异；每个没被发现的变异体都要说明原因。
+
+**阶段二：证明。**
+
+4. **从文档写出规格。** 从官方文档、README、JSDoc 和设计笔记里写出编号规则，每条注明出处，规定代码应该怎么做。文档有歧义或互相矛盾的地方，记为待确认的问题，并为不同读法各写一条规则。
+5. **证明模型满足规格。** 例如“任何守卫拒绝都不执行”、“限制只会让可见集合变小”，对任意输入成立。证明不留 `sorry`；smh 运行的函数就是被证明的那个函数。规则不成立的地方，用 Lean 定理在原版代码的模型上证明反例，例如 `original_duplicate_breaks_readback`：规格和模型不一致，说明代码有 bug。不允许为了证明通过而放宽规格。修复要重新走两个阶段，并用回归定理证明它只在该改变的地方改变行为。
 
 ### 2.3 检查的范围
 
@@ -172,6 +179,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 | [findings/](findings/README.md) | 实现上不成立的 10 处规格，每处一个文件夹 |
 | [docs/](docs/) | [PROPERTIES.md](docs/PROPERTIES.md)（自动生成的追溯表：每个性质对应的规则、定理、证据和结论）、[LEAN-MODEL-COVERAGE.md](docs/LEAN-MODEL-COVERAGE.md)、[EVENT-ATOMICITY.md](docs/EVENT-ATOMICITY.md)、[TRUST-BASE.md](docs/TRUST-BASE.md)、[PLAN.md](docs/PLAN.md)，以及保存各单元原始报告的 [history/](docs/history/README.md) |
 | [summary.md](summary.md) | Lean 证明了什么，以及实现上不成立的 10 处规格 |
+| [site/](site/index.html) | 项目网页：一个中英双语的单页，由 [pages.yml](.github/workflows/pages.yml) 发布到 GitHub Pages |
 | [check.sh](check.sh) | 一次运行全部检查：基线、Lean 构建与公理审计、覆盖、性质登记表、录制、崩溃前缀、证书和组件差分 |
 
 按问题查找：

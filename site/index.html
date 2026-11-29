@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="zh-CN" data-lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeepSeek Harness Proof</title>
+<meta name="description" content="Formal verification of the DeepSeek Harness agent runtime: what the Lean proofs establish, the ten implementation issues found, and how each fix was checked for regressions.">
+<style>
+:root {
+  --bg: #fbfaf7; --surface: #ffffff; --surface-2: #f3f1ec; --text: #1c1b19; --muted: #5f5b53;
+  --line: #e4e0d7; --accent: #2f5d8a; --accent-soft: #e6eef6; --ok: #2e6b46; --ok-soft: #e4f1e8;
+  --warn: #8a5a12; --warn-soft: #f7ecd9; --bad: #9b2c2c; --bad-soft: #f6e2e2; --code: #f1eee8;
+  --radius: 10px; --max: 1080px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141413; --surface: #1c1c1a; --surface-2: #24231f; --text: #ecebe6; --muted: #a8a49a;
+    --line: #34322d; --accent: #8db7e0; --accent-soft: #1f2c3a; --ok: #8ccba2; --ok-soft: #1c2e23;
+    --warn: #e2b46a; --warn-soft: #34291a; --bad: #ec9a9a; --bad-soft: #3a2222; --code: #26251f;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141413; --surface: #1c1c1a; --surface-2: #24231f; --text: #ecebe6; --muted: #a8a49a;
+  --line: #34322d; --accent: #8db7e0; --accent-soft: #1f2c3a; --ok: #8ccba2; --ok-soft: #1c2e23;
+  --warn: #e2b46a; --warn-soft: #34291a; --bad: #ec9a9a; --bad-soft: #3a2222; --code: #26251f;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+    "Noto Sans CJK SC", "Microsoft YaHei", Helvetica, Arial, sans-serif;
+}
+html[data-lang="zh"] [lang="en"], html[data-lang="en"] [lang="zh"] { display: none !important; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code { font: 0.88em/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--code);
+  padding: 0.1em 0.35em; border-radius: 4px; overflow-wrap: anywhere; }
+.wrap { max-width: var(--max); margin: 0 auto; padding: 0 16px; }
+header.top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+header.top .wrap { display: flex; align-items: center; gap: 16px; height: 56px; }
+.brand { font-weight: 650; letter-spacing: 0.01em; white-space: nowrap; }
+nav.sections { display: flex; gap: 14px; overflow-x: auto; flex: 1; scrollbar-width: none; }
+nav.sections a { color: var(--muted); font-size: 14px; white-space: nowrap; }
+.toggles { display: flex; gap: 6px; }
+.toggles button { font: inherit; font-size: 13px; color: var(--text); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px; cursor: pointer; }
+.hero { padding: 56px 0 28px; }
+.eyebrow { color: var(--muted); font-size: 14px; margin: 0 0 10px; }
+h1 { font-size: clamp(28px, 5vw, 44px); line-height: 1.15; margin: 0 0 16px; letter-spacing: -0.01em; }
+.lede { font-size: 18px; color: var(--muted); max-width: 760px; margin: 0; }
+.tldr { margin: 28px 0 0; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+  border-radius: var(--radius); padding: 14px 18px 14px 18px; max-width: 860px; }
+.tldr-label { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: var(--accent); margin-bottom: 4px; }
+.tldr ul { margin: 0; padding-left: 20px; }
+.tldr li { margin: 4px 0; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 32px 0 8px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+.stat b { display: block; font-size: 26px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: 13px; }
+section { padding: 36px 0; border-top: 1px solid var(--line); }
+h2 { font-size: 26px; margin: 0 0 8px; }
+h3 { font-size: 18px; margin: 24px 0 8px; }
+.sub { color: var(--muted); margin: 0 0 20px; max-width: 780px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; }
+.card h4 { margin: 0 0 6px; font-size: 16px; }
+.card p { margin: 0; color: var(--muted); font-size: 15px; }
+.card .thm { margin-top: 10px; font-size: 13px; color: var(--muted); }
+table.proved { font-size: 14.5px; }
+table.issues td.fix { min-width: 150px; }
+table.issues .commits { margin-top: 6px; font-size: 13px; line-height: 1.9; }
+table.issues .cnote { color: var(--muted); font-size: 12px; margin-left: 4px; }
+table.issues td.reg { min-width: 250px; font-size: 14px; }
+table.issues .trig { font-weight: 600; }
+table.issues .regev { display: block; color: var(--muted); margin-top: 4px; font-size: 13px; }
+table.issues td:nth-child(2) { min-width: 240px; }
+table.proved td.thms a { text-decoration: none; }
+table.proved td.thms a code { color: var(--accent); }
+table.proved td.thms a:hover code { text-decoration: underline; }
+.examples { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.example pre { font-size: 12.5px; margin-top: 10px; }
+.example pre code { background: none; padding: 0; }
+.example h4 { font-size: 17px; margin-bottom: 12px; }
+.story { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 10px 18px; margin: 0; }
+.story dt { font-size: 13px; font-weight: 700; color: var(--accent); padding-top: 2px; }
+.story dd { margin: 0; font-size: 15px; line-height: 1.7; }
+.example details.lean { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+.example details.lean summary { cursor: pointer; font-size: 14px; color: var(--accent); }
+.example details.lean p { font-size: 13px; margin: 8px 0 0; }
+@media (max-width: 640px) { .story { grid-template-columns: 1fr; gap: 2px; } .story dd { margin-bottom: 8px; } }
+table.proved td.topic { font-weight: 600; white-space: nowrap; }
+table.proved td.thms { min-width: 290px; }
+table.proved td.thms code { display: inline-block; margin: 0 4px 4px 0; font-size: 12px; white-space: nowrap; overflow-wrap: normal; }
+table.proved td.ev { color: var(--muted); min-width: 160px; }
+table.proved td:nth-child(2) { min-width: 260px; }
+.method-grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
+.flow-figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 16px 12px; }
+.flow-tall { display: none !important; }
+.flow { display: block; width: 100%; height: auto; }
+.flow text { font-family: inherit; }
+.fc-box { fill: var(--surface); stroke: color-mix(in srgb, var(--line) 70%, var(--muted)); stroke-width: 1.2; }
+.fc-box, .fc-key, .fc-ok, .fc-warn { filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.07)); }
+.fc-key { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.2; }
+.fc-ok { fill: var(--ok-soft); stroke: var(--ok); stroke-width: 1.2; }
+.fc-warn { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.2; }
+.fc-dash { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+.fc-t { font-size: 14px; font-weight: 600; fill: var(--text); }
+.fc-s { font-size: 12px; fill: var(--muted); }
+.fc-r { font-size: 12.5px; fill: var(--text); }
+.fc-line { fill: none; stroke: color-mix(in srgb, var(--muted) 75%, var(--text)); stroke-width: 1.6; stroke-linecap: round; }
+.fc-dashed { stroke-dasharray: 6 5; stroke-linecap: butt; stroke: var(--muted); stroke-width: 1.4; }
+.fc-sep { stroke: var(--line); stroke-width: 1; }
+.fc-panel { fill: var(--surface-2); stroke: none; }
+.fc-phase { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; fill: var(--accent); }
+.fc-head { fill: color-mix(in srgb, var(--muted) 75%, var(--text)); }
+.fc-head-loop { fill: var(--muted); }
+.fc-note { font-size: 11.5px; fill: var(--muted); paint-order: stroke; stroke: var(--surface); stroke-width: 5px; stroke-linejoin: round; }
+.fc-note-panel { stroke: var(--surface-2); }
+.steps { counter-reset: step; display: grid; gap: 16px; grid-template-columns: 1fr 1fr; align-items: start; }
+.phase-col { display: grid; gap: 10px; }
+.phase-head { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; color: var(--accent); margin: 4px 0 -2px; }
+
+ul.plain.small { font-size: 14px; color: var(--muted); margin: 6px 0; }
+.flow-figure figcaption { font-size: 14px; color: var(--muted); margin: 10px 6px 2px; }
+.steps .card { padding: 12px 16px 12px 52px; }
+.steps .card::before { top: 13px !important; left: 16px !important; }
+.steps .card { position: relative; }
+.steps .card::before { counter-increment: step; content: counter(step); position: absolute; top: 12px; left: 18px;
+  width: 22px; height: 22px; border-radius: 50%; background: var(--accent-soft); color: var(--accent);
+  font-size: 13px; font-weight: 650; display: grid; place-items: center; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; vertical-align: top; padding: 11px 14px; border-bottom: 1px solid var(--line); }
+th { font-size: 13px; color: var(--muted); font-weight: 600; background: var(--surface-2); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.n { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+.chip { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+.sev-high { background: var(--bad-soft); color: var(--bad); }
+.sev-mid { background: var(--warn-soft); color: var(--warn); }
+.sev-low { background: var(--surface-2); color: var(--muted); }
+.st-fixed { background: var(--ok-soft); color: var(--ok); }
+.st-out { background: var(--warn-soft); color: var(--warn); }
+.callout { background: var(--accent-soft); border-radius: var(--radius); padding: 14px 18px; margin: 18px 0 0; }
+.callout p { margin: 0; }
+ul.plain { margin: 0; padding-left: 20px; }
+ul.plain li { margin: 4px 0; }
+pre { background: var(--code); border-radius: var(--radius); padding: 14px 16px; overflow-x: auto;
+  font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; margin: 10px 0 0; }
+footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--muted); font-size: 14px; }
+@media (max-width: 820px) {
+  .flow-wide { display: none !important; }
+  .flow-tall { display: block !important; }
+  html[data-lang="zh"] .flow-tall[lang="en"], html[data-lang="en"] .flow-tall[lang="zh"] { display: none !important; }
+  .flow-figure { max-width: 460px; }
+  .steps { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  nav.sections { display: none; }
+  .hero { padding-top: 36px; }
+  th, td { padding: 9px 10px; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">DeepSeek Harness Proof</div>
+    <nav class="sections" aria-label="Sections">
+      <a href="#method"><span lang="zh">方法</span><span lang="en">Method</span></a>
+      <a href="#proved"><span lang="zh">证明了什么</span><span lang="en">What is proved</span></a>
+      <a href="#issues"><span lang="zh">发现与修复</span><span lang="en">Issues and fixes</span></a>
+      <a href="#limits"><span lang="zh">边界</span><span lang="en">Limits</span></a>
+      <a href="#reproduce"><span lang="zh">复现</span><span lang="en">Reproduce</span></a>
+    </nav>
+    <div class="toggles">
+      <button type="button" id="lang-toggle" aria-label="Switch language">EN</button>
+      <button type="button" id="theme-toggle" aria-label="Switch colour theme">◐</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <p class="eyebrow">
+      <span lang="zh">技术报告 · 目标：<a href="https://github.com/deepseek-ai/deepseek-harness/tree/2e39e70496aa02986ca6a820c5d497e816b69d7e">deepseek-ai/deepseek-harness</a> 提交 <code>2e39e70</code>（0.2.2-rc.5）</span>
+      <span lang="en">Technical report · Target: <a href="https://github.com/deepseek-ai/deepseek-harness/tree/2e39e70496aa02986ca6a820c5d497e816b69d7e">deepseek-ai/deepseek-harness</a> at <code>2e39e70</code> (0.2.2-rc.5)</span>
+    </p>
+    <h1>
+      <span lang="zh">DeepSeek Harness 运行时的形式化验证</span>
+      <span lang="en">Formal verification of the DeepSeek Harness runtime</span>
+    </h1>
+    <p class="lede">
+      <span lang="zh">大模型（LLM）提出的每一个工具调用——写文件、跑命令、访问网络——能不能真正执行，由 DeepSeek Harness 决定。我们把 Harness 的代码写成 Lean 语义模型，用真实运行核对它忠实于代码，再证明它满足文档承诺的安全规格。</span>
+      <span lang="en">Every tool call an LLM proposes — writing a file, running a command, reaching the network — runs only if DeepSeek Harness lets it. We translated the harness code into Lean semantic models, checked them against real runs, and proved that they meet the safety specification its documentation promises.</span>
+    </p>
+    <div class="tldr">
+      <div class="tldr-label">TL;DR</div>
+      <ul lang="zh">
+        <li><b>证明了什么：</b>大模型要执行一个工具，必须先过 Harness 的检查——工具对它可见、规则允许、需要时用户点了批准、安全守卫都放行。在我们建模的范围内，没有任何调用能绕过这些检查。</li>
+        <li><b>发现了什么：</b>Harness 的代码有 10 处没做到它文档里承诺的事。最严重的：1 处会让会话再也打不开，3 处会悄悄丢掉用户已经发出的消息。</li>
+        <li><b>修了什么：</b>我们在自己的 fork 里修好了其中 9 处，并逐个验证每个修复只改了该改的地方。这些修复还没有提交给 DeepSeek。</li>
+      </ul>
+      <ul lang="en">
+        <li><b>What we proved:</b> before a tool runs, the harness checks that the LLM can see the tool, that the rules allow the call, that the user approved it when approval is required, and that every safety guard lets it through. Within what we modelled, no call can skip these checks.</li>
+        <li><b>What we found:</b> in ten places the harness code does not do what its documentation promises. The worst: one leaves a session that can never be opened again, and three silently drop a message the user already sent.</li>
+        <li><b>What we fixed:</b> nine of them, in our own fork, and we checked that each fix changes only what it should. The fixes have not been submitted to DeepSeek.</li>
+      </ul>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>52</b><span lang="zh">个验证单元</span><span lang="en">verification units</span></div>
+      <div class="stat"><b>893</b><span lang="zh">条手写 Lean 定理，没有 <code>sorry</code></span><span lang="en">hand-written Lean theorems, no <code>sorry</code></span></div>
+      <div class="stat"><b>10</b><span lang="zh">处实现问题</span><span lang="en">implementation issues</span></div>
+      <div class="stat"><b>9</b><span lang="zh">处已在修复版中修好</span><span lang="en">fixed in the patched build</span></div>
+    </div>
+  </div>
+
+  <section id="method">
+    <h2><span lang="zh">方法</span><span lang="en">Method</span></h2>
+    <p class="sub">
+      <span lang="zh">只证明定理是不够的：定理讲的是语义模型，语义模型与代码不一致时，证明对代码没有意义。所以每个单元都分两个阶段：先把代码如实写成语义模型并用真实运行核对，再证明它满足从文档写出的规格。</span>
+      <span lang="en">Proving theorems is not enough: a theorem is about the semantic model, and if the semantic model differs from the code the proof says nothing about the code. Every unit therefore has two phases: first translate the code faithfully into a semantic model and check it against real runs, then prove that it meets a specification written from the docs.</span>
+    </p>
+    <div class="method-grid">
+    <figure class="flow-figure">
+<!-- flowchart:start (generated by site/flowchart.py; edit the labels there) -->
+<svg lang="zh" class="flow flow-wide" viewBox="0 0 1116 396" role="img" aria-label="方法流程图。阶段一语义建模：把 TypeScript 代码翻译成 Lean 语义模型，用同样的输入与真实代码对照（差分测试），不一致就改语义模型。阶段二证明：从文档写出规格，证明语义模型满足规格；不满足就是代码的 bug，修复后重新走两个阶段" xmlns="http://www.w3.org/2000/svg"><defs><marker id="ah-zh-wide" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1 1.5 L11 6 L1 10.5 L3.5 6 z" class="fc-head"/></marker><marker id="al-zh-wide" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1 1.5 L11 6 L1 10.5 L3.5 6 z" class="fc-head-loop"/></marker></defs><rect class="fc-panel" x="20" y="8" width="572" height="352" rx="14"/><text class="fc-phase" x="36" y="28" dominant-baseline="central">阶段一 · 语义建模</text><rect class="fc-box" x="40" y="56" width="170" height="64" rx="10"/><text class="fc-t" x="125.0" y="79.5" text-anchor="middle" dominant-baseline="central">真实代码</text><text class="fc-s" x="125.0" y="96.5" text-anchor="middle" dominant-baseline="central">TypeScript</text><path class="fc-line" d="M125 120 L125 155" marker-end="url(#ah-zh-wide)"/><path class="fc-line" d="M210 88 L331 88 Q341 88 341 98 L341 155" marker-end="url(#ah-zh-wide)"/><rect class="fc-key" x="40" y="156" width="170" height="80" rx="10"/><text class="fc-t" x="125.0" y="179.0" text-anchor="middle" dominant-baseline="central">Lean 语义模型</text><text class="fc-s" x="125.0" y="196.0" text-anchor="middle" dominant-baseline="central">由代码翻译而来</text><text class="fc-s" x="125.0" y="213.0" text-anchor="middle" dominant-baseline="central">描述实际行为</text><path class="fc-line" d="M210 196 L245 196" marker-end="url(#ah-zh-wide)"/><rect class="fc-key" x="246" y="156" width="190" height="80" rx="10"/><text class="fc-t" x="341.0" y="170.5" text-anchor="middle" dominant-baseline="central">对照（差分测试）</text><text class="fc-s" x="341.0" y="187.5" text-anchor="middle" dominant-baseline="central">给两边同样的输入</text><text class="fc-s" x="341.0" y="204.5" text-anchor="middle" dominant-baseline="central">比较结果是否一致</text><text class="fc-s" x="341.0" y="221.5" text-anchor="middle" dominant-baseline="central">（四种方法，见下方）</text><path class="fc-line" d="M436 196 L471 196" marker-end="url(#ah-zh-wide)"/><rect class="fc-ok" x="472" y="156" width="100" height="80" rx="10"/><text class="fc-t" x="522.0" y="179.0" text-anchor="middle" dominant-baseline="central">一致</text><text class="fc-s" x="522.0" y="196.0" text-anchor="middle" dominant-baseline="central">语义模型</text><text class="fc-s" x="522.0" y="213.0" text-anchor="middle" dominant-baseline="central">忠实于代码</text><path class="fc-line" d="M341 236 L341 271" marker-end="url(#ah-zh-wide)"/><rect class="fc-warn" x="246" y="272" width="190" height="72" rx="10"/><text class="fc-t" x="341.0" y="299.5" text-anchor="middle" dominant-baseline="central">不一致</text><text class="fc-s" x="341.0" y="316.5" text-anchor="middle" dominant-baseline="central">语义模型没写对 → 改模型</text><path class="fc-line fc-dashed" d="M246 308 L135 308 Q125 308 125 298 L125 237" marker-end="url(#al-zh-wide)"/><text class="fc-note fc-note-panel" x="185" y="308" text-anchor="middle" dominant-baseline="central">改完再对照</text><rect class="fc-panel" x="612" y="8" width="492" height="352" rx="14"/><text class="fc-phase" x="628" y="28" dominant-baseline="central">阶段二 · 证明</text><rect class="fc-box" x="632" y="56" width="170" height="64" rx="10"/><text class="fc-t" x="717.0" y="79.5" text-anchor="middle" dominant-baseline="central">读官方文档</text><text class="fc-s" x="717.0" y="96.5" text-anchor="middle" dominant-baseline="central">README、注释</text><path class="fc-line" d="M802 88 L837 88" marker-end="url(#ah-zh-wide)"/><rect class="fc-box" x="838" y="56" width="246" height="64" rx="10"/><text class="fc-t" x="961.0" y="71.0" text-anchor="middle" dominant-baseline="central">写下规格</text><text class="fc-s" x="961.0" y="88.0" text-anchor="middle" dominant-baseline="central">编号规则，注明出处</text><text class="fc-s" x="961.0" y="105.0" text-anchor="middle" dominant-baseline="central">有歧义就每种读法各写一条</text><path class="fc-line" d="M961 120 L961 155" marker-end="url(#ah-zh-wide)"/><path class="fc-line" d="M572 196 L631 196" marker-end="url(#ah-zh-wide)"/><rect class="fc-key" x="632" y="156" width="452" height="80" rx="10"/><text class="fc-t" x="858.0" y="187.5" text-anchor="middle" dominant-baseline="central">证明：语义模型满足规格吗？</text><text class="fc-s" x="858.0" y="204.5" text-anchor="middle" dominant-baseline="central">对所有输入，由 Lean 检查</text><path class="fc-line" d="M694 236 L694 271" marker-end="url(#ah-zh-wide)"/><path class="fc-line" d="M856 236 L856 271" marker-end="url(#ah-zh-wide)"/><rect class="fc-ok" x="632" y="272" width="124" height="72" rx="10"/><text class="fc-t" x="694.0" y="299.5" text-anchor="middle" dominant-baseline="central">满足</text><text class="fc-s" x="694.0" y="316.5" text-anchor="middle" dominant-baseline="central">代码满足规格</text><rect class="fc-warn" x="788" y="272" width="136" height="72" rx="10"/><text class="fc-t" x="856.0" y="291.0" text-anchor="middle" dominant-baseline="central">不满足</text><text class="fc-s" x="856.0" y="308.0" text-anchor="middle" dominant-baseline="central">找到 bug：</text><text class="fc-s" x="856.0" y="325.0" text-anchor="middle" dominant-baseline="central">规格与模型不一致</text><path class="fc-line" d="M924 308 L955 308" marker-end="url(#ah-zh-wide)"/><rect class="fc-ok" x="956" y="272" width="128" height="72" rx="10"/><text class="fc-t" x="1020.0" y="282.5" text-anchor="middle" dominant-baseline="central">修代码</text><text class="fc-s" x="1020.0" y="299.5" text-anchor="middle" dominant-baseline="central">修复版重新</text><text class="fc-s" x="1020.0" y="316.5" text-anchor="middle" dominant-baseline="central">走两个阶段，</text><text class="fc-s" x="1020.0" y="333.5" text-anchor="middle" dominant-baseline="central">证明只改了该改的</text><path class="fc-line fc-dashed" d="M1020 344 L1020 370 Q1020 382 1008 382 L20 382 Q8 382 8 370 L8 100 Q8 88 20 88 L39 88" marker-end="url(#al-zh-wide)"/><text class="fc-note" x="560" y="382" text-anchor="middle" dominant-baseline="central">修复版重新走两个阶段</text></svg>
+<svg lang="zh" class="flow flow-tall" viewBox="0 0 426 766" role="img" aria-label="方法流程图。阶段一语义建模：把 TypeScript 代码翻译成 Lean 语义模型，用同样的输入与真实代码对照（差分测试），不一致就改语义模型。阶段二证明：从文档写出规格，证明语义模型满足规格；不满足就是代码的 bug，修复后重新走两个阶段" xmlns="http://www.w3.org/2000/svg"><defs><marker id="ah-zh-tall" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1 1.5 L11 6 L1 10.5 L3.5 6 z" class="fc-head"/></marker><marker id="al-zh-tall" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1 1.5 L11 6 L1 10.5 L3.5 6 z" class="fc-head-loop"/></marker></defs><rect class="fc-panel" x="4" y="4" width="418" height="332" rx="14"/><text class="fc-phase" x="20" y="24" dominant-baseline="central">阶段一 · 语义建模</text><rect class="fc-box" x="16" y="36" width="368" height="50" rx="10"/><text class="fc-t" x="200.0" y="52.5" text-anchor="middle" dominant-baseline="central">真实代码</text><text class="fc-s" x="200.0" y="69.5" text-anchor="middle" dominant-baseline="central">TypeScript</text><path class="fc-line" d="M105 86 L105 105" marker-end="url(#ah-zh-tall)"/><path class="fc-line" d="M295 86 L295 181" marker-end="url(#ah-zh-tall)"/><rect class="fc-key" x="16" y="106" width="178" height="56" rx="10"/><text class="fc-t" x="105.0" y="125.5" text-anchor="middle" dominant-baseline="central">翻译成 Lean 语义模型</text><text class="fc-s" x="105.0" y="142.5" text-anchor="middle" dominant-baseline="central">描述代码的实际行为</text><path class="fc-line" d="M105 162 L105 181" marker-end="url(#ah-zh-tall)"/><rect class="fc-key" x="16" y="182" width="368" height="66" rx="10"/><text class="fc-t" x="200.0" y="198.0" text-anchor="middle" dominant-baseline="central">对照（差分测试）</text><text class="fc-s" x="200.0" y="215.0" text-anchor="middle" dominant-baseline="central">给两边同样的输入，比较结果</text><text class="fc-s" x="200.0" y="232.0" text-anchor="middle" dominant-baseline="central">（四种方法，见下方）</text><path class="fc-line" d="M105 248 L105 267" marker-end="url(#ah-zh-tall)"/><path class="fc-line" d="M295 248 L295 267" marker-end="url(#ah-zh-tall)"/><rect class="fc-ok" x="16" y="268" width="178" height="56" rx="10"/><text class="fc-t" x="105.0" y="287.5" text-anchor="middle" dominant-baseline="central">一致</text><text class="fc-s" x="105.0" y="304.5" text-anchor="middle" dominant-baseline="central">语义模型忠实于代码</text><rect class="fc-warn" x="206" y="268" width="178" height="56" rx="10"/><text class="fc-t" x="295.0" y="287.5" text-anchor="middle" dominant-baseline="central">不一致</text><text class="fc-s" x="295.0" y="304.5" text-anchor="middle" dominant-baseline="central">语义模型没写对 → 改模型</text><path class="fc-line fc-dashed" d="M384 296 L400 296 Q408 296 408 288 L408 223 Q408 215 400 215 L385 215" marker-end="url(#al-zh-tall)"/><rect class="fc-panel" x="4" y="348" width="418" height="412" rx="14"/><text class="fc-phase" x="20" y="368" dominant-baseline="central">阶段二 · 证明</text><rect class="fc-box" x="206" y="380" width="178" height="50" rx="10"/><text class="fc-t" x="295.0" y="396.5" text-anchor="middle" dominant-baseline="central">读官方文档</text><text class="fc-s" x="295.0" y="413.5" text-anchor="middle" dominant-baseline="central">README、代码注释</text><path class="fc-line" d="M295 430 L295 445" marker-end="url(#ah-zh-tall)"/><rect class="fc-box" x="206" y="446" width="178" height="66" rx="10"/><text class="fc-t" x="295.0" y="462.0" text-anchor="middle" dominant-baseline="central">写下规格</text><text class="fc-s" x="295.0" y="479.0" text-anchor="middle" dominant-baseline="central">编号规则，注明出处</text><text class="fc-s" x="295.0" y="496.0" text-anchor="middle" dominant-baseline="central">有歧义就每种读法各写一条</text><path class="fc-line" d="M150 324 L150 531" marker-end="url(#ah-zh-tall)"/><path class="fc-line" d="M295 512 L295 531" marker-end="url(#ah-zh-tall)"/><rect class="fc-key" x="16" y="532" width="368" height="56" rx="10"/><text class="fc-t" x="200.0" y="551.5" text-anchor="middle" dominant-baseline="central">证明：语义模型满足规格吗？</text><text class="fc-s" x="200.0" y="568.5" text-anchor="middle" dominant-baseline="central">对所有输入，由 Lean 检查</text><path class="fc-line" d="M105 588 L105 607" marker-end="url(#ah-zh-tall)"/><path class="fc-line" d="M295 588 L295 607" marker-end="url(#ah-zh-tall)"/><rect class="fc-ok" x="16" y="608" width="178" height="56" rx="10"/><text class="fc-t" x="105.0" y="627.5" text-anchor="middle" dominant-baseline="central">满足</text><text class="fc-s" x="105.0" y="644.5" text-anchor="middle" dominant-baseline="central">代码满足规格</text><rect class="fc-warn" x="206" y="608" width="178" height="56" rx="10"/><text class="fc-t" x="295.0" y="627.5" text-anchor="middle" dominant-baseline="central">不满足 → 找到 bug</text><text class="fc-s" x="295.0" y="644.5" text-anchor="middle" dominant-baseline="central">规格与语义模型不一致</text><path class="fc-line" d="M295 664 L295 681" marker-end="url(#ah-zh-tall)"/><rect class="fc-ok" x="206" y="682" width="178" height="66" rx="10"/><text class="fc-t" x="295.0" y="698.0" text-anchor="middle" dominant-baseline="central">修代码</text><text class="fc-s" x="295.0" y="715.0" text-anchor="middle" dominant-baseline="central">修复版重新走两个阶段</text><text class="fc-s" x="295.0" y="732.0" text-anchor="middle" dominant-baseline="central">并证明只改了该改的</text></svg>
+<svg lang="en" class="flow flow-wide" viewBox="0 0 1116 396" role="img" aria-label="Method flowchart. Phase 1, semantic modelling: the TypeScript code is translated into a Lean semantic model and compared with the real code on the same inputs (differential testing); a mismatch means the model is wrong. Phase 2, proof: a specification is written from the docs and proved of the model; where it fails, the code has a bug, which is fixed and taken through both phases again" xmlns="http://www.w3.org/2000/svg"><defs><marker id="ah-en-wide" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1 1.5 L11 6 L1 10.5 L3.5 6 z" class="fc-head"/></marker><marker id="al-en-wide" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1 1.5 L11 6 L1 10.5 L3.5 6 z" class="fc-head-loop"/></marker></defs><rect class="fc-panel" x="20" y="8" width="572" height="352" rx="14"/><text class="fc-phase" x="36" y="28" dominant-baseline="central">Phase 1 · Semantic modelling</text><rect class="fc-box" x="40" y="56" width="170" height="64" rx="10"/><text class="fc-t" x="125.0" y="79.5" text-anchor="middle" dominant-baseline="central">Real code</text><text class="fc-s" x="125.0" y="96.5" text-anchor="middle" dominant-baseline="central">TypeScript</text><path class="fc-line" d="M125 120 L125 155" marker-end="url(#ah-en-wide)"/><path class="fc-line" d="M210 88 L331 88 Q341 88 341 98 L341 155" marker-end="url(#ah-en-wide)"/><rect class="fc-key" x="40" y="156" width="170" height="80" rx="10"/><text class="fc-t" x="125.0" y="179.0" text-anchor="middle" dominant-baseline="central">Semantic model</text><text class="fc-s" x="125.0" y="196.0" text-anchor="middle" dominant-baseline="central">in Lean, translated</text><text class="fc-s" x="125.0" y="213.0" text-anchor="middle" dominant-baseline="central">from the code</text><path class="fc-line" d="M210 196 L245 196" marker-end="url(#ah-en-wide)"/><rect class="fc-key" x="246" y="156" width="190" height="80" rx="10"/><text class="fc-t" x="341.0" y="170.5" text-anchor="middle" dominant-baseline="central">Compare</text><text class="fc-s" x="341.0" y="187.5" text-anchor="middle" dominant-baseline="central">(differential testing)</text><text class="fc-s" x="341.0" y="204.5" text-anchor="middle" dominant-baseline="central">same inputs, same results?</text><text class="fc-s" x="341.0" y="221.5" text-anchor="middle" dominant-baseline="central">four methods, see below</text><path class="fc-line" d="M436 196 L471 196" marker-end="url(#ah-en-wide)"/><rect class="fc-ok" x="472" y="156" width="100" height="80" rx="10"/><text class="fc-t" x="522.0" y="179.0" text-anchor="middle" dominant-baseline="central">Match</text><text class="fc-s" x="522.0" y="196.0" text-anchor="middle" dominant-baseline="central">model is</text><text class="fc-s" x="522.0" y="213.0" text-anchor="middle" dominant-baseline="central">faithful</text><path class="fc-line" d="M341 236 L341 271" marker-end="url(#ah-en-wide)"/><rect class="fc-warn" x="246" y="272" width="190" height="72" rx="10"/><text class="fc-t" x="341.0" y="299.5" text-anchor="middle" dominant-baseline="central">Mismatch</text><text class="fc-s" x="341.0" y="316.5" text-anchor="middle" dominant-baseline="central">model wrong → fix it</text><path class="fc-line fc-dashed" d="M246 308 L135 308 Q125 308 125 298 L125 237" marker-end="url(#al-en-wide)"/><text class="fc-note fc-note-panel" x="185" y="308" text-anchor="middle" dominant-baseline="central">compare again</text><rect class="fc-panel" x="612" y="8" width="492" height="352" rx="14"/><text class="fc-phase" x="628" y="28" dominant-baseline="central">Phase 2 · Proof</text><rect class="fc-box" x="632" y="56" width="170" height="64" rx="10"/><text class="fc-t" x="717.0" y="79.5" text-anchor="middle" dominant-baseline="central">Read the docs</text><text class="fc-s" x="717.0" y="96.5" text-anchor="middle" dominant-baseline="central">READMEs, comments</text><path class="fc-line" d="M802 88 L837 88" marker-end="url(#ah-en-wide)"/><rect class="fc-box" x="838" y="56" width="246" height="64" rx="10"/><text class="fc-t" x="961.0" y="71.0" text-anchor="middle" dominant-baseline="central">Write the specification</text><text class="fc-s" x="961.0" y="88.0" text-anchor="middle" dominant-baseline="central">numbered rules with sources</text><text class="fc-s" x="961.0" y="105.0" text-anchor="middle" dominant-baseline="central">one rule per reading if unclear</text><path class="fc-line" d="M961 120 L961 155" marker-end="url(#ah-en-wide)"/><path class="fc-line" d="M572 196 L631 196" marker-end="url(#ah-en-wide)"/><rect class="fc-key" x="632" y="156" width="452" height="80" rx="10"/><text class="fc-t" x="858.0" y="187.5" text-anchor="middle" dominant-baseline="central">Prove: does the model meet the spec?</text><text class="fc-s" x="858.0" y="204.5" text-anchor="middle" dominant-baseline="central">for every input, checked by Lean</text><path class="fc-line" d="M694 236 L694 271" marker-end="url(#ah-en-wide)"/><path class="fc-line" d="M856 236 L856 271" marker-end="url(#ah-en-wide)"/><rect class="fc-ok" x="632" y="272" width="124" height="72" rx="10"/><text class="fc-t" x="694.0" y="291.0" text-anchor="middle" dominant-baseline="central">Holds</text><text class="fc-s" x="694.0" y="308.0" text-anchor="middle" dominant-baseline="central">code meets</text><text class="fc-s" x="694.0" y="325.0" text-anchor="middle" dominant-baseline="central">the spec</text><rect class="fc-warn" x="788" y="272" width="136" height="72" rx="10"/><text class="fc-t" x="856.0" y="291.0" text-anchor="middle" dominant-baseline="central">Fails</text><text class="fc-s" x="856.0" y="308.0" text-anchor="middle" dominant-baseline="central">bug found: spec</text><text class="fc-s" x="856.0" y="325.0" text-anchor="middle" dominant-baseline="central">and model differ</text><path class="fc-line" d="M924 308 L955 308" marker-end="url(#ah-en-wide)"/><rect class="fc-ok" x="956" y="272" width="128" height="72" rx="10"/><text class="fc-t" x="1020.0" y="282.5" text-anchor="middle" dominant-baseline="central">Fix the code</text><text class="fc-s" x="1020.0" y="299.5" text-anchor="middle" dominant-baseline="central">rerun both</text><text class="fc-s" x="1020.0" y="316.5" text-anchor="middle" dominant-baseline="central">phases; prove</text><text class="fc-s" x="1020.0" y="333.5" text-anchor="middle" dominant-baseline="central">the fix is narrow</text><path class="fc-line fc-dashed" d="M1020 344 L1020 370 Q1020 382 1008 382 L20 382 Q8 382 8 370 L8 100 Q8 88 20 88 L39 88" marker-end="url(#al-en-wide)"/><text class="fc-note" x="560" y="382" text-anchor="middle" dominant-baseline="central">the patched build goes through both phases again</text></svg>
+<svg lang="en" class="flow flow-tall" viewBox="0 0 426 766" role="img" aria-label="Method flowchart. Phase 1, semantic modelling: the TypeScript code is translated into a Lean semantic model and compared with the real code on the same inputs (differential testing); a mismatch means the model is wrong. Phase 2, proof: a specification is written from the docs and proved of the model; where it fails, the code has a bug, which is fixed and taken through both phases again" xmlns="http://www.w3.org/2000/svg"><defs><marker id="ah-en-tall" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1 1.5 L11 6 L1 10.5 L3.5 6 z" class="fc-head"/></marker><marker id="al-en-tall" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1 1.5 L11 6 L1 10.5 L3.5 6 z" class="fc-head-loop"/></marker></defs><rect class="fc-panel" x="4" y="4" width="418" height="332" rx="14"/><text class="fc-phase" x="20" y="24" dominant-baseline="central">Phase 1 · Semantic modelling</text><rect class="fc-box" x="16" y="36" width="368" height="50" rx="10"/><text class="fc-t" x="200.0" y="52.5" text-anchor="middle" dominant-baseline="central">Real code</text><text class="fc-s" x="200.0" y="69.5" text-anchor="middle" dominant-baseline="central">TypeScript</text><path class="fc-line" d="M105 86 L105 105" marker-end="url(#ah-en-tall)"/><path class="fc-line" d="M295 86 L295 181" marker-end="url(#ah-en-tall)"/><rect class="fc-key" x="16" y="106" width="178" height="56" rx="10"/><text class="fc-t" x="105.0" y="125.5" text-anchor="middle" dominant-baseline="central">Translate into Lean</text><text class="fc-s" x="105.0" y="142.5" text-anchor="middle" dominant-baseline="central">what the code actually does</text><path class="fc-line" d="M105 162 L105 181" marker-end="url(#ah-en-tall)"/><rect class="fc-key" x="16" y="182" width="368" height="66" rx="10"/><text class="fc-t" x="200.0" y="198.0" text-anchor="middle" dominant-baseline="central">Compare (differential testing)</text><text class="fc-s" x="200.0" y="215.0" text-anchor="middle" dominant-baseline="central">same inputs to both sides, do results match?</text><text class="fc-s" x="200.0" y="232.0" text-anchor="middle" dominant-baseline="central">(four methods, see below)</text><path class="fc-line" d="M105 248 L105 267" marker-end="url(#ah-en-tall)"/><path class="fc-line" d="M295 248 L295 267" marker-end="url(#ah-en-tall)"/><rect class="fc-ok" x="16" y="268" width="178" height="56" rx="10"/><text class="fc-t" x="105.0" y="287.5" text-anchor="middle" dominant-baseline="central">Match</text><text class="fc-s" x="105.0" y="304.5" text-anchor="middle" dominant-baseline="central">model is faithful</text><rect class="fc-warn" x="206" y="268" width="178" height="56" rx="10"/><text class="fc-t" x="295.0" y="287.5" text-anchor="middle" dominant-baseline="central">Mismatch</text><text class="fc-s" x="295.0" y="304.5" text-anchor="middle" dominant-baseline="central">model is wrong → fix it</text><path class="fc-line fc-dashed" d="M384 296 L400 296 Q408 296 408 288 L408 223 Q408 215 400 215 L385 215" marker-end="url(#al-en-tall)"/><rect class="fc-panel" x="4" y="348" width="418" height="412" rx="14"/><text class="fc-phase" x="20" y="368" dominant-baseline="central">Phase 2 · Proof</text><rect class="fc-box" x="206" y="380" width="178" height="50" rx="10"/><text class="fc-t" x="295.0" y="396.5" text-anchor="middle" dominant-baseline="central">Read the official docs</text><text class="fc-s" x="295.0" y="413.5" text-anchor="middle" dominant-baseline="central">READMEs, code comments</text><path class="fc-line" d="M295 430 L295 445" marker-end="url(#ah-en-tall)"/><rect class="fc-box" x="206" y="446" width="178" height="66" rx="10"/><text class="fc-t" x="295.0" y="462.0" text-anchor="middle" dominant-baseline="central">Write the specification</text><text class="fc-s" x="295.0" y="479.0" text-anchor="middle" dominant-baseline="central">numbered rules with sources</text><text class="fc-s" x="295.0" y="496.0" text-anchor="middle" dominant-baseline="central">one per reading if unclear</text><path class="fc-line" d="M150 324 L150 531" marker-end="url(#ah-en-tall)"/><path class="fc-line" d="M295 512 L295 531" marker-end="url(#ah-en-tall)"/><rect class="fc-key" x="16" y="532" width="368" height="56" rx="10"/><text class="fc-t" x="200.0" y="551.5" text-anchor="middle" dominant-baseline="central">Prove: does the model meet the spec?</text><text class="fc-s" x="200.0" y="568.5" text-anchor="middle" dominant-baseline="central">for every input, checked by Lean</text><path class="fc-line" d="M105 588 L105 607" marker-end="url(#ah-en-tall)"/><path class="fc-line" d="M295 588 L295 607" marker-end="url(#ah-en-tall)"/><rect class="fc-ok" x="16" y="608" width="178" height="56" rx="10"/><text class="fc-t" x="105.0" y="627.5" text-anchor="middle" dominant-baseline="central">Holds</text><text class="fc-s" x="105.0" y="644.5" text-anchor="middle" dominant-baseline="central">code meets the spec</text><rect class="fc-warn" x="206" y="608" width="178" height="56" rx="10"/><text class="fc-t" x="295.0" y="627.5" text-anchor="middle" dominant-baseline="central">Fails → bug found</text><text class="fc-s" x="295.0" y="644.5" text-anchor="middle" dominant-baseline="central">spec and model disagree</text><path class="fc-line" d="M295 664 L295 681" marker-end="url(#ah-en-tall)"/><rect class="fc-ok" x="206" y="682" width="178" height="66" rx="10"/><text class="fc-t" x="295.0" y="698.0" text-anchor="middle" dominant-baseline="central">Fix the code</text><text class="fc-s" x="295.0" y="715.0" text-anchor="middle" dominant-baseline="central">rerun both phases</text><text class="fc-s" x="295.0" y="732.0" text-anchor="middle" dominant-baseline="central">and prove the fix is narrow</text></svg>
+<!-- flowchart:end -->
+      <figcaption><span lang="zh">阶段一让语义模型如实反映真实代码的行为，阶段二检查这些行为是否满足从文档写出的规格。规格在语义模型上不成立，就是代码的 bug。</span><span lang="en">Phase 1 makes the semantic model a faithful account of what the real code does; phase 2 checks that behaviour against a specification written from the docs. Where the specification fails on the model, the code has a bug.</span></figcaption>
+    </figure>
+    <div class="steps">
+      <div class="phase-col">
+      <div class="phase-head"><span lang="zh">阶段一 · 语义建模</span><span lang="en">Phase 1 · Semantic modelling</span></div>
+      <div class="card"><h4><span lang="zh">把代码翻译成 Lean 语义模型</span><span lang="en">Translate the code into a Lean semantic model</span></h4>
+        <p><span lang="zh">逐个函数、逐个状态机，用可以运行的 Lean 程序描述 TypeScript 代码实际怎么做——包括它的 bug。原版和修复版各有一份。</span><span lang="en">Function by function and state machine by state machine, a runnable Lean program describes what the TypeScript code actually does, bugs included. The original and the patched build each have one.</span></p></div>
+      <div class="card"><h4><span lang="zh">与真实代码对照（差分测试）</span><span lang="en">Compare with the real code (differential testing)</span></h4>
+        <p><span lang="zh">给语义模型和真实代码同样的输入，比较结果；输入有限时就把所有情况都试一遍。用了四种方法：</span><span lang="en">The semantic model and the real code get the same inputs and their results are compared, covering every case where the inputs are finite. Four methods are used:</span></p>
+        <ul class="plain small">
+          <li><span lang="zh"><b>逐个输入比较</b>：用 <a href="https://github.com/VeriInfra-Lab/semantic-modeling-harness">smh</a> 把每个输入分别交给两边，比较输出。</span><span lang="en"><b>Input by input</b>: <a href="https://github.com/VeriInfra-Lab/semantic-modeling-harness">smh</a> feeds each input to both sides and compares the outputs.</span></li>
+          <li><span lang="zh"><b>真实运行录制</b>：录下真实程序运行的每一步，交给语义模型重放。</span><span lang="en"><b>Recorded runs</b>: every step of a real run is recorded and replayed through the semantic model.</span></li>
+          <li><span lang="zh"><b>内核证书</b>：把真实代码的全部输出写成 Lean 表格，由 Lean 逐条核验与语义模型相同。</span><span lang="en"><b>Kernel certificates</b>: all outputs of the real code are written as a Lean table, and Lean checks each entry against the semantic model.</span></li>
+          <li><span lang="zh"><b>崩溃扫描</b>：假设程序在日志写到任意一处时崩溃，检查重启后的状态。</span><span lang="en"><b>Crash sweeps</b>: the program is assumed to crash after every possible log record, and the state after restart is checked.</span></li>
+        </ul>
+        <p><span lang="zh">另外故意把语义模型改坏、往代码里注入 bug，确认这些对照真的能发现差异。</span><span lang="en">Deliberately broken semantic models and injected bugs confirm that these comparisons really catch differences.</span></p></div>
+      <div class="card"><h4><span lang="zh">不一致就改语义模型</span><span lang="en">Fix the model on a mismatch</span></h4>
+        <p><span lang="zh">这一阶段的不一致说明语义模型没写对，要改到与代码一致为止。阶段一结束时，语义模型就是代码行为的忠实描述。</span><span lang="en">A mismatch in this phase means the semantic model is wrong, and it is corrected until it matches the code. At the end of phase 1 the model is a faithful account of the code's behaviour.</span></p></div>
+      </div>
+      <div class="phase-col">
+      <div class="phase-head"><span lang="zh">阶段二 · 证明</span><span lang="en">Phase 2 · Proof</span></div>
+      <div class="card"><h4><span lang="zh">从文档写出规格</span><span lang="en">Write the specification from the docs</span></h4>
+        <p><span lang="zh">从官方文档、README 和代码注释里写出编号规则，每条注明出处，规定代码<b>应该</b>怎么做。文档有两种读法时，每种读法各写一条。</span><span lang="en">Numbered rules from the official docs, READMEs and code comments, each citing its source, state what the code <b>should</b> do. Where the docs allow two readings, each gets its own rule.</span></p></div>
+      <div class="card"><h4><span lang="zh">证明语义模型满足规格</span><span lang="en">Prove the model meets the specification</span></h4>
+        <p><span lang="zh">对所有可能的输入证明规格成立，由 Lean 检查，没有任何跳过的证明（<code>sorry</code>）。证不出来时，就在 Lean 里给出反例：规格和语义模型不一致，说明代码有 bug。修复版重新走两个阶段，并证明每个修复只在它要修的情况下改变行为。</span><span lang="en">The specification is proved for every possible input and checked by Lean, with no skipped proof (<code>sorry</code>). Where it cannot hold, Lean proves a counterexample: the specification and the model disagree, so the code has a bug. The patched build goes through both phases again, and each fix is proved to change behaviour only in the case it targets.</span></p></div>
+      </div>
+    </div>
+    </div>
+  </section>
+
+  <section id="proved">
+    <h2><span lang="zh">证明了什么</span><span lang="en">What is proved</span></h2>
+    <p class="sub">
+      <span lang="zh">以下性质在语义模型中对任意输入成立，并通过上述证据与实现对照。完整列表见<a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/main/docs/PROPERTIES.md">性质追溯表</a>。</span>
+      <span lang="en">These properties hold in the semantic models for every input and are tied to the implementation by the evidence above. The full list is in the <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/main/docs/PROPERTIES.md">property traceability table</a>.</span>
+    </p>
+    <div class="table-wrap"><table class="proved">
+      <thead><tr>
+        <th><span lang="zh">主题</span><span lang="en">Topic</span></th>
+        <th><span lang="zh">证明的性质（在语义模型中对任意输入成立）</span><span lang="en">Property (holds in the semantic model for every input)</span></th>
+        <th><span lang="zh">关键定理</span><span lang="en">Key theorems</span></th>
+        <th><span lang="zh">与真实代码的对照</span><span lang="en">Checked against the real code</span></th>
+      </tr></thead>
+      <tbody>
+        <tr><td class="topic"><span lang="zh">工具调用关卡</span><span lang="en">Tool-call gate</span></td>
+          <td><span lang="zh">拒绝和取消不可推翻；守卫只会收紧且与顺序无关；ask 必须得到批准；未知工具不会运行</span><span lang="en">Denial and cancellation are final; guards only narrow and their order is irrelevant; ask requires approval; unknown tools never run</span></td>
+          <td class="thms"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/properties/gate/unit1-gate/Unit1/Proofs.lean#L47"><code>deny_is_final</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/properties/gate/unit1-gate/Unit1/Proofs.lean#L70"><code>guards_only_narrow</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/properties/gate/unit1-gate/Unit1/Proofs.lean#L96"><code>ask_needs_grant</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/properties/gate/unit1-gate/Unit1/Proofs.lean#L122"><code>unknown_never_runs</code></a></td>
+          <td class="ev"><span lang="zh">21,000 个输入的内核证书</span><span lang="en">Kernel certificate over 21,000 inputs</span></td></tr>
+        <tr><td class="topic"><span lang="zh">可见性</span><span lang="en">Visibility</span></td>
+          <td><span lang="zh">自己注册的工具优先；限制只会收窄且与顺序无关；步骤快照只放行快照时可见的定义</span><span lang="en">A scope&#x27;s own tools win; restrictions only narrow and commute; a step snapshot admits only definitions visible when it was taken</span></td>
+          <td class="thms"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/properties/gate/unit2-visibility/Unit2/Proofs.lean#L22"><code>own_wins</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/properties/gate/unit2-visibility/Unit2/Proofs.lean#L28"><code>restrict_narrows</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/properties/gate/unit2-visibility/Unit2/Proofs.lean#L58"><code>snap_sound</code></a></td>
+          <td class="ev"><span lang="zh">全部 89,063 条合法操作序列</span><span lang="en">All 89,063 valid operation sequences</span></td></tr>
+        <tr><td class="topic"><span lang="zh">代码模式（PTC）</span><span lang="en">Code mode (PTC)</span></td>
+          <td><span lang="zh">只有 <code>run_code</code> 能运行程序；未绑定、被隐藏或已取消的子调用不会运行；缺少任一层同意时不执行</span><span lang="en">Only <code>run_code</code> runs programs; unbound, hidden or cancelled sub-calls never run; nothing runs without consent at every level</span></td>
+          <td class="thms"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/properties/gate/unit3-ptc/Unit3/Proofs.lean#L12"><code>only_run_code_runs_programs</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/properties/gate/unit3-ptc/Unit3/Proofs.lean#L53"><code>unbound_never_runs</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/properties/gate/unit3-ptc/Unit3/Proofs.lean#L103"><code>missing_child_consent_prevents_perform</code></a></td>
+          <td class="ev"><span lang="zh">全部 7,488 个输入</span><span lang="en">All 7,488 inputs</span></td></tr>
+        <tr><td class="topic"><span lang="zh">调用身份</span><span lang="en">Call identity</span></td>
+          <td><span lang="zh">冻结执行字段后，实际执行、日志与观察者看到的是同一个调用</span><span lang="en">With the execution fields frozen, what runs, what is logged and what observers see are the same call</span></td>
+          <td class="thms"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/properties/gate/unit4-args/Unit4/Proofs.lean#L19"><code>ran_as_logged</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/properties/gate/unit4-args/Unit4/Proofs.lean#L38"><code>observed_as_logged</code></a></td>
+          <td class="ev"><span lang="zh">全部 256 种插件动作</span><span lang="en">All 256 plugin actions</span></td></tr>
+        <tr><td class="topic"><span lang="zh">沙箱与会话隔离</span><span lang="en">Sandbox and session isolation</span></td>
+          <td><span lang="zh">受限执行出错时不放行；其他会话的状态不受影响；撤销最后一项授权后拒绝写入</span><span lang="en">A restricted-execution fault never lets a call through; other sessions are unaffected; revoking the last grant denies writes</span></td>
+          <td class="thms"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/properties/isolation/unit6-sandbox-failure/Unit6/Proofs.lean#L76"><code>restricted_fault_never_runs</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/properties/isolation/unit7-session-isolation/Unit7/Proofs.lean#L12"><code>other_session_unchanged</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/properties/isolation/unit7-session-isolation/Unit7/Proofs.lean#L46"><code>last_revocation_denies</code></a></td>
+          <td class="ev"><span lang="zh">21 个沙箱用例；24 种配置的内核证书</span><span lang="en">21 sandbox cases; kernel certificate over 24 configurations</span></td></tr>
+        <tr><td class="topic"><span lang="zh">网络</span><span lang="en">Network</span></td>
+          <td><span lang="zh">连接成功当且仅当已授权；移除端口不会放宽；代理转发要求调用在运行、命令已启动、端口在白名单、资源匹配同时成立</span><span lang="en">A connection succeeds exactly when authorised; removing ports never widens access; proxy forwarding needs a running call, a started command, an allow-listed port and a matching resource</span></td>
+          <td class="thms"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/properties/isolation/unit8-network-isolation/Unit8/Proofs.lean#L42"><code>connection_iff_authorized</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/properties/isolation/unit8-network-isolation/Unit8/Proofs.lean#L22"><code>removing_ports_never_widens</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/model/Model/Proofs/ServiceLaws.lean#L9"><code>forwarded_iff</code></a></td>
+          <td class="ev"><span lang="zh">80 种 Seatbelt 配置的内核证书（macOS）</span><span lang="en">Kernel certificate over 80 Seatbelt configurations (macOS)</span></td></tr>
+        <tr><td class="topic"><span lang="zh">受限写入</span><span lang="en">Restricted writes</span></td>
+          <td><span lang="zh">只有经过审批、仍在运行、写入根目录在启动时已授予的命令才能写文件</span><span lang="en">Only an approved, still-running command whose write root was granted at start can write files</span></td>
+          <td class="thms"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/model/Model/Proofs/ServiceLaws.lean#L70"><code>write_changes_require_approved_runner</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/model/Model/Proofs/ServiceLaws.lean#L83"><code>approved_write_then_download</code></a></td>
+          <td class="ev"><span lang="zh">单元 7 的真实写入</span><span lang="en">Real writes in unit 7</span></td></tr>
+        <tr><td class="topic"><span lang="zh">审批</span><span lang="en">Approval</span></td>
+          <td><span lang="zh">执行必须有批准；取消后保持取消；第一次决定生效且不再改变；多层 PTC 必须逐层同意</span><span lang="en">Execution requires approval; cancellation stays cancelled; the first decision is final; nested PTC calls need consent at every level</span></td>
+          <td class="thms"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/properties/approval/unit5-approval-binding/Unit5/Proofs.lean#L72"><code>execution_requires_approval</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/model/Model/Proofs/Liveness.lean#L56"><code>decision_is_final</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/model/Model/Proofs/Protocols.lean#L15"><code>missing_level_blocks_write</code></a></td>
+          <td class="ev"><span lang="zh">SDK 576 组录制；单元 5 内核证书</span><span lang="en">576 SDK recordings; unit 5 kernel certificate</span></td></tr>
+        <tr><td class="topic"><span lang="zh">队列与回合</span><span lang="en">Queues and turns</span></td>
+          <td><span lang="zh">领取幂等；已删除的项不会被领取；插话移入下一步，只被领取一次</span><span lang="en">Claims are idempotent; removed items are never claimed; a steered message moves to the next step and is claimed once</span></td>
+          <td class="thms"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/properties/turns/unit14-queue-claim/Unit14/Proofs.lean#L39"><code>claim_is_idempotent</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/properties/turns/unit14-queue-claim/Unit14/Proofs.lean#L17"><code>removed_item_cannot_be_claimed</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/properties/turns/unit14-queue-claim/Unit14/Proofs.lean#L35"><code>steer_then_step_claims_original_once</code></a></td>
+          <td class="ev"><span lang="zh">496 组录制</span><span lang="en">496 recordings</span></td></tr>
+        <tr><td class="topic"><span lang="zh">冷恢复</span><span lang="en">Cold recovery</span></td>
+          <td><span lang="zh">恢复后未决审批记为取消，未启动的卡保留工具名和参数；重启两次等于重启一次</span><span lang="en">After recovery, pending approvals are cancelled and unstarted cards keep their tool name and arguments; restarting twice equals restarting once</span></td>
+          <td class="thms"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/model/Model/Proofs/Session.lean#L35"><code>restart_closes_pending_and_restores_header</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/model/Model/Proofs/Session.lean#L76"><code>restart_twice</code></a></td>
+          <td class="ev"><span lang="zh">恢复 180 组、会话断点 1,416 组；单元 21、23 内核证书</span><span lang="en">180 recovery and 1,416 session-cut recordings; unit 21 and 23 kernel certificates</span></td></tr>
+        <tr><td class="topic"><span lang="zh">子代理与停止</span><span lang="en">Subagents and stopping</span></td>
+          <td><span lang="zh">停止的子调用拒绝迟到结果；被停止的调用即使 ID 被复用，之后也不能写文件、转发或接受有副作用的信号；任意深度的 PTC 子调用父子关系正确</span><span lang="en">A stopped child rejects late results; a stopped call cannot later write files, forward or accept side-effecting signals, even if its ID is reused; PTC sub-calls keep the right parent at any depth</span></td>
+          <td class="thms"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/model/Model/Proofs/System.lean#L90"><code>stopped_child_rejects_late_results</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/model/Model/Proofs/RetiredCall.lean#L94"><code>stopped_occurrence_survives_reuse</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/model/Model/Proofs/Session.lean#L129"><code>spawned_path_preserves_lineage</code></a></td>
+          <td class="ev"><span lang="zh">60 种 Host 停止调度，两版一致</span><span lang="en">60 Host stop schedules, identical on both builds</span></td></tr>
+        <tr><td class="topic"><span lang="zh">工具卡</span><span lang="en">Tool cards</span></td>
+          <td><span lang="zh">按「回合、步骤、ID」区分卡片，ID 复用时两次调用都保留；迟到的旧结果不影响新调用</span><span lang="en">Cards are keyed by turn, step and ID, so both calls survive a reused ID; a late stale result does not affect the new call</span></td>
+          <td class="thms"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/model/Model/Proofs/Cards.lean#L10"><code>occurrence_preserves_both</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/model/Model/Proofs/Session.lean#L92"><code>stale_suffix_preserves_new_occurrence</code></a></td>
+          <td class="ev"><span lang="zh">卡片 176 组、冷启动卡头 24 组</span><span lang="en">176 card and 24 cold-header recordings</span></td></tr>
+        <tr><td class="topic"><span lang="zh">文件交付与进程 I/O</span><span lang="en">File delivery and process I/O</span></td>
+          <td><span lang="zh">只交付已发布清单中的字节；已打开的句柄在替换后仍返回原内容；TCP 字节守恒，读到 EOF 时已收齐</span><span lang="en">Only bytes from the published manifest are delivered; an open handle keeps returning the original content after a replacement; TCP bytes are conserved and complete at EOF</span></td>
+          <td class="thms"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/model/Model/Proofs/ServiceLaws.lean#L61"><code>opened_bytes_come_from_manifest</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/model/Model/Proofs/ProcessIO.lean#L44"><code>inode_survives</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/model/Model/Proofs/ProcessIO.lean#L30"><code>bytes_conserved</code></a></td>
+          <td class="ev"><span lang="zh">文件服务差分（真实 SHA-256）；描述符与进程 I/O 各 720 种调度；单元 25 内核证书</span><span lang="en">File-service diffs with real SHA-256; 720 descriptor and 720 process-I/O schedules; unit 25 kernel certificate</span></td></tr>
+        <tr><td class="topic"><span lang="zh">跨层与交错</span><span lang="en">Layers and interleavings</span></td>
+          <td><span lang="zh">多会话日志投影到系统模型；执行器阶段、端口、PTC token 在任意事件交错下等于独立计算的值；信号是否被接受只取决于调用目录</span><span lang="en">Multi-session logs project onto the system model; runner phases, ports and PTC tokens equal independently computed values under any interleaving; whether a signal is accepted depends only on the call directory</span></td>
+          <td class="thms"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/model/Model/Proofs/JournalSystem.lean#L154"><code>journal_projects_to_system</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/model/Model/Proofs/SessionInterleavings.lean#L44"><code>runner_after_trace</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/model/Model/Proofs/FullSession.lean#L9"><code>admission_reads_directory</code></a></td>
+          <td class="ev"><span lang="zh">由以上各项的录制和差分覆盖</span><span lang="en">Covered by the recordings and diffs above</span></td></tr>
+        <tr><td class="topic"><span lang="zh">请求交错</span><span lang="en">Request interleavings</span></td>
+          <td><span lang="zh">领取到写入用户消息之间、提交准入期间完成的其他请求，都等于某个原子顺序</span><span lang="en">Requests completed between a claim and its user message, or during admission, settle like some atomic order</span></td>
+          <td class="thms"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/model/Model/Proofs/AwaitWindow.lean#L8"><code>window_without_stop_linearizes</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/model/Model/Proofs/AwaitWindow.lean#L64"><code>admission_retry_admits_once</code></a></td>
+          <td class="ev"><span lang="zh">6 个真实 await 点，每版 60 种调度</span><span lang="en">6 real await points, 60 schedules per build</span></td></tr>
+        <tr><td class="topic"><span lang="zh">有界活性</span><span lang="en">Bounded liveness</span></td>
+          <td><span lang="zh">已受理消息在重启后经一次正常回合即被记录；待定审批终会有决定；停止的调用会结束；任务结算或重启后进入终态</span><span lang="en">An accepted prompt is recorded after one ordinary turn following a restart; a pending approval is eventually decided; a stopped call ends; a job reaches a final state after settlement or restart</span></td>
+          <td class="thms"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/model/Model/Proofs/Liveness.lean#L24"><code>accepted_prompt_delivered</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/model/Model/Proofs/Liveness.lean#L81"><code>pending_approval_decided</code></a> <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/model/Model/Proofs/Liveness.lean#L109"><code>job_settles</code></a></td>
+          <td class="ev"><span lang="zh">崩溃前缀扫描、停止调度与后台任务录制</span><span lang="en">Crash-prefix sweep, stop schedules and job recordings</span></td></tr>
+      </tbody>
+    </table></div>
+    <h3><span lang="zh">两个具体例子</span><span lang="en">Two worked examples</span></h3>
+    <div class="examples">
+      <div class="card example">
+        <h4><span lang="zh">例一：多装几个安全检查，不会反而放走危险操作</span><span lang="en">Example 1: more safety checks never let a dangerous call slip through</span></h4>
+        <dl class="story">
+          <dt><span lang="zh">场景</span><span lang="en">The worry</span></dt>
+          <dd><span lang="zh">AI 要执行一个工具（比如删除文件）之前，Harness 会让已安装的插件各做一次安全检查，这些检查叫「守卫」，任何一个守卫都可以拦下这次调用。插件装得越多，越让人担心它们会不会互相干扰：换个安装顺序，或者再多装一个，某个本该被拦下的调用会不会溜过去？</span><span lang="en">Before the AI runs a tool, such as deleting a file, the harness lets every installed plugin run its own safety check, called a guard, and any guard can block the call. The more plugins there are, the more one worries that they interfere: could a different order, or one more plugin, let a call through that should have been blocked?</span></dd>
+          <dt><span lang="zh">证明了什么</span><span lang="en">What we proved</span></dt>
+          <dd><span lang="zh">三条定理合起来回答了这个问题：(1) 只要有一个守卫拦下，工具就不会运行；(2) 多加一个守卫只会拦下更多调用，绝不会放行原本被拦下的调用；(3) 守卫的先后顺序不影响结果。这些结论对任意数量、任意组合的守卫和任意一次调用都成立，而不只是测了几个例子。</span><span lang="en">Three theorems answer it together: (1) if any guard blocks, the tool does not run; (2) adding a guard can only block more calls, never release one that was blocked; (3) the order of the guards does not change the outcome. These hold for any number and any mix of guards and for every call, not just for a few tested cases.</span></dd>
+          <dt><span lang="zh">在真实代码上</span><span lang="en">On the real code</span></dt>
+          <dd><span lang="zh">21,000 种组合（不同的规则、审批结果、守卫数量和取消时机）全部交给真实的 Harness 运行，Lean 逐一确认结果与语义模型相同。</span><span lang="en">All 21,000 combinations of rules, approval answers, guard counts and cancellation points were run through the real harness, and Lean confirmed each result matches the semantic model.</span></dd>
+        </dl>
+        <details class="lean"><summary><span lang="zh">看 Lean 原文</span><span lang="en">Show the Lean statements</span></summary>
+<pre><code>-- (1)
+theorem guard_denial_is_final (v : Model.LookupTiming) (i : GateInput) (h : true ∈ i.guards) :
+    (semantics v i).runs = false
+
+-- (2)
+theorem guards_only_narrow (v : Model.LookupTiming) (i : GateInput) (g : Bool)
+    (h : (semantics v { i with guards := g :: i.guards }).runs = true) :
+    (semantics v i).runs = true
+
+-- (3)
+theorem guard_order_irrelevant (v : Model.LookupTiming) (i : GateInput) (gs gs&#x27; : List Bool)
+    (h : gs.Perm gs&#x27;) :
+    (semantics v { i with guards := gs }).runs = (semantics v { i with guards := gs&#x27; }).runs</code></pre>
+          <p>(1) <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/properties/gate/unit1-gate/Unit1/Proofs.lean#L61"><code>guard_denial_is_final</code></a> · (2) <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/properties/gate/unit1-gate/Unit1/Proofs.lean#L70"><code>guards_only_narrow</code></a> · (3) <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/properties/gate/unit1-gate/Unit1/Proofs.lean#L80"><code>guard_order_irrelevant</code></a></p>
+        </details>
+      </div>
+      <div class="card example">
+        <h4><span lang="zh">例二：程序崩溃之后，已经发出的消息不会丢</span><span lang="en">Example 2: a message the user sent survives a crash</span></h4>
+        <dl class="story">
+          <dt><span lang="zh">场景</span><span lang="en">The worry</span></dt>
+          <dd><span lang="zh">用户发出一条消息，Harness 已经接收，正准备交给 AI 处理，这时程序崩溃了。重启以后这条消息还在吗？用户再点一次「重试」，能把它补回来吗？</span><span lang="en">A user sends a message; the harness accepts it and is about to hand it to the AI when the program crashes. Is the message still there after a restart? If the user presses retry, does it come back?</span></dd>
+          <dt><span lang="zh">证明了什么</span><span lang="en">What we proved</span></dt>
+          <dd><span lang="zh">(1) 在原版代码的语义模型上，我们证明了反例：消息被取出、还没写进对话记录时崩溃，它就永远丢失，之后不管怎样重试都送不到——重试会被当成重复请求而忽略。(2) 修复以后，我们证明：只要消息被接收过，不管中间怎样取出、重试、重启，重启后它要么还在队列里，要么已经在对话记录里，再经过一个正常回合就一定会被记录下来。</span><span lang="en">(1) On the semantic model of the original code we proved a counterexample: if the program crashes after the message is taken from the queue but before it is written to the conversation, the message is lost for good, and no retry brings it back, because the retry is ignored as a duplicate. (2) After the fix we proved that once a message is accepted, whatever claims, retries and restarts happen, after a restart it is either still queued or already in the conversation, and one ordinary turn always records it.</span></dd>
+          <dt><span lang="zh">在真实代码上</span><span lang="en">On the real code</span></dt>
+          <dd><span lang="zh">我们把真实程序的日志在每一个可能崩溃的位置截断，再用两个版本的恢复逻辑重新打开：原版有 627 处会丢掉消息，修复版一处都没有。</span><span lang="en">We cut real logs at every point where the program could crash and reopened each one with both versions' recovery: the original loses the message at 627 points, the fixed version at none.</span></dd>
+        </dl>
+        <details class="lean"><summary><span lang="zh">看 Lean 原文</span><span lang="en">Show the Lean statements</span></summary>
+<pre><code>-- (1)
+theorem original_claim_never_delivered (afterwards : List ClaimRecoveryOp) :
+    (promptJournal false).runFrom ((promptJournal false).run [.submit, .claim, .restart]) afterwards = .lost
+
+-- (2)
+theorem accepted_prompt_delivered (history : List ClaimRecoveryOp) :
+    let recovered := (promptJournal true).run (.submit :: history ++ [.restart])
+    (recovered = .queued ∨ recovered = .recorded) ∧
+    (promptJournal true).runFrom recovered [.claim, .recordUser] = .recorded</code></pre>
+          <p>(1) <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/model/Model/Proofs/Liveness.lean#L49"><code>original_claim_never_delivered</code></a> · (2) <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/211423e/lean/model/Model/Proofs/Liveness.lean#L24"><code>accepted_prompt_delivered</code></a></p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section id="issues">
+    <h2><span lang="zh">发现与修复</span><span lang="en">Issues found and fixed</span></h2>
+    <p class="sub">
+      <span lang="zh">每一行都是一条我们写下的规格，在原版 <code>2e39e70</code> 的真实实现上观察到了违反它的运行。修复版在<a href="https://github.com/VeriInfra-Lab/deepseek-harness-fork/tree/codex/verified-fixes">公开 fork</a> 上，每个问题对应一个提交。「回归验证」一列说明修复有没有顺带改变别的行为：我们为每个修复写下触发条件，在语义模型和真实代码上都检查过，触发条件之外修复版与原版完全相同，触发条件上修复确实改变了结果。</span>
+      <span lang="en">Each row is a specification we wrote that a real run of the original <code>2e39e70</code> violates. The patched build lives in a <a href="https://github.com/VeriInfra-Lab/deepseek-harness-fork/tree/codex/verified-fixes">public fork</a>, one commit per issue. The regression column says whether a fix changed anything else: for each fix we wrote down its trigger and checked, on the semantic model and on the real code, that outside the trigger the patched build behaves exactly like the original and that on the trigger the fix does change the result.</span>
+    </p>
+    <div class="table-wrap"><table class="issues">
+      <thead><tr>
+        <th>#</th>
+        <th><span lang="zh">应当成立的性质与反例</span><span lang="en">Property and counterexample</span></th>
+        <th><span lang="zh">严重度</span><span lang="en">Severity</span></th>
+        <th><span lang="zh">修复</span><span lang="en">Fix</span></th>
+        <th><span lang="zh">回归验证</span><span lang="en">Regression check</span></th>
+      </tr></thead>
+      <tbody>
+        <tr><td class="n"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/tree/main/findings/01-duplicate-batch-ids">1</a></td>
+          <td><span lang="zh">同一批工具调用的日志总能读回。批内 ID 重复时两个工具都执行，之后会话打不开。</span><span lang="en">A batch of tool calls is always readable. With a duplicate ID in a batch both tools run and the session can no longer be opened.</span></td>
+          <td><span class="chip sev-high"><span lang="zh">高</span><span lang="en">High</span></span></td>
+          <td class="fix"><span class="chip st-fixed"><span lang="zh">已修复</span><span lang="en">Fixed</span></span><div class="commits"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/776088a136"><code>776088a</code></a></div></td>
+          <td class="reg"><div class="trig"><span lang="zh">只在批内有重复的调用 ID时改变行为</span><span lang="en">Changes behaviour only when a call ID repeats within one batch</span></div><div class="regev"><span lang="zh">单元 31 证书：其余输入上，修复版实现满足原版规格（Lean 内核证明）</span><span lang="en">Unit 31 certificate: on every other input the fixed code meets the original specification (proved in Lean's kernel)</span></div></td></tr>
+        <tr><td class="n"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/tree/main/findings/02-claimed-prompt-lost-on-crash">2</a></td>
+          <td><span lang="zh">已受理的消息在崩溃恢复后仍会交付。领取后、写入历史前崩溃，消息丢失，同 ID 重试被去重。</span><span lang="en">An accepted prompt is delivered after crash recovery. A crash between the claim and the history write loses it, and a retry with the same ID is deduplicated.</span></td>
+          <td><span class="chip sev-mid"><span lang="zh">中</span><span lang="en">Medium</span></span></td>
+          <td class="fix"><span class="chip st-fixed"><span lang="zh">已修复</span><span lang="en">Fixed</span></span><div class="commits"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/bd99e28487"><code>bd99e28</code></a></div></td>
+          <td class="reg"><div class="trig"><span lang="zh">只在重启时有已领取、未写入历史的输入时改变行为</span><span lang="en">Changes behaviour only when a restart finds input that was claimed but not yet recorded</span></div><div class="regev"><span lang="zh">对任意会话历史证明；单元 21 证书；原版日志的 3,550 个崩溃位置中，改变的 657 处全是放回的消息</span><span lang="en">Proved over every session history; unit 21 certificate; of 3,550 crash points in original logs, all 657 changes are restored messages</span></div></td></tr>
+        <tr><td class="n"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/tree/main/findings/03-unstarted-card-header">3</a></td>
+          <td><span lang="zh">冷加载后，未启动的工具卡保留工具名和参数。原版卡头为空，看不出哪个调用没运行。</span><span lang="en">After a cold load an unstarted tool card keeps its tool name and arguments. The original shows an empty header.</span></td>
+          <td><span class="chip sev-low"><span lang="zh">中低</span><span lang="en">Low–medium</span></span></td>
+          <td class="fix"><span class="chip st-fixed"><span lang="zh">已修复</span><span lang="en">Fixed</span></span><div class="commits"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/63fac463e4"><code>63fac46</code></a></div></td>
+          <td class="reg"><div class="trig"><span lang="zh">只在卡片未启动；分页时声明晚于结果到达；结果未知时改变行为</span><span lang="en">Changes behaviour only when an unstarted card; a declaration paged in after its result; an unknown outcome</span></div><div class="regev"><span lang="zh">逐提交录制工具卡组件：这个提交只改变这三种情况下的卡头和窗口</span><span lang="en">Tool-card component recorded at every commit: this commit changes headers and windows only in these three cases</span></div></td></tr>
+        <tr><td class="n"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/tree/main/findings/04-reused-id-merges-cards">4</a></td>
+          <td><span lang="zh">每次调用对应一张独立的工具卡。调用 ID 复用时两张卡合成一张。</span><span lang="en">Every call has its own tool card. When a call ID is reused the two cards merge into one.</span></td>
+          <td><span class="chip sev-low"><span lang="zh">中低</span><span lang="en">Low–medium</span></span></td>
+          <td class="fix"><span class="chip st-fixed"><span lang="zh">已修复</span><span lang="en">Fixed</span></span><div class="commits"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/44b320c680"><code>44b320c</code></a></div></td>
+          <td class="reg"><div class="trig"><span lang="zh">只在调用 ID 跨回合或跨步骤复用时改变行为</span><span lang="en">Changes behaviour only when a call ID reused across turns or across steps</span></div><div class="regev"><span lang="zh">证明 ID 不复用时两种键法的卡片相同；逐提交录制：这个提交只改变 ID 复用的输入</span><span lang="en">Proved that cards are identical when no ID is reused; recorded at every commit, this commit changes only inputs with a reused ID</span></div></td></tr>
+        <tr><td class="n"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/tree/main/findings/05-plugin-rewrites-identity">5</a></td>
+          <td><span lang="zh">实际执行、日志与观察者看到的是同一个调用。插件可以改写工具名和参数，256 种组合中 170 种不一致。</span><span lang="en">What runs, what is logged and what observers see are the same call. A plugin can rewrite the tool name and arguments; 170 of 256 combinations disagree.</span></td>
+          <td><span class="chip sev-low"><span lang="zh">低</span><span lang="en">Low</span></span></td>
+          <td class="fix"><span class="chip st-out"><span lang="zh">有补丁，未进修复版</span><span lang="en">Patch outside build</span></span></td>
+          <td class="reg"><span class="regev"><span lang="zh">补丁不在修复版里，未做回归验证</span><span lang="en">Not in the patched build, so not checked</span></span></td></tr>
+        <tr><td class="n"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/tree/main/findings/06-pending-approval-undecided">6</a></td>
+          <td><span lang="zh">崩溃时待定的审批会得到决定。原版日志里永远缺这条决定。</span><span lang="en">An approval pending at a crash is eventually decided. The original log never records the decision.</span></td>
+          <td><span class="chip sev-low"><span lang="zh">低</span><span lang="en">Low</span></span></td>
+          <td class="fix"><span class="chip st-fixed"><span lang="zh">已修复</span><span lang="en">Fixed</span></span><div class="commits"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/972378ce21"><code>972378c</code></a></div></td>
+          <td class="reg"><div class="trig"><span lang="zh">只在重启时有未决的审批时改变行为</span><span lang="en">Changes behaviour only when a restart finds an undecided approval</span></div><div class="regev"><span lang="zh">对任意会话历史证明；单元 23 证书；原版日志中改变的 61 处全是关闭未决审批</span><span lang="en">Proved over every session history; unit 23 certificate; all 61 changes in original logs close a pending approval</span></div></td></tr>
+        <tr><td class="n"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/tree/main/findings/07-stale-version-link">7</a></td>
+          <td><span lang="zh">版本链接只返回该版本的内容。先查版本、后读内容，旧链接在替换后得到新内容。</span><span lang="en">A version link returns only that version. Checking the version before reading the body lets an old link return new bytes after a replacement.</span></td>
+          <td><span class="chip sev-low"><span lang="zh">低</span><span lang="en">Low</span></span></td>
+          <td class="fix"><span class="chip st-fixed"><span lang="zh">已修复</span><span lang="en">Fixed</span></span><div class="commits"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/9b77979855"><code>9b77979</code></a></div></td>
+          <td class="reg"><div class="trig"><span lang="zh">只在读取期间文件被替换时改变行为</span><span lang="en">Changes behaviour only when the file is replaced while it is being read</span></div><div class="regev"><span lang="zh">单元 25 证书：96 个输入中其余的，修复版满足原版规格（Lean 内核证明）</span><span lang="en">Unit 25 certificate: on the other inputs of 96 the fixed code meets the original specification (proved in Lean's kernel)</span></div></td></tr>
+        <tr><td class="n"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/tree/main/findings/08-steer-split-loses-prompt">8</a></td>
+          <td><span lang="zh">在任意崩溃前缀下，插话之后的消息仍在某个队列中。被截断的批次只留下移除记录，消息丢失。</span><span lang="en">After any crash prefix a steered message is still in some queue. A torn batch keeps only the removal and the message is lost.</span></td>
+          <td><span class="chip sev-low"><span lang="zh">中低</span><span lang="en">Low–medium</span></span></td>
+          <td class="fix"><span class="chip st-fixed"><span lang="zh">已修复</span><span lang="en">Fixed</span></span><div class="commits"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/f8448f2581"><code>f8448f2</code></a></div></td>
+          <td class="reg"><div class="trig"><span lang="zh">只在插话的移动被截断时改变行为</span><span lang="en">Changes behaviour only when a steer move is cut short by a crash</span></div><div class="regev"><span lang="zh">真实程序的 10 种截断位置中，两版只在被截断的移动上不同（另一处属于 #2）</span><span lang="en">Across 10 real crash cuts the versions differ only at the torn move (one more belongs to #2)</span></div></td></tr>
+        <tr><td class="n"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/tree/main/findings/09-unsettled-job-registration">9</a></td>
+          <td><span lang="zh">每个任务登记都有对应的结算记录。任务运行期间崩溃，冷恢复不补结算。</span><span lang="en">Every job registration has a settlement record. A crash while a job runs leaves the registration unsettled.</span></td>
+          <td><span class="chip sev-low"><span lang="zh">低</span><span lang="en">Low</span></span></td>
+          <td class="fix"><span class="chip st-fixed"><span lang="zh">已修复</span><span lang="en">Fixed</span></span><div class="commits"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/379169572f"><code>3791695</code></a></div></td>
+          <td class="reg"><div class="trig"><span lang="zh">只在重启时有未结算的任务登记时改变行为</span><span lang="en">Changes behaviour only when a restart finds an unsettled job registration</span></div><div class="regev"><span lang="zh">证明冷恢复只追加结算；原版日志中只有 2 处多出结算</span><span lang="en">Proved that recovery only appends settlements; only 2 points in original logs gain one</span></div></td></tr>
+        <tr><td class="n"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/tree/main/findings/10-cancel-drops-claimed-prompt">10</a></td>
+          <td><span lang="zh">保留队列的停止不会丢掉已领取、未写入历史的消息。停止落在领取与写入之间，消息丢失。</span><span lang="en">A stop that keeps the queue never drops a claimed, unrecorded prompt. A stop between the claim and the history write loses it.</span></td>
+          <td><span class="chip sev-mid"><span lang="zh">中</span><span lang="en">Medium</span></span></td>
+          <td class="fix"><span class="chip st-fixed"><span lang="zh">已修复</span><span lang="en">Fixed</span></span><div class="commits"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/9e8338ac13"><code>9e8338a</code></a></div></td>
+          <td class="reg"><div class="trig"><span lang="zh">只在请求序列中含停止时改变行为</span><span lang="en">Changes behaviour only when the requests include a stop</span></div><div class="regev"><span lang="zh">对任意不含停止的请求序列证明两版相同；60 种真实调度恰在 25 种窗口内停止上不同</span><span lang="en">Proved identical for every request sequence without a stop; 60 real schedules differ exactly on the 25 in-window stops</span></div></td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout">
+      <p><span lang="zh">按影响分三类：第 1 处会导致会话打不开；第 2、8、10 处会丢失已受理的用户消息；第 3、4 处只影响界面，日志本身正确；第 5、6、7、9 处违反文档承诺，未观察到实际危害。另有四组真实录制要求两版逐字节相同（停止调度 60 组、审批 576 组、队列 496 组、后台任务 1 组），说明这些路径上没有任何修复改变行为。</span><span lang="en">By impact: #1 makes a session unreadable; #2, #8 and #10 lose an accepted user message; #3 and #4 affect only the UI while the log is correct; #5, #6, #7 and #9 break documented promises without observed harm. Four further sets of real recordings must be byte-identical on both builds (60 stop schedules, 576 approvals, 496 queue runs, 1 background job), showing that no fix changed behaviour on those paths.</span></p>
+    </div>
+  </section>
+
+
+  <section id="limits">
+    <h2><span lang="zh">这些结论的边界</span><span lang="en">What these results do not cover</span></h2>
+    <ul class="plain">
+      <li><span lang="zh"><b>不等于证明整个代码库没有 bug。</b>我们证明的是 Lean 语义模型的性质，再用大量真实运行核对代码与模型一致。没有证明语义模型等价于完整的 TypeScript 实现；两者的对应由有限输入上的录制、证书和差分确立。</span><span lang="en"><b>This is not a proof that the whole codebase is bug-free.</b> Our proofs are about the Lean semantic models, and extensive real runs check that the code matches them. The semantic models are not proved equivalent to the full TypeScript implementation; the correspondence rests on recordings, certificates and diffs over finite inputs.</span></li>
+      <li><span lang="zh"><b>回归验证只覆盖已建模、已录制的路径。</b>它说明修复只改变了预期的行为，不说明没有任何回归。#10 的第一版补丁让子代理中断后卡死，就是上游单元测试而不是形式化检查发现的。</span><span lang="en"><b>Regression checks cover modelled and recorded paths only.</b> They show that a fix changes only what it should there, not that no regression exists anywhere. The first #10 patch hung subagent interrupts, and upstream unit tests, not the formal checks, caught it.</span></li>
+      <li><span lang="zh"><b>环境。</b>编译器、Node、操作系统、文件系统和 Lean 内核本身的正确性；Linux 和 Windows 沙箱后端没有部署证书。</span><span lang="en"><b>Environment.</b> The compiler, Node, the OS, the file system and the Lean kernel are trusted; the Linux and Windows sandbox backends have no deployment certificate.</span></li>
+      <li><span lang="zh"><b>范围之外的子系统。</b>上下文压缩、大模型输出流的内容与时序、远程访问与 SSH、设置、Windows PowerShell 工具等。</span><span lang="en"><b>Out-of-scope subsystems.</b> Context compaction, LLM stream content and timing, remote access and SSH, settings, the Windows PowerShell tool and others.</span></li>
+      <li><span lang="zh"><b>未向上游报告。</b>这些发现与修复没有提交给 DeepSeek 上游。</span><span lang="en"><b>Not reported upstream.</b> These findings and fixes have not been submitted to the DeepSeek repository.</span></li>
+    </ul>
+    <p class="sub" style="margin-top:14px">
+      <span lang="zh">详见<a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/main/summary.md">验证总结</a>和<a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/main/docs/TRUST-BASE.md">信任基础</a>。</span>
+      <span lang="en">See the <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/main/summary.md">verification summary</a> (Chinese) and the <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/main/docs/TRUST-BASE.md">trust base</a>.</span>
+    </p>
+  </section>
+
+  <section id="reproduce">
+    <h2><span lang="zh">复现</span><span lang="en">Reproduce</span></h2>
+    <p class="sub">
+      <span lang="zh">需要 Git、Node.js 24.9 或更新、Python 3 和 Lean 4.36.0。初始化子模块后，一条命令运行全部检查；缓存命中时约三分钟。</span>
+      <span lang="en">You need Git, Node.js 24.9 or later, Python 3 and Lean 4.36.0. After initialising the submodule a single command runs every check, in about three minutes with a warm cache.</span>
+    </p>
+<pre>git clone https://github.com/VeriInfra-Lab/deepseek-harness-proof.git
+cd deepseek-harness-proof
+sh evidence/baseline/init-submodule.sh
+./check.sh</pre>
+    <p class="sub" style="margin-top:14px">
+      <span lang="zh">完整的环境准备步骤见 <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/main/README.zh-CN.md">README</a>。</span>
+      <span lang="en">Full setup instructions are in the <a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/main/README.md">README</a>.</span>
+    </p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span lang="zh"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof">VeriInfra-Lab/deepseek-harness-proof</a> · 修复版：<a href="https://github.com/VeriInfra-Lab/deepseek-harness-fork/tree/codex/verified-fixes">deepseek-harness-fork</a> · 本页的数字随仓库中的检查结果更新。</span>
+    <span lang="en"><a href="https://github.com/VeriInfra-Lab/deepseek-harness-proof">VeriInfra-Lab/deepseek-harness-proof</a> · Patched build: <a href="https://github.com/VeriInfra-Lab/deepseek-harness-fork/tree/codex/verified-fixes">deepseek-harness-fork</a> · Figures follow the checks in the repository.</span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  function read(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+  function write(key, value) { try { localStorage.setItem(key, value); } catch (e) { /* storage unavailable */ } }
+  function setLang(lang) {
+    root.dataset.lang = lang;
+    root.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    document.getElementById('lang-toggle').textContent = lang === 'zh' ? 'EN' : '中文';
+  }
+  var fromUrl = new URLSearchParams(location.search).get('lang');
+  var lang = fromUrl === 'en' || fromUrl === 'zh' ? fromUrl : read('lang') ||
+    ((navigator.language || '').toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en');
+  setLang(lang);
+  document.getElementById('lang-toggle').addEventListener('click', function () {
+    var next = root.dataset.lang === 'zh' ? 'en' : 'zh';
+    setLang(next); write('lang', next);
+  });
+  var theme = read('theme');
+  if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
+  document.getElementById('theme-toggle').addEventListener('click', function () {
+    var dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    root.dataset.theme = dark ? 'light' : 'dark';
+    write('theme', root.dataset.theme);
+  });
+})();
+</script>
+</body>
+</html>

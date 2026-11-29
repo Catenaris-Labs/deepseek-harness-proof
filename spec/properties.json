@@ -1207,7 +1207,7 @@
   {
     "id": "regression.cold-restart",
     "unit": null,
-    "claim": "第 2、6 处的修复只在重启时存在已领取未写入历史的消息、或存在未决审批时改变冷恢复，对任意会话历史成立，且条件是精确的。修复版的单元 21、23 证书据此由内核证明：其余输入上，修复版实现满足原版规格。",
+    "claim": "第 2、6 处的修复只在重启时存在已领取未写入历史的消息、或存在未决审批时改变冷恢复，对任意会话历史成立，且条件是精确的。修复版的单元 21、23 证书据此由内核证明：其余输入上，修复版实现满足原版规格。原版 Host 的全部日志前缀交给两版冷恢复：修复版只多出第 2、6、9 处修复自己的事件，每一条都能在前缀里独立核实，其余违例类型不变。",
     "rules": null,
     "theorems": [
       "Model.quiet_iff_restart_unchanged",
@@ -1221,7 +1221,8 @@
       "evidence/shared/certificates/Recovery.lean",
       "evidence/shared/certificates/ApprovalAudit.lean",
       "evidence/shared/runtime_certificates.py",
-      "evidence/shared/check-recorded-cases.py"
+      "evidence/shared/check-recorded-cases.py",
+      "evidence/shared/crash-prefix-sweep.ts"
     ],
     "status": "holds"
   },
@@ -1250,6 +1251,66 @@
     ],
     "evidence": [
       "evidence/shared/await-interleavings.e2e.ts",
+      "evidence/shared/check-recorded-cases.py"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "regression.cards",
+    "unit": null,
+    "claim": "第 4 处的修复只在调用 ID 复用时改变工具卡：只要声明过的卡片调用 ID 互不相同，按原始 ID 与按出现位置得到的每一行都相同；ID 复用时两者不同。真实录制中两版恰在复用 ID 的 136/176 条上不同。",
+    "rules": null,
+    "theorems": [
+      "Model.raw_rows_match_occurrence",
+      "Model.reused_card_rows"
+    ],
+    "evidence": [
+      "evidence/ui/unit35-paged-card/compare-windows.mjs",
+      "evidence/shared/check-recorded-cases.py"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "regression.steer",
+    "unit": null,
+    "claim": "第 8 处的修复只在插话移动被截断时改变冷启动：截断前与写完后两版结果相同；真实 Host 的两版冷启动只在被截断的移动和领取截断（后者属于第 2 处）上不同。",
+    "rules": null,
+    "theorems": [
+      "Model.SteerRecovery.before_keeps_next_turn",
+      "Model.SteerRecovery.inserted_keeps_next_step"
+    ],
+    "evidence": [
+      "evidence/shared/steer-recovery/steer-recovery.e2e.ts",
+      "evidence/shared/check-recorded-cases.py"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "regression.job-audit",
+    "unit": null,
+    "claim": "第 9 处的修复只追加结算记录：冷恢复补出的每一条都是某个未结算登记的结算，没有未结算登记时什么都不补。原版 Host 的日志前缀上，修复版只在原版留下未结算登记的前缀多出结算。",
+    "rules": null,
+    "theorems": [
+      "Model.JobAudit.closers_only_settle_pending",
+      "Model.JobAudit.second_open_adds_no_settlements"
+    ],
+    "evidence": [
+      "evidence/shared/crash-prefix-sweep.ts",
+      "evidence/shared/check-recorded-cases.py"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "regression.ui-commits",
+    "unit": null,
+    "claim": "从原版到修复版逐个提交录制生产环境的工具卡组件（卡片 176 组、冷启动卡头 24 组、分页窗口 172 组）：第 3、4 处及单元 35、36 的五个界面修复，各自只在自己的触发条件上改变结果，且都至少改变一组；其余八个提交完全不改变工具卡。",
+    "rules": null,
+    "theorems": [
+      "Model.raw_rows_match_occurrence",
+      "Unit35.own_declaration_restores_head"
+    ],
+    "evidence": [
+      "evidence/ui/unit35-paged-card/compare-windows.mjs",
       "evidence/shared/check-recorded-cases.py"
     ],
     "status": "holds"

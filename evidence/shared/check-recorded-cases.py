@@ -117,6 +117,258 @@ def sweep_crash_prefixes(host, patched):
           f"job-unsettled={counts.get('job-unsettled', 0)}", flush=True)
 
 
+# What the cold-repair fixes add when a fixed Host opens a log written by the original Host.
+REPAIR_FIXES = {"claim-split": "#2", "approval-open": "#6", "job-unsettled": "#9"}
+
+
+def repair_fix(event):
+    if event["type"] == "agent/inbox/spliced" and "outcome" not in event["data"]:
+        return "claim-split"
+    if event["type"] == "approval/decided":
+        return "approval-open"
+    if event["type"] == "job/settled":
+        return "job-unsettled"
+    return None
+
+
+def emit_repairs(host, patched, dump, out):
+    with tempfile.TemporaryDirectory(dir=host / "apps/web/tests", prefix="crash-prefix-") as staging:
+        script = Path(staging) / "crash-prefix-sweep.ts"
+        shutil.copyfile(ROOT / "evidence/shared/crash-prefix-sweep.ts", script)
+        subprocess.run(["node", "--import", host / "node_modules/tsx/dist/loader.mjs", script,
+                        "patched" if patched else "original", dump, "--emit", out],
+                       cwd=host, env={**os.environ, "TSX_TSCONFIG_PATH": str(host / "tsconfig.json")}, check=True)
+    return [json.loads(line) for line in out.read_text().splitlines()]
+
+
+def unrecorded_claims(prefix):
+    """Message IDs a claim removed from a queue and the prefix neither recorded nor queued again."""
+    claimed = set()
+    for event in prefix:
+        data = event["data"]
+        if event["type"] == "agent/inbox/spliced":
+            if "outcome" not in data and not data["inserted"] and data.get("removedCount"):
+                claimed |= set(event.get("removedIds", ()))
+            claimed -= {m["id"] for m in data["inserted"]}
+        elif event["type"] == "user/message":
+            claimed.discard(data["id"])
+    return claimed
+
+
+def queue_claims(events):
+    """Annotate each claim splice with the message IDs it removed, replaying both queues."""
+    lanes = {"next-turn": [], "next-step": []}
+    out = []
+    for event in events:
+        if event["type"] == "agent/inbox/spliced":
+            data = event["data"]
+            lane = lanes[data["target"]]
+            start, count = data["start"], data.get("removedCount", 0)
+            removed = lane[start:start + count]
+            lane[start:start + count] = data["inserted"]
+            event = {**event, "removedIds": [m["id"] for m in removed]}
+        out.append(event)
+    return out
+
+
+def compare_cold_repairs(original_host, patched_host, directory):
+    """Open every prefix of the original Host's logs with both baselines' cold repair. The fixed repair must
+    equal the original one apart from the events the repair fixes own; each added event must be justified by
+    the prefix itself; and every violation kind outside those fixes must be unchanged."""
+    dump = original_host / CRASH_LOGS
+    logs = {row["source"]: queue_claims(row["events"])
+            for row in map(json.loads, dump.read_text().splitlines())}
+    before = emit_repairs(original_host, False, dump, directory / "repairs-original.ndjson")
+    after = emit_repairs(patched_host, True, dump, directory / "repairs-patched.ndjson")
+    if [(r["source"], r["k"]) for r in before] != [(r["source"], r["k"]) for r in after]:
+        raise ValueError("cold repair: the two baselines read different prefixes")
+    changed = {kind: 0 for kind in REPAIR_FIXES}
+    other_inputs = 0
+    for old, new in zip(before, after):
+        where = f"{old['source']}@{old['k']}"
+        prefix = logs[old["source"]][:old["k"]]
+        kept = [e for e in new["closers"] if repair_fix(e) is None]
+        if kept != old["closers"]:
+            raise ValueError(f"cold repair {where}: the fixed repair changed events no fix owns")
+        added = {repair_fix(e) for e in new["closers"]} - {None}
+        # The fixes cover every violation they own.
+        if set(old["kinds"]) & set(REPAIR_FIXES) - added:
+            raise ValueError(f"cold repair {where}: violations {old['kinds']} left unrepaired")
+        restored = [m for e in new["closers"] if repair_fix(e) == "claim-split" for m in e["data"]["inserted"]]
+        # Restores return only claimed, unrecorded input; an accepted prompt only where it was lost.
+        if not {m["id"] for m in restored} <= unrecorded_claims(prefix):
+            raise ValueError(f"cold repair {where}: restored input that was not an unrecorded claim")
+        users = [m for m in restored if m["source"].get("kind") in ("user", "retry") and "rpcId" in m["source"]]
+        if bool(users) != ("claim-split" in old["kinds"]):
+            raise ValueError(f"cold repair {where}: restored accepted prompts {len(users)} for violations {old['kinds']}")
+        other_inputs += len(restored) - len(users)
+        if "approval-open" in added and "approval-open" not in old["kinds"]:
+            raise ValueError(f"cold repair {where}: closed an approval that was not pending")
+        if "job-unsettled" in added and "job-unsettled" not in old["kinds"]:
+            raise ValueError(f"cold repair {where}: settled a job that was not unsettled")
+        if set(new["kinds"]) != set(old["kinds"]) - set(REPAIR_FIXES):
+            raise ValueError(f"cold repair {where}: violations {old['kinds']} became {new['kinds']}")
+        for kind in added:
+            changed[kind] += 1
+    total = sum(1 for old, new in zip(before, after) if old["closers"] != new["closers"])
+    print(f"cold repair across baselines: {len(before)} prefixes of {len(logs)} original Host logs; "
+          f"the fixed repair changed {total}, all owned by a fix ("
+          + ", ".join(f"{REPAIR_FIXES[k]} {k} {n}" for k, n in changed.items())
+          + f"; {other_inputs} restored non-prompt inputs were unrecorded claims); "
+          "every other violation kind is unchanged", flush=True)
+
+
+def steer_outcomes(rows):
+    """Cold-start outcome per cut, with the probe's fresh message IDs replaced by their role.
+    Compressed frames differ in size between runs, so their cuts are keyed by kind, not byte offset."""
+    def role(row, ids):
+        return ["TARGET" if i == row["messageId"] else "OTHER" for i in ids]
+    out = {}
+    for row in rows:
+        if row["mode"].startswith("zstd") and row["cut"] == "B":
+            continue
+        key = (row["mode"], row["cut"])
+        if key in out:
+            raise ValueError(f"steer: duplicate cut {key}")
+        out[key] = {"nextTurn": role(row, row["nextTurn"]), "nextStep": role(row, row["nextStep"]),
+                    **{k: row[k] for k in ("users", "retry", "requeued", "modelRequests")}}
+    return out
+
+
+def compare_steer_baselines(base, directory):
+    """The atomic move (#8) changes a cold start only inside a torn move. The claim cut also differs,
+    because the original lacks claimed-input recovery (#2)."""
+    before = steer_outcomes(json.loads((base / "steer.json").read_text()))
+    after = steer_outcomes(json.loads((directory / "steer.json").read_text()))
+    designated = {("jsonl", "B"), ("claim", "claim")}
+    if before.keys() != after.keys() or {k for k in before if before[k] != after[k]} != designated:
+        raise ValueError(f"steer: cold starts differ outside the torn move and the claim cut: "
+                         f"{sorted(k for k in before if before.get(k) != after.get(k))}")
+    print(f"steer: original vs patched cold starts differed on exactly {len(designated)}/{len(before)} cuts "
+          "(the torn move and the claim cut)", flush=True)
+
+
+# Tool-card fixes and the inputs each one is meant to change. Triggers follow the fix, not the observations.
+def card_occurrences(mode, case):
+    if mode == "cards":
+        return [(s["key"]["turn"], s["key"]["step"], s["key"]["callId"]) for s in case["steps"]]
+    if mode == "headers":
+        return [(1, 1, "c")]
+    # A window may hold only the result of an occurrence whose declaration lies outside it.
+    found = []
+    for e in window_entries(case):
+        if "finish" in e:
+            r = e["finish"]["result"]
+            key = (r["turn"], r["step"], r["payload"]["id"])
+        else:
+            c = (e.get("declare") or e["start"])["call"]
+            key = (c["turn"], c["step"], c["id"])
+        if key not in found:
+            found.append(key)
+    return found
+
+
+def reused(occurrences, same_turn):
+    return any(a[2] == b[2] and a != b and (a[0] == b[0]) == same_turn
+               for i, a in enumerate(occurrences) for b in occurrences[i + 1:])
+
+
+def window_entries(case):
+    return [e for page in case["pages"] for e in page]
+
+
+def unstarted(mode, case):
+    if mode == "cards":
+        return False
+    if mode == "headers":
+        return "start" not in case["steps"]
+    entries = window_entries(case)
+    started = {(e["start"]["call"]["turn"], e["start"]["call"]["step"], e["start"]["call"]["id"])
+               for e in entries if "start" in e}
+    return (any(o not in started for o in card_occurrences(mode, case))
+            or any(e.get("finish", {}).get("recovery") == "TOOL_NOT_STARTED" for e in entries))
+
+
+def unknown_outcome(mode, case):
+    if mode == "cards":
+        return False
+    if mode == "headers":
+        return "start" in case["steps"]
+    return any(e.get("finish", {}).get("recovery") == "TOOL_OUTCOME_UNKNOWN" for e in window_entries(case))
+
+
+UI_FIXES = {
+    "Keep Web tool cards separate across turns": lambda m, c: reused(card_occurrences(m, c), same_turn=False),
+    "Keep Web tool cards separate across steps": lambda m, c: reused(card_occurrences(m, c), same_turn=True),
+    "Recover unstarted tool headers from their declarations": unstarted,
+    "Update recovered tool cards as declaration pages arrive": lambda m, c: m == "windows" and len(c["pages"]) > 1,
+    "Recover unknown-outcome card headers from declarations": unknown_outcome,
+}
+UI_MODES = {"cards": "--record", "headers": "--headers", "windows": "--windows-record"}
+
+
+def record_ui(host, stage):
+    out = {}
+    for mode, flag in UI_MODES.items():
+        run = subprocess.run(["node", "--import", host / "node_modules/tsx/dist/loader.mjs",
+                              stage / "evidence/ui/unit35-paged-card/compare-windows.mjs", flag],
+                             cwd=stage / "evidence/ui/unit35-paged-card", text=True, stdout=subprocess.PIPE, check=True,
+                             env={**os.environ, "TSX_TSCONFIG_PATH": str(host / "tsconfig.json")})
+        # Inputs are generated in a fixed order and may repeat; compare them by position.
+        out[mode] = [(r["input"], r["output"]) for r in map(json.loads, run.stdout.splitlines())]
+    return out
+
+
+def attribute_ui_fixes(host, directory):
+    """Record the tool-card component at every commit from the original revision to the pinned one.
+    Each commit may change the cards only on the inputs its own fix targets; every other commit leaves
+    them unchanged, and each card fix changes at least one input."""
+    original, pinned = pinned_revision(False), pinned_revision(True)
+    chain = [original] + subprocess.check_output(
+        ["git", "rev-list", "--reverse", f"{original}..{pinned}"], cwd=host, text=True).split()
+    stage = directory / "ui-chain"
+    for path in ["evidence/ui/unit35-paged-card/compare-windows.mjs", "evidence/shared/compare-predictions.mjs",
+                 "evidence/shared/record-inbox-recovery.mjs"]:
+        (stage / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / path, stage / path)
+    (stage / "upstream").symlink_to(host, target_is_directory=True)
+    recordings = []
+    try:
+        for commit in chain:
+            subprocess.run(["git", "checkout", "--quiet", "--force", "--detach", commit], cwd=host, check=True)
+            recordings.append(record_ui(host, stage))
+    finally:
+        subprocess.run(["git", "checkout", "--quiet", "--force", "--detach", pinned], cwd=host, check=True)
+        if subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=host, text=True).strip() != pinned:
+            raise ValueError("ui: the cached Host did not return to the pinned revision")
+    seen = set()
+    for commit, before, after in zip(chain[1:], recordings, recordings[1:]):
+        subject = subprocess.check_output(["git", "log", "-1", "--format=%s", commit], cwd=host, text=True).strip()
+        trigger = UI_FIXES.get(subject)
+        counts = {}
+        for mode in UI_MODES:
+            if [i for i, _ in before[mode]] != [i for i, _ in after[mode]]:
+                raise ValueError(f"ui {mode}: inputs changed at {commit[:10]}")
+            changed = [i for (i, x), (_, y) in zip(before[mode], after[mode]) if x != y]
+            outside = [i for i in changed if trigger is None or not trigger(mode, i)]
+            if outside:
+                raise ValueError(f"ui {mode}: {commit[:10]} {subject!r} changed {len(outside)} inputs outside its "
+                                 f"fix, first {json.dumps(outside[0])[:400]}")
+            if changed:
+                counts[mode] = len(changed)
+        if trigger is not None:
+            if not counts:
+                raise ValueError(f"ui: no recording exercises {subject!r}")
+            seen.add(subject)
+        print(f"ui {commit[:10]} {subject}: " + (", ".join(f"{m} {n}" for m, n in counts.items()) or "no card change"),
+              flush=True)
+    if seen != set(UI_FIXES):
+        raise ValueError(f"ui: fixes missing from the pinned history: {sorted(set(UI_FIXES) - seen)}")
+    sizes = ", ".join(f"{m} {len(recordings[0][m])}" for m in UI_MODES)
+    print(f"ui: every tool-card difference across {len(chain) - 1} commits belongs to its own fix ({sizes} inputs)",
+          flush=True)
+
+
 def compare_steer_observations(rows, scans, patched):
     baseline = "patched" if patched else "original"
     expected = [("jsonl", cut, None) for cut in ("A", "B", "C")]
@@ -191,6 +443,7 @@ def record_steer_recovery(host, patched):
         rows = [json.loads(line) for line in report.read_text().splitlines()]
         scans = [json.loads(line) for line in (stage / "scans.ndjson").read_text().splitlines()]
         compare_steer_observations(rows, scans, patched)
+    return rows
 
 
 def check_recording(smh, directory, mode, expected_runs, expected_steps, previous=None):
@@ -366,7 +619,7 @@ EQUAL_MODES = [
     ("approvals", "evidence/approval/unit5-approval-binding/probe.ts", 576, 2304),
 ]
 DESIGNATED_MODES = [
-    ("headers", 4, 14, "evidence/ui/unit35-paged-card/compare-windows.mjs", "headers-original",
+    ("headers", 24, 84, "evidence/ui/unit35-paged-card/compare-windows.mjs", "headers-original",
      lambda i: "start" not in i["steps"]),
     ("cards", 176, 512, "evidence/ui/unit35-paged-card/compare-windows.mjs", "cards-raw",
      reuses_card_id),
@@ -384,7 +637,7 @@ def record_original(smh, base, protocol):
     (base / "upstream").symlink_to(source, target_is_directory=True)
     check_subagent_interrupt(source, "original")
     check_job_crash(source, "original")
-    record_steer_recovery(source, False)
+    (base / "steer.json").write_text(json.dumps(record_steer_recovery(source, False)))
     record_system(base, source)
     record_await(base, source, False)
     sweep_crash_prefixes(source, False)
@@ -402,7 +655,7 @@ def record_original(smh, base, protocol):
     certify_baseline(source, base, False)
 
 
-def compare_baselines(base, directory):
+def compare_baselines(base, directory, patched_host):
     """Original against patched recordings: equal where no fix applies, different exactly where one does."""
     original = observations(base / "await.jsonl", "await")
     new = observations(directory / "await.jsonl", "await")
@@ -410,6 +663,9 @@ def compare_baselines(base, directory):
     if original.keys() != new.keys() or {k for k in original if original[k] != new[k]} != designated:
         raise ValueError("await: baseline differences did not match the designated in-window stops")
     print(f"await: original vs patched Host differed on exactly {len(designated)}/{len(original)} schedules", flush=True)
+    compare_cold_repairs(base / "upstream", patched_host, directory)
+    compare_steer_baselines(base, directory)
+    attribute_ui_fixes(patched_host, directory)
     if observations(base / "detached-job.jsonl", "detached-job") != observations(directory / "detached-job.jsonl", "detached-job"):
         raise ValueError("published job lifetime changed across builds")
     print("detached-job: original and patched Host observations agree at all six boundaries", flush=True)
@@ -461,7 +717,7 @@ def record_patched(smh, tmp, inputs, protocol):
     check_job_crash(patched, "patched")
     check_claim_crash(patched)
     print("claim crash: only the missing lane was restored across two cold opens", flush=True)
-    record_steer_recovery(patched, True)
+    (tmp / "steer.json").write_text(json.dumps(record_steer_recovery(patched, True)))
     record_system(tmp, patched)
     record_await(tmp, patched, True)
     sweep_crash_prefixes(patched, True)
@@ -475,9 +731,10 @@ def record_patched(smh, tmp, inputs, protocol):
     # Zero to three messages in each queue; all boundary schedules of length 0–4.
     record_and_check(smh, tmp, "inbox", INBOX / "compare-claims.mjs", 4 * 4 * 31, 4 * 4 * sum(n * 2**n for n in range(5)))
     record_and_check(smh, tmp, "session-cut", ROOT / "evidence/shared/record-session-cut.mjs", 1416, 10704)
-    record_and_check(smh, tmp, "headers", ROOT / "evidence/ui/unit35-paged-card/compare-windows.mjs", 4, 14,
+    record_and_check(smh, tmp, "headers", ROOT / "evidence/ui/unit35-paged-card/compare-windows.mjs", 24, 84,
                      previous=("headers-original", lambda i: "start" not in i["steps"]))
     certify_baseline(patched, tmp, True)
+    return patched
 
 
 def main():
@@ -505,7 +762,7 @@ def main():
             return status
         print("== patched baseline", flush=True)
         try:
-            record_patched(smh, tmp, inputs, protocol)
+            patched_host = record_patched(smh, tmp, inputs, protocol)
         except BaseException:
             finish_original(stop=True)
             raise
@@ -513,7 +770,7 @@ def main():
         if status != 0:
             raise SystemExit(f"original baseline recording failed with status {status}")
         print("== original against patched", flush=True)
-        compare_baselines(base, tmp)
+        compare_baselines(base, tmp, patched_host)
 
 
 if __name__ == "__main__":

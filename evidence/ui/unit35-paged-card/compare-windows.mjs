@@ -88,11 +88,14 @@ function recordCardPrefixes() {
 async function recordColdHeaders() {
   const { journalInbox } = await import('../../shared/record-inbox-recovery.mjs')
   const { openTurnClosers } = await import('../../../upstream/packages/core/session/src/repair.ts')
-  for (const started of [false, true]) for (const label of ['first', 'fresh']) {
+  // Started or not, four argument texts, and one to three cold restarts.
+  const labels = [['first', { label: 'first' }], ['fresh', { label: 'fresh' }], ['empty', {}],
+    ['nested', { label: 'nested', path: ['a', 'é'], n: 1 }]]
+  for (const started of [false, true]) for (const [label, args] of labels) for (const restarts of [1, 2, 3]) {
     const { session, events } = journalInbox()
     const name = 'probe-' + label
-    const arg = JSON.stringify({ label })
-    const steps = ['declare', ...(started ? ['start'] : []), 'restart', 'restart']
+    const arg = JSON.stringify(args)
+    const steps = ['declare', ...(started ? ['start'] : []), ...Array(restarts).fill('restart')]
     const calls = []
     const frames = []
     for (const op of steps) {
@@ -157,4 +160,13 @@ for (const code of [null, 'TOOL_OUTCOME_UNKNOWN']) {
 }
 if (process.argv.includes('--headers')) await recordColdHeaders()
 else if (process.argv.includes('--record')) recordCardPrefixes()
+else if (process.argv.includes('--windows-record')) {
+  // An exception is an observation too: earlier revisions may reject a window the fixed one renders.
+  for (const pages of inputs) {
+    let output
+    // The message names internal context keys, which are not part of the rendered transcript.
+    try { output = observe(pages) } catch { output = { rejected: true } }
+    console.log(JSON.stringify({ input: { pages }, output }))
+  }
+}
 else await compareInputs(new URL('../../../lean/properties/ui/unit35-paged-card/.lake/build/bin/unit35-judge', import.meta.url), '--windows', inputs, observe)

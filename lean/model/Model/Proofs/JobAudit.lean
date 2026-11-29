@@ -21,4 +21,16 @@ theorem second_open_adds_no_settlements (events : List Event) :
     closers (events ++ closers events) = [] := by
   exact congrArg (List.map Event.settle) (cold_open_settles_all events)
 
+/-- Regression frame for the job audit fix (#9): recovery adds settlements only, one for each
+    registration still pending, and nothing on a journal without one. -/
+theorem closers_only_settle_pending (events : List Event) :
+    (∀ e ∈ closers events, ∃ id ∈ events.foldl step [], e = .settle id) ∧
+    (closers events = [] ↔ events.foldl step [] = []) := by
+  constructor
+  · intro e he
+    simp only [closers, List.mem_map] at he
+    obtain ⟨id, hid, rfl⟩ := he
+    exact ⟨id, hid, rfl⟩
+  · simp [closers]
+
 end Model.JobAudit

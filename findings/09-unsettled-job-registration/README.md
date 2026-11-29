@@ -12,6 +12,8 @@
 
 **基线补丁。** `jobs-local` 在取得写权后的 `agent/created`（`source === 'resume'`）扫描该会话拥有的整个日志，包括已结束的回合。它按原 job ID 补写并 flush，跳过已有结算、其他 owner 和本进程注册表里仍保留的任务。只读查询只展示实际记录；它无法判断另一个持有写权的进程是否仍在运行任务。Lean 的 `cold_open_settles_all` 和 `second_open_adds_no_settlements` 分别证明空注册表下任意有限的本会话审计历史都能配平、重复打开不产生新结算。[补丁](../../evidence/recovery/unit38-job-host-crash/fix-interrupted-job-audit.diff) · [独立补丁](../../evidence/recovery/unit38-job-host-crash/fix-interrupted-job-audit-standalone.diff) · [定理](../../lean/model/Model/Proofs/JobAudit.lean)
 
+**补记失败。** 实测 Cordis 的普通 `emit` 会忽略监听器返回的 Promise，监听器拒绝可触发 `unhandledRejection`。可写恢复实际使用 `await ctx.serial`，修复前注入 append 异常或 flush 拒绝都会让 `agents.announce` 拒绝；AgentLoop 会回滚这次创建。修复后 append 失败只警告该会话和 job ID，继续补其他任务；flush 失败只警告该会话及本批成功追加的 job ID。两种情况下后续创建监听器都正常运行。再次从含结算记录的日志恢复时不会重复补记；若 flush 失败后进程退出，真正落盘的前缀决定下次还有哪些登记需要补记。[Cordis 分派](../../upstream/vendor/cordis/src/events.ts) · [创建与回滚](../../upstream/packages/core/agent-loop/src/index.ts) · [故障注入回归](../../upstream/packages/jobs/jobs-local/tests/jobs.spec.ts)
+
 **兼容性。** 仅持久化的 `job/settled` 新增原因 `interrupted`，配合 `status: failed` 和 `producerReported: false` 表示 Host 已中断、生产者结果未知。实时接口中的 `teardown` 仍指 registry 实际调用了取消。旧读者可保留此审计记录；不据此重建任务。补丁含第 4 版格式的变更确认、schema 及双语文档。
 
 **复核意见。严重度低，未报告给上游。** 只影响审计记录，没有用户可见的后果；触发只需要任务运行期间进程崩溃。

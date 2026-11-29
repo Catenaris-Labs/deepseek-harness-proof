@@ -6,8 +6,10 @@
 // openTurnClosers(prefix) as one ordinary batch, which can itself be torn, so every partial
 // repair is opened a second time as well.
 //
-// Usage: node --import <host>/node_modules/tsx/dist/loader.mjs crash-prefix-sweep.ts <patched|original> <dump.ndjson>
-import { readFileSync } from 'node:fs'
+// Usage: node --import <host>/node_modules/tsx/dist/loader.mjs crash-prefix-sweep.ts <patched|original> <dump.ndjson> [--emit <out.ndjson>]
+// With --emit, write this baseline's complete repair and violation kinds for every prefix instead of checking,
+// so that two baselines' repairs of the same logs can be compared.
+import { readFileSync, writeFileSync } from 'node:fs'
 import { openTurnClosers } from '../../../../packages/core/session/src/repair.ts'
 import { inboxProjectionDefinition } from '../../../../packages/core/agent-loop/src/inbox.ts'
 
@@ -132,6 +134,23 @@ const seen = new Map<Kind, number>()
 const unexpected: string[] = []
 let opens = 0
 let prefixes = 0
+const [flag, emitPath] = process.argv.slice(4)
+if (flag !== undefined) {
+  if (flag !== '--emit' || !emitPath) throw new Error('usage: --emit <out.ndjson>')
+  const rows: string[] = []
+  for (const { source, sessionId, events: full } of logs) {
+    const purposeful = deletedOnPurpose(full)
+    for (let k = 0; k <= full.length; k++) {
+      const prefix = full.slice(0, k)
+      const closers = repair(prefix, sessionId)
+      const kinds = [...new Set(violations(prefix.concat(closers), prefix, full, purposeful, sessionId).map(v => v.kind))].sort()
+      rows.push(JSON.stringify({ source, k, closers: closers.map(e => ({ type: e.type, data: e.data })), kinds }))
+    }
+  }
+  writeFileSync(emitPath, rows.join('\n') + '\n')
+  process.exit(0)
+}
+
 for (const { source, sessionId, events: full } of logs) {
   if (!sessionId) throw new Error('missing owner in crash recording: ' + source)
   const purposeful = deletedOnPurpose(full)

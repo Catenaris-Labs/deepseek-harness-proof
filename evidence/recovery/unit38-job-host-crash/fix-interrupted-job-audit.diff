@@ -2054,7 +2054,7 @@ index ee2ff3c879..57ab4f6570 100644
  
  - [使用本包](#use-this-package)
 diff --git a/packages/jobs/jobs-local/src/index.ts b/packages/jobs/jobs-local/src/index.ts
-index 39e487861e..94e345ab97 100644
+index 39e487861e..0a19ff1122 100644
 --- a/packages/jobs/jobs-local/src/index.ts
 +++ b/packages/jobs/jobs-local/src/index.ts
 @@ -25,6 +25,7 @@ import type {
@@ -2065,17 +2065,30 @@ index 39e487861e..94e345ab97 100644
  import { OutputRing } from './ring.ts'
  import { brandString } from '@deepseek-ai/dsh-brand'
  
-@@ -200,6 +201,15 @@ export class LocalJobRegistry extends JobRegistry {
+@@ -200,6 +201,28 @@ export class LocalJobRegistry extends JobRegistry {
      this.pumpPollMs = resolved.pumpPollMs
      this.selfCtx = ctx
      this.hub = new JobEventHub(this.layers, (message) => { ctx.logger.warn(message) })
-+    ctx.inject(['sessions'], scope => {
++    ctx.inject(['sessions'], (scope) => {
 +      scope.on('agent/created', async ({ agent, source }) => {
 +        if (source !== 'resume') return
 +        const audit = interruptedJobs(agent.id, agent.session.ownEvents(), id => this.store.has(id), Date.now())
-+        if (!audit.length) return
-+        for (const data of audit) agent.session.append('job/settled', data)
-+        await scope.sessions.flush(agent.session)
++        const appended: JobId[] = []
++        for (const data of audit) {
++          try {
++            agent.session.append('job/settled', data)
++          } catch (error: unknown) {
++            scope.logger.warn(`jobs: failed to append interrupted settlement for session ${agent.id}, job ${data.jobId}: ${String(error)}`)
++            continue
++          }
++          appended.push(data.jobId)
++        }
++        if (!appended.length) return
++        try {
++          await scope.sessions.flush(agent.session)
++        } catch (error: unknown) {
++          scope.logger.warn(`jobs: failed to flush interrupted settlements for session ${agent.id}, jobs ${appended.join(', ')}: ${String(error)}`)
++        }
 +      })
 +    })
      ctx.effect(() => () => this.disposeAll(), 'jobs teardown')
@@ -2110,19 +2123,21 @@ index 0000000000..b2823c6e62
 +  }))
 +}
 diff --git a/packages/jobs/jobs-local/tests/jobs.spec.ts b/packages/jobs/jobs-local/tests/jobs.spec.ts
-index 731f2e2890..d356596ab6 100644
+index 731f2e2890..0477a3f1d1 100644
 --- a/packages/jobs/jobs-local/tests/jobs.spec.ts
 +++ b/packages/jobs/jobs-local/tests/jobs.spec.ts
-@@ -2,7 +2,7 @@ import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
+@@ -1,8 +1,8 @@
+ import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
  import { randomUUID } from 'node:crypto'
- import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
+-import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
++import { afterEach, beforeEach, describe, expect, expectTypeOf, it, onTestFinished, vi } from 'vitest'
  import { Context } from '@deepseek-ai/cordis'
 -import { Session, type SessionId } from '@deepseek-ai/dsh-session'
-+import SessionStore, { Session, type SessionId } from '@deepseek-ai/dsh-session'
++import SessionStore, { Session, type SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session'
  import type { ToolCallId } from '@deepseek-ai/dsh-llm/types'
  import { createUserMessage } from '@deepseek-ai/dsh-llm'
  import AgentRegistry from '@deepseek-ai/dsh-agent'
-@@ -1560,6 +1560,69 @@ describe('owned job Session lifecycle records', () => {
+@@ -1560,6 +1560,126 @@ describe('owned job Session lifecycle records', () => {
    beforeEach(async () => { ctx = await harness() })
    afterEach(async () => { await ctx.fiber.dispose() })
  
@@ -2187,6 +2202,63 @@ index 731f2e2890..d356596ab6 100644
 +      })))
 +      detach()
 +    }
++  })
++
++  it.each(['append', 'flush'] as const)('continues writable resume after an audit %s failure', async (fault) => {
++    await ctx.plugin(SessionStore)
++    const owner = stubAgent(ctx, 'audit-failure')
++    const { session } = owner
++    const ids = ['first', 'second'].map(id => brandString<JobId>(id))
++    for (const jobId of ids) {
++      session.append('job/registered', { jobId, owner: owner.id, kind: 'bash', label: jobId, startedAt: 1 })
++    }
++    const failure = new Error(`injected ${fault} failure`)
++    const flush = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)
++    ctx.on('session/flush', flush)
++    if (fault === 'append') vi.spyOn(session, 'append').mockImplementationOnce(() => { throw failure })
++    else flush.mockRejectedValueOnce(failure)
++    const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => {})
++    const unhandled = vi.fn()
++    process.on('unhandledRejection', unhandled)
++    onTestFinished(() => {
++      process.off('unhandledRejection', unhandled)
++      warn.mockRestore()
++    })
++
++    const published = vi.fn()
++    ctx.on('agent/created', published)
++    async function resume(restored: Session) {
++      const agent = { ...owner, session: restored }
++      const detachSession = ctx.sessions.enter(restored)
++      ctx.sessions.announce(restored)
++      const detachAgent = ctx.agents.enter(agent)
++      try {
++        await ctx.agents.announce(agent, 'resume')
++      } finally {
++        detachAgent()
++        detachSession()
++      }
++    }
++    await resume(session)
++    expect(published).toHaveBeenCalledTimes(1)
++    expect(flush).toHaveBeenCalledTimes(1)
++    expect(warn).toHaveBeenCalledTimes(1)
++    const warning = String(warn.mock.calls[0]?.[0])
++    for (const detail of [owner.id, failure.message, ...(fault === 'append' ? ids.slice(0, 1) : ids)]) {
++      expect(warning).toContain(detail)
++    }
++
++    const settlements = (s: Session) => s.ownEvents().filter(e => e.type === 'job/settled').map(e => e.data.jobId)
++    expect(settlements(session)).toEqual(fault === 'append' ? ids.slice(1) : ids)
++    // Reopen a new Session from the exact journal the reader can see.
++    const reopened = Session.fromRestore(owner.id, session.snapshotEvents(), session.header, SessionLogOffset(0), 'detached')
++    await resume(reopened)
++    expect(settlements(reopened)).toEqual(fault === 'append' ? [...ids].reverse() : ids)
++    expect(published).toHaveBeenCalledTimes(2)
++    expect(flush).toHaveBeenCalledTimes(fault === 'append' ? 2 : 1)
++    expect(warn).toHaveBeenCalledTimes(1)
++    await new Promise<void>(resolve => setImmediate(resolve))
++    expect(unhandled).not.toHaveBeenCalled()
 +  })
 +
    it('records lifecycle commits before synchronous hub reactions', async () => {

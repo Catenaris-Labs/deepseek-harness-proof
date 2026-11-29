@@ -10,8 +10,8 @@ from html import escape
 from pathlib import Path
 
 TITLE = {
-    "zh": "方法流程图。阶段一语义建模：把 TypeScript 代码翻译成 Lean 语义模型，用同样的输入与真实代码对照（差分测试），不一致就改语义模型。阶段二证明：从文档写出规格，证明语义模型满足规格；不满足就是代码的 bug，修复后重新走两个阶段",
-    "en": "Method flowchart. Phase 1, semantic modelling: the TypeScript code is translated into a Lean semantic model and compared with the real code on the same inputs (differential testing); a mismatch means the model is wrong. Phase 2, proof: a specification is written from the docs and proved of the model; where it fails, the code has a bug, which is fixed and taken through both phases again",
+    "zh": "方法流程图。阶段一语义建模：把 TypeScript 代码翻译成 Lean 语义模型，用同样的输入与真实代码对照（差分测试），不一致就改语义模型。阶段二证明：从文档写出规格，证明语义模型满足规格；不满足时把反例拿到真实代码上复现，确认是代码的 bug，修复后重新走两个阶段",
+    "en": "Method flowchart. Phase 1, semantic modelling: the TypeScript code is translated into a Lean semantic model and compared with the real code on the same inputs (differential testing); a mismatch means the model is wrong. Phase 2, proof: a specification is written from the docs and proved of the model; where it fails, the counterexample is reproduced on the real code to confirm a bug, which is fixed and taken through both phases again",
 }
 
 # Labels for the vertical layout (boxes up to 368 wide).
@@ -27,7 +27,7 @@ TALL = {
         "spec": ["写下规格", "编号规则，注明出处", "有歧义就每种读法各写一条"],
         "prove": ["证明：语义模型满足规格吗？", "对所有输入，由 Lean 检查"],
         "holds": ["满足", "代码满足规格"],
-        "fails": ["不满足 → 找到 bug", "规格与语义模型不一致"],
+        "fails": ["不满足 → 找到 bug", "反例在真实代码上复现"],
         "fix": ["修代码", "修复版重新走两个阶段", "并证明只改了该改的"],
     },
     "en": {
@@ -41,7 +41,7 @@ TALL = {
         "spec": ["Write the specification", "numbered rules with sources", "one per reading if unclear"],
         "prove": ["Prove: does the model meet the spec?", "for every input, checked by Lean"],
         "holds": ["Holds", "code meets the spec"],
-        "fails": ["Fails → bug found", "spec and model disagree"],
+        "fails": ["Fails → bug found", "reproduced on the real code"],
         "fix": ["Fix the code", "rerun both phases", "and prove the fix is narrow"],
     },
 }
@@ -60,7 +60,7 @@ WIDE = {
         "spec": ["写下规格", "编号规则，注明出处", "有歧义就每种读法各写一条"],
         "prove": ["证明：语义模型满足规格吗？", "对所有输入，由 Lean 检查"],
         "holds": ["满足", "代码满足规格"],
-        "fails": ["不满足", "找到 bug：", "规格与模型不一致"],
+        "fails": ["不满足 → bug", "反例在真实", "代码上复现"],
         "fix": ["修代码", "修复版重新", "走两个阶段，", "证明只改了该改的"],
     },
     "en": {
@@ -75,7 +75,7 @@ WIDE = {
         "spec": ["Write the specification", "numbered rules with sources", "one rule per reading if unclear"],
         "prove": ["Prove: does the model meet the spec?", "for every input, checked by Lean"],
         "holds": ["Holds", "code meets", "the spec"],
-        "fails": ["Fails", "bug found: spec", "and model differ"],
+        "fails": ["Fails → bug", "reproduced on", "the real code"],
         "fix": ["Fix the code", "rerun both", "phases; prove", "the fix is narrow"],
     },
 }

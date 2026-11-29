@@ -1,6 +1,6 @@
 # 验证总结 · 内部记录
 
-对象：DeepSeek Harness，提交 `2e39e70496aa02986ca6a820c5d497e816b69d7e`（`0.2.2-rc.5`）。下文的代码链接都指向这个提交。修复版基线是该提交加上 [`fixes.series`](evidence/baseline/fixes.series) 中的十个补丁。
+对象：DeepSeek Harness，提交 `2e39e70496aa02986ca6a820c5d497e816b69d7e`（`0.2.2-rc.5`）。下文的代码链接都指向这个提交。修复版由 [upstream 子模块](upstream) 锁定，迁移时的十二项修复各有独立提交。
 
 本文分两部分。第一部分说明 Lean 证明了什么，以及这些证明通过哪些证据接到真实实现上。第二部分列出我们写下的规格中，在真实实现上不成立的 10 处，也就是本项目发现的实现问题。这些结论都没有报告给上游。
 
@@ -55,7 +55,7 @@
 
 ## 二、没能证明的：实现上不成立的规格（10 处）
 
-下表每一行是一条我们写下的规格。在原版（`2e39e70`）真实实现上，都观察到了违反它的运行。第 1–7、10 处有补丁。第 5 处的补丁单独验证，其余七项已纳入修复版基线。第 8、9 处在两条基线上仍可复现。
+下表每一行是一条我们写下的规格。在原版（`2e39e70`）真实实现上，都观察到了违反它的运行。十处都有补丁。第 5 处的补丁单独验证，其余九处已纳入修复版基线。
 
 | # | 应当成立的性质 | 实现中的反例 | 修复后的定理与实测 | 严重度 | 状态 |
 | --- | --- | --- | --- | --- | --- |
@@ -66,8 +66,8 @@
 | 5 | 实际执行、日志与观察者看到的是同一个调用 | 插件可以改写工具名和参数，256 种组合中 170 种不一致（`original_dispatch_can_disagree`） | `frozen_dispatch_agrees_with_journal`、`ran_as_logged` | 低 | 有补丁，但不在修复版基线中 |
 | 6 | 崩溃时待定的审批会得到决定 | 日志里永远缺这条决定（`original_leaves_ask_open`、`original_restart_leaves_approval_pending`） | `pending_approval_decided`；前缀扫描 0 对 305 | 低 | 有补丁 |
 | 7 | 版本链接只返回该版本的内容 | 先查版本、后读内容，旧链接在替换后得到新内容（`send_after_replace` 的原版分支） | `send_after_replace` 的快照分支；单元 25 两版内核证书 | 低 | 有补丁 |
-| 8 | 在任意崩溃前缀下，插话之后的消息仍在某个队列中 | 被截断的批次只留下移除记录，消息丢失，同 ID 重试不重新入队（`removed_loses_prompt_on_retry`） | 候选设计 `atomic_move_survives_restart`；两版共 78 次真实冷启动与模型一致 | 中低 | 两版均可复现 |
-| 9 | 每个任务登记都有对应的结算记录 | 任务运行期间崩溃，冷恢复不补结算（前缀扫描的 `job-unsettled`） | 只有候选修复；修复版 11 次、原版 10 次冷启动 | 低 | 两版均可复现 |
+| 8 | 插话移动前后的任意持久化前缀中，消息恰在一个队列 | 原版撕裂批次只留下移除，同 ID 重试不重新入队 | `atomic_move_survives_restart`；JSONL、zstd 和 SQLite 冷启动 | 中低 | 有补丁，已入基线 |
+| 9 | 冷打开后本会话未完成的任务登记有结算记录 | 原版前缀扫描有 10 次 `job-unsettled` | 全日志配对、部分补记及连续两次恢复；单元 38 真实 Host | 低 | 有补丁，已入基线 |
 | 10 | 普通 Web 停止不会丢掉已领取、未写入历史的消息 | 停止落在领取与 `user/message` 之间，消息丢失，同 ID 重试不重新入队（`stop_in_window_loses_target`、`stop_in_window_not_linearizable`） | `restoring_cancel_linearizes`；修复版 60/60 与模型一致，两版恰在 25 种窗口内停止上不同，前缀扫描 0 对 200 | 中 | 有补丁 |
 
 第 10 项的基线补丁只修复普通 Web 停止。显式丢弃后、回合关闭前的冷恢复属于第 2 项的遗留窗口；对应的持久化补丁单独待审，未计入基线。[范围与对照](findings/10-cancel-drops-claimed-prompt/README.md)
@@ -78,7 +78,7 @@
 
 ### 每一处的详细分析
 
-每一处问题各有一个文件夹，内容包括现象、触发条件、证据、模型定理、候选修复和复核意见。
+每一处问题各有一个文件夹，内容包括现象、触发条件、证据、模型定理、修复补丁和复核意见。
 
 1. [同一批工具调用里 ID 重复，会话日志读不回来](findings/01-duplicate-batch-ids/README.md)
 2. [Host 崩溃弄丢已取走、未写入历史的用户消息](findings/02-claimed-prompt-lost-on-crash/README.md)
@@ -106,8 +106,8 @@
 | #5 插件改写身份 | 第 7 项（4） | [evidence/gate/unit4-args](docs/history/gate/unit4-args.md) | `Unit4.lean`：`clauses`（smh 穷举 256 组，拒绝 170 组） | [fix-freeze-identity.diff](evidence/gate/unit4-args/bugs/fix-freeze-identity.diff) |
 | #6 审批缺终态 | 第 6 项（23） | [evidence/approval/unit23-approval-host-crash](docs/history/approval/unit23-approval-host-crash.md) | `Unit23.lean`：`closeAudit`，`judge` 的 `missingTerminalReason` | [fix-pending-approvals-standalone.diff](evidence/approval/unit23-approval-host-crash/fix-pending-approvals-standalone.diff) |
 | #7 旧版本链接 | 第 3 项（25） | [evidence/isolation/unit25-revocation](docs/history/isolation/unit25-revocation.md) | `Unit25.lean`：`checkVersion` | [fix-media-content-version.diff](evidence/isolation/unit25-revocation/fix-media-content-version.diff) |
-| #8 插话截断丢消息 | 后续发现 | [插话冷恢复回归](evidence/shared/steer-recovery/steer-recovery.e2e.ts) | [removed_loses_prompt_on_retry](lean/model/Model/Proofs/SteerRecovery.lean#L17) | 仅有设计方案 |
-| #9 任务登记无结算 | 后续发现 | [崩溃前缀扫描](evidence/shared/crash-prefix-sweep.ts) | 扫描的 `job-unsettled` 配对检查 | 仅有设计方案 |
+| #8 插话截断丢消息 | 后续发现 | [插话冷恢复回归](evidence/shared/steer-recovery/steer-recovery.e2e.ts) | [removed_loses_prompt_on_retry](lean/model/Model/Proofs/SteerRecovery.lean#L17) | [基线补丁](evidence/turns/unit14-queue-claim/fix-atomic-queue-steer.diff) |
+| #9 任务登记无结算 | 后续发现 | [崩溃前缀扫描](evidence/shared/crash-prefix-sweep.ts) | 扫描的 `job-unsettled` 配对检查 | [基线补丁](evidence/recovery/unit38-job-host-crash/fix-interrupted-job-audit.diff) |
 | #10 停止丢已领取消息 | 后续发现 | [await 点交错测试](evidence/shared/await-interleavings.e2e.ts) | [restoring_cancel_linearizes](lean/model/Model/Proofs/AwaitWindow.lean) | [基线补丁](evidence/turns/unit17-stop-boundary/fix-cancel-claimed-prompt.diff) |
 | 不再列为问题 | 第 9 项（35） | [evidence/ui/unit35-paged-card](docs/history/ui/unit35-paged-card.md) | — | 作为 #3 的分页回归用例 |
 | 不再列为问题 | 第 10 项（36） | [evidence/ui/unit36-paged-unknown](docs/history/ui/unit36-paged-unknown.md) | — | 作为回归用例 |

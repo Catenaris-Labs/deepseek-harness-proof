@@ -6,9 +6,13 @@
 
 **为什么危害很小。** 这两种事件被标为仅用于日志（log-only），生产代码不从它们重建运行状态，所以界面和模型都不会看到一个卡住的任务。受影响的只有审计记录，性质与 #6 相同。
 
-**证据。** 崩溃前缀扫描用两条基线各自的冷恢复打开 system-stop 停止调度中带后台任务那一组日志的每个记录前缀：修复版 11 次、原版 10 次冷启动停在登记之后、结算之前，打开后都没有结算记录。九个修复补丁都不涉及任务记录，所以两版行为相同。[前缀扫描](../../evidence/shared/crash-prefix-sweep.ts) · [Web Host 用例](../../evidence/shared/system-stop.e2e.ts) · [事件原子性](../../docs/EVENT-ATOMICITY.md)
+**证据。** 原版前缀扫描有 10 次冷打开留下孤立登记。修复版在 186 份日志的 3,600 个记录前缀上做了 9,157 次冷打开（含部分补记），未出现孤立登记。单元 38 在生产者运行、正常完成、被终止以及大输出完成四种情况下分别杀掉 Host，检查只读历史、可写恢复和第二次重启。只有运行中的登记补记中断；已存的生产者结果保持原值。任务没有重跑，也没有补发完成通知。[双基线回归](../../evidence/recovery/unit38-job-host-crash/job-crash.e2e.ts) · [前缀扫描](../../evidence/shared/crash-prefix-sweep.ts)
 
-**候选修复。** 冷恢复时为没有结算的登记补一条 `job/settled`，状态记为失败并注明进程中断。任务不属于某个回合，登记可能出现在更早的回合里，所以补记需要扫描整个日志，而不只是最后一个未结束的回合。未修改上游实现。
+**同进程恢复对照。** `./check.sh` 在修复版的 `jobs-local` 测试中启动一个真实登记、由测试控制完成时间的任务，再触发其所属会话的 `resume`。恢复回调返回时，原 job ID 仍为 `running`，日志中有登记且结算数为 0。生产者正常完成后，同一 owner 和 job ID 恰有一条结算，内容为 `completed / producer / producerReported: true`。[永久回归](../../upstream/packages/jobs/jobs-local/tests/jobs.spec.ts) · [检查入口](../../evidence/shared/check-recorded-cases.py)
+
+**基线补丁。** `jobs-local` 在取得写权后的 `agent/created`（`source === 'resume'`）扫描该会话拥有的整个日志，包括已结束的回合。它按原 job ID 补写并 flush，跳过已有结算、其他 owner 和本进程注册表里仍保留的任务。只读查询只展示实际记录；它无法判断另一个持有写权的进程是否仍在运行任务。Lean 的 `cold_open_settles_all` 和 `second_open_adds_no_settlements` 分别证明空注册表下任意有限的本会话审计历史都能配平、重复打开不产生新结算。[补丁](../../evidence/recovery/unit38-job-host-crash/fix-interrupted-job-audit.diff) · [独立补丁](../../evidence/recovery/unit38-job-host-crash/fix-interrupted-job-audit-standalone.diff) · [定理](../../lean/model/Model/Proofs/JobAudit.lean)
+
+**兼容性。** 仅持久化的 `job/settled` 新增原因 `interrupted`，配合 `status: failed` 和 `producerReported: false` 表示 Host 已中断、生产者结果未知。实时接口中的 `teardown` 仍指 registry 实际调用了取消。旧读者可保留此审计记录；不据此重建任务。补丁含第 4 版格式的变更确认、schema 及双语文档。
 
 **复核意见。严重度低，未报告给上游。** 只影响审计记录，没有用户可见的后果；触发只需要任务运行期间进程崩溃。
 

@@ -1,0 +1,2209 @@
+diff --git a/docs/persistence-catalog.i18n.yaml b/docs/persistence-catalog.i18n.yaml
+index 73ca9368d8..912c753fc3 100644
+--- a/docs/persistence-catalog.i18n.yaml
++++ b/docs/persistence-catalog.i18n.yaml
+@@ -9,11 +9,11 @@
+   en: 1387c4505dde2faf
+   zh: 48570fa1c13d6910
+ /session-persistence-event-catalog/persistence-type-fingerprints:
+-  en: 3de1bc82a91b1fda
+-  zh: e4268205f18b81e8
++  en: 0cdb53ad2a0e016b
++  zh: 9d370d4150cf01c7
+ /session-persistence-event-catalog/event-envelope:
+-  en: 5cae0233560db4d6
+-  zh: c8f5efc48be52095
++  en: 28a348dc6f762d6a
++  zh: f5849231405c7dbf
+ /session-persistence-event-catalog/events:
+   en: f4776ba3d0fd53ce
+   zh: e86769f50a69055a
+@@ -21,8 +21,8 @@
+   en: 9188862058c6986b
+   zh: 9188862058c6986b
+ /session-persistence-event-catalog/events/agent/agent-inbox-spliced-log-only:
+-  en: 481727894895b43b
+-  zh: 098bc9788bf88968
++  en: 8c43072d1bdc9a25
++  zh: 3ab882cc852bcac8
+ /session-persistence-event-catalog/events/agent-preset:
+   en: 49891ca9be5ac123
+   zh: 49891ca9be5ac123
+@@ -33,11 +33,11 @@
+   en: 9d2ec4c4c3664b9f
+   zh: 9d2ec4c4c3664b9f
+ /session-persistence-event-catalog/events/approval/approval-asked-log-only:
+-  en: 505ab9e383babcae
+-  zh: f6b29ec434746160
++  en: 086166f0dc016e52
++  zh: 7d1b2a677bf6eef5
+ /session-persistence-event-catalog/events/approval/approval-decided-log-only:
+-  en: 1e65aa4c24a595ee
+-  zh: fe7f527c5e45d6a6
++  en: f921392d422956bb
++  zh: c6feefd4e9f8508a
+ /session-persistence-event-catalog/events/approval/approval-policy-log-only:
+   en: 13ecb3c4d92a39e2
+   zh: 98ca36fea1b799ec
+@@ -45,11 +45,11 @@
+   en: 44426b6cd0dc01cf
+   zh: 44426b6cd0dc01cf
+ /session-persistence-event-catalog/events/assistant/assistant-attempt-log-only:
+-  en: 70e451c323143cc6
+-  zh: da3d9431dcdf6f72
++  en: c280512f3387aa18
++  zh: a8c855cc8e7365c3
+ /session-persistence-event-catalog/events/assistant/assistant-message-surface:
+-  en: 20a219d6bec394b5
+-  zh: 8e736cc1a9cb91eb
++  en: dc4164b2f4e4690f
++  zh: eb99acf2e5179e77
+ /session-persistence-event-catalog/events/command:
+   en: 2cecb5b0ee955732
+   zh: 2cecb5b0ee955732
+@@ -84,8 +84,8 @@
+   en: 3344204b1858edb1
+   zh: 3344204b1858edb1
+ /session-persistence-event-catalog/events/developer/developer-message-surface:
+-  en: 9848410ddecc26b3
+-  zh: ace06ccc8bc13ff2
++  en: 27f0115a9704cd0b
++  zh: 43b20ceefefc2973
+ /session-persistence-event-catalog/events/feedback:
+   en: f50dbac6867fa64d
+   zh: f50dbac6867fa64d
+@@ -141,8 +141,8 @@
+   en: 9edf4ef31e60e880
+   zh: 9edf4ef31e60e880
+ /session-persistence-event-catalog/events/model/model-selection-log-only:
+-  en: c2a60ec7d297ed79
+-  zh: a2f6b2d3c733ce96
++  en: d7e76e9674f05b0e
++  zh: 40fe3c8d54085fec
+ /session-persistence-event-catalog/events/permission:
+   en: 19917bc5438e60af
+   zh: 19917bc5438e60af
+@@ -159,11 +159,11 @@
+   en: a8df82440ebdf5f8
+   zh: a8df82440ebdf5f8
+ /session-persistence-event-catalog/events/request/request-context-log-only:
+-  en: 1a3b4a851c4fcd5f
+-  zh: 6b04d16c3b887bb9
++  en: 8c5e8d0e65f9bf8f
++  zh: 3c587c4432a60676
+ /session-persistence-event-catalog/events/request/request-header-log-only:
+-  en: 76b36e4dd1ddbbb9
+-  zh: fd33cc82251a53e1
++  en: 604aa55298029923
++  zh: 2f396d6b842a5a2d
+ /session-persistence-event-catalog/events/sandbox:
+   en: ec841ab8439335b0
+   zh: ec841ab8439335b0
+@@ -180,8 +180,8 @@
+   en: a1ac8f2660a4f61e
+   zh: a1ac8f2660a4f61e
+ /session-persistence-event-catalog/events/session/session-end-seed-log-only:
+-  en: 0ba9c67eb5a991ed
+-  zh: 9500b1e7ef982308
++  en: 87bc787fcb54e4e6
++  zh: 9e801f1935f6bb96
+ /session-persistence-event-catalog/events/session/session-title-log-only:
+   en: 5775e52a72c0ce94
+   zh: fa211a35b4660c10
+@@ -198,11 +198,11 @@
+   en: bd0dcbbc352b771a
+   zh: bd0dcbbc352b771a
+ /session-persistence-event-catalog/events/step/step-end-log-only:
+-  en: ce128e6086059525
+-  zh: edcac51682c1b053
++  en: 550447a8ac0942cb
++  zh: 798751b38e14a5cc
+ /session-persistence-event-catalog/events/step/step-start-log-only:
+-  en: 1fea44306f58917d
+-  zh: 299f4c25c8f81df5
++  en: 15b81326e4c4d196
++  zh: b7afac4b00042d33
+ /session-persistence-event-catalog/events/subagent:
+   en: 9630752e97ddbfbc
+   zh: 9630752e97ddbfbc
+@@ -219,8 +219,8 @@
+   en: 8cac41d2fb575975
+   zh: 8cac41d2fb575975
+ /session-persistence-event-catalog/events/system/system-message-surface:
+-  en: 0884bfe2040c0fd1
+-  zh: 0585042a60f95b6e
++  en: d45aa2cb24bb6f6a
++  zh: 472b8aed53c5942b
+ /session-persistence-event-catalog/events/team:
+   en: a640800a38b3c874
+   zh: a640800a38b3c874
+@@ -249,8 +249,8 @@
+   en: 28a24430609494b2
+   zh: 28a24430609494b2
+ /session-persistence-event-catalog/events/tool/tool-call-log-only:
+-  en: 1a037457c37eee87
+-  zh: 83b4ecf3a566010c
++  en: d28f4f8da5db7a2d
++  zh: d35827b88e529d1e
+ /session-persistence-event-catalog/events/tool/tool-ptc-dispatch-log-only:
+   en: a62b38c00afed655
+   zh: 793bef93e856eafa
+@@ -258,8 +258,8 @@
+   en: da841b1ed3b22c87
+   zh: 4c9a4d4bc5bd76b6
+ /session-persistence-event-catalog/events/tool/tool-result-surface:
+-  en: fab9aa908584968a
+-  zh: 689883ffd34869e1
++  en: e0064ddd228ebb21
++  zh: dc795e4bc47889ac
+ /session-persistence-event-catalog/events/tool-workflow:
+   en: 1eac7deac6af15f3
+   zh: 1eac7deac6af15f3
+@@ -279,17 +279,17 @@
+   en: d7e8c999a0851a0c
+   zh: d7e8c999a0851a0c
+ /session-persistence-event-catalog/events/turn/turn-end-log-only:
+-  en: 28b8acea9c91a086
+-  zh: 23cbafaa71616f65
++  en: 0fc3daee49ddce86
++  zh: e844adb0451246db
+ /session-persistence-event-catalog/events/turn/turn-start-log-only:
+-  en: 40e4e52039a55f2b
+-  zh: fd077e5f7ee6dfb5
++  en: e3704bd6ffdbcb75
++  zh: 0b5283fdd69c5964
+ /session-persistence-event-catalog/events/user:
+   en: d864a88c03e8971c
+   zh: d864a88c03e8971c
+ /session-persistence-event-catalog/events/user/user-message-surface:
+-  en: d2ac94d562647f49
+-  zh: 611ddfd797747327
++  en: dc7d404a07e2bf8c
++  zh: e096854dec25c4c6
+ /session-persistence-event-catalog/events/web:
+   en: d278748103cf1640
+   zh: d278748103cf1640
+@@ -996,11 +996,11 @@
+   en: ef87a859325357fc
+   zh: f132439b0161ece6
+ /session-persistence-event-catalog/resolved-persistence-types/agentmessagesource:
+-  en: a1f024101085f6f1
+-  zh: eedf4dc28c048838
++  en: 320f05e735438ad4
++  zh: a3a8ad3af1a0a4c2
+ /session-persistence-event-catalog/resolved-persistence-types/approvaloutcome:
+-  en: bb7b3652609ac651
+-  zh: bdde4e652413c5eb
++  en: 4ef6ac78823c313a
++  zh: 1786602f4dab5488
+ /session-persistence-event-catalog/resolved-persistence-types/approvalpolicy:
+   en: 5341a464a13a03e4
+   zh: 24646b10e58ba2cd
+@@ -1104,20 +1104,14 @@
+   en: 6e5b854c0ede1444
+   zh: 648b5801868593cc
+ /session-persistence-event-catalog/resolved-persistence-types/imageoffloadtarget~2:
+-  en: a3087ab7bebe9371
+-  zh: abf6afc2f9f5b692
+-/session-persistence-event-catalog/resolved-persistence-types/inboxtarget:
+-  en: b3b7b8a3414bcb6b
+-  zh: 06be5b8e56bacedf
++  en: b9ee58502f5d6e61
++  zh: 50414da5dafd0b87
+ /session-persistence-event-catalog/resolved-persistence-types/jobregistereddata:
+-  en: f604eebb973fe2cf
+-  zh: 0c0aba1e17ecf66e
+-/session-persistence-event-catalog/resolved-persistence-types/jobsettlecause:
+-  en: 3f193f1c8bbae065
+-  zh: b8c828959d28480d
++  en: c3017016a334a538
++  zh: d65f415e95097a63
+ /session-persistence-event-catalog/resolved-persistence-types/jobsettleddata:
+-  en: fc8caf270a7581f7
+-  zh: b467e1d4191106eb
++  en: 0967becdcff341c3
++  zh: 8f7efca88b616ffc
+ /session-persistence-event-catalog/resolved-persistence-types/jobtoolcall:
+   en: 7ffee3cc96604a88
+   zh: 026abfab0e46c21a
+@@ -1269,8 +1263,8 @@
+   en: e6d9113dc09f4098
+   zh: 3426e4f2f3cc5612
+ /session-persistence-event-catalog/resolved-persistence-types/surfaceop:
+-  en: 26f3d59c80d9abbe
+-  zh: 90a9ba58ff06d197
++  en: 5edd8a7a63db184c
++  zh: 6cd0404fe0d9b23a
+ /session-persistence-event-catalog/resolved-persistence-types/systemmessage:
+   en: f689bc49f7561a5d
+   zh: c5eeb6590dcdf42d
+@@ -1377,11 +1371,11 @@
+   en: 0223d7ffb67ac272
+   zh: c2a8221caab6d350
+ /session-persistence-event-catalog/resolved-persistence-types/number~2:
+-  en: 7660c41e4129b466
+-  zh: bcbb1b15cb872214
++  en: 31490c547fb4b777
++  zh: b9c22a639b7d2c6d
+ /session-persistence-event-catalog/resolved-persistence-types/string:
+-  en: 0c7d65a7628869fb
+-  zh: be140c5bd89db538
++  en: b793be616a9de14b
++  zh: b2a660cd5bb92a6c
+ /session-persistence-event-catalog/resolved-persistence-types/string~2:
+   en: 0089620bf4638263
+   zh: 1922bef1713094bb
+@@ -1404,9 +1398,12 @@
+   en: 4a1acf31ea15d403
+   zh: d1ebe94ffd308763
+ /session-persistence-event-catalog/resolved-persistence-types/union-2-variants~3:
+-  en: 4318d8c6211d4e95
+-  zh: d08f3f8c11c32506
++  en: df46f377687e819f
++  zh: 06a2f9d46fdccae4
+ /session-persistence-event-catalog/resolved-persistence-types/union-2-variants~4:
++  en: 001589f2f3aa0d51
++  zh: 020eb914061f02bb
++/session-persistence-event-catalog/resolved-persistence-types/union-2-variants~5:
+   en: 5a1af9849b0967ea
+   zh: 1085d793bbc47360
+ /session-persistence-event-catalog/resolved-persistence-types/union-3-variants:
+@@ -1419,8 +1416,11 @@
+   en: 9e296094df7462ba
+   zh: e7e3255a3ada9279
+ /session-persistence-event-catalog/resolved-persistence-types/union-3-variants~4:
+-  en: 4ac5570e2b5181be
+-  zh: 447832dc281d0caf
++  en: 93aaf79f581aa8ef
++  zh: d4fc2767efedee18
++/session-persistence-event-catalog/resolved-persistence-types/union-4-variants:
++  en: 1c1f8cec98b401e9
++  zh: d2dfb94369ec7716
+ /session-persistence-event-catalog/resolved-persistence-types/union-5-variants:
+   en: f60d7d997e33f12d
+   zh: ec049a1c1ab9f8b3
+@@ -1449,14 +1449,14 @@
+   en: a117573a5d58cb3c
+   zh: d5ad59e17a3a815d
+ /session-persistence-event-catalog/resolved-persistence-types/arguments-callid-name-step:
+-  en: 0762eb6df9be91ea
+-  zh: 06f6c1641ab6e0a2
++  en: 4eca4d9565a4831a
++  zh: 9f87c661bdb0878c
+ /session-persistence-event-catalog/resolved-persistence-types/callid-files-turn:
+   en: 5f4d3f66ed86a14d
+   zh: 7c729360fa1279e6
+ /session-persistence-event-catalog/resolved-persistence-types/callid-id-reason-toolname:
+-  en: 3d45df7b2e937457
+-  zh: 26060efd3e2f6320
++  en: 10d979b510c7c892
++  zh: 07c31177fe3659ea
+ /session-persistence-event-catalog/resolved-persistence-types/capturedformatversion-capturedthroughseq-compacted-inputindex:
+   en: 4c4656bdb9474d3d
+   zh: 3585f5d187dcc494
+@@ -1488,8 +1488,8 @@
+   en: a1f188c9058cf621
+   zh: eb43c0f045fb9afb
+ /session-persistence-event-catalog/resolved-persistence-types/code-name-reason:
+-  en: 7ae42d830651c83c
+-  zh: 1387de7f803d9f08
++  en: 2cc787506a1a0d22
++  zh: 613639c80ab27147
+ /session-persistence-event-catalog/resolved-persistence-types/commandid-kind-sourceeventseq-text:
+   en: 87b03e1c73d2a326
+   zh: d7b9f06863cad891
+@@ -1536,14 +1536,14 @@
+   en: 4b7a8793663d3fef
+   zh: 249459c825d330c3
+ /session-persistence-event-catalog/resolved-persistence-types/endseq-op-startseq:
+-  en: 1b7de272fcc24627
+-  zh: 1464f7df891db98b
++  en: d1b63d1e3e4aec18
++  zh: 4f99e5da8ab1a578
+ /session-persistence-event-catalog/resolved-persistence-types/error-kind-error:
+   en: 1abf274246674789
+   zh: 3d8c38c4240f7e3c
+ /session-persistence-event-catalog/resolved-persistence-types/error-message-meta-step:
+-  en: 20db789d8ae2101c
+-  zh: 77e21bc4380a7033
++  en: 4aa79f0cd31e52e2
++  zh: 94a1ba485f981a8f
+ /session-persistence-event-catalog/resolved-persistence-types/failure-kind-aborted:
+   en: 7dddcbc923491531
+   zh: bbdaea7d433b6fda
+@@ -1551,17 +1551,17 @@
+   en: 4cb1c48095df98dc
+   zh: 5a03e44761af559e
+ /session-persistence-event-catalog/resolved-persistence-types/header-reason-startsseries:
+-  en: 025df3bb1bbc5369
+-  zh: 52015f4decd2f1e5
++  en: 51b4f1426502c378
++  zh: cb41b05c817a08f1
+ /session-persistence-event-catalog/resolved-persistence-types/headerseq-message-step-turn:
+-  en: e06f7b64a1665de2
+-  zh: cc2280a56d63cb50
++  en: aa10afb66581e389
++  zh: 7a27dcee71473857
+ /session-persistence-event-catalog/resolved-persistence-types/height-width:
+   en: a5df50710083ac25
+   zh: aad3ccf6f6de70e4
+ /session-persistence-event-catalog/resolved-persistence-types/id-outcome:
+-  en: 6a4a45ec415442ee
+-  zh: 360f6ed2f30d16b1
++  en: a6653b99e3a76a4f
++  zh: e094eb593e004f7c
+ /session-persistence-event-catalog/resolved-persistence-types/ignorable-seq-sourceeventseqs-surfaceop:
+   en: 26ee37a85c770942
+   zh: 0ae916ed57cb8470
+@@ -1572,14 +1572,14 @@
+   en: 41f73c58a77dfa28
+   zh: af77f4aee3cb4a40
+ /session-persistence-event-catalog/resolved-persistence-types/inherited:
+-  en: 828241cf325d2bec
+-  zh: f53b66d8e6e8a41c
++  en: b65dad09957ddfe7
++  zh: 3e26745cc61cb512
+ /session-persistence-event-catalog/resolved-persistence-types/inserted-outcome-removedcount-start:
+-  en: cdd4832101b8d5c1
+-  zh: a98f9c6cb6701d78
++  en: 6f1945d4553267c3
++  zh: 281af0d43bf30c06
+ /session-persistence-event-catalog/resolved-persistence-types/interrupted-message-step-stream:
+-  en: 35e45d462a41e963
+-  zh: 89953d22ddada652
++  en: a998f84158477abc
++  zh: 9dfac7bdc6ec7a94
+ /session-persistence-event-catalog/resolved-persistence-types/kind-aborted-reason:
+   en: ee4118da9df6d1e5
+   zh: 0c6ef48c9a1f8ed2
+@@ -1953,8 +1953,8 @@
+   en: 33c28b8c72b73604
+   zh: 8b606ec7196176c8
+ /session-persistence-event-catalog/resolved-persistence-types/message-step-turn:
+-  en: 9573c6e91d1e3f53
+-  zh: ddd2b6dab3dec069
++  en: 9d7893836fefb066
++  zh: 9396694b49e821d6
+ /session-persistence-event-catalog/resolved-persistence-types/message-teamid-version:
+   en: 6eab6fceb441352e
+   zh: 353625684fd63022
+@@ -1971,8 +1971,8 @@
+   en: 42a6a0b07a66ad45
+   zh: eaecef11c5b3ac02
+ /session-persistence-event-catalog/resolved-persistence-types/reason-turn:
+-  en: 44759ae067b63ef5
+-  zh: f2d101c41110eee6
++  en: 35d2cb9caae7839e
++  zh: 685a8c603f25e7e6
+ /session-persistence-event-catalog/resolved-persistence-types/role-user:
+   en: d05bb42138160fbd
+   zh: 9a17d062eefa48a3
+@@ -1983,11 +1983,11 @@
+   en: 7a2ab7b62244f43b
+   zh: 1084e3f8876feebc
+ /session-persistence-event-catalog/resolved-persistence-types/step-stream-turn:
+-  en: 034511416374bd90
+-  zh: baa4945de30bb0f5
++  en: 34272db09431c58d
++  zh: 995771968851753a
+ /session-persistence-event-catalog/resolved-persistence-types/step-turn:
+-  en: 6b52ead32f8457f6
+-  zh: db9f15511b123e7d
++  en: e785d2ce97628810
++  zh: 6f070e94ac10ec0d
+ /session-persistence-event-catalog/resolved-persistence-types/targets:
+   en: 65018960b97dbaab
+   zh: fb48ef7cb33b68aa
+@@ -1998,8 +1998,8 @@
+   en: 8ab873d30e062fd5
+   zh: a138832c6e299ebb
+ /session-persistence-event-catalog/resolved-persistence-types/turn:
+-  en: e0d6826170f96136
+-  zh: c684a666de7cee7c
++  en: e903d119c4f59f19
++  zh: 0bd1bd075020d8ff
+ /session-persistence-event-catalog/resolved-persistence-types/type-agent-preset-selected:
+   en: 3ffd4ea16273b2e2
+   zh: 0f8cc2f25c129db2
+@@ -2082,11 +2082,11 @@
+   en: bf512693267d4262
+   zh: 805710898b4e913a
+ /session-persistence-event-catalog/resolved-persistence-types/type-job-registered:
+-  en: 734d3bb283cc6f66
+-  zh: 75bcb55f71673e34
++  en: 3f244f0c88d46a83
++  zh: 7d91c3fcff476398
+ /session-persistence-event-catalog/resolved-persistence-types/type-job-settled:
+-  en: 742c3a1543414ecb
+-  zh: e256fb92d72b8184
++  en: b230434fe34fe036
++  zh: 13ba688e6ea613e5
+ /session-persistence-event-catalog/resolved-persistence-types/type-llm-retry:
+   en: 6d026baeac30a0f1
+   zh: 55131683e3d5ed27
+diff --git a/docs/persistence-catalog.md b/docs/persistence-catalog.md
+index ea4be01ac2..a6621ebf8d 100644
+--- a/docs/persistence-catalog.md
++++ b/docs/persistence-catalog.md
+@@ -45,7 +45,7 @@ The [format references](persistence-changes/historical-formats/README.md) cover
+ | `event:hook/result` | event | `e75916628f3f10c2d50658bd143052a46285fbf1a9a700ba54947614603d26b4` | [`{ type: "hook/result" }`](#persistence-type-sha256-e75916628f3f10c2d50658bd143052a46285fbf1a9a700ba54947614603d26b4) |
+ | `event:image/offload` | event | `b222069eea2d768065161c1147b1f2c78c1b54328c84b3586ae5c8f91b8ed35e` | [`{ type: "image/offload" }`](#persistence-type-sha256-b222069eea2d768065161c1147b1f2c78c1b54328c84b3586ae5c8f91b8ed35e) |
+ | `event:job/registered` | event | `f5520c1d261ca86ea03735799c311a0a9ede8babb588cf0a65422576d2ee0ad1` | [`{ type: "job/registered" }`](#persistence-type-sha256-f5520c1d261ca86ea03735799c311a0a9ede8babb588cf0a65422576d2ee0ad1) |
+-| `event:job/settled` | event | `edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf` | [`{ type: "job/settled" }`](#persistence-type-sha256-edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf) |
++| `event:job/settled` | event | `4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40` | [`{ type: "job/settled" }`](#persistence-type-sha256-4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40) |
+ | `event:llm/retry` | event | `525254db03b1d1e6b74cf55aced52817568331ac1f96c0818728910b6692e336` | [`{ type: "llm/retry" }`](#persistence-type-sha256-525254db03b1d1e6b74cf55aced52817568331ac1f96c0818728910b6692e336) |
+ | `event:llm/retry-started` | event | `48e5c9861f16ac07e78cb7b5ae9dabdf7bb85c58baed5a51b4ad275050ea58e3` | [`{ type: "llm/retry-started" }`](#persistence-type-sha256-48e5c9861f16ac07e78cb7b5ae9dabdf7bb85c58baed5a51b4ad275050ea58e3) |
+ | `event:model/selection` | event | `35203ba7ad5ef6f97d556b85df20ae98f04f09c65748cecdf8eefdb8b6405ffc` | [`{ type: "model/selection" }`](#persistence-type-sha256-35203ba7ad5ef6f97d556b85df20ae98f04f09c65748cecdf8eefdb8b6405ffc) |
+@@ -162,7 +162,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
+ }[T]
+ ```
+ 
+-Sources: [`packages/core/session/src/types.ts:443`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:451`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:474`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:510`](../packages/core/session/src/types.ts)
++Sources: [`packages/core/session/src/types.ts:469`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:477`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:500`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:536`](../packages/core/session/src/types.ts)
+ 
+ ## Events
+ 
+@@ -173,13 +173,9 @@ Sources: [`packages/core/session/src/types.ts:443`](../packages/core/session/src
+ #### `agent/inbox/spliced` — log-only
+ 
+ ```ts persistence-catalog
+-/**
+- * One normalized mutation of an agent's durable pending-message lists.
+- * The session-projection registry applies the committed event before
+- * `Session.append()` returns; Inbox live notifications follow that commit.
+- */
++/** One normalized inbox mutation. A deletion without an outcome claims input. */
+ 'agent/inbox/spliced': {
+-  target: InboxTarget
++  target: 'next-turn' | 'next-step'
+   start: number
+   removedCount?: number
+   inserted: UserMessage[]
+@@ -187,7 +183,7 @@ Sources: [`packages/core/session/src/types.ts:443`](../packages/core/session/src
+ }
+ ```
+ 
+-Source: [`packages/core/agent/src/types.ts:110`](../packages/core/agent/src/types.ts)
++Source: [`packages/core/session/src/types.ts:299`](../packages/core/session/src/types.ts)
+ 
+ ### `agent-preset/*`
+ 
+@@ -216,14 +212,7 @@ Source: [`packages/preset/agent-preset-registry/src/session.ts:30`](../packages/
+ #### `approval/asked` — log-only
+ 
+ ```ts persistence-catalog
+-/**
+- * An approval question was put to the answerer chain — log-only audit
+- * (like `hook/*`; NOT a surface event, carries no `surfaceOp`). `id` pairs
+- * it with the `approval/decided` that always follows; `toolName` is the
+- * tool the question is about, `callId` the exact tool call when the asker
+- * had one, `reason` the asker's human-readable explanation (e.g. a hook's
+- * permission-decision reason).
+- */
++/** Log-only approval request. The matching decision uses the same id. */
+ 'approval/asked': {
+   id: ApprovalRequestId
+   toolName: string
+@@ -234,25 +223,21 @@ Source: [`packages/preset/agent-preset-registry/src/session.ts:30`](../packages/
+ 
+ Types: [ToolCallId](subsystems/core.md)
+ 
+-Source: [`packages/interaction/user-approval/src/types.ts:44`](../packages/interaction/user-approval/src/types.ts)
++Source: [`packages/core/session/src/types.ts:307`](../packages/core/session/src/types.ts)
+ 
+ <a id="approvaldecided--log-only"></a>
+ 
+ #### `approval/decided` — log-only
+ 
+ ```ts persistence-catalog
+-/**
+- * The outcome of a prior `approval/asked` (same `id`) — log-only audit.
+- * Exactly one per ask, appended when the outcome is known: a decision, a
+- * cancellation, or the fail-closed `'unavailable'`.
+- */
++/** Exactly one terminal audit outcome for the earlier request with this id. */
+ 'approval/decided': {
+   id: ApprovalRequestId
+   outcome: ApprovalOutcome
+ }
+ ```
+ 
+-Source: [`packages/interaction/user-approval/src/types.ts:55`](../packages/interaction/user-approval/src/types.ts)
++Source: [`packages/core/session/src/types.ts:314`](../packages/core/session/src/types.ts)
+ 
+ <a id="approvalpolicy--log-only"></a>
+ 
+@@ -291,7 +276,7 @@ Source: [`packages/interaction/user-approval/src/index.ts:41`](../packages/inter
+ 'assistant/attempt': { turn: number; step: number; stream: AssistantStreamRecord[] }
+ ```
+ 
+-Source: [`packages/core/session/src/types.ts:367`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:393`](../packages/core/session/src/types.ts)
+ 
+ <a id="assistantmessage--surface"></a>
+ 
+@@ -321,7 +306,7 @@ Source: [`packages/core/session/src/types.ts:367`](../packages/core/session/src/
+ 
+ Types: [TokenUsage](subsystems/llm-streaming.md)
+ 
+-Source: [`packages/core/session/src/types.ts:353`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:379`](../packages/core/session/src/types.ts)
+ 
+ ### `command/*`
+ 
+@@ -509,7 +494,7 @@ Source: [`packages/deliverables/tool-present/src/types.ts:15`](../packages/deliv
+ }
+ ```
+ 
+-Source: [`packages/core/session/src/types.ts:321`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:347`](../packages/core/session/src/types.ts)
+ 
+ ### `feedback/*`
+ 
+@@ -701,7 +686,7 @@ Source: [`packages/llm/llm-retry/src/types.ts:11`](../packages/llm/llm-retry/src
+ 'model/selection': ModelSelection
+ ```
+ 
+-Source: [`packages/core/agent/src/types.ts:121`](../packages/core/agent/src/types.ts)
++Source: [`packages/core/agent/src/types.ts:109`](../packages/core/agent/src/types.ts)
+ 
+ ### `permission/*`
+ 
+@@ -754,7 +739,7 @@ Source: [`packages/plan/plan-mode/src/index.ts:55`](../packages/plan/plan-mode/s
+ 'request/context': RequestContext
+ ```
+ 
+-Source: [`packages/core/session/src/types.ts:414`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:440`](../packages/core/session/src/types.ts)
+ 
+ <a id="requestheader--log-only"></a>
+ 
+@@ -773,7 +758,7 @@ Source: [`packages/core/session/src/types.ts:414`](../packages/core/session/src/
+ }
+ ```
+ 
+-Source: [`packages/core/session/src/types.ts:402`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:428`](../packages/core/session/src/types.ts)
+ 
+ ### `sandbox/*`
+ 
+@@ -850,7 +835,7 @@ Source: [`packages/schedule/schedule/src/types.ts:625`](../packages/schedule/sch
+ 'session/end-seed': { inherited?: true }
+ ```
+ 
+-Source: [`packages/core/session/src/types.ts:439`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:465`](../packages/core/session/src/types.ts)
+ 
+ <a id="sessiontitle--log-only"></a>
+ 
+@@ -912,7 +897,7 @@ Source: [`packages/session/session-log-deepseek/src/types.ts:96`](../packages/se
+ 'step/end': { turn: number; step: number }
+ ```
+ 
+-Source: [`packages/core/session/src/types.ts:311`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:337`](../packages/core/session/src/types.ts)
+ 
+ <a id="stepstart--log-only"></a>
+ 
+@@ -923,7 +908,7 @@ Source: [`packages/core/session/src/types.ts:311`](../packages/core/session/src/
+ 'step/start': { turn: number; step: number }
+ ```
+ 
+-Source: [`packages/core/session/src/types.ts:309`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:335`](../packages/core/session/src/types.ts)
+ 
+ ### `subagent/*`
+ 
+@@ -1000,7 +985,7 @@ Source: [`packages/subagent/tool-subagent/src/model-selection-state.ts:12`](../p
+ 'system/message': { turn: number; step: number; message: SystemMessage }
+ ```
+ 
+-Source: [`packages/core/session/src/types.ts:342`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:368`](../packages/core/session/src/types.ts)
+ 
+ ### `team/*`
+ 
+@@ -1104,7 +1089,7 @@ Source: [`packages/todo/tool-todo/src/types.ts:33`](../packages/todo/tool-todo/s
+ 
+ Types: [ToolCallId](subsystems/core.md)
+ 
+-Source: [`packages/core/session/src/types.ts:373`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:399`](../packages/core/session/src/types.ts)
+ 
+ <a id="toolptc-dispatch--log-only"></a>
+ 
+@@ -1185,7 +1170,7 @@ Source: [`packages/core/tool-executor-ptc/src/types.ts:45`](../packages/core/too
+ }
+ ```
+ 
+-Source: [`packages/core/session/src/types.ts:387`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:413`](../packages/core/session/src/types.ts)
+ 
+ ### `tool-workflow/*`
+ 
+@@ -1265,7 +1250,7 @@ Source: [`packages/workflow/tool-workflow/src/types.ts:47`](../packages/workflow
+ 
+ Types: [TurnEndReason](subsystems/session.md)
+ 
+-Source: [`packages/core/session/src/types.ts:307`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:333`](../packages/core/session/src/types.ts)
+ 
+ <a id="turnstart--log-only"></a>
+ 
+@@ -1281,7 +1266,7 @@ Source: [`packages/core/session/src/types.ts:307`](../packages/core/session/src/
+ 'turn/start': { turn: number }
+ ```
+ 
+-Source: [`packages/core/session/src/types.ts:298`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:324`](../packages/core/session/src/types.ts)
+ 
+ ### `user/*`
+ 
+@@ -1300,7 +1285,7 @@ Source: [`packages/core/session/src/types.ts:298`](../packages/core/session/src/
+ 'user/message': UserMessage
+ ```
+ 
+-Source: [`packages/core/session/src/types.ts:319`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:345`](../packages/core/session/src/types.ts)
+ 
+ ### `web/*`
+ 
+@@ -3233,13 +3218,13 @@ Sources: [`packages/subagent/subagent/src/continuation-messages.ts:14`](../packa
+ 
+ <a id="persistence-type-approvaloutcome"></a>
+ 
+-<a id="persistence-type-packagesinteractionuser-approvalsrctypestsapprovaloutcome"></a>
++<a id="persistence-type-packagescoresessionsrctypestsapprovaloutcome"></a>
+ 
+ ### `ApprovalOutcome`
+ 
+ SHA-256: `930c1cd289def119d443e19dd90008916bf035f0a4d23e07241e7f050f2b89b7`
+ 
+-Sources: [`packages/interaction/user-approval/src/types.ts:32`](../packages/interaction/user-approval/src/types.ts)
++Sources: [`packages/core/session/src/types.ts:289`](../packages/core/session/src/types.ts)
+ 
+ One of:
+ 
+@@ -3877,23 +3862,6 @@ SHA-256: `9e2c06d8653585b33d72d5c1a80da79c8a24a88c284409bca15cc0f0ead5ebfb`
+ 
+ Array of [`ImageOffloadTarget`](#persistence-type-sha256-1cde1bedde79c5e8a56aee9c05c8e0a579cf5bc611deb85b93fa331a16ca978f).
+ 
+-<a id="persistence-type-sha256-96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c"></a>
+-
+-<a id="persistence-type-inboxtarget"></a>
+-
+-<a id="persistence-type-packagescoreagentsrctypestsinboxtarget"></a>
+-
+-### `InboxTarget`
+-
+-SHA-256: `96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c`
+-
+-Sources: [`packages/core/agent/src/types.ts:40`](../packages/core/agent/src/types.ts)
+-
+-One of:
+-
+-- `"next-step"`
+-- `"next-turn"`
+-
+ <a id="persistence-type-sha256-e3056e0dda3a379e895386e368c3ce42131460ea65e410e1d091cca98a347305"></a>
+ 
+ <a id="persistence-type-jobregistereddata"></a>
+@@ -3915,25 +3883,7 @@ Sources: [`packages/jobs/jobs/src/types.ts:24`](../packages/jobs/jobs/src/types.
+ | `startedAt` | required | `number` |
+ | `toolCall` | optional | [`JobToolCall`](#persistence-type-sha256-39cf2d3ff8bac81c62d49ac2ba38a095b18e80f3ad700819fa1f650a4e60197f) |
+ 
+-<a id="persistence-type-sha256-750a2b129d67704df675c06823c20c80b65cbae89d5aaa914fd5a72e3df395b5"></a>
+-
+-<a id="persistence-type-jobsettlecause"></a>
+-
+-<a id="persistence-type-packagesjobsjobssrctypestsjobsettlecause"></a>
+-
+-### `JobSettleCause`
+-
+-SHA-256: `750a2b129d67704df675c06823c20c80b65cbae89d5aaa914fd5a72e3df395b5`
+-
+-Sources: [`packages/jobs/jobs/src/types.ts:253`](../packages/jobs/jobs/src/types.ts)
+-
+-One of:
+-
+-- `"kill"`
+-- `"producer"`
+-- `"teardown"`
+-
+-<a id="persistence-type-sha256-611d82d2dc50df706cf08a0fc04bc8eaf78083391fe6f10313de943e615dd2da"></a>
++<a id="persistence-type-sha256-37c10494186c31285c65f5e7bcac5a81ef70841279d13c8cf51d16e488f7aff5"></a>
+ 
+ <a id="persistence-type-jobsettleddata"></a>
+ 
+@@ -3941,13 +3891,13 @@ One of:
+ 
+ ### `JobSettledData`
+ 
+-SHA-256: `611d82d2dc50df706cf08a0fc04bc8eaf78083391fe6f10313de943e615dd2da`
++SHA-256: `37c10494186c31285c65f5e7bcac5a81ef70841279d13c8cf51d16e488f7aff5`
+ 
+ Sources: [`packages/jobs/jobs/src/types.ts:40`](../packages/jobs/jobs/src/types.ts)
+ 
+ | Property | Presence | Type |
+ |---|---|---|
+-| `cause` | required | [`JobSettleCause`](#persistence-type-sha256-750a2b129d67704df675c06823c20c80b65cbae89d5aaa914fd5a72e3df395b5) |
++| `cause` | required | [`union (4 variants)`](#persistence-type-sha256-4c82004551ad7fdda850e8d6b3b4b78a6d047ea2173497692c8623bfb80a8375) |
+ | `detail` | optional | `string` |
+ | `finishedAt` | required | `number` |
+ | `jobId` | required | `string` |
+@@ -4999,7 +4949,7 @@ Sources: [`packages/subagent/subagent/src/continuation-messages.ts:29`](../packa
+ 
+ SHA-256: `335e242de1fcc17b6ca920fc420d71bec2d76e53e37955c00948b65ab77f05c5`
+ 
+-Sources: [`packages/core/session/src/types.ts:474`](../packages/core/session/src/types.ts)
++Sources: [`packages/core/session/src/types.ts:500`](../packages/core/session/src/types.ts)
+ 
+ One of:
+ 
+@@ -5622,6 +5572,8 @@ Array of `number`.
+ 
+ <a id="persistence-type-packagescompactioncompactionsrcbrandtscompactionid"></a>
+ 
++<a id="persistence-type-packagescoresessionsrctypestsapprovalrequestid"></a>
++
+ <a id="persistence-type-packagescoresessionsrctypestssessionid"></a>
+ 
+ <a id="persistence-type-packagesexperimentalwebhooksrcbrandtswebhookdeliveryid"></a>
+@@ -5636,8 +5588,6 @@ Array of `number`.
+ 
+ <a id="persistence-type-packagesinteractioncommandssrcbrandtscommandid"></a>
+ 
+-<a id="persistence-type-packagesinteractionuser-approvalsrctypestsapprovalrequestid"></a>
+-
+ <a id="persistence-type-packagesjobsjobssrcbrandtsjobid"></a>
+ 
+ <a id="persistence-type-packagesllmllm-retrysrcbrandtsretryid"></a>
+@@ -5696,7 +5646,7 @@ Array of `number`.
+ 
+ SHA-256: `4cd48f3e5108bd6ebedf7301c3638839b8b2b9db8dbd493974177fbdeb91a01b`
+ 
+-Sources: [`packages/api/session-controller/src/types.ts:383`](../packages/api/session-controller/src/types.ts) · [`packages/attachment/attachment/src/brand.ts:6`](../packages/attachment/attachment/src/brand.ts) · [`packages/compaction/compaction/src/brand.ts:4`](../packages/compaction/compaction/src/brand.ts) · [`packages/core/session/src/types.ts:21`](../packages/core/session/src/types.ts) · [`packages/experimental/webhook/src/brand.ts:12`](../packages/experimental/webhook/src/brand.ts) · [`packages/experimental/webhook/src/brand.ts:6`](../packages/experimental/webhook/src/brand.ts) · [`packages/experimental/webhook/src/brand.ts:9`](../packages/experimental/webhook/src/brand.ts) · [`packages/feedback/message-feedback/src/types.ts:14`](../packages/feedback/message-feedback/src/types.ts) · [`packages/goal/goal/src/types.ts:17`](../packages/goal/goal/src/types.ts) · [`packages/interaction/commands/src/brand.ts:22`](../packages/interaction/commands/src/brand.ts) · [`packages/interaction/user-approval/src/types.ts:17`](../packages/interaction/user-approval/src/types.ts) · [`packages/jobs/jobs/src/brand.ts:9`](../packages/jobs/jobs/src/brand.ts) · [`packages/llm/llm-retry/src/brand.ts:4`](../packages/llm/llm-retry/src/brand.ts) · [`packages/llm/llm/src/brand.ts:16`](../packages/llm/llm/src/brand.ts) · [`packages/llm/llm/src/brand.ts:31`](../packages/llm/llm/src/brand.ts) · [`packages/llm/llm/src/brand.ts:43`](../packages/llm/llm/src/brand.ts) · [`packages/llm/llm/src/brand.ts:67`](../packages/llm/llm/src/brand.ts) · [`packages/schedule/schedule/src/types.ts:14`](../packages/schedule/schedule/src/types.ts) · [`packages/session/session-title/src/types.ts:17`](../packages/session/session-title/src/types.ts) · [`packages/team/agent-team/src/types.ts:20`](../packages/team/agent-team/src/types.ts) · [`packages/team/agent-team/src/types.ts:32`](../packages/team/agent-team/src/types.ts) · [`packages/team/agent-team/src/types.ts:8`](../packages/team/agent-team/src/types.ts) · [`packages/workflow/workflow/src/types.ts:14`](../packages/workflow/workflow/src/types.ts)
++Sources: [`packages/api/session-controller/src/types.ts:383`](../packages/api/session-controller/src/types.ts) · [`packages/attachment/attachment/src/brand.ts:6`](../packages/attachment/attachment/src/brand.ts) · [`packages/compaction/compaction/src/brand.ts:4`](../packages/compaction/compaction/src/brand.ts) · [`packages/core/session/src/types.ts:21`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:286`](../packages/core/session/src/types.ts) · [`packages/experimental/webhook/src/brand.ts:12`](../packages/experimental/webhook/src/brand.ts) · [`packages/experimental/webhook/src/brand.ts:6`](../packages/experimental/webhook/src/brand.ts) · [`packages/experimental/webhook/src/brand.ts:9`](../packages/experimental/webhook/src/brand.ts) · [`packages/feedback/message-feedback/src/types.ts:14`](../packages/feedback/message-feedback/src/types.ts) · [`packages/goal/goal/src/types.ts:17`](../packages/goal/goal/src/types.ts) · [`packages/interaction/commands/src/brand.ts:22`](../packages/interaction/commands/src/brand.ts) · [`packages/jobs/jobs/src/brand.ts:9`](../packages/jobs/jobs/src/brand.ts) · [`packages/llm/llm-retry/src/brand.ts:4`](../packages/llm/llm-retry/src/brand.ts) · [`packages/llm/llm/src/brand.ts:16`](../packages/llm/llm/src/brand.ts) · [`packages/llm/llm/src/brand.ts:31`](../packages/llm/llm/src/brand.ts) · [`packages/llm/llm/src/brand.ts:43`](../packages/llm/llm/src/brand.ts) · [`packages/llm/llm/src/brand.ts:67`](../packages/llm/llm/src/brand.ts) · [`packages/schedule/schedule/src/types.ts:14`](../packages/schedule/schedule/src/types.ts) · [`packages/session/session-title/src/types.ts:17`](../packages/session/session-title/src/types.ts) · [`packages/team/agent-team/src/types.ts:20`](../packages/team/agent-team/src/types.ts) · [`packages/team/agent-team/src/types.ts:32`](../packages/team/agent-team/src/types.ts) · [`packages/team/agent-team/src/types.ts:8`](../packages/team/agent-team/src/types.ts) · [`packages/workflow/workflow/src/types.ts:14`](../packages/workflow/workflow/src/types.ts)
+ 
+ `string`
+ 
+@@ -5779,6 +5729,17 @@ SHA-256: `824a4aad44a54e245c67196817d67946734a2dc0eee0b0b6834a5b2a6ef352ce`
+ | `owner` | not declared | none | [`{ kind: "owner" }`](#persistence-type-sha256-deebfc7c62177ea840f23c6362b8615bc78ffa93377dd5d243c04e541c413af5) |
+ | `share-viewer` | not declared | `actor`: [`{ displayName?, providerId, subjectId, tenantId }`](#persistence-type-sha256-0a92c5bdfa06c2e2615b777728f3aa95f408d43b9012e7b754568311251db623); `shareId`: `string` | [`ShareViewerPrincipal`](#persistence-type-sha256-4d60dddaa65d3da8d4cd014d85ce3d2c2875664dd0433e331d8e9d395289686b) |
+ 
++<a id="persistence-type-sha256-96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c"></a>
++
++### `union (2 variants)`
++
++SHA-256: `96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c`
++
++One of:
++
++- `"next-step"`
++- `"next-turn"`
++
+ <a id="persistence-type-sha256-9947aa5938fe19a895298da412917acbf9ffb5093a73ab8baa257e6ae9e63a07"></a>
+ 
+ ### `union (2 variants)`
+@@ -5840,6 +5801,19 @@ One of:
+ - `"in_progress"`
+ - `"pending"`
+ 
++<a id="persistence-type-sha256-4c82004551ad7fdda850e8d6b3b4b78a6d047ea2173497692c8623bfb80a8375"></a>
++
++### `union (4 variants)`
++
++SHA-256: `4c82004551ad7fdda850e8d6b3b4b78a6d047ea2173497692c8623bfb80a8375`
++
++One of:
++
++- `"interrupted"`
++- `"kill"`
++- `"producer"`
++- `"teardown"`
++
+ <a id="persistence-type-sha256-866f7b2dbdc5b421eab3e629312d1c839b75c259633b4b43b50d23bac44d92a0"></a>
+ 
+ ### `union (5 variants)`
+@@ -5958,7 +5932,7 @@ Sources: [`packages/interaction/commands/src/types.ts:105`](../packages/interact
+ 
+ SHA-256: `e4c18e294232c3ba6c9f1999f168263cc55956147cfe4121720899be8e52edd1`
+ 
+-Sources: [`packages/core/session/src/types.ts:373`](../packages/core/session/src/types.ts)
++Sources: [`packages/core/session/src/types.ts:399`](../packages/core/session/src/types.ts)
+ 
+ | Property | Presence | Type |
+ |---|---|---|
+@@ -5988,7 +5962,7 @@ Sources: [`packages/deliverables/tool-present/src/types.ts:15`](../packages/deli
+ 
+ SHA-256: `45f2a07ea94573123b6ae14db787a40062dec3834f36d8be92c523d40ba28448`
+ 
+-Sources: [`packages/interaction/user-approval/src/types.ts:44`](../packages/interaction/user-approval/src/types.ts)
++Sources: [`packages/core/session/src/types.ts:307`](../packages/core/session/src/types.ts)
+ 
+ | Property | Presence | Type |
+ |---|---|---|
+@@ -6147,7 +6121,7 @@ SHA-256: `cbbe8377ee744964537dbafd83607219e58ba79a13f6db0d0645c7ad3d5e8a09`
+ 
+ SHA-256: `a81059ca06999da1e712414520c2c65e491d052fcf9640fae20aa38f0a5dc735`
+ 
+-Sources: [`packages/core/session/src/types.ts:395`](../packages/core/session/src/types.ts) · [`packages/core/tool-executor-ptc/src/types.ts:27`](../packages/core/tool-executor-ptc/src/types.ts)
++Sources: [`packages/core/session/src/types.ts:421`](../packages/core/session/src/types.ts) · [`packages/core/tool-executor-ptc/src/types.ts:27`](../packages/core/tool-executor-ptc/src/types.ts)
+ 
+ | Property | Presence | Type |
+ |---|---|---|
+@@ -6394,7 +6368,7 @@ Sources: [`packages/compaction/compaction/src/types.ts:38`](../packages/compacti
+ 
+ SHA-256: `bcf0caf62d964b2fcf5404bd5c909cfa9a21c3f3c96e6b7e36d9e33565223825`
+ 
+-Sources: [`packages/core/session/src/types.ts:476`](../packages/core/session/src/types.ts)
++Sources: [`packages/core/session/src/types.ts:502`](../packages/core/session/src/types.ts)
+ 
+ | Property | Presence | Type |
+ |---|---|---|
+@@ -6421,7 +6395,7 @@ Sources: [`packages/core/session/src/types.ts:222`](../packages/core/session/src
+ 
+ SHA-256: `5302e763151277614b97e77f00e3b326694c6c1247b916a20503c344dc970777`
+ 
+-Sources: [`packages/core/session/src/types.ts:387`](../packages/core/session/src/types.ts)
++Sources: [`packages/core/session/src/types.ts:413`](../packages/core/session/src/types.ts)
+ 
+ | Property | Presence | Type |
+ |---|---|---|
+@@ -6463,7 +6437,7 @@ Sources: [`packages/llm/llm/src/types.ts:168`](../packages/llm/llm/src/types.ts)
+ 
+ SHA-256: `ad0c38a0adb82a94c925456df41586d9b5f9202fca18593eae2213d4445b4585`
+ 
+-Sources: [`packages/core/session/src/types.ts:402`](../packages/core/session/src/types.ts)
++Sources: [`packages/core/session/src/types.ts:428`](../packages/core/session/src/types.ts)
+ 
+ | Property | Presence | Type |
+ |---|---|---|
+@@ -6477,7 +6451,7 @@ Sources: [`packages/core/session/src/types.ts:402`](../packages/core/session/src
+ 
+ SHA-256: `129f610271310df606674a5ce5c28b444bbf42c231b0f48ad26a0104ffeb6fde`
+ 
+-Sources: [`packages/core/session/src/types.ts:321`](../packages/core/session/src/types.ts)
++Sources: [`packages/core/session/src/types.ts:347`](../packages/core/session/src/types.ts)
+ 
+ | Property | Presence | Type |
+ |---|---|---|
+@@ -6505,7 +6479,7 @@ Sources: [`packages/attachment/attachment/src/types.ts:28`](../packages/attachme
+ 
+ SHA-256: `93cbbc5a7fd0b1aa1ff1b9a6bb5ec52b073f48e5a5200365c45c0cd54059e1b9`
+ 
+-Sources: [`packages/interaction/user-approval/src/types.ts:55`](../packages/interaction/user-approval/src/types.ts)
++Sources: [`packages/core/session/src/types.ts:314`](../packages/core/session/src/types.ts)
+ 
+ | Property | Presence | Type |
+ |---|---|---|
+@@ -6560,7 +6534,7 @@ SHA-256: `e3e77b26f0148755a505f5b8ea843a3be117827d4703bb5754d9dc8ddbef521f`
+ 
+ SHA-256: `17d1afb770d9941936130996da00dc86782cfef731d8d6526162c301256a4ac3`
+ 
+-Sources: [`packages/core/session/src/types.ts:439`](../packages/core/session/src/types.ts)
++Sources: [`packages/core/session/src/types.ts:465`](../packages/core/session/src/types.ts)
+ 
+ | Property | Presence | Type |
+ |---|---|---|
+@@ -6572,7 +6546,7 @@ Sources: [`packages/core/session/src/types.ts:439`](../packages/core/session/src
+ 
+ SHA-256: `261128de68865c1f92f2bfa2ccd21f362d6e624cb00fc0cf5558d9d7b82302c5`
+ 
+-Sources: [`packages/core/agent/src/types.ts:110`](../packages/core/agent/src/types.ts)
++Sources: [`packages/core/session/src/types.ts:299`](../packages/core/session/src/types.ts)
+ 
+ | Property | Presence | Type |
+ |---|---|---|
+@@ -6580,7 +6554,7 @@ Sources: [`packages/core/agent/src/types.ts:110`](../packages/core/agent/src/typ
+ | `outcome` | optional | `"canceled"` |
+ | `removedCount` | optional | `number` |
+ | `start` | required | `number` |
+-| `target` | required | [`InboxTarget`](#persistence-type-sha256-96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c) |
++| `target` | required | [`union (2 variants)`](#persistence-type-sha256-96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c) |
+ 
+ <a id="persistence-type-sha256-1ccb56061942f5ccb0d30c9e4f2883b9d115ff906560029de637b61d3cde896d"></a>
+ 
+@@ -6588,7 +6562,7 @@ Sources: [`packages/core/agent/src/types.ts:110`](../packages/core/agent/src/typ
+ 
+ SHA-256: `1ccb56061942f5ccb0d30c9e4f2883b9d115ff906560029de637b61d3cde896d`
+ 
+-Sources: [`packages/core/session/src/types.ts:353`](../packages/core/session/src/types.ts)
++Sources: [`packages/core/session/src/types.ts:379`](../packages/core/session/src/types.ts)
+ 
+ | Property | Presence | Type |
+ |---|---|---|
+@@ -8042,7 +8016,7 @@ Sources: [`packages/team/agent-team/src/types.ts:179`](../packages/team/agent-te
+ 
+ SHA-256: `6bc8e51124d0874bc89e1d0ceff381a9c3cd0fc240667d69f841ce4f60f65fe5`
+ 
+-Sources: [`packages/core/session/src/types.ts:342`](../packages/core/session/src/types.ts)
++Sources: [`packages/core/session/src/types.ts:368`](../packages/core/session/src/types.ts)
+ 
+ | Property | Presence | Type |
+ |---|---|---|
+@@ -8123,7 +8097,7 @@ Sources: [`packages/interaction/permission-presets/src/index.ts:61`](../packages
+ 
+ SHA-256: `e481c46af3813e0010558e93f578b2986acd658404cec2d1679e3ac2a6c48654`
+ 
+-Sources: [`packages/core/session/src/types.ts:307`](../packages/core/session/src/types.ts)
++Sources: [`packages/core/session/src/types.ts:333`](../packages/core/session/src/types.ts)
+ 
+ | Property | Presence | Type |
+ |---|---|---|
+@@ -8177,7 +8151,7 @@ Sources: [`packages/compaction/compaction/src/types.ts:82`](../packages/compacti
+ 
+ SHA-256: `54f9276a1617d7c12594722c89cfe864bcbe4517e9a6f9c98bab14f199a135e0`
+ 
+-Sources: [`packages/core/session/src/types.ts:367`](../packages/core/session/src/types.ts)
++Sources: [`packages/core/session/src/types.ts:393`](../packages/core/session/src/types.ts)
+ 
+ | Property | Presence | Type |
+ |---|---|---|
+@@ -8191,7 +8165,7 @@ Sources: [`packages/core/session/src/types.ts:367`](../packages/core/session/src
+ 
+ SHA-256: `ef11a3b7fa2033ae4279545ff8a8a2ee4e301b9b73e5b91654c48e6d08283545`
+ 
+-Sources: [`packages/core/session/src/types.ts:309`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:311`](../packages/core/session/src/types.ts)
++Sources: [`packages/core/session/src/types.ts:335`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:337`](../packages/core/session/src/types.ts)
+ 
+ | Property | Presence | Type |
+ |---|---|---|
+@@ -8242,7 +8216,7 @@ Sources: [`packages/todo/tool-todo/src/types.ts:33`](../packages/todo/tool-todo/
+ 
+ SHA-256: `f90eb4ab2d3897bc20c521a038e3119d581f791ec974b1a0004f63a8ab9e232d`
+ 
+-Sources: [`packages/core/session/src/types.ts:298`](../packages/core/session/src/types.ts) · [`packages/deliverables/workspace-changes/src/types.ts:106`](../packages/deliverables/workspace-changes/src/types.ts)
++Sources: [`packages/core/session/src/types.ts:324`](../packages/core/session/src/types.ts) · [`packages/deliverables/workspace-changes/src/types.ts:106`](../packages/deliverables/workspace-changes/src/types.ts)
+ 
+ | Property | Presence | Type |
+ |---|---|---|
+@@ -8687,17 +8661,17 @@ SHA-256: `f5520c1d261ca86ea03735799c311a0a9ede8babb588cf0a65422576d2ee0ad1`
+ | `time` | required | `number` |
+ | `type` | required | `"job/registered"` |
+ 
+-<a id="persistence-type-sha256-edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf"></a>
++<a id="persistence-type-sha256-4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40"></a>
+ 
+ <a id="persistence-type-eventjobsettled"></a>
+ 
+ ### `{ type: "job/settled" }`
+ 
+-SHA-256: `edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf`
++SHA-256: `4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40`
+ 
+ | Property | Presence | Type |
+ |---|---|---|
+-| `data` | required | [`JobSettledData`](#persistence-type-sha256-611d82d2dc50df706cf08a0fc04bc8eaf78083391fe6f10313de943e615dd2da) |
++| `data` | required | [`JobSettledData`](#persistence-type-sha256-37c10494186c31285c65f5e7bcac5a81ef70841279d13c8cf51d16e488f7aff5) |
+ | `ignorable` | optional | `true` |
+ | `seq` | required | `number` |
+ | `time` | required | `number` |
+diff --git a/docs/persistence-catalog.zh.md b/docs/persistence-catalog.zh.md
+index aa7a5f1a29..9c1c19a319 100644
+--- a/docs/persistence-catalog.zh.md
++++ b/docs/persistence-catalog.zh.md
+@@ -47,7 +47,7 @@
+ | `event:hook/result` | event | `e75916628f3f10c2d50658bd143052a46285fbf1a9a700ba54947614603d26b4` | [`{ type: "hook/result" }`](#persistence-type-sha256-e75916628f3f10c2d50658bd143052a46285fbf1a9a700ba54947614603d26b4) |
+ | `event:image/offload` | event | `b222069eea2d768065161c1147b1f2c78c1b54328c84b3586ae5c8f91b8ed35e` | [`{ type: "image/offload" }`](#persistence-type-sha256-b222069eea2d768065161c1147b1f2c78c1b54328c84b3586ae5c8f91b8ed35e) |
+ | `event:job/registered` | event | `f5520c1d261ca86ea03735799c311a0a9ede8babb588cf0a65422576d2ee0ad1` | [`{ type: "job/registered" }`](#persistence-type-sha256-f5520c1d261ca86ea03735799c311a0a9ede8babb588cf0a65422576d2ee0ad1) |
+-| `event:job/settled` | event | `edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf` | [`{ type: "job/settled" }`](#persistence-type-sha256-edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf) |
++| `event:job/settled` | event | `4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40` | [`{ type: "job/settled" }`](#persistence-type-sha256-4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40) |
+ | `event:llm/retry` | event | `525254db03b1d1e6b74cf55aced52817568331ac1f96c0818728910b6692e336` | [`{ type: "llm/retry" }`](#persistence-type-sha256-525254db03b1d1e6b74cf55aced52817568331ac1f96c0818728910b6692e336) |
+ | `event:llm/retry-started` | event | `48e5c9861f16ac07e78cb7b5ae9dabdf7bb85c58baed5a51b4ad275050ea58e3` | [`{ type: "llm/retry-started" }`](#persistence-type-sha256-48e5c9861f16ac07e78cb7b5ae9dabdf7bb85c58baed5a51b4ad275050ea58e3) |
+ | `event:model/selection` | event | `35203ba7ad5ef6f97d556b85df20ae98f04f09c65748cecdf8eefdb8b6405ffc` | [`{ type: "model/selection" }`](#persistence-type-sha256-35203ba7ad5ef6f97d556b85df20ae98f04f09c65748cecdf8eefdb8b6405ffc) |
+@@ -164,7 +164,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
+ }[T]
+ ```
+ 
+-来源：[`packages/core/session/src/types.ts:443`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:451`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:474`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:510`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:469`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:477`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:500`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:536`](../packages/core/session/src/types.ts)
+ 
+ ## 事件
+ 
+@@ -175,13 +175,9 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
+ #### `agent/inbox/spliced` — log-only
+ 
+ ```ts persistence-catalog
+-/**
+- * One normalized mutation of an agent's durable pending-message lists.
+- * The session-projection registry applies the committed event before
+- * `Session.append()` returns; Inbox live notifications follow that commit.
+- */
++/** One normalized inbox mutation. A deletion without an outcome claims input. */
+ 'agent/inbox/spliced': {
+-  target: InboxTarget
++  target: 'next-turn' | 'next-step'
+   start: number
+   removedCount?: number
+   inserted: UserMessage[]
+@@ -189,7 +185,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
+ }
+ ```
+ 
+-来源：[`packages/core/agent/src/types.ts:110`](../packages/core/agent/src/types.ts)
++来源：[`packages/core/session/src/types.ts:299`](../packages/core/session/src/types.ts)
+ 
+ ### `agent-preset/*`
+ 
+@@ -218,14 +214,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
+ #### `approval/asked` — log-only
+ 
+ ```ts persistence-catalog
+-/**
+- * An approval question was put to the answerer chain — log-only audit
+- * (like `hook/*`; NOT a surface event, carries no `surfaceOp`). `id` pairs
+- * it with the `approval/decided` that always follows; `toolName` is the
+- * tool the question is about, `callId` the exact tool call when the asker
+- * had one, `reason` the asker's human-readable explanation (e.g. a hook's
+- * permission-decision reason).
+- */
++/** Log-only approval request. The matching decision uses the same id. */
+ 'approval/asked': {
+   id: ApprovalRequestId
+   toolName: string
+@@ -236,25 +225,21 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
+ 
+ 类型：[ToolCallId](subsystems/core.zh.md)
+ 
+-来源：[`packages/interaction/user-approval/src/types.ts:44`](../packages/interaction/user-approval/src/types.ts)
++来源：[`packages/core/session/src/types.ts:307`](../packages/core/session/src/types.ts)
+ 
+ <a id="approvaldecided--log-only"></a>
+ 
+ #### `approval/decided` — log-only
+ 
+ ```ts persistence-catalog
+-/**
+- * The outcome of a prior `approval/asked` (same `id`) — log-only audit.
+- * Exactly one per ask, appended when the outcome is known: a decision, a
+- * cancellation, or the fail-closed `'unavailable'`.
+- */
++/** Exactly one terminal audit outcome for the earlier request with this id. */
+ 'approval/decided': {
+   id: ApprovalRequestId
+   outcome: ApprovalOutcome
+ }
+ ```
+ 
+-来源：[`packages/interaction/user-approval/src/types.ts:55`](../packages/interaction/user-approval/src/types.ts)
++来源：[`packages/core/session/src/types.ts:314`](../packages/core/session/src/types.ts)
+ 
+ <a id="approvalpolicy--log-only"></a>
+ 
+@@ -293,7 +278,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
+ 'assistant/attempt': { turn: number; step: number; stream: AssistantStreamRecord[] }
+ ```
+ 
+-来源：[`packages/core/session/src/types.ts:367`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:393`](../packages/core/session/src/types.ts)
+ 
+ <a id="assistantmessage--surface"></a>
+ 
+@@ -323,7 +308,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
+ 
+ 类型：[TokenUsage](subsystems/llm-streaming.zh.md)
+ 
+-来源：[`packages/core/session/src/types.ts:353`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:379`](../packages/core/session/src/types.ts)
+ 
+ ### `command/*`
+ 
+@@ -511,7 +496,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
+ }
+ ```
+ 
+-来源：[`packages/core/session/src/types.ts:321`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:347`](../packages/core/session/src/types.ts)
+ 
+ ### `feedback/*`
+ 
+@@ -703,7 +688,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
+ 'model/selection': ModelSelection
+ ```
+ 
+-来源：[`packages/core/agent/src/types.ts:121`](../packages/core/agent/src/types.ts)
++来源：[`packages/core/agent/src/types.ts:109`](../packages/core/agent/src/types.ts)
+ 
+ ### `permission/*`
+ 
+@@ -756,7 +741,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
+ 'request/context': RequestContext
+ ```
+ 
+-来源：[`packages/core/session/src/types.ts:414`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:440`](../packages/core/session/src/types.ts)
+ 
+ <a id="requestheader--log-only"></a>
+ 
+@@ -775,7 +760,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
+ }
+ ```
+ 
+-来源：[`packages/core/session/src/types.ts:402`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:428`](../packages/core/session/src/types.ts)
+ 
+ ### `sandbox/*`
+ 
+@@ -852,7 +837,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
+ 'session/end-seed': { inherited?: true }
+ ```
+ 
+-来源：[`packages/core/session/src/types.ts:439`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:465`](../packages/core/session/src/types.ts)
+ 
+ <a id="sessiontitle--log-only"></a>
+ 
+@@ -914,7 +899,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
+ 'step/end': { turn: number; step: number }
+ ```
+ 
+-来源：[`packages/core/session/src/types.ts:311`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:337`](../packages/core/session/src/types.ts)
+ 
+ <a id="stepstart--log-only"></a>
+ 
+@@ -925,7 +910,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
+ 'step/start': { turn: number; step: number }
+ ```
+ 
+-来源：[`packages/core/session/src/types.ts:309`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:335`](../packages/core/session/src/types.ts)
+ 
+ ### `subagent/*`
+ 
+@@ -1002,7 +987,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
+ 'system/message': { turn: number; step: number; message: SystemMessage }
+ ```
+ 
+-来源：[`packages/core/session/src/types.ts:342`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:368`](../packages/core/session/src/types.ts)
+ 
+ ### `team/*`
+ 
+@@ -1106,7 +1091,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
+ 
+ 类型：[ToolCallId](subsystems/core.zh.md)
+ 
+-来源：[`packages/core/session/src/types.ts:373`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:399`](../packages/core/session/src/types.ts)
+ 
+ <a id="toolptc-dispatch--log-only"></a>
+ 
+@@ -1187,7 +1172,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
+ }
+ ```
+ 
+-来源：[`packages/core/session/src/types.ts:387`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:413`](../packages/core/session/src/types.ts)
+ 
+ ### `tool-workflow/*`
+ 
+@@ -1267,7 +1252,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
+ 
+ 类型：[TurnEndReason](subsystems/session.zh.md)
+ 
+-来源：[`packages/core/session/src/types.ts:307`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:333`](../packages/core/session/src/types.ts)
+ 
+ <a id="turnstart--log-only"></a>
+ 
+@@ -1283,7 +1268,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
+ 'turn/start': { turn: number }
+ ```
+ 
+-来源：[`packages/core/session/src/types.ts:298`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:324`](../packages/core/session/src/types.ts)
+ 
+ ### `user/*`
+ 
+@@ -1302,7 +1287,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
+ 'user/message': UserMessage
+ ```
+ 
+-来源：[`packages/core/session/src/types.ts:319`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:345`](../packages/core/session/src/types.ts)
+ 
+ ### `web/*`
+ 
+@@ -3235,13 +3220,13 @@ SHA-256: `4a9bef9f27a942520cc2279ca7dd3082556e4bff543f66b5c0333e1bbed1cd86`
+ 
+ <a id="persistence-type-approvaloutcome"></a>
+ 
+-<a id="persistence-type-packagesinteractionuser-approvalsrctypestsapprovaloutcome"></a>
++<a id="persistence-type-packagescoresessionsrctypestsapprovaloutcome"></a>
+ 
+ ### `ApprovalOutcome`
+ 
+ SHA-256: `930c1cd289def119d443e19dd90008916bf035f0a4d23e07241e7f050f2b89b7`
+ 
+-来源：[`packages/interaction/user-approval/src/types.ts:32`](../packages/interaction/user-approval/src/types.ts)
++来源：[`packages/core/session/src/types.ts:289`](../packages/core/session/src/types.ts)
+ 
+ 以下类型之一：
+ 
+@@ -3879,23 +3864,6 @@ SHA-256: `9e2c06d8653585b33d72d5c1a80da79c8a24a88c284409bca15cc0f0ead5ebfb`
+ 
+ [`ImageOffloadTarget`](#persistence-type-sha256-1cde1bedde79c5e8a56aee9c05c8e0a579cf5bc611deb85b93fa331a16ca978f) 的数组。
+ 
+-<a id="persistence-type-sha256-96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c"></a>
+-
+-<a id="persistence-type-inboxtarget"></a>
+-
+-<a id="persistence-type-packagescoreagentsrctypestsinboxtarget"></a>
+-
+-### `InboxTarget`
+-
+-SHA-256: `96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c`
+-
+-来源：[`packages/core/agent/src/types.ts:40`](../packages/core/agent/src/types.ts)
+-
+-以下类型之一：
+-
+-- `"next-step"`
+-- `"next-turn"`
+-
+ <a id="persistence-type-sha256-e3056e0dda3a379e895386e368c3ce42131460ea65e410e1d091cca98a347305"></a>
+ 
+ <a id="persistence-type-jobregistereddata"></a>
+@@ -3917,25 +3885,7 @@ SHA-256: `e3056e0dda3a379e895386e368c3ce42131460ea65e410e1d091cca98a347305`
+ | `startedAt` | 必需 | `number` |
+ | `toolCall` | 可选 | [`JobToolCall`](#persistence-type-sha256-39cf2d3ff8bac81c62d49ac2ba38a095b18e80f3ad700819fa1f650a4e60197f) |
+ 
+-<a id="persistence-type-sha256-750a2b129d67704df675c06823c20c80b65cbae89d5aaa914fd5a72e3df395b5"></a>
+-
+-<a id="persistence-type-jobsettlecause"></a>
+-
+-<a id="persistence-type-packagesjobsjobssrctypestsjobsettlecause"></a>
+-
+-### `JobSettleCause`
+-
+-SHA-256: `750a2b129d67704df675c06823c20c80b65cbae89d5aaa914fd5a72e3df395b5`
+-
+-来源：[`packages/jobs/jobs/src/types.ts:253`](../packages/jobs/jobs/src/types.ts)
+-
+-以下类型之一：
+-
+-- `"kill"`
+-- `"producer"`
+-- `"teardown"`
+-
+-<a id="persistence-type-sha256-611d82d2dc50df706cf08a0fc04bc8eaf78083391fe6f10313de943e615dd2da"></a>
++<a id="persistence-type-sha256-37c10494186c31285c65f5e7bcac5a81ef70841279d13c8cf51d16e488f7aff5"></a>
+ 
+ <a id="persistence-type-jobsettleddata"></a>
+ 
+@@ -3943,13 +3893,13 @@ SHA-256: `750a2b129d67704df675c06823c20c80b65cbae89d5aaa914fd5a72e3df395b5`
+ 
+ ### `JobSettledData`
+ 
+-SHA-256: `611d82d2dc50df706cf08a0fc04bc8eaf78083391fe6f10313de943e615dd2da`
++SHA-256: `37c10494186c31285c65f5e7bcac5a81ef70841279d13c8cf51d16e488f7aff5`
+ 
+ 来源：[`packages/jobs/jobs/src/types.ts:40`](../packages/jobs/jobs/src/types.ts)
+ 
+ | 属性 | 存在性 | 类型 |
+ |---|---|---|
+-| `cause` | 必需 | [`JobSettleCause`](#persistence-type-sha256-750a2b129d67704df675c06823c20c80b65cbae89d5aaa914fd5a72e3df395b5) |
++| `cause` | 必需 | [`union (4 variants)`](#persistence-type-sha256-4c82004551ad7fdda850e8d6b3b4b78a6d047ea2173497692c8623bfb80a8375) |
+ | `detail` | 可选 | `string` |
+ | `finishedAt` | 必需 | `number` |
+ | `jobId` | 必需 | `string` |
+@@ -5001,7 +4951,7 @@ SHA-256: `848639f8787f035b480ec53cb5686850897c5e8006d87ca231cd8a9ee8634936`
+ 
+ SHA-256: `335e242de1fcc17b6ca920fc420d71bec2d76e53e37955c00948b65ab77f05c5`
+ 
+-来源：[`packages/core/session/src/types.ts:474`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:500`](../packages/core/session/src/types.ts)
+ 
+ 以下类型之一：
+ 
+@@ -5624,6 +5574,8 @@ SHA-256: `5d03ba38734809bcbd2a55221bd938b3b3fc34b49bb686c6113e9e4931e3aa78`
+ 
+ <a id="persistence-type-packagescompactioncompactionsrcbrandtscompactionid"></a>
+ 
++<a id="persistence-type-packagescoresessionsrctypestsapprovalrequestid"></a>
++
+ <a id="persistence-type-packagescoresessionsrctypestssessionid"></a>
+ 
+ <a id="persistence-type-packagesexperimentalwebhooksrcbrandtswebhookdeliveryid"></a>
+@@ -5638,8 +5590,6 @@ SHA-256: `5d03ba38734809bcbd2a55221bd938b3b3fc34b49bb686c6113e9e4931e3aa78`
+ 
+ <a id="persistence-type-packagesinteractioncommandssrcbrandtscommandid"></a>
+ 
+-<a id="persistence-type-packagesinteractionuser-approvalsrctypestsapprovalrequestid"></a>
+-
+ <a id="persistence-type-packagesjobsjobssrcbrandtsjobid"></a>
+ 
+ <a id="persistence-type-packagesllmllm-retrysrcbrandtsretryid"></a>
+@@ -5698,7 +5648,7 @@ SHA-256: `5d03ba38734809bcbd2a55221bd938b3b3fc34b49bb686c6113e9e4931e3aa78`
+ 
+ SHA-256: `4cd48f3e5108bd6ebedf7301c3638839b8b2b9db8dbd493974177fbdeb91a01b`
+ 
+-来源：[`packages/api/session-controller/src/types.ts:383`](../packages/api/session-controller/src/types.ts) · [`packages/attachment/attachment/src/brand.ts:6`](../packages/attachment/attachment/src/brand.ts) · [`packages/compaction/compaction/src/brand.ts:4`](../packages/compaction/compaction/src/brand.ts) · [`packages/core/session/src/types.ts:21`](../packages/core/session/src/types.ts) · [`packages/experimental/webhook/src/brand.ts:12`](../packages/experimental/webhook/src/brand.ts) · [`packages/experimental/webhook/src/brand.ts:6`](../packages/experimental/webhook/src/brand.ts) · [`packages/experimental/webhook/src/brand.ts:9`](../packages/experimental/webhook/src/brand.ts) · [`packages/feedback/message-feedback/src/types.ts:14`](../packages/feedback/message-feedback/src/types.ts) · [`packages/goal/goal/src/types.ts:17`](../packages/goal/goal/src/types.ts) · [`packages/interaction/commands/src/brand.ts:22`](../packages/interaction/commands/src/brand.ts) · [`packages/interaction/user-approval/src/types.ts:17`](../packages/interaction/user-approval/src/types.ts) · [`packages/jobs/jobs/src/brand.ts:9`](../packages/jobs/jobs/src/brand.ts) · [`packages/llm/llm-retry/src/brand.ts:4`](../packages/llm/llm-retry/src/brand.ts) · [`packages/llm/llm/src/brand.ts:16`](../packages/llm/llm/src/brand.ts) · [`packages/llm/llm/src/brand.ts:31`](../packages/llm/llm/src/brand.ts) · [`packages/llm/llm/src/brand.ts:43`](../packages/llm/llm/src/brand.ts) · [`packages/llm/llm/src/brand.ts:67`](../packages/llm/llm/src/brand.ts) · [`packages/schedule/schedule/src/types.ts:14`](../packages/schedule/schedule/src/types.ts) · [`packages/session/session-title/src/types.ts:17`](../packages/session/session-title/src/types.ts) · [`packages/team/agent-team/src/types.ts:20`](../packages/team/agent-team/src/types.ts) · [`packages/team/agent-team/src/types.ts:32`](../packages/team/agent-team/src/types.ts) · [`packages/team/agent-team/src/types.ts:8`](../packages/team/agent-team/src/types.ts) · [`packages/workflow/workflow/src/types.ts:14`](../packages/workflow/workflow/src/types.ts)
++来源：[`packages/api/session-controller/src/types.ts:383`](../packages/api/session-controller/src/types.ts) · [`packages/attachment/attachment/src/brand.ts:6`](../packages/attachment/attachment/src/brand.ts) · [`packages/compaction/compaction/src/brand.ts:4`](../packages/compaction/compaction/src/brand.ts) · [`packages/core/session/src/types.ts:21`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:286`](../packages/core/session/src/types.ts) · [`packages/experimental/webhook/src/brand.ts:12`](../packages/experimental/webhook/src/brand.ts) · [`packages/experimental/webhook/src/brand.ts:6`](../packages/experimental/webhook/src/brand.ts) · [`packages/experimental/webhook/src/brand.ts:9`](../packages/experimental/webhook/src/brand.ts) · [`packages/feedback/message-feedback/src/types.ts:14`](../packages/feedback/message-feedback/src/types.ts) · [`packages/goal/goal/src/types.ts:17`](../packages/goal/goal/src/types.ts) · [`packages/interaction/commands/src/brand.ts:22`](../packages/interaction/commands/src/brand.ts) · [`packages/jobs/jobs/src/brand.ts:9`](../packages/jobs/jobs/src/brand.ts) · [`packages/llm/llm-retry/src/brand.ts:4`](../packages/llm/llm-retry/src/brand.ts) · [`packages/llm/llm/src/brand.ts:16`](../packages/llm/llm/src/brand.ts) · [`packages/llm/llm/src/brand.ts:31`](../packages/llm/llm/src/brand.ts) · [`packages/llm/llm/src/brand.ts:43`](../packages/llm/llm/src/brand.ts) · [`packages/llm/llm/src/brand.ts:67`](../packages/llm/llm/src/brand.ts) · [`packages/schedule/schedule/src/types.ts:14`](../packages/schedule/schedule/src/types.ts) · [`packages/session/session-title/src/types.ts:17`](../packages/session/session-title/src/types.ts) · [`packages/team/agent-team/src/types.ts:20`](../packages/team/agent-team/src/types.ts) · [`packages/team/agent-team/src/types.ts:32`](../packages/team/agent-team/src/types.ts) · [`packages/team/agent-team/src/types.ts:8`](../packages/team/agent-team/src/types.ts) · [`packages/workflow/workflow/src/types.ts:14`](../packages/workflow/workflow/src/types.ts)
+ 
+ `string`
+ 
+@@ -5781,6 +5731,17 @@ SHA-256: `824a4aad44a54e245c67196817d67946734a2dc0eee0b0b6834a5b2a6ef352ce`
+ | `owner` | 未声明 | 无 | [`{ kind: "owner" }`](#persistence-type-sha256-deebfc7c62177ea840f23c6362b8615bc78ffa93377dd5d243c04e541c413af5) |
+ | `share-viewer` | 未声明 | `actor`: [`{ displayName?, providerId, subjectId, tenantId }`](#persistence-type-sha256-0a92c5bdfa06c2e2615b777728f3aa95f408d43b9012e7b754568311251db623); `shareId`: `string` | [`ShareViewerPrincipal`](#persistence-type-sha256-4d60dddaa65d3da8d4cd014d85ce3d2c2875664dd0433e331d8e9d395289686b) |
+ 
++<a id="persistence-type-sha256-96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c"></a>
++
++### `union (2 variants)`
++
++SHA-256: `96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c`
++
++以下类型之一：
++
++- `"next-step"`
++- `"next-turn"`
++
+ <a id="persistence-type-sha256-9947aa5938fe19a895298da412917acbf9ffb5093a73ab8baa257e6ae9e63a07"></a>
+ 
+ ### `union (2 variants)`
+@@ -5842,6 +5803,19 @@ SHA-256: `fd0d91a1f9dd2efb8959bdf5e07f8f0a98b1cdfa38ce8d4732ebde0b44c3abd4`
+ - `"in_progress"`
+ - `"pending"`
+ 
++<a id="persistence-type-sha256-4c82004551ad7fdda850e8d6b3b4b78a6d047ea2173497692c8623bfb80a8375"></a>
++
++### `union (4 variants)`
++
++SHA-256: `4c82004551ad7fdda850e8d6b3b4b78a6d047ea2173497692c8623bfb80a8375`
++
++以下类型之一：
++
++- `"interrupted"`
++- `"kill"`
++- `"producer"`
++- `"teardown"`
++
+ <a id="persistence-type-sha256-866f7b2dbdc5b421eab3e629312d1c839b75c259633b4b43b50d23bac44d92a0"></a>
+ 
+ ### `union (5 variants)`
+@@ -5960,7 +5934,7 @@ SHA-256: `a853902cfab417b8f08aa51ad6855fea46f34ed4588a74e47403035111d0fb86`
+ 
+ SHA-256: `e4c18e294232c3ba6c9f1999f168263cc55956147cfe4121720899be8e52edd1`
+ 
+-来源：[`packages/core/session/src/types.ts:373`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:399`](../packages/core/session/src/types.ts)
+ 
+ | 属性 | 存在性 | 类型 |
+ |---|---|---|
+@@ -5990,7 +5964,7 @@ SHA-256: `1528539c63db8b23506f0209a99ce77d8ad138adfbfcee3d4769b7382d93756c`
+ 
+ SHA-256: `45f2a07ea94573123b6ae14db787a40062dec3834f36d8be92c523d40ba28448`
+ 
+-来源：[`packages/interaction/user-approval/src/types.ts:44`](../packages/interaction/user-approval/src/types.ts)
++来源：[`packages/core/session/src/types.ts:307`](../packages/core/session/src/types.ts)
+ 
+ | 属性 | 存在性 | 类型 |
+ |---|---|---|
+@@ -6149,7 +6123,7 @@ SHA-256: `cbbe8377ee744964537dbafd83607219e58ba79a13f6db0d0645c7ad3d5e8a09`
+ 
+ SHA-256: `a81059ca06999da1e712414520c2c65e491d052fcf9640fae20aa38f0a5dc735`
+ 
+-来源：[`packages/core/session/src/types.ts:395`](../packages/core/session/src/types.ts) · [`packages/core/tool-executor-ptc/src/types.ts:27`](../packages/core/tool-executor-ptc/src/types.ts)
++来源：[`packages/core/session/src/types.ts:421`](../packages/core/session/src/types.ts) · [`packages/core/tool-executor-ptc/src/types.ts:27`](../packages/core/tool-executor-ptc/src/types.ts)
+ 
+ | 属性 | 存在性 | 类型 |
+ |---|---|---|
+@@ -6396,7 +6370,7 @@ SHA-256: `9e41386b3a0c9572b0d63078492ebb3997da7d3a830d44e0259418bd02f4bcb2`
+ 
+ SHA-256: `bcf0caf62d964b2fcf5404bd5c909cfa9a21c3f3c96e6b7e36d9e33565223825`
+ 
+-来源：[`packages/core/session/src/types.ts:476`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:502`](../packages/core/session/src/types.ts)
+ 
+ | 属性 | 存在性 | 类型 |
+ |---|---|---|
+@@ -6423,7 +6397,7 @@ SHA-256: `79650cfa10aa3c52440328d85e8a25f0ffadc8d7efd784e3c0819d8bb74a1985`
+ 
+ SHA-256: `5302e763151277614b97e77f00e3b326694c6c1247b916a20503c344dc970777`
+ 
+-来源：[`packages/core/session/src/types.ts:387`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:413`](../packages/core/session/src/types.ts)
+ 
+ | 属性 | 存在性 | 类型 |
+ |---|---|---|
+@@ -6465,7 +6439,7 @@ SHA-256: `693f4952fb5565da96c06bace8924b098ac2fbc915fde0ff8019701183abc057`
+ 
+ SHA-256: `ad0c38a0adb82a94c925456df41586d9b5f9202fca18593eae2213d4445b4585`
+ 
+-来源：[`packages/core/session/src/types.ts:402`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:428`](../packages/core/session/src/types.ts)
+ 
+ | 属性 | 存在性 | 类型 |
+ |---|---|---|
+@@ -6479,7 +6453,7 @@ SHA-256: `ad0c38a0adb82a94c925456df41586d9b5f9202fca18593eae2213d4445b4585`
+ 
+ SHA-256: `129f610271310df606674a5ce5c28b444bbf42c231b0f48ad26a0104ffeb6fde`
+ 
+-来源：[`packages/core/session/src/types.ts:321`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:347`](../packages/core/session/src/types.ts)
+ 
+ | 属性 | 存在性 | 类型 |
+ |---|---|---|
+@@ -6507,7 +6481,7 @@ SHA-256: `0f46153645c297846a3fad3911636659ca4717a5e7d71c9f50bffacd312115ef`
+ 
+ SHA-256: `93cbbc5a7fd0b1aa1ff1b9a6bb5ec52b073f48e5a5200365c45c0cd54059e1b9`
+ 
+-来源：[`packages/interaction/user-approval/src/types.ts:55`](../packages/interaction/user-approval/src/types.ts)
++来源：[`packages/core/session/src/types.ts:314`](../packages/core/session/src/types.ts)
+ 
+ | 属性 | 存在性 | 类型 |
+ |---|---|---|
+@@ -6562,7 +6536,7 @@ SHA-256: `e3e77b26f0148755a505f5b8ea843a3be117827d4703bb5754d9dc8ddbef521f`
+ 
+ SHA-256: `17d1afb770d9941936130996da00dc86782cfef731d8d6526162c301256a4ac3`
+ 
+-来源：[`packages/core/session/src/types.ts:439`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:465`](../packages/core/session/src/types.ts)
+ 
+ | 属性 | 存在性 | 类型 |
+ |---|---|---|
+@@ -6574,7 +6548,7 @@ SHA-256: `17d1afb770d9941936130996da00dc86782cfef731d8d6526162c301256a4ac3`
+ 
+ SHA-256: `261128de68865c1f92f2bfa2ccd21f362d6e624cb00fc0cf5558d9d7b82302c5`
+ 
+-来源：[`packages/core/agent/src/types.ts:110`](../packages/core/agent/src/types.ts)
++来源：[`packages/core/session/src/types.ts:299`](../packages/core/session/src/types.ts)
+ 
+ | 属性 | 存在性 | 类型 |
+ |---|---|---|
+@@ -6582,7 +6556,7 @@ SHA-256: `261128de68865c1f92f2bfa2ccd21f362d6e624cb00fc0cf5558d9d7b82302c5`
+ | `outcome` | 可选 | `"canceled"` |
+ | `removedCount` | 可选 | `number` |
+ | `start` | 必需 | `number` |
+-| `target` | 必需 | [`InboxTarget`](#persistence-type-sha256-96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c) |
++| `target` | 必需 | [`union (2 variants)`](#persistence-type-sha256-96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c) |
+ 
+ <a id="persistence-type-sha256-1ccb56061942f5ccb0d30c9e4f2883b9d115ff906560029de637b61d3cde896d"></a>
+ 
+@@ -6590,7 +6564,7 @@ SHA-256: `261128de68865c1f92f2bfa2ccd21f362d6e624cb00fc0cf5558d9d7b82302c5`
+ 
+ SHA-256: `1ccb56061942f5ccb0d30c9e4f2883b9d115ff906560029de637b61d3cde896d`
+ 
+-来源：[`packages/core/session/src/types.ts:353`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:379`](../packages/core/session/src/types.ts)
+ 
+ | 属性 | 存在性 | 类型 |
+ |---|---|---|
+@@ -8044,7 +8018,7 @@ SHA-256: `b1ebd5cda47d90d980bb05bffc3f970c51537b9aff15b3bc3d639811727741b1`
+ 
+ SHA-256: `6bc8e51124d0874bc89e1d0ceff381a9c3cd0fc240667d69f841ce4f60f65fe5`
+ 
+-来源：[`packages/core/session/src/types.ts:342`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:368`](../packages/core/session/src/types.ts)
+ 
+ | 属性 | 存在性 | 类型 |
+ |---|---|---|
+@@ -8125,7 +8099,7 @@ SHA-256: `8a9c990773f798eac10ca8878e6bcc531ee080bc589cac956730e462cc6a09ad`
+ 
+ SHA-256: `e481c46af3813e0010558e93f578b2986acd658404cec2d1679e3ac2a6c48654`
+ 
+-来源：[`packages/core/session/src/types.ts:307`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:333`](../packages/core/session/src/types.ts)
+ 
+ | 属性 | 存在性 | 类型 |
+ |---|---|---|
+@@ -8179,7 +8153,7 @@ SHA-256: `5dd766ccd1702a1142ad8b4bd44f2242f8e8a6752669ad3de0a5d224329b1438`
+ 
+ SHA-256: `54f9276a1617d7c12594722c89cfe864bcbe4517e9a6f9c98bab14f199a135e0`
+ 
+-来源：[`packages/core/session/src/types.ts:367`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:393`](../packages/core/session/src/types.ts)
+ 
+ | 属性 | 存在性 | 类型 |
+ |---|---|---|
+@@ -8193,7 +8167,7 @@ SHA-256: `54f9276a1617d7c12594722c89cfe864bcbe4517e9a6f9c98bab14f199a135e0`
+ 
+ SHA-256: `ef11a3b7fa2033ae4279545ff8a8a2ee4e301b9b73e5b91654c48e6d08283545`
+ 
+-来源：[`packages/core/session/src/types.ts:309`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:311`](../packages/core/session/src/types.ts)
++来源：[`packages/core/session/src/types.ts:335`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:337`](../packages/core/session/src/types.ts)
+ 
+ | 属性 | 存在性 | 类型 |
+ |---|---|---|
+@@ -8244,7 +8218,7 @@ SHA-256: `79ddc907312f97cf9553d4841e8b3fc937097bd8d97900a790efad3c05255e99`
+ 
+ SHA-256: `f90eb4ab2d3897bc20c521a038e3119d581f791ec974b1a0004f63a8ab9e232d`
+ 
+-来源：[`packages/core/session/src/types.ts:298`](../packages/core/session/src/types.ts) · [`packages/deliverables/workspace-changes/src/types.ts:106`](../packages/deliverables/workspace-changes/src/types.ts)
++来源：[`packages/core/session/src/types.ts:324`](../packages/core/session/src/types.ts) · [`packages/deliverables/workspace-changes/src/types.ts:106`](../packages/deliverables/workspace-changes/src/types.ts)
+ 
+ | 属性 | 存在性 | 类型 |
+ |---|---|---|
+@@ -8689,17 +8663,17 @@ SHA-256: `f5520c1d261ca86ea03735799c311a0a9ede8babb588cf0a65422576d2ee0ad1`
+ | `time` | 必需 | `number` |
+ | `type` | 必需 | `"job/registered"` |
+ 
+-<a id="persistence-type-sha256-edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf"></a>
++<a id="persistence-type-sha256-4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40"></a>
+ 
+ <a id="persistence-type-eventjobsettled"></a>
+ 
+ ### `{ type: "job/settled" }`
+ 
+-SHA-256: `edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf`
++SHA-256: `4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40`
+ 
+ | 属性 | 存在性 | 类型 |
+ |---|---|---|
+-| `data` | 必需 | [`JobSettledData`](#persistence-type-sha256-611d82d2dc50df706cf08a0fc04bc8eaf78083391fe6f10313de943e615dd2da) |
++| `data` | 必需 | [`JobSettledData`](#persistence-type-sha256-37c10494186c31285c65f5e7bcac5a81ef70841279d13c8cf51d16e488f7aff5) |
+ | `ignorable` | 可选 | `true` |
+ | `seq` | 必需 | `number` |
+ | `time` | 必需 | `number` |
+diff --git a/docs/persistence-changes/2026-11-29-interrupted-job-audit.i18n.yaml b/docs/persistence-changes/2026-11-29-interrupted-job-audit.i18n.yaml
+new file mode 100644
+index 0000000000..1dc7df4308
+--- /dev/null
++++ b/docs/persistence-changes/2026-11-29-interrupted-job-audit.i18n.yaml
+@@ -0,0 +1,28 @@
++# Bilingual-pair consistency record for 2026-11-29-interrupted-job-audit.md (docs/i18n/README.md): per heading
++# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
++# After editing either side, bring the other along and re-record with:
++#   pnpm run verify-translation-pairing --write docs/persistence-changes/2026-11-29-interrupted-job-audit.md
++/:
++  en: 3d5a424ae7d7e46b
++  zh: c22a8e4a62d8cc1a
++/2026-11-29-interrupted-job-audit:
++  en: 7ad6a998d16fdaf2
++  zh: cc26b8de09779a16
++/2026-11-29-interrupted-job-audit/summary:
++  en: 862c6d765b3bcfdf
++  zh: 45dcb96201e6c31d
++/2026-11-29-interrupted-job-audit/table-of-contents:
++  en: 6cf314a069ceb451
++  zh: 9adff678e9ecab3b
++/2026-11-29-interrupted-job-audit/declaration:
++  en: 6907136f28e48c90
++  zh: 02f8298485f3d8e7
++/2026-11-29-interrupted-job-audit/compatibility:
++  en: 05b08bfffc95e759
++  zh: cbc294ccb3de990e
++/2026-11-29-interrupted-job-audit/verification:
++  en: bc9c005746289114
++  zh: ec03649fea12e1be
++/2026-11-29-interrupted-job-audit/dev-note:
++  en: b75c8458928b72b9
++  zh: 003ba4e17b4b5269
+diff --git a/docs/persistence-changes/2026-11-29-interrupted-job-audit.md b/docs/persistence-changes/2026-11-29-interrupted-job-audit.md
+new file mode 100644
+index 0000000000..62d239a711
+--- /dev/null
++++ b/docs/persistence-changes/2026-11-29-interrupted-job-audit.md
+@@ -0,0 +1,48 @@
++---
++description: "Records a persistence type transition and its compatibility acknowledgement."
++kind: persistence-change
++---
++
++# 2026-11-29-interrupted-job-audit
++
++English | [中文](2026-11-29-interrupted-job-audit.zh.md)
++
++## Summary
++
++Records interrupted local registrations on writable resume.
++
++## Table of Contents
++
++- [Declaration](#declaration)
++- [Compatibility](#compatibility)
++- [Verification](#verification)
++- [Dev Note](#dev-note)
++
++<a id="declaration"></a>
++## Declaration
++
++```yaml persistence-change
++schemaVersion: 1
++id: 2026-11-29-interrupted-job-audit
++baseline: false
++changes:
++  - root: "event:job/settled"
++    previous: "2026-09-30-job-session-lifecycle"
++    after: "4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40"
++    decision: same-version
++```
++
++<a id="compatibility"></a>
++## Compatibility
++
++Existing records and live events retain their meanings. Earlier readers retain job/settled as audit data and do not reconstruct execution or publish live notices from its cause.
++
++<a id="verification"></a>
++## Verification
++
++The jobs-local lifecycle tests exercise closed turns, missing records, partial repair and repeated resume.
++
++<a id="dev-note"></a>
++## Dev Note
++
++None.
+diff --git a/docs/persistence-changes/2026-11-29-interrupted-job-audit.schema.json b/docs/persistence-changes/2026-11-29-interrupted-job-audit.schema.json
+new file mode 100644
+index 0000000000..8b285ce2df
+--- /dev/null
++++ b/docs/persistence-changes/2026-11-29-interrupted-job-audit.schema.json
+@@ -0,0 +1,26 @@
++{
++  "formatVersion": 2,
++  "roots": [
++    {"key":"event:job/settled","kind":"event","event":"job/settled","surface":false,"digest":"4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40"}
++  ],
++  "types": [],
++  "nodes": {
++    "0657d3ca5ac4e7bf": {"kind":"primitive","type":"number"},
++    "1ebc6f9ff3aa9e3a": {"kind":"literal","value":"completed"},
++    "347de3380f2da308": {"kind":"literal","value":"job/settled"},
++    "37c10494186c3128": {"kind":"object","properties":[{"name":"cause","type":"4c82004551ad7fdd","optional":false},{"name":"detail","type":"4cd48f3e5108bd6e","optional":true},{"name":"finishedAt","type":"0657d3ca5ac4e7bf","optional":false},{"name":"jobId","type":"4cd48f3e5108bd6e","optional":false},{"name":"kind","type":"4cd48f3e5108bd6e","optional":false},{"name":"label","type":"4cd48f3e5108bd6e","optional":false},{"name":"owner","type":"4cd48f3e5108bd6e","optional":false},{"name":"producerReported","type":"aa93010d0e521ad7","optional":false},{"name":"startedAt","type":"0657d3ca5ac4e7bf","optional":false},{"name":"status","type":"c2f49004d9ae38a9","optional":false},{"name":"toolCall","type":"39cf2d3ff8bac81c","optional":true}],"indices":[]},
++    "39cf2d3ff8bac81c": {"kind":"object","properties":[{"name":"callId","type":"4cd48f3e5108bd6e","optional":false},{"name":"rootCallId","type":"4cd48f3e5108bd6e","optional":false}],"indices":[]},
++    "4ba6e3d1b15e8c92": {"kind":"object","properties":[{"name":"data","type":"37c10494186c3128","optional":false},{"name":"ignorable","type":"dacf3d5f3e4ff619","optional":true},{"name":"seq","type":"0657d3ca5ac4e7bf","optional":false},{"name":"time","type":"0657d3ca5ac4e7bf","optional":false},{"name":"type","type":"347de3380f2da308","optional":false}],"indices":[]},
++    "4c82004551ad7fdd": {"kind":"union","types":["5cb63db9fe57dc09","69d238a6e9b08d67","6cf082d0fb6034de","bab6865794007548"]},
++    "4cd48f3e5108bd6e": {"kind":"primitive","type":"string"},
++    "5cb63db9fe57dc09": {"kind":"literal","value":"teardown"},
++    "69d238a6e9b08d67": {"kind":"literal","value":"interrupted"},
++    "6cf082d0fb6034de": {"kind":"literal","value":"producer"},
++    "aa93010d0e521ad7": {"kind":"primitive","type":"boolean"},
++    "b57a2889408de36e": {"kind":"literal","value":"failed"},
++    "bab6865794007548": {"kind":"literal","value":"kill"},
++    "c2f49004d9ae38a9": {"kind":"union","types":["1ebc6f9ff3aa9e3a","b57a2889408de36e","ef226a90ddac6cd8"]},
++    "dacf3d5f3e4ff619": {"kind":"literal","value":true},
++    "ef226a90ddac6cd8": {"kind":"literal","value":"killed"}
++  }
++}
+diff --git a/docs/persistence-changes/2026-11-29-interrupted-job-audit.zh.md b/docs/persistence-changes/2026-11-29-interrupted-job-audit.zh.md
+new file mode 100644
+index 0000000000..27e055b5d6
+--- /dev/null
++++ b/docs/persistence-changes/2026-11-29-interrupted-job-audit.zh.md
+@@ -0,0 +1,48 @@
++---
++description: "记录持久化类型更改及其兼容性确认。"
++kind: persistence-change
++---
++
++# 2026-11-29-interrupted-job-audit
++
++[English](2026-11-29-interrupted-job-audit.md) | 中文
++
++## 概述
++
++持有写权限恢复会话时，补记本地任务登记的中断。
++
++## 目录
++
++- [声明](#declaration)
++- [兼容性](#compatibility)
++- [验证](#verification)
++- [开发备注](#dev-note)
++
++<a id="declaration"></a>
++## 声明
++
++```yaml persistence-change
++schemaVersion: 1
++id: 2026-11-29-interrupted-job-audit
++baseline: false
++changes:
++  - root: "event:job/settled"
++    previous: "2026-09-30-job-session-lifecycle"
++    after: "4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40"
++    decision: same-version
++```
++
++<a id="compatibility"></a>
++## 兼容性
++
++旧记录和实时事件含义保持一致。旧版将 job/settled 作为审计数据，不根据其中的原因重建任务或发布实时通知。
++
++<a id="verification"></a>
++## 验证
++
++jobs-local 生命周期测试覆盖已关闭回合、缺记录、部分补写与重复恢复。
++
++<a id="dev-note"></a>
++## 开发备注
++
++无。
+diff --git a/docs/persistence-schema.json b/docs/persistence-schema.json
+index cc446efccb..7afad539ec 100644
+--- a/docs/persistence-schema.json
++++ b/docs/persistence-schema.json
+@@ -27,7 +27,7 @@
+     {"key":"event:hook/result","kind":"event","event":"hook/result","surface":false,"digest":"e75916628f3f10c2d50658bd143052a46285fbf1a9a700ba54947614603d26b4"},
+     {"key":"event:image/offload","kind":"event","event":"image/offload","surface":false,"digest":"b222069eea2d768065161c1147b1f2c78c1b54328c84b3586ae5c8f91b8ed35e"},
+     {"key":"event:job/registered","kind":"event","event":"job/registered","surface":false,"digest":"f5520c1d261ca86ea03735799c311a0a9ede8babb588cf0a65422576d2ee0ad1"},
+-    {"key":"event:job/settled","kind":"event","event":"job/settled","surface":false,"digest":"edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf"},
++    {"key":"event:job/settled","kind":"event","event":"job/settled","surface":false,"digest":"4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40"},
+     {"key":"event:llm/retry","kind":"event","event":"llm/retry","surface":false,"digest":"525254db03b1d1e6b74cf55aced52817568331ac1f96c0818728910b6692e336"},
+     {"key":"event:llm/retry-started","kind":"event","event":"llm/retry-started","surface":false,"digest":"48e5c9861f16ac07e78cb7b5ae9dabdf7bb85c58baed5a51b4ad275050ea58e3"},
+     {"key":"event:model/selection","kind":"event","event":"model/selection","surface":false,"digest":"35203ba7ad5ef6f97d556b85df20ae98f04f09c65748cecdf8eefdb8b6405ffc"},
+@@ -114,7 +114,7 @@
+     {"digest":"119abe2b9c0b2f46ecb31d82b9acba4d4b30e049f655e2475e8b4ae12d5a9e25","names":[],"sources":["packages/experimental/hook-protocol/src/types.ts:19"]},
+     {"digest":"11f70b595aa76897fc4e25a352bfa718c659f44b799e5aa14e84e5a38fe72912","names":[],"sources":["packages/interaction/user-approval/src/index.ts:41"]},
+     {"digest":"124aa62078ca3311353b39cc3bf6c75da281338be6bbf672f8b361d828cddca3","names":[],"sources":[]},
+-    {"digest":"129f610271310df606674a5ce5c28b444bbf42c231b0f48ad26a0104ffeb6fde","names":[],"sources":["packages/core/session/src/types.ts:321"]},
++    {"digest":"129f610271310df606674a5ce5c28b444bbf42c231b0f48ad26a0104ffeb6fde","names":[],"sources":["packages/core/session/src/types.ts:347"]},
+     {"digest":"12a0cfa619ac4a5fc6c3e8e359c8dae15769edc61497a575935c78d5842f8e42","names":[],"sources":[]},
+     {"digest":"12d5808fac1996b9b3c2afa806e03022252ba2d7b88f835862ae1896591f60c7","names":["packages/llm/llm/src/types.ts#ImageBlock"],"sources":["packages/llm/llm/src/types.ts:86"]},
+     {"digest":"1379f0b72275994d20f1ddca2d60a96ab16ec80397ca9f1af21bdc67ba5c269c","names":[],"sources":[]},
+@@ -129,7 +129,7 @@
+     {"digest":"15d5dfdd822aa35e115afd74a8982825a493880457774e6850bc1520b50875e4","names":[],"sources":[]},
+     {"digest":"16d0507cb94b4cfc84a87446b1ba7652d6ec1d65ee1684789e747e30d542800e","names":[],"sources":[]},
+     {"digest":"17aae616ef020b8b9f011ec398ec935450fb06d3e2a0722c456f63aeaf5ff728","names":[],"sources":[]},
+-    {"digest":"17d1afb770d9941936130996da00dc86782cfef731d8d6526162c301256a4ac3","names":[],"sources":["packages/core/session/src/types.ts:439"]},
++    {"digest":"17d1afb770d9941936130996da00dc86782cfef731d8d6526162c301256a4ac3","names":[],"sources":["packages/core/session/src/types.ts:465"]},
+     {"digest":"18dc21f12bbac8ade8377e6fbb54179e20c3d955d73fba3244c57fb6bf001df0","names":["packages/schedule/schedule/src/types.ts#ScheduleDeleteChange"],"sources":["packages/schedule/schedule/src/types.ts:206"]},
+     {"digest":"18ee62b8900a4c3d046700f05d7a4d49d6cab2a660a020c87481d1603dd8bd4f","names":["packages/session/session-persistence-jsonl/src/format.ts#HeaderLine"],"sources":["packages/session/session-persistence-jsonl/src/format.ts:83"]},
+     {"digest":"18fcdd273a2f2f9d813a3be5e71df5903a963a5c88e46b90b14de6e2db890da0","names":[],"sources":[]},
+@@ -144,7 +144,7 @@
+     {"digest":"1b912703e2d64f91c99c675b8f805b01076c8325b905c1218ad81ef0b24909d5","names":[],"sources":[]},
+     {"digest":"1c2686c0682e7bc51d61117b2652bd4a80707e331aa276d6ef915ae32534a330","names":[],"sources":[]},
+     {"digest":"1c5a58f4599bd4a9711712551ffe2442a5e5fcd0758bafe630cc4ead850bdaa7","names":[],"sources":[]},
+-    {"digest":"1ccb56061942f5ccb0d30c9e4f2883b9d115ff906560029de637b61d3cde896d","names":[],"sources":["packages/core/session/src/types.ts:353"]},
++    {"digest":"1ccb56061942f5ccb0d30c9e4f2883b9d115ff906560029de637b61d3cde896d","names":[],"sources":["packages/core/session/src/types.ts:379"]},
+     {"digest":"1cde1bedde79c5e8a56aee9c05c8e0a579cf5bc611deb85b93fa331a16ca978f","names":["packages/compaction/compaction-image-offload/src/projection.ts#ImageOffloadTarget"],"sources":["packages/compaction/compaction-image-offload/src/projection.ts:9"]},
+     {"digest":"1d5f04a03ea75fc8eeece544129eba0f49f0c82046e9c404461920390135c7b2","names":[],"sources":[]},
+     {"digest":"1d76406cbb2ddadb0dbbb51e9d8bc6cf678fed455cf8eb512f36f7c86d37a62f","names":[],"sources":["packages/llm/llm/src/types.ts:164"]},
+@@ -173,7 +173,7 @@
+     {"digest":"24ce31aa528272e59f21cd26da9eca08968bcc97529756a749bfdab71746d9c8","names":[],"sources":[]},
+     {"digest":"254dce209e735f9cb6f6b7aec0354712b1611759ec02af4d35a96f2081e666f6","names":[],"sources":[]},
+     {"digest":"260523b412c19ad8c2bb00093b07f64245ff8ba6b2f76c5b545303772ac9704c","names":[],"sources":[]},
+-    {"digest":"261128de68865c1f92f2bfa2ccd21f362d6e624cb00fc0cf5558d9d7b82302c5","names":[],"sources":["packages/core/agent/src/types.ts:110"]},
++    {"digest":"261128de68865c1f92f2bfa2ccd21f362d6e624cb00fc0cf5558d9d7b82302c5","names":[],"sources":["packages/core/session/src/types.ts:299"]},
+     {"digest":"26718e15e7e395bce9642dba5bbe09b3b1a4ce2213d20d566cd9207d7fc5fb78","names":[],"sources":[]},
+     {"digest":"26c879bdd130e8b8683a6ce588414fad2244783d6573ca399fa0de184a2b0bb1","names":[],"sources":[]},
+     {"digest":"2765e9119edf5816ac1ab4c95c5ee32c90403f3742962eff11544f7752d59d2e","names":[],"sources":[]},
+@@ -204,7 +204,7 @@
+     {"digest":"326a9bfda27dda5882fb3cbe6e715df41dae2298fdae3d66437457268a665693","names":["packages/llm/llm/src/call-config.ts#LlmCallConfigAdapterDefaults"],"sources":["packages/llm/llm/src/call-config.ts:53"]},
+     {"digest":"3305a4bb6b6c29b482ba91d59c60b47e8f98282d3dacc8c29e4a4c2712209bdd","names":[],"sources":[]},
+     {"digest":"33341aac09312300de5a178e6cc6f6544a4876f7f710cfea55eda473c8d329ef","names":["packages/llm/llm/src/assistant-stream.ts#AssistantStreamRecord"],"sources":["packages/llm/llm/src/assistant-stream.ts:19"]},
+-    {"digest":"335e242de1fcc17b6ca920fc420d71bec2d76e53e37955c00948b65ab77f05c5","names":["packages/core/session/src/types.ts#SurfaceOp"],"sources":["packages/core/session/src/types.ts:474"]},
++    {"digest":"335e242de1fcc17b6ca920fc420d71bec2d76e53e37955c00948b65ab77f05c5","names":["packages/core/session/src/types.ts#SurfaceOp"],"sources":["packages/core/session/src/types.ts:500"]},
+     {"digest":"347de3380f2da308d0c74e08821f9e85559f55af4c5010795b110d00f7fc9dbd","names":[],"sources":[]},
+     {"digest":"34d1ab5c5df378186d6054b1a1beea9a41e41965d6f336f0bc0025c441a82e66","names":[],"sources":[]},
+     {"digest":"35203ba7ad5ef6f97d556b85df20ae98f04f09c65748cecdf8eefdb8b6405ffc","names":[],"sources":[]},
+@@ -212,6 +212,7 @@
+     {"digest":"37184378c6439257d105c4e2022d80fc9c3a3f7c7f6ac661b00bc9f18d871006","names":[],"sources":[]},
+     {"digest":"374fdd68aee5ff844e378c0cbdd961d247a0f22e4ade0bb03d800cd2a46a2b8b","names":[],"sources":["packages/llm/llm-retry/src/types.ts:30"]},
+     {"digest":"378f90f9f6022a0991928a1eaf7991094ea1920fe89a9248358a1da106e1a970","names":[],"sources":[]},
++    {"digest":"37c10494186c31285c65f5e7bcac5a81ef70841279d13c8cf51d16e488f7aff5","names":["packages/jobs/jobs/src/types.ts#JobSettledData"],"sources":["packages/jobs/jobs/src/types.ts:40"]},
+     {"digest":"37cbc9cf06d494cfe5c67f078af1605eacb8e4c2c853e9e26455b73de0ee7ccf","names":[],"sources":[]},
+     {"digest":"37ff65426bcf130f045d3a59ef2a4648eb170cd30280cbd024108a2e9b4401d1","names":[],"sources":["packages/web/web-search-deepseek/src/provider.ts:83"]},
+     {"digest":"383cf73ae4748e5beb281ae74857ba1ffb92ae01075b9fbf51af78b666007a8f","names":[],"sources":[]},
+@@ -248,7 +249,7 @@
+     {"digest":"4513e088d43e6c68425be30451b9f961cc264fe7318ca62681c41d4d78615986","names":[],"sources":[]},
+     {"digest":"45e3a4c397121e1a2a455c990b4d45852111b64909ced474d41b9f977ac592a4","names":["packages/llm/llm/src/message.ts#Message"],"sources":["packages/llm/llm/src/message.ts:195"]},
+     {"digest":"45f005e6bbb7645248be792b715a74bc7fdf5a67f5381655d3a75dcc7aa2112e","names":[],"sources":[]},
+-    {"digest":"45f2a07ea94573123b6ae14db787a40062dec3834f36d8be92c523d40ba28448","names":[],"sources":["packages/interaction/user-approval/src/types.ts:44"]},
++    {"digest":"45f2a07ea94573123b6ae14db787a40062dec3834f36d8be92c523d40ba28448","names":[],"sources":["packages/core/session/src/types.ts:307"]},
+     {"digest":"477614bca595a9e7adb5a1870be446b9a8684f3ba8950259d6289f2d3b74f028","names":[],"sources":["packages/compaction/compaction-image-offload/src/projection.ts:25"]},
+     {"digest":"47e5d84f1a93450a78c7f3954b43990d0f629af7c034a56313e5deb63e772c1b","names":[],"sources":[]},
+     {"digest":"47e9095591ae36e7c39ee62553097772f2bfa16304536a72dbbc3f691f605180","names":["packages/llm/llm/src/types.ts#StreamChunk"],"sources":["packages/llm/llm/src/types.ts:496"]},
+@@ -264,8 +265,10 @@
+     {"digest":"4b1e632e05776982a2d21c25a50c7c04c199d311c5675218fa73ff9fe30d22cd","names":["packages/schedule/schedule/src/types.ts#LegacyScheduleRecord"],"sources":["packages/schedule/schedule/src/types.ts:185"]},
+     {"digest":"4b259f7f8f0a44ad5e90b70a73553ced1df27012d126921d397ff403b6c86731","names":["packages/llm/llm/src/message.ts#ToolResultMessage"],"sources":["packages/llm/llm/src/message.ts:172"]},
+     {"digest":"4b7ddaf3710b88ff9b8df66304f5f97bf03688fd19730eedc2e9535203c820ea","names":[],"sources":[]},
++    {"digest":"4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40","names":[],"sources":[]},
+     {"digest":"4bb451330ff699f36b45539ceb0eb2606ead72084e2c5bb637c36cc80e2252db","names":[],"sources":["packages/core/session/src/types.ts:202"]},
+-    {"digest":"4cd48f3e5108bd6ebedf7301c3638839b8b2b9db8dbd493974177fbdeb91a01b","names":["packages/api/session-controller/src/types.ts#SessionRequestId","packages/attachment/attachment/src/brand.ts#AttachmentId","packages/compaction/compaction/src/brand.ts#CompactionId","packages/core/session/src/types.ts#SessionId","packages/experimental/webhook/src/brand.ts#WebhookDeliveryId","packages/experimental/webhook/src/brand.ts#WebhookRuleId","packages/experimental/webhook/src/brand.ts#WebhookSourceId","packages/feedback/message-feedback/src/types.ts#MessageFeedbackVersion","packages/goal/goal/src/types.ts#GoalId","packages/interaction/commands/src/brand.ts#CommandId","packages/interaction/user-approval/src/types.ts#ApprovalRequestId","packages/jobs/jobs/src/brand.ts#JobId","packages/llm/llm-retry/src/brand.ts#RetryId","packages/llm/llm/src/brand.ts#MessageId","packages/llm/llm/src/brand.ts#ProviderRequestId","packages/llm/llm/src/brand.ts#ReasoningEffortId","packages/llm/llm/src/brand.ts#ToolCallId","packages/schedule/schedule/src/types.ts#ScheduleId","packages/session/session-title/src/types.ts#SessionTitleProviderId","packages/team/agent-team/src/types.ts#TeamId","packages/team/agent-team/src/types.ts#TeamMessageId","packages/team/agent-team/src/types.ts#TeamTaskId","packages/workflow/workflow/src/types.ts#WorkflowRunId"],"sources":["packages/api/session-controller/src/types.ts:383","packages/attachment/attachment/src/brand.ts:6","packages/compaction/compaction/src/brand.ts:4","packages/core/session/src/types.ts:21","packages/experimental/webhook/src/brand.ts:12","packages/experimental/webhook/src/brand.ts:6","packages/experimental/webhook/src/brand.ts:9","packages/feedback/message-feedback/src/types.ts:14","packages/goal/goal/src/types.ts:17","packages/interaction/commands/src/brand.ts:22","packages/interaction/user-approval/src/types.ts:17","packages/jobs/jobs/src/brand.ts:9","packages/llm/llm-retry/src/brand.ts:4","packages/llm/llm/src/brand.ts:16","packages/llm/llm/src/brand.ts:31","packages/llm/llm/src/brand.ts:43","packages/llm/llm/src/brand.ts:67","packages/schedule/schedule/src/types.ts:14","packages/session/session-title/src/types.ts:17","packages/team/agent-team/src/types.ts:20","packages/team/agent-team/src/types.ts:32","packages/team/agent-team/src/types.ts:8","packages/workflow/workflow/src/types.ts:14"]},
++    {"digest":"4c82004551ad7fdda850e8d6b3b4b78a6d047ea2173497692c8623bfb80a8375","names":[],"sources":[]},
++    {"digest":"4cd48f3e5108bd6ebedf7301c3638839b8b2b9db8dbd493974177fbdeb91a01b","names":["packages/api/session-controller/src/types.ts#SessionRequestId","packages/attachment/attachment/src/brand.ts#AttachmentId","packages/compaction/compaction/src/brand.ts#CompactionId","packages/core/session/src/types.ts#ApprovalRequestId","packages/core/session/src/types.ts#SessionId","packages/experimental/webhook/src/brand.ts#WebhookDeliveryId","packages/experimental/webhook/src/brand.ts#WebhookRuleId","packages/experimental/webhook/src/brand.ts#WebhookSourceId","packages/feedback/message-feedback/src/types.ts#MessageFeedbackVersion","packages/goal/goal/src/types.ts#GoalId","packages/interaction/commands/src/brand.ts#CommandId","packages/jobs/jobs/src/brand.ts#JobId","packages/llm/llm-retry/src/brand.ts#RetryId","packages/llm/llm/src/brand.ts#MessageId","packages/llm/llm/src/brand.ts#ProviderRequestId","packages/llm/llm/src/brand.ts#ReasoningEffortId","packages/llm/llm/src/brand.ts#ToolCallId","packages/schedule/schedule/src/types.ts#ScheduleId","packages/session/session-title/src/types.ts#SessionTitleProviderId","packages/team/agent-team/src/types.ts#TeamId","packages/team/agent-team/src/types.ts#TeamMessageId","packages/team/agent-team/src/types.ts#TeamTaskId","packages/workflow/workflow/src/types.ts#WorkflowRunId"],"sources":["packages/api/session-controller/src/types.ts:383","packages/attachment/attachment/src/brand.ts:6","packages/compaction/compaction/src/brand.ts:4","packages/core/session/src/types.ts:21","packages/core/session/src/types.ts:286","packages/experimental/webhook/src/brand.ts:12","packages/experimental/webhook/src/brand.ts:6","packages/experimental/webhook/src/brand.ts:9","packages/feedback/message-feedback/src/types.ts:14","packages/goal/goal/src/types.ts:17","packages/interaction/commands/src/brand.ts:22","packages/jobs/jobs/src/brand.ts:9","packages/llm/llm-retry/src/brand.ts:4","packages/llm/llm/src/brand.ts:16","packages/llm/llm/src/brand.ts:31","packages/llm/llm/src/brand.ts:43","packages/llm/llm/src/brand.ts:67","packages/schedule/schedule/src/types.ts:14","packages/session/session-title/src/types.ts:17","packages/team/agent-team/src/types.ts:20","packages/team/agent-team/src/types.ts:32","packages/team/agent-team/src/types.ts:8","packages/workflow/workflow/src/types.ts:14"]},
+     {"digest":"4d60dddaa65d3da8d4cd014d85ce3d2c2875664dd0433e331d8e9d395289686b","names":["packages/experimental/liveshare/src/host/viewer-principal.ts#ShareViewerPrincipal"],"sources":["packages/experimental/liveshare/src/host/viewer-principal.ts:24"]},
+     {"digest":"4e011753f8263f436efaabfbb3b4db53a98fc55342c5ded2daf7208b217be159","names":[],"sources":[]},
+     {"digest":"4e44c9118152f6829634bfd508e47669ab0497caffa380c94b4be91f9390d35d","names":[],"sources":[]},
+@@ -281,10 +284,10 @@
+     {"digest":"525254db03b1d1e6b74cf55aced52817568331ac1f96c0818728910b6692e336","names":[],"sources":[]},
+     {"digest":"529e0ccd0e34079ab4ff21ed87f810cee0388246263bf22e8aba5986b56fae05","names":[],"sources":["packages/util/values/src/index.ts:4"]},
+     {"digest":"52c6113cb0e53f345324bf84f01928bea5d5df57ee80bc0dd65407b8bc5a3734","names":[],"sources":[]},
+-    {"digest":"5302e763151277614b97e77f00e3b326694c6c1247b916a20503c344dc970777","names":[],"sources":["packages/core/session/src/types.ts:387"]},
++    {"digest":"5302e763151277614b97e77f00e3b326694c6c1247b916a20503c344dc970777","names":[],"sources":["packages/core/session/src/types.ts:413"]},
+     {"digest":"530da6c0267813bb4511af72883cc518834e624e3b3220a7062955fd57a788a6","names":["packages/core/session/src/types.ts#RequestHeaderReason"],"sources":["packages/core/session/src/types.ts:283"]},
+     {"digest":"53cf1704ae0709c7678bcf070c83c619fc48ca1b5c173b74cfa8702f22a8e492","names":[],"sources":[]},
+-    {"digest":"54f9276a1617d7c12594722c89cfe864bcbe4517e9a6f9c98bab14f199a135e0","names":[],"sources":["packages/core/session/src/types.ts:367"]},
++    {"digest":"54f9276a1617d7c12594722c89cfe864bcbe4517e9a6f9c98bab14f199a135e0","names":[],"sources":["packages/core/session/src/types.ts:393"]},
+     {"digest":"557e148d30b79ee48645850832b30c717d7c3b64641deb5d6133b8b4e91ee0b8","names":[],"sources":[]},
+     {"digest":"5654685d7557ec747e74887237065e626a5bdfa426ca43f7fbb0b6fee9b0916c","names":[],"sources":[]},
+     {"digest":"56b7c047694875a843ba020dfea3c8380d54ae4ff88ab349e72004dc21e07c23","names":[],"sources":["packages/core/session/src/types.ts:231"]},
+@@ -319,7 +322,6 @@
+     {"digest":"5f758f3de5f00c18968a7c6d347083aac5c9ae13f6a79c78f6611b23c4973564","names":["packages/subagent/subagent/src/descriptor.ts#OneShotSubagentDescriptorData"],"sources":["packages/subagent/subagent/src/descriptor.ts:61"]},
+     {"digest":"6085488d223aeffdef51d7ae17655fc26ab22ee13cbed82a50e62e2b6fb5b918","names":[],"sources":[]},
+     {"digest":"611cae9a3539733aa0c42f66035a7d90f19dcbbdfb5d9e3b628b13705253942d","names":[],"sources":[]},
+-    {"digest":"611d82d2dc50df706cf08a0fc04bc8eaf78083391fe6f10313de943e615dd2da","names":["packages/jobs/jobs/src/types.ts#JobSettledData"],"sources":["packages/jobs/jobs/src/types.ts:40"]},
+     {"digest":"616f93a5047de668e1c30d57b1786abd76beeb4123599637ec1dc5290320ede5","names":[],"sources":[]},
+     {"digest":"6292bcbedaa97feaec5b48a03bb8144b581b93309d9d6c905f26da7a6a7a0a4f","names":[],"sources":[]},
+     {"digest":"62e6a429ff3f390a46ac39fb468692032f42936ca0db19b53454184189401379","names":[],"sources":[]},
+@@ -342,7 +344,7 @@
+     {"digest":"6b23ed9ce1b397e602788dbe033693bf97642a69e23fcab1cc45bf6f13b6d619","names":[],"sources":[]},
+     {"digest":"6ba7edb6447b6a3e7947dddf5e4116c1526000c4e62882a6d65edc67ba797c2c","names":[],"sources":[]},
+     {"digest":"6bbe793f6a93dc8d50a4d4d3fbb6f8ed15650bcb7e151d28669628f7b7c3fc25","names":["packages/goal/goal/src/types.ts#GoalSnapshot"],"sources":["packages/goal/goal/src/types.ts:60"]},
+-    {"digest":"6bc8e51124d0874bc89e1d0ceff381a9c3cd0fc240667d69f841ce4f60f65fe5","names":[],"sources":["packages/core/session/src/types.ts:342"]},
++    {"digest":"6bc8e51124d0874bc89e1d0ceff381a9c3cd0fc240667d69f841ce4f60f65fe5","names":[],"sources":["packages/core/session/src/types.ts:368"]},
+     {"digest":"6c03546143cdf6ae88f1745ac98c5139efa1588d1415249bbc5f3104d32ab800","names":[],"sources":["packages/core/session/src/types.ts:200"]},
+     {"digest":"6c1cccb433ddc153facb380c7dda956237ba5c31f8a532a69142dc277890cc9b","names":[],"sources":[]},
+     {"digest":"6c5a37d42ebdb12db4410699259335f1e149e3a0260425684c00b153afc8990d","names":[],"sources":["packages/core/session/src/types.ts:201"]},
+@@ -364,7 +366,6 @@
+     {"digest":"71bb3254ec8f1e491ce63b762a7b5f18709de23aa4e8abcc8b886f4b6ce051dd","names":[],"sources":["packages/llm/llm/src/assistant-stream.ts:27"]},
+     {"digest":"72ec79127a9c0d0241b1106a74cc2b24c81ce467170f1c3c93f7b71a9496d227","names":[],"sources":[]},
+     {"digest":"7382c4fc95fe8c5db65ca4d9da572b115d0dbb818b7f32c22ab040318ffbb4bc","names":[],"sources":[]},
+-    {"digest":"750a2b129d67704df675c06823c20c80b65cbae89d5aaa914fd5a72e3df395b5","names":["packages/jobs/jobs/src/types.ts#JobSettleCause"],"sources":["packages/jobs/jobs/src/types.ts:253"]},
+     {"digest":"7554565be416b0342053ee6a46256c9dab07c487349b4a5f10bab1edc151c619","names":[],"sources":[]},
+     {"digest":"756b5e23a5cb2c7f486f366a828f7461c88902af21125bd6810881f4ccbff6cc","names":[],"sources":[]},
+     {"digest":"7624ca28c61ca0eaa4f015140f3cea6e0c16cce2f2960fab5f531203d253903e","names":[],"sources":[]},
+@@ -437,11 +438,11 @@
+     {"digest":"8fcb0b44a575e998665c053643d1ab04c82f39253ebd190ac0c975b78e40b543","names":[],"sources":["packages/core/tools/src/index.ts:28"]},
+     {"digest":"904bf499d98be4a3a5f836fcac533b6c4899569b018071e6604e1d32657d00fd","names":[],"sources":[]},
+     {"digest":"920d87e22b7409bcc7224f8b1dc7f5101c33574c75627c65baab12b85cc96e75","names":[],"sources":[]},
+-    {"digest":"930c1cd289def119d443e19dd90008916bf035f0a4d23e07241e7f050f2b89b7","names":["packages/interaction/user-approval/src/types.ts#ApprovalOutcome"],"sources":["packages/interaction/user-approval/src/types.ts:32"]},
++    {"digest":"930c1cd289def119d443e19dd90008916bf035f0a4d23e07241e7f050f2b89b7","names":["packages/core/session/src/types.ts#ApprovalOutcome"],"sources":["packages/core/session/src/types.ts:289"]},
+     {"digest":"935c8d486292b13c87b57ca280eb8c58b5b2f5239be86fcd4334c33fdeb87682","names":[],"sources":[]},
+     {"digest":"938f7c7357bc403ea3b281a9dd016939df7a0880fc8db12612585be574d0d615","names":[],"sources":[]},
+     {"digest":"93c33d9687613293f8c95d46c4d922fe9ceae83b84c384beff5c3315abe005f2","names":[],"sources":[]},
+-    {"digest":"93cbbc5a7fd0b1aa1ff1b9a6bb5ec52b073f48e5a5200365c45c0cd54059e1b9","names":[],"sources":["packages/interaction/user-approval/src/types.ts:55"]},
++    {"digest":"93cbbc5a7fd0b1aa1ff1b9a6bb5ec52b073f48e5a5200365c45c0cd54059e1b9","names":[],"sources":["packages/core/session/src/types.ts:314"]},
+     {"digest":"93d38436347f67c9022aacbc4472e283d722bcab8eb73fc376aaf7b6a6b9fb35","names":[],"sources":[]},
+     {"digest":"94c56aeb1564ad735eb773d88636b40761d063efa1610f1308004d32923f5378","names":[],"sources":[]},
+     {"digest":"95080295115fbd83544520ba247b68a03790131f6a2eac323d388758cb542f65","names":[],"sources":["packages/llm/llm/src/types.ts:498"]},
+@@ -449,7 +450,7 @@
+     {"digest":"95c0e88fcf0bafb2087f912ad9e2369de6ae6530cc0c4c2772c96205b57f7f60","names":[],"sources":[]},
+     {"digest":"9645cf93769a6dfb227bd400bd6cb9fa7bab9140f4a851e4ae92514ade6e3114","names":[],"sources":[]},
+     {"digest":"96bfb916a727cd4445a594df264c523fc039749a31bfed924b8cc7bb308a5bb0","names":[],"sources":[]},
+-    {"digest":"96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c","names":["packages/core/agent/src/types.ts#InboxTarget"],"sources":["packages/core/agent/src/types.ts:40"]},
++    {"digest":"96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c","names":[],"sources":[]},
+     {"digest":"9890113e97dd3541787bfe6704f2b223d3a890b5325ca0acae2b0398909b413e","names":[],"sources":["packages/sandbox/sandbox-policy/src/session-mode.ts:33"]},
+     {"digest":"99135d8a3937977955eaac5f8f04f930dcd1562f8450a54a51cde9b921dd59a6","names":[],"sources":[]},
+     {"digest":"9947aa5938fe19a895298da412917acbf9ffb5093a73ab8baa257e6ae9e63a07","names":[],"sources":[]},
+@@ -490,7 +491,7 @@
+     {"digest":"a6da9ad5d42ae83a6833a8288b076688e8e0801633ea36cbdd8a30a6d9f3160c","names":["packages/workflow/tool-workflow/src/types.ts#ToolWorkflowRunStartData"],"sources":["packages/workflow/tool-workflow/src/types.ts:14"]},
+     {"digest":"a720757f704a2512e9d2f20da4a093e582472176236a75ab8b8eb7aaff17d85a","names":[],"sources":[]},
+     {"digest":"a7cf43ce7c2a4c038feed1885cd7a00d5c6ee2d90a7e0d56b46f78a3e1ca327f","names":[],"sources":[]},
+-    {"digest":"a81059ca06999da1e712414520c2c65e491d052fcf9640fae20aa38f0a5dc735","names":[],"sources":["packages/core/session/src/types.ts:395","packages/core/tool-executor-ptc/src/types.ts:27"]},
++    {"digest":"a81059ca06999da1e712414520c2c65e491d052fcf9640fae20aa38f0a5dc735","names":[],"sources":["packages/core/session/src/types.ts:421","packages/core/tool-executor-ptc/src/types.ts:27"]},
+     {"digest":"a853902cfab417b8f08aa51ad6855fea46f34ed4588a74e47403035111d0fb86","names":[],"sources":["packages/interaction/commands/src/types.ts:105"]},
+     {"digest":"a8a2b9011fc067862df7ce40748868467e5778283d7ac193c13f77684a914c57","names":[],"sources":[]},
+     {"digest":"a9059a81430b320792bbb7c2ee1f8f6c77ff71e40ee44c18aec72e157c522694","names":[],"sources":[]},
+@@ -507,7 +508,7 @@
+     {"digest":"ab7ec5f9eb2c6dfacca5da4c37cf7ba85d04172053ee6b1ebf1709ffcd99c1a7","names":[],"sources":["packages/core/session/src/types.ts:224","packages/llm/llm/src/types.ts:166"]},
+     {"digest":"aba175fb20ffc71112c55efe70458ff5d7dbfb83501892b4ba8d077f0ea5d7ba","names":[],"sources":[]},
+     {"digest":"abd6ca62a5ab166553848324a23fef90eed7f59c8021bd63e7ea5bc6fd666b0c","names":["packages/web/web-search-deepseek/src/provider.ts#DeepSeekSearchLlmRequest"],"sources":["packages/web/web-search-deepseek/src/provider.ts:56"]},
+-    {"digest":"ad0c38a0adb82a94c925456df41586d9b5f9202fca18593eae2213d4445b4585","names":[],"sources":["packages/core/session/src/types.ts:402"]},
++    {"digest":"ad0c38a0adb82a94c925456df41586d9b5f9202fca18593eae2213d4445b4585","names":[],"sources":["packages/core/session/src/types.ts:428"]},
+     {"digest":"ad22a5ca5bbaab2e1440779cd3648e85ddfc6f73b5207394eda699555cf31430","names":[],"sources":[]},
+     {"digest":"ad3b56aa2fc1ad4250e7399295d34a8eae592e1907e85852e2291b2e498a30bc","names":[],"sources":[]},
+     {"digest":"ad92f473a03ae72599ff26c86e897c25e16269519ad2a87340f0bea946517af8","names":[],"sources":[]},
+@@ -564,7 +565,7 @@
+     {"digest":"bb94f3217aa56c8876bbff0b8460d6a73cbead545659abb29e76cd0cf2cb92d6","names":[],"sources":[]},
+     {"digest":"bbc5696e3f13c758237b316e3cf08cda0b9fd51ffe672539883457769faa185d","names":[],"sources":[]},
+     {"digest":"bca0f9cb63d8620b6954bb045b07bb07cb557513a7f0e2e177f5e87f704e7ba7","names":[],"sources":[]},
+-    {"digest":"bcf0caf62d964b2fcf5404bd5c909cfa9a21c3f3c96e6b7e36d9e33565223825","names":[],"sources":["packages/core/session/src/types.ts:476"]},
++    {"digest":"bcf0caf62d964b2fcf5404bd5c909cfa9a21c3f3c96e6b7e36d9e33565223825","names":[],"sources":["packages/core/session/src/types.ts:502"]},
+     {"digest":"bd499eac047efe091a4df7382eadd06d25cf0cb31fee3981e8b24d85762841cd","names":[],"sources":[]},
+     {"digest":"bf16d2e98a7f13894ded2cffe5ce857bf473954a0e3c0ed9bc7739e2e1c7b78a","names":[],"sources":[]},
+     {"digest":"c0ea97bc89dfc46fa94eab956f5c3ee6af2f964aa7db6327cb18b451f207bef7","names":["packages/workflow/tool-workflow/src/types.ts#ToolWorkflowAgentEndData"],"sources":["packages/workflow/tool-workflow/src/types.ts:29"]},
+@@ -641,8 +642,8 @@
+     {"digest":"e41bdebe246abe17154de7e7a1d81035437eee8d20e7f1edff0d91e2598ad828","names":[],"sources":[]},
+     {"digest":"e42b0f40b5d0b628c6e1c44a8fb9eda0780037a81959e1b93d2dfb47b46b0e87","names":[],"sources":[]},
+     {"digest":"e438a9d4fb883b3e4a8d9fc8913aa1550ed50eb384bfbf943100a5605b537498","names":[],"sources":[]},
+-    {"digest":"e481c46af3813e0010558e93f578b2986acd658404cec2d1679e3ac2a6c48654","names":[],"sources":["packages/core/session/src/types.ts:307"]},
+-    {"digest":"e4c18e294232c3ba6c9f1999f168263cc55956147cfe4121720899be8e52edd1","names":[],"sources":["packages/core/session/src/types.ts:373"]},
++    {"digest":"e481c46af3813e0010558e93f578b2986acd658404cec2d1679e3ac2a6c48654","names":[],"sources":["packages/core/session/src/types.ts:333"]},
++    {"digest":"e4c18e294232c3ba6c9f1999f168263cc55956147cfe4121720899be8e52edd1","names":[],"sources":["packages/core/session/src/types.ts:399"]},
+     {"digest":"e4cac694f8b6e1d52e48c699464f1c4c26111ef87e558f7931040d00fdc8d486","names":[],"sources":[]},
+     {"digest":"e5d3828df1ec3e2a66879de0659e0f4866d9cfffc00825ee731a66f8a0c03d98","names":[],"sources":[]},
+     {"digest":"e6063d0451dc02026fd9b54ad3f77c7b1b6392ad3e872a7737ac84e13ca72344","names":["packages/schedule/schedule/src/types.ts#EveryScheduleDispatchChange"],"sources":["packages/schedule/schedule/src/types.ts:220"]},
+@@ -661,12 +662,11 @@
+     {"digest":"ec38b5949af8eacaf00df002f4acbe344f934f8a061e9cdc65a52a48e5f6dd93","names":[],"sources":[]},
+     {"digest":"ec8b5ff7c77ca6893ac7ba5a0c5b2aefeb52f12c64450b7359660c2a7e8a53d7","names":[],"sources":["packages/core/session/src/types.ts:238"]},
+     {"digest":"edbbfff1128099fda7b792c56330d2cb04debc9790988e66d1c3f4026e813e0e","names":[],"sources":[]},
+-    {"digest":"edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf","names":[],"sources":[]},
+     {"digest":"ee4277d9b4c96ab0a024b3c65d294712b6721808c564162bce7f7feed40c139f","names":["packages/session/session-title-llm/src/index.ts#SessionTitleLlmRequestEventData"],"sources":["packages/session/session-title-llm/src/index.ts:43"]},
+     {"digest":"ee577a0cc18664c9daee50e9455153321155604f8f1817362f8f4a4b6fb9e1ad","names":[],"sources":[]},
+     {"digest":"eea687d437880bd5f55fb447a561112800ca34334c0724d9cecb98493059d9e4","names":["packages/schedule/schedule/src/types.ts#ScheduleCreateChange"],"sources":["packages/schedule/schedule/src/types.ts:199"]},
+     {"digest":"eefbea819caeeea91ccb02dfafc16c68dd7f961cf9c1b2be25a2084509cf5c5a","names":[],"sources":[]},
+-    {"digest":"ef11a3b7fa2033ae4279545ff8a8a2ee4e301b9b73e5b91654c48e6d08283545","names":[],"sources":["packages/core/session/src/types.ts:309","packages/core/session/src/types.ts:311"]},
++    {"digest":"ef11a3b7fa2033ae4279545ff8a8a2ee4e301b9b73e5b91654c48e6d08283545","names":[],"sources":["packages/core/session/src/types.ts:335","packages/core/session/src/types.ts:337"]},
+     {"digest":"ef226a90ddac6cd8e631a3a337a3a3e27f9494be92befb7c718b404681d75e21","names":[],"sources":[]},
+     {"digest":"ef4f00923b9edbae15c7ef05320280bf61147ca17146cf59690359bfd5e5da45","names":[],"sources":[]},
+     {"digest":"f05fb85e715af4ab4de0b6ba111166dd0435bd8bb74a0fa0f32b9d174113fc7c","names":[],"sources":[]},
+@@ -692,7 +692,7 @@
+     {"digest":"f7283223aacdc39b0adca728c8cbd4c090a20006a6fecec74421c30e943b489c","names":[],"sources":[]},
+     {"digest":"f789af5ab844827eb5a4f357c0afae1eeed108c6c22d8ca1a56e586b349a7c85","names":[],"sources":[]},
+     {"digest":"f88f1b7b6bb733f685f5fb6a8744a5db9199fa53c90463ea1a33bad51153671d","names":[],"sources":[]},
+-    {"digest":"f90eb4ab2d3897bc20c521a038e3119d581f791ec974b1a0004f63a8ab9e232d","names":[],"sources":["packages/core/session/src/types.ts:298","packages/deliverables/workspace-changes/src/types.ts:106"]},
++    {"digest":"f90eb4ab2d3897bc20c521a038e3119d581f791ec974b1a0004f63a8ab9e232d","names":[],"sources":["packages/core/session/src/types.ts:324","packages/deliverables/workspace-changes/src/types.ts:106"]},
+     {"digest":"f97f47b0eb87905ed77cc27c5e4ed75ef805cb372c98905253709de1aab9b63c","names":[],"sources":[]},
+     {"digest":"f9cfc89e8fe085b4fcc9cd32b74b6f103608c54d7d8cd97b47c01de34f252ba3","names":[],"sources":[]},
+     {"digest":"fa87537f4a9c1e25602990a8bf686b383e9e00352ec8946e16ae24ba7c1625be","names":["packages/llm/llm/src/message.ts#AssistantMessage"],"sources":["packages/llm/llm/src/message.ts:166"]},
+@@ -854,6 +854,7 @@
+     "37184378c6439257": {"kind":"object","properties":[{"name":"data","type":"a853902cfab417b8","optional":false},{"name":"ignorable","type":"dacf3d5f3e4ff619","optional":true},{"name":"seq","type":"0657d3ca5ac4e7bf","optional":false},{"name":"time","type":"0657d3ca5ac4e7bf","optional":false},{"name":"type","type":"f1996af2602e6f62","optional":false}],"indices":[]},
+     "374fdd68aee5ff84": {"kind":"object","properties":[{"name":"delayMs","type":"0657d3ca5ac4e7bf","optional":false},{"name":"failure","type":"5f2117d1856a5ab4","optional":false},{"name":"mode","type":"142c37d302aa22a0","optional":false},{"name":"policyKey","type":"4cd48f3e5108bd6e","optional":false},{"name":"provider","type":"4cd48f3e5108bd6e","optional":false},{"name":"retry","type":"0657d3ca5ac4e7bf","optional":false},{"name":"retryId","type":"4cd48f3e5108bd6e","optional":false},{"name":"step","type":"0657d3ca5ac4e7bf","optional":false},{"name":"turn","type":"0657d3ca5ac4e7bf","optional":false}],"indices":[]},
+     "378f90f9f6022a09": {"kind":"literal","value":"approval/decided"},
++    "37c10494186c3128": {"kind":"object","properties":[{"name":"cause","type":"4c82004551ad7fdd","optional":false},{"name":"detail","type":"4cd48f3e5108bd6e","optional":true},{"name":"finishedAt","type":"0657d3ca5ac4e7bf","optional":false},{"name":"jobId","type":"4cd48f3e5108bd6e","optional":false},{"name":"kind","type":"4cd48f3e5108bd6e","optional":false},{"name":"label","type":"4cd48f3e5108bd6e","optional":false},{"name":"owner","type":"4cd48f3e5108bd6e","optional":false},{"name":"producerReported","type":"aa93010d0e521ad7","optional":false},{"name":"startedAt","type":"0657d3ca5ac4e7bf","optional":false},{"name":"status","type":"c2f49004d9ae38a9","optional":false},{"name":"toolCall","type":"39cf2d3ff8bac81c","optional":true}],"indices":[]},
+     "37cbc9cf06d494cf": {"kind":"object","properties":[{"name":"data","type":"b158f3ff69237148","optional":false},{"name":"ignorable","type":"dacf3d5f3e4ff619","optional":true},{"name":"seq","type":"0657d3ca5ac4e7bf","optional":false},{"name":"time","type":"0657d3ca5ac4e7bf","optional":false},{"name":"type","type":"70b082fe78991edf","optional":false}],"indices":[]},
+     "37ff65426bcf130f": {"kind":"object","properties":[{"name":"type","type":"0b9b8facbe2c1977","optional":false}],"indices":[]},
+     "383cf73ae4748e5b": {"kind":"literal","value":"recall"},
+@@ -906,7 +907,9 @@
+     "4b1e632e05776982": {"kind":"union","types":["3fdf9582c3b5597d","a926dc71814edd01","b63b089a00b3b935"]},
+     "4b259f7f8f0a44ad": {"kind":"object","properties":[{"name":"content","type":"b52f215a6cd69105","optional":false},{"name":"id","type":"4cd48f3e5108bd6e","optional":false},{"name":"isError","type":"aa93010d0e521ad7","optional":true},{"name":"role","type":"a13d8f379222ece8","optional":false},{"name":"source","type":"d9c462b9f62fdd3e","optional":false},{"name":"toolCallId","type":"4cd48f3e5108bd6e","optional":false}],"indices":[]},
+     "4b7ddaf3710b88ff": {"kind":"array","element":"a99f76fd149051c3"},
++    "4ba6e3d1b15e8c92": {"kind":"object","properties":[{"name":"data","type":"37c10494186c3128","optional":false},{"name":"ignorable","type":"dacf3d5f3e4ff619","optional":true},{"name":"seq","type":"0657d3ca5ac4e7bf","optional":false},{"name":"time","type":"0657d3ca5ac4e7bf","optional":false},{"name":"type","type":"347de3380f2da308","optional":false}],"indices":[]},
+     "4bb451330ff699f3": {"kind":"object","properties":[{"name":"kind","type":"b38f206d59bad891","optional":false}],"indices":[]},
++    "4c82004551ad7fdd": {"kind":"union","types":["5cb63db9fe57dc09","69d238a6e9b08d67","6cf082d0fb6034de","bab6865794007548"]},
+     "4cd48f3e5108bd6e": {"kind":"primitive","type":"string"},
+     "4d60dddaa65d3da8": {"kind":"object","properties":[{"name":"actor","type":"0a92c5bdfa06c2e2","optional":false},{"name":"kind","type":"6ba7edb6447b6a3e","optional":false},{"name":"shareId","type":"4cd48f3e5108bd6e","optional":false}],"indices":[]},
+     "4e011753f8263f43": {"kind":"literal","value":"team/message/queued"},
+@@ -961,7 +964,6 @@
+     "5f758f3de5f00c18": {"kind":"object","properties":[{"name":"label","type":"4cd48f3e5108bd6e","optional":true},{"name":"mode","type":"d28765f87d6b6ab4","optional":false},{"name":"provider","type":"4cd48f3e5108bd6e","optional":false},{"name":"version","type":"0657d3ca5ac4e7bf","optional":false}],"indices":[]},
+     "6085488d223aeffd": {"kind":"object","properties":[{"name":"form","type":"fee1caf8ab6a65c1","optional":false},{"name":"kind","type":"2f3f201c8846e19c","optional":false}],"indices":[]},
+     "611cae9a3539733a": {"kind":"literal","value":"llm/retry"},
+-    "611d82d2dc50df70": {"kind":"object","properties":[{"name":"cause","type":"750a2b129d67704d","optional":false},{"name":"detail","type":"4cd48f3e5108bd6e","optional":true},{"name":"finishedAt","type":"0657d3ca5ac4e7bf","optional":false},{"name":"jobId","type":"4cd48f3e5108bd6e","optional":false},{"name":"kind","type":"4cd48f3e5108bd6e","optional":false},{"name":"label","type":"4cd48f3e5108bd6e","optional":false},{"name":"owner","type":"4cd48f3e5108bd6e","optional":false},{"name":"producerReported","type":"aa93010d0e521ad7","optional":false},{"name":"startedAt","type":"0657d3ca5ac4e7bf","optional":false},{"name":"status","type":"c2f49004d9ae38a9","optional":false},{"name":"toolCall","type":"39cf2d3ff8bac81c","optional":true}],"indices":[]},
+     "616f93a5047de668": {"kind":"literal","value":"tool-call-chunks"},
+     "6292bcbedaa97fea": {"kind":"object","properties":[{"name":"kind","type":"f68c335306535a00","optional":false}],"indices":[]},
+     "62e6a429ff3f390a": {"kind":"union","types":["1d8798b1a5e8c545","1e346446e183ee76","34d1ab5c5df37818","7624ca28c61ca0ea","ad22a5ca5bbaab2e","d9196086e41e4dd5"]},
+@@ -1006,7 +1008,6 @@
+     "71bb3254ec8f1e49": {"kind":"object","properties":[{"name":"dt","type":"5d03ba38734809bc","optional":false},{"name":"index","type":"0657d3ca5ac4e7bf","optional":false},{"name":"texts","type":"93c33d9687613293","optional":false},{"name":"time0","type":"0657d3ca5ac4e7bf","optional":false},{"name":"type","type":"688e853dc149f0d3","optional":false}],"indices":[]},
+     "72ec79127a9c0d02": {"kind":"array","element":"c592ce75aab73fca"},
+     "7382c4fc95fe8c5d": {"kind":"literal","value":"remove"},
+-    "750a2b129d67704d": {"kind":"union","types":["5cb63db9fe57dc09","6cf082d0fb6034de","bab6865794007548"]},
+     "7554565be416b034": {"kind":"object","properties":[{"name":"form","type":"383cf73ae4748e5b","optional":false},{"name":"kind","type":"2f3f201c8846e19c","optional":false}],"indices":[]},
+     "756b5e23a5cb2c7f": {"kind":"object","properties":[{"name":"form","type":"383cf73ae4748e5b","optional":false},{"name":"kind","type":"8067b0d232c350f1","optional":false}],"indices":[]},
+     "7624ca28c61ca0ea": {"kind":"literal","value":"create"},
+@@ -1303,7 +1304,6 @@
+     "ec38b5949af8eaca": {"kind":"object","properties":[{"name":"data","type":"2fe5026daf14bd4f","optional":false},{"name":"ignorable","type":"dacf3d5f3e4ff619","optional":true},{"name":"seq","type":"0657d3ca5ac4e7bf","optional":false},{"name":"time","type":"0657d3ca5ac4e7bf","optional":false},{"name":"type","type":"2aed07493b1c65b6","optional":false}],"indices":[]},
+     "ec8b5ff7c77ca689": {"kind":"object","properties":[{"name":"kind","type":"b2245a906e13aa94","optional":false}],"indices":[]},
+     "edbbfff1128099fd": {"kind":"object","properties":[{"name":"form","type":"e8de0f457fed5b9f","optional":false},{"name":"kind","type":"a9059a81430b3207","optional":false},{"name":"summary","type":"4cd48f3e5108bd6e","optional":false}],"indices":[]},
+-    "edd37b1e4974af64": {"kind":"object","properties":[{"name":"data","type":"611d82d2dc50df70","optional":false},{"name":"ignorable","type":"dacf3d5f3e4ff619","optional":true},{"name":"seq","type":"0657d3ca5ac4e7bf","optional":false},{"name":"time","type":"0657d3ca5ac4e7bf","optional":false},{"name":"type","type":"347de3380f2da308","optional":false}],"indices":[]},
+     "ee4277d9b4c96ab0": {"kind":"object","properties":[{"name":"maxTokens","type":"0657d3ca5ac4e7bf","optional":false},{"name":"messageSeqs","type":"5d03ba38734809bc","optional":false},{"name":"messages","type":"39fe981d6583647f","optional":false},{"name":"reasoningEffort","type":"4cd48f3e5108bd6e","optional":true},{"name":"route","type":"07e1a58c58b593f5","optional":false},{"name":"system","type":"4cd48f3e5108bd6e","optional":false},{"name":"titleProvider","type":"4cd48f3e5108bd6e","optional":false}],"indices":[]},
+     "ee577a0cc18664c9": {"kind":"object","properties":[{"name":"form","type":"e8de0f457fed5b9f","optional":false},{"name":"kind","type":"8067b0d232c350f1","optional":false},{"name":"summary","type":"4cd48f3e5108bd6e","optional":false}],"indices":[]},
+     "eea687d437880bd5": {"kind":"object","properties":[{"name":"operation","type":"7624ca28c61ca0ea","optional":false},{"name":"schedule","type":"4b1e632e05776982","optional":false},{"name":"version","type":"f88f1b7b6bb733f6","optional":false}],"indices":[]},
+diff --git a/docs/subsystems/jobs.md b/docs/subsystems/jobs.md
+index 02cad8a1a7..ad3d215632 100644
+--- a/docs/subsystems/jobs.md
++++ b/docs/subsystems/jobs.md
+@@ -55,8 +55,8 @@ interface JobSettledData extends JobRegisteredData {
+   readonly finishedAt: number
+   /** Recorded terminal outcome. */
+   readonly status: JobOutcome['status']
+-  /** Source of the termination request, or producer completion. */
+-  readonly cause: JobSettleCause
++  /** Live settlement cause, or loss of the registry before a producer outcome was recorded. */
++  readonly cause: JobSettleCause | 'interrupted'
+   /** True when done fulfilled; false for rejection or forced failure. Does not certify resource release. */
+   readonly producerReported: boolean
+   /** Terminal reason, including a recorded kill reason when applicable. */
+diff --git a/docs/subsystems/jobs.zh.md b/docs/subsystems/jobs.zh.md
+index b2c767bbee..0c420ab1d1 100644
+--- a/docs/subsystems/jobs.zh.md
++++ b/docs/subsystems/jobs.zh.md
+@@ -55,8 +55,8 @@ interface JobSettledData extends JobRegisteredData {
+   readonly finishedAt: number
+   /** Recorded terminal outcome. */
+   readonly status: JobOutcome['status']
+-  /** Source of the termination request, or producer completion. */
+-  readonly cause: JobSettleCause
++  /** Live settlement cause, or loss of the registry before a producer outcome was recorded. */
++  readonly cause: JobSettleCause | 'interrupted'
+   /** True when done fulfilled; false for rejection or forced failure. Does not certify resource release. */
+   readonly producerReported: boolean
+   /** Terminal reason, including a recorded kill reason when applicable. */
+diff --git a/packages/jobs/jobs-local/README.i18n.yaml b/packages/jobs/jobs-local/README.i18n.yaml
+index 746d8cbf72..f71600df4d 100644
+--- a/packages/jobs/jobs-local/README.i18n.yaml
++++ b/packages/jobs/jobs-local/README.i18n.yaml
+@@ -9,8 +9,8 @@
+   en: 20bc108b32378c74
+   zh: 8d1121f0a70f454a
+ /deepseek-ai-dsh-jobs-local/summary:
+-  en: b76227a7ed290b11
+-  zh: 866fd04f48303a89
++  en: 4564f2456d5c0721
++  zh: 42bbe82dad7bccfa
+ /deepseek-ai-dsh-jobs-local/table-of-contents:
+   en: d152484eb41ac6b4
+   zh: 09388d293f9be9cb
+diff --git a/packages/jobs/jobs-local/README.md b/packages/jobs/jobs-local/README.md
+index 7f7b5b1401..ec21c455b0 100644
+--- a/packages/jobs/jobs-local/README.md
++++ b/packages/jobs/jobs-local/README.md
+@@ -11,6 +11,8 @@ English | [中文](README.zh.md)
+ 
+ `dsh-jobs-local` runs background jobs inside the harness process while the agent continues. The owning agent can read, wait on, list, and cancel its jobs; mounting `dsh-tool-jobs` also delivers completion notices in-session. Configurable concurrency and output-retention limits bound resource use. Producers can supply output for periodic reading or append it directly; users can observe retained output without consuming the agent's unread output. Jobs end when their owner or the harness shuts down.
+ 
++On writable resume, jobs-local appends an interrupted audit settlement for each owned registration without a recorded outcome or retained job. Read-only queries show the recorded history. Recovery never starts a producer or publishes a live completion notice.
++
+ ## Table of Contents
+ 
+ - [Use this package](#use-this-package)
+diff --git a/packages/jobs/jobs-local/README.zh.md b/packages/jobs/jobs-local/README.zh.md
+index ee2ff3c879..57ab4f6570 100644
+--- a/packages/jobs/jobs-local/README.zh.md
++++ b/packages/jobs/jobs-local/README.zh.md
+@@ -11,6 +11,8 @@ kind: "package-reference"
+ 
+ `dsh-jobs-local` 在 agent（智能体）继续推进时，于 harness 进程内运行后台任务。拥有任务的 agent 可以读取、等待、列出和取消任务；同时挂载 `dsh-tool-jobs` 时，还会收到会话内完成通知。可配置的并发与输出保留上限约束资源使用。生产方可以提供供定期读取的输出，也可以直接追加；用户可以观察保留的输出，而不消耗 agent 尚未读取的内容。任务在拥有者或 harness 关闭时结束。
+ 
++持有写权限恢复会话时，jobs-local 会为本会话中缺少结算且注册表不再保留的任务补记中断。只读查询显示已记录的历史。恢复不会启动生产者或发送实时完成通知。
++
+ ## 目录
+ 
+ - [使用本包](#use-this-package)
+diff --git a/packages/jobs/jobs-local/src/index.ts b/packages/jobs/jobs-local/src/index.ts
+index 39e487861e..94e345ab97 100644
+--- a/packages/jobs/jobs-local/src/index.ts
++++ b/packages/jobs/jobs-local/src/index.ts
+@@ -25,6 +25,7 @@ import type {
+ import { JobEventHub, JobLayer } from './events.ts'
+ import { startPump } from './pump.ts'
+ import type { PumpHandle } from './pump.ts'
++import { interruptedJobs } from './recovery.ts'
+ import { OutputRing } from './ring.ts'
+ import { brandString } from '@deepseek-ai/dsh-brand'
+ 
+@@ -200,6 +201,15 @@ export class LocalJobRegistry extends JobRegistry {
+     this.pumpPollMs = resolved.pumpPollMs
+     this.selfCtx = ctx
+     this.hub = new JobEventHub(this.layers, (message) => { ctx.logger.warn(message) })
++    ctx.inject(['sessions'], scope => {
++      scope.on('agent/created', async ({ agent, source }) => {
++        if (source !== 'resume') return
++        const audit = interruptedJobs(agent.id, agent.session.ownEvents(), id => this.store.has(id), Date.now())
++        if (!audit.length) return
++        for (const data of audit) agent.session.append('job/settled', data)
++        await scope.sessions.flush(agent.session)
++      })
++    })
+     ctx.effect(() => () => this.disposeAll(), 'jobs teardown')
+   }
+ 
+diff --git a/packages/jobs/jobs-local/src/recovery.ts b/packages/jobs/jobs-local/src/recovery.ts
+new file mode 100644
+index 0000000000..b2823c6e62
+--- /dev/null
++++ b/packages/jobs/jobs-local/src/recovery.ts
+@@ -0,0 +1,22 @@
++import type { SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
++import type { JobId, JobRegisteredData, JobSettledData } from '@deepseek-ai/dsh-jobs'
++
++/** Audit local registrations whose owner resumed without a surviving registry entry.
++ * @param owner - session that holds write ownership.
++ * @param events - its journal in sequence order.
++ * @param retained - whether this process still owns the job record.
++ * @param now - registry recovery time in Unix milliseconds.
++ * @returns terminal audit records in registration order.
++ */
++export function interruptedJobs(owner: SessionId, events: readonly SessionEvent[],
++  retained: (id: JobId) => boolean, now: number): JobSettledData[] {
++  const pending = new Map<JobId, JobRegisteredData>()
++  for (const event of events) {
++    if (event.type === 'job/registered' && event.data.owner === owner) pending.set(event.data.jobId, event.data)
++    if (event.type === 'job/settled' && event.data.owner === owner) pending.delete(event.data.jobId)
++  }
++  return [...pending.values()].filter(job => !retained(job.jobId)).map(job => ({
++    ...job, status: 'failed', cause: 'interrupted', producerReported: false, finishedAt: now,
++    detail: 'Host interrupted before a producer outcome was recorded',
++  }))
++}
+diff --git a/packages/jobs/jobs-local/tests/jobs.spec.ts b/packages/jobs/jobs-local/tests/jobs.spec.ts
+index 731f2e2890..d356596ab6 100644
+--- a/packages/jobs/jobs-local/tests/jobs.spec.ts
++++ b/packages/jobs/jobs-local/tests/jobs.spec.ts
+@@ -2,7 +2,7 @@ import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
+ import { randomUUID } from 'node:crypto'
+ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
+ import { Context } from '@deepseek-ai/cordis'
+-import { Session, type SessionId } from '@deepseek-ai/dsh-session'
++import SessionStore, { Session, type SessionId } from '@deepseek-ai/dsh-session'
+ import type { ToolCallId } from '@deepseek-ai/dsh-llm/types'
+ import { createUserMessage } from '@deepseek-ai/dsh-llm'
+ import AgentRegistry from '@deepseek-ai/dsh-agent'
+@@ -1560,6 +1560,69 @@ describe('owned job Session lifecycle records', () => {
+   beforeEach(async () => { ctx = await harness() })
+   afterEach(async () => { await ctx.fiber.dispose() })
+ 
++  it('preserves a live job across same-process resume and records only its producer settlement', async () => {
++    await ctx.plugin(SessionStore)
++    const owner = stubAgent(ctx, 'resumed-live-job')
++    const session = owner.session
++    const detachSession = ctx.sessions.enter(session)
++    const detachAgent = ctx.agents.enter(owner)
++    try {
++      ctx.sessions.announce(session)
++      const live = producer({ owner, cancel: () => live.settle({ status: 'killed' }) })
++      const id = ctx.jobs.start(live.spec)
++      const settlements = () => session.snapshotEvents().filter(event => event.type === 'job/settled')
++      expect(session.snapshotEvents().filter(event => event.type === 'job/registered').map(event => event.data))
++        .toMatchObject([{ jobId: id, owner: owner.id }])
++
++      await ctx.agents.announce(owner, 'resume')
++      expect(ctx.jobs.get(id, owner.id).status).toBe('running')
++      expect(settlements()).toHaveLength(0)
++
++      live.settle({ status: 'completed' })
++      await ctx.jobs.wait(id, 1000, owner.id)
++      expect(settlements().map(event => event.data)).toEqual([expect.objectContaining({
++        jobId: id, owner: owner.id, status: 'completed', cause: 'producer', producerReported: true,
++      })])
++    } finally {
++      detachAgent()
++      detachSession()
++    }
++  })
++
++  it('repairs only missing local settlements when a writer resumes a closed turn or a partial repair', async () => {
++    await ctx.plugin(SessionStore)
++    for (const partial of [0, 1, 2]) {
++      const owner = stubAgent(ctx, 'repair-' + partial)
++      const session = owner.session
++      const detach = ctx.sessions.enter(session)
++      ctx.sessions.announce(session)
++      const jobs = ['a', 'b'].map(id => ({
++        jobId: brandString<JobId>(id), kind: 'bash' as const, label: id, owner: owner.id, startedAt: 1,
++      }))
++      session.append('turn/start', { turn: 1 })
++      for (const data of jobs) session.append('job/registered', data)
++      session.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
++      for (const job of jobs.slice(0, partial)) session.append('job/settled', {
++        ...job, finishedAt: 2, status: 'completed', cause: 'producer', producerReported: true,
++      })
++      session.append('job/registered', { ...jobs[0]!, owner: brandString<SessionId>('fork-parent') })
++      const before = session.snapshotEvents()
++      for (const source of ['startup', 'resume', 'resume'] as const) {
++        const leave = ctx.agents.enter(owner)
++        await ctx.agents.announce(owner, source)
++        leave()
++        if (source === 'startup') expect(session.snapshotEvents()).toEqual(before)
++      }
++      const suffix = session.snapshotEvents().slice(before.length)
++      expect(suffix.map(e => e.type)).toEqual(jobs.slice(partial).map(() => 'job/settled'))
++      expect(suffix.map(e => e.data)).toEqual(jobs.slice(partial).map(job => ({
++        ...job, cause: 'interrupted', status: 'failed', producerReported: false,
++        finishedAt: expect.any(Number), detail: expect.stringContaining('before a producer outcome'),
++      })))
++      detach()
++    }
++  })
++
+   it('records lifecycle commits before synchronous hub reactions', async () => {
+     const owner = await liveAgent(ctx, 'ordered-owner')
+     const p = producer({ owner, cancel: () => { p.settle({ status: 'killed' }) } })
+diff --git a/packages/jobs/jobs/src/types.ts b/packages/jobs/jobs/src/types.ts
+index 633b224da6..d115cab22c 100644
+--- a/packages/jobs/jobs/src/types.ts
++++ b/packages/jobs/jobs/src/types.ts
+@@ -42,8 +42,8 @@ export interface JobSettledData extends JobRegisteredData {
+   readonly finishedAt: number
+   /** Recorded terminal outcome. */
+   readonly status: JobOutcome['status']
+-  /** Source of the termination request, or producer completion. */
+-  readonly cause: JobSettleCause
++  /** Live settlement cause, or loss of the registry before a producer outcome was recorded. */
++  readonly cause: JobSettleCause | 'interrupted'
+   /** True when done fulfilled; false for rejection or forced failure. Does not certify resource release. */
+   readonly producerReported: boolean
+   /** Terminal reason, including a recorded kill reason when applicable. */

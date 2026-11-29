@@ -120,7 +120,7 @@ for (const [point, ops] of cases) it(`${point}: ${ops.join(' → ') || 'none'}`,
     const requeued = JSON.stringify(agent.session.ownEvents().filter(e => e.type === 'agent/inbox/spliced')) !== before
     if (process.env.DSH_SESSION_DUMP) {
       await appendFile(process.env.DSH_SESSION_DUMP, JSON.stringify({
-        source: `await:${point}:${ops.join('-') || 'none'}`, events: agent.session.ownEvents(),
+        source: `await:${point}:${ops.join('-') || 'none'}`, sessionId: agent.id, events: agent.session.ownEvents(),
       }) + '\n')
     }
     await appendFile(process.env.DSH_AWAIT_RECORDING!, JSON.stringify({

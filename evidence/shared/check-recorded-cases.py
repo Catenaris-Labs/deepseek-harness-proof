@@ -9,10 +9,9 @@ import subprocess
 import tempfile
 
 from runtime_certificates import certify_baseline
+from host_baseline import UPSTREAM, check_checkout, pinned_revision
 
 ROOT = Path(__file__).resolve().parents[2]
-UPSTREAM = ROOT / "upstream"
-ORIGINAL_REV = "2e39e70496aa02986ca6a820c5d497e816b69d7e"
 SDK = ROOT / "evidence/approval/unit5-approval-binding"
 INBOX = ROOT / "evidence/turns/unit14-queue-claim"
 CRASH_LOGS = "crash-prefix-logs.ndjson"
@@ -88,6 +87,16 @@ def window_stop(schedule):
     return schedule["point"] != "admission" and "stop" in schedule["ops"]
 
 
+def check_job_crash(host, baseline):
+    if baseline == "patched":
+        subprocess.run([host / "node_modules/.bin/vitest", "run", "packages/jobs/jobs-local/tests/jobs.spec.ts"],
+                       cwd=host, check=True)
+        print("jobs-local patched: same-process resume preserved the live job until its sole producer settlement",
+              flush=True)
+    subprocess.run(["sh", ROOT / "evidence/recovery/unit38-job-host-crash/run.sh"], check=True,
+                   env={**os.environ, "DSH_UNIT38_UPSTREAM": str(host), "DSH_JOB_AUDIT_BASELINE": baseline})
+
+
 def sweep_crash_prefixes(host, patched):
     """Cold-open every record prefix of the dumped Host logs with this baseline's repair."""
     with tempfile.TemporaryDirectory(dir=host / "apps/web/tests", prefix="crash-prefix-") as staging:
@@ -101,6 +110,9 @@ def sweep_crash_prefixes(host, patched):
     print(f"crash prefixes {summary['baseline']}: {summary['logs']} logs from {summary['scenarios']} scenarios, "
           f"{summary['prefixes']} prefixes, {summary['opens']} cold opens; violations {json.dumps(summary['violations'])}",
           flush=True)
+    counts = summary["violations"]
+    print(f"crash prefixes {summary['baseline']}: steer-split={counts.get('steer-split', 0)}, "
+          f"job-unsettled={counts.get('job-unsettled', 0)}", flush=True)
 
 
 def compare_steer_observations(rows, scans, patched):
@@ -116,8 +128,10 @@ def compare_steer_observations(rows, scans, patched):
                 != list(range(scan["bytes"] + 1))):
             raise ValueError("missing compressed byte boundary")
         removal_count = (2 if mode == "zstd-small" else 4) - 1
-        middle = [n for span in spans if span["count"] == removal_count
+        middle = [n for span in spans if not patched and span["count"] == removal_count
                   for n in range(span["first"], span["last"] + 1)]
+        if bool(scan["middlePlainBytes"]) != bool(middle):
+            raise ValueError("decoded inbox disagrees with expected move boundary")
         expected.extend((mode, "B", n) for n in middle)
         expected.append((mode, "C", scan["bytes"]))
         print(f"steer {baseline}: {len(middle)} B cold opens; {json.dumps(scan)}", flush=True)
@@ -137,7 +151,8 @@ def compare_steer_observations(rows, scans, patched):
     if [json.loads(line) for line in replay.stdout.splitlines()] != observed:
         raise ValueError(f"{baseline} Lean and cold Host delivery observations disagree")
     print(f"steer {baseline}: all {len(rows)} real cold opens matched Lean", flush=True)
-    print("KNOWN ISSUE: steer split across torn batch loses accepted message", flush=True)
+    if not patched:
+        print("KNOWN ISSUE: steer split across torn batch loses accepted message", flush=True)
 
 
 def check_subagent_interrupt(host, baseline):
@@ -214,12 +229,9 @@ def check_recording(smh, directory, mode, expected_runs, expected_steps, previou
 
 def build_host(directory, patched):
     host = directory / ("patched-host" if patched else "built-host")
+    revision = pinned_revision(patched)
     subprocess.run(["git", "clone", "--quiet", "--local", "--no-checkout", UPSTREAM, host], check=True)
-    subprocess.run(["git", "checkout", "--quiet", "--detach", ORIGINAL_REV], cwd=host, check=True)
-    if patched:
-        for line in (ROOT / "evidence/baseline/fixes.series").read_text().splitlines():
-            if line.strip() and not line.startswith("#"):
-                subprocess.run(["git", "apply", ROOT / line], cwd=host, check=True)
+    subprocess.run(["git", "checkout", "--quiet", "--detach", revision], cwd=host, check=True)
     workspace_bin = UPSTREAM / "node_modules/.bin"
     pnpm = workspace_bin / "pnpm"
     if not os.access(pnpm, os.X_OK):
@@ -230,11 +242,7 @@ def build_host(directory, patched):
         host / "node_modules/.bin", workspace_bin, os.environ["PATH"]]))}
     subprocess.run([pnpm, "install", "--frozen-lockfile", "--offline"], cwd=host, env=env, check=True)
     subprocess.run([host / "node_modules/.bin/pnpm", "run", "build:artifacts"], cwd=host, env=env, check=True)
-    if (subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=host, text=True).strip() != ORIGINAL_REV
-            or subprocess.check_output(["git", "diff", "--binary"], cwd=host) !=
-                (subprocess.check_output(["git", "diff", "--binary"], cwd=UPSTREAM) if patched else b"")
-            or subprocess.check_output(["git", "ls-files", "--others", "--exclude-standard"], cwd=host)):
-        raise ValueError("unexpected temporary Host source at " + ORIGINAL_REV)
+    check_checkout(host, revision)
     return host
 
 
@@ -283,6 +291,7 @@ def check_original(smh, directory, protocol):
     source = build_host(directory, False)
     (base / "upstream").symlink_to(source, target_is_directory=True)
     check_subagent_interrupt(source, "original")
+    check_job_crash(source, "original")
     record_steer_recovery(source, False)
     record_system(base, source)
     old = record_await(base, source, False)
@@ -360,6 +369,13 @@ def main():
     with tempfile.TemporaryDirectory(prefix="smh-recorded-") as tmp:
         patched = build_host(Path(tmp), True)
         check_subagent_interrupt(patched, "patched")
+        subprocess.run([patched / "node_modules/.bin/vitest", "run",
+                        "packages/core/agent-loop/tests/inbox.spec.ts",
+                        "packages/api/session-controller/tests/session-pending-submissions.client.spec.ts",
+                        "packages/client/ui-chat/tests/conversation-node-definitions.client.spec.ts"],
+                       cwd=patched, check=True)
+        print("queue move: Host projection, cold repair, submission receipts and Chat history passed", flush=True)
+        check_job_crash(patched, "patched")
         check_claim_crash(patched)
         print("claim crash: only the missing lane was restored across two cold opens", flush=True)
         record_steer_recovery(patched, True)

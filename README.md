@@ -8,7 +8,7 @@ Version 2 covers runtime authorization and isolation. Each unit states and prove
 
 The [model coverage for units 9–52](docs/LEAN-MODEL-COVERAGE.md) maps each specification to Lean theorems, runtime evidence and tested input bounds (in Chinese).
 
-**Current status.** Units 1–8 check the tool-call gate and isolation. Units 9–52 follow requests end to end through approval, queues, crash recovery, file delivery and the Web UI. The 52-unit review and its follow-ups confirmed ten implementation issues. Eight have patches, including issue 10 in the Host baseline. Issues 8 and 9 remain reproducible on both Host baselines. The [summary](summary.md) states what the Lean proofs establish and which specifications the implementation violates, with the evidence and patch status for each. These findings have not been reported upstream. Sections 1–3 below are the version 1 report and cover units 1–4 unless noted otherwise; section 3.2 also lists the ten issues.
+**Current status.** Units 1–8 check the tool-call gate and isolation. Units 9–52 follow requests end to end through approval, queues, crash recovery, file delivery and the Web UI. The 52-unit review and its follow-ups confirmed ten implementation issues. All ten have patches. The Host baseline includes nine findings, including atomic queue steering (8) and job audit settlement on writable resume (9). Issue 5 has a separately tested patch. The [summary](summary.md) states what the Lean proofs establish and which specifications the implementation violates, with the evidence and patch status for each. These findings have not been reported upstream. Sections 1–3 below are the version 1 report and cover units 1–4 unless noted otherwise; section 3.2 also lists the ten issues.
 
 ## Abstract
 
@@ -92,7 +92,7 @@ These properties are proved on the Lean models (35 theorems across units 1–4; 
 
 ### 3.2 Issues found
 
-System tests confirmed ten implementation issues. Each one is a specification we wrote that fails on the real implementation. The summary gives the violated property, the counterexample, the triggers, eight patched findings, two proposed approaches for issue 8 and one for issue 9. [Summary](summary.md)
+System tests confirmed ten implementation issues. Each violates a specification on the original implementation. The summary gives the violated property, the counterexample, the triggers and the patch and regression evidence for all ten findings. [Summary](summary.md)
 
 | # | Issue | Unit | Impact |
 |---|---|---|---|
@@ -103,11 +103,11 @@ System tests confirmed ten implementation issues. Each one is a specification we
 | 5 | Plugins can rewrite tool name and arguments (Issue 1 below) | 4 | Audit disagrees with execution |
 | 6 | Approvals pending at a crash never get a decision record | 23 | Audit only |
 | 7 | An old version URL can serve replaced file content | 25 | Minor |
-| 8 | A torn JSONL append during steering loses an accepted prompt, including with default zstd | 14 / 21 follow-up | Same-ID retry acknowledges the lost input without requeuing it |
-| 9 | A crash while a background job runs leaves its registration without a settlement record | crash-prefix sweep | Audit only |
+| 8 | A torn JSONL append during steering loses an accepted prompt, including with default zstd | 14 / 21 follow-up | Patched Host promotes it with a single durable move |
+| 9 | A crash while a background job runs leaves its registration without a settlement record | crash-prefix sweep / Unit 38 | Patched writable resume records one interrupted settlement |
 | 10 | An ordinary Web stop between a prompt's claim and its `user/message` loses the accepted prompt | await interleavings | The original loses the input. The patched Host restores it in all 25 in-window stop schedules |
 
-The issue 10 baseline patch covers ordinary Web stops. A separate candidate handles an explicit discard followed by a crash before turn closure. It is outside the patch series. [Finding and scope](findings/10-cancel-drops-claimed-prompt/README.md)
+The issue 10 baseline patch covers ordinary Web stops. A separate candidate handles an explicit discard followed by a crash before turn closure. It is outside the verified baseline. [Finding and scope](findings/10-cancel-drops-claimed-prompt/README.md)
 
 The rest of this section is the version 1 analysis of units 1–4.
 
@@ -167,7 +167,8 @@ The top level separates artifacts by role. Inside each role, folders are grouped
 | [lean/model/](lean/README.md) | The shared semantic model: `Model/*.lean` holds types and executable definitions, `Model/Proofs/*.lean` the theorems and refinements about them, `Replay.lean` the executable that replays recorded traces |
 | [lean/properties/](lean/README.md) | One Lean package per unit (`lean/properties/<topic>/<unit>/`): `UnitN/Model.lean` is the unit's own model, `UnitN/Proofs.lean` its proofs, `Replay.lean` the executable the implementation checks call |
 | [lean/smh/](lean/smh/) | The vendored smh library, pinned by [smh.rev](smh.rev) |
-| [evidence/](evidence/README.md) | Checks against the real implementation: the upstream baseline and fix series (`evidence/baseline/`), shared drivers and checks (`evidence/shared/`), and each unit's probes, tests and patches (`evidence/<topic>/<unit>/`) |
+| [upstream/](upstream) | Git submodule pointing to the verified harness in the lab repository |
+| [evidence/](evidence/README.md) | Checks against the real implementation: the original reference revision (`evidence/baseline/`), shared drivers and checks (`evidence/shared/`), and each unit's probes, tests and patches (`evidence/<topic>/<unit>/`) |
 | [findings/](findings/README.md) | The ten specifications the implementation violates, one folder each |
 | [docs/](docs/) | [PROPERTIES.md](docs/PROPERTIES.md) (generated traceability from each property to its rules, theorems, evidence and result), [LEAN-MODEL-COVERAGE.md](docs/LEAN-MODEL-COVERAGE.md), [EVENT-ATOMICITY.md](docs/EVENT-ATOMICITY.md), [TRUST-BASE.md](docs/TRUST-BASE.md), [PLAN.md](docs/PLAN.md), and [history/](docs/history/README.md) with the original per-unit reports |
 | [summary.md](summary.md) | What the Lean proofs establish, and the ten specifications the implementation violates (in Chinese) |
@@ -195,7 +196,7 @@ Files of one unit, by role:
 | Input space, probe and smh configuration | `evidence/<topic>/<unit>/domain*.json`, `probe.ts`, `smh.json` |
 | Integration tests and component comparisons | `evidence/<topic>/<unit>/*.e2e.ts`, `compare-*.mjs`, `run.sh` |
 | Triage, reviewed baselines, trace links, mutation patches | `evidence/<topic>/<unit>/triage.py`, `baseline*.json`, `trace.json`, `bugs/` |
-| Fix patches | `evidence/<topic>/<unit>/fix-*.diff`, applied in the order of `evidence/baseline/fixes.series` |
+| Verified fixes | The `upstream/` submodule pins the lab’s harness commit. Unit directories retain diff snapshots for earlier findings and independent reproductions. |
 | Original report | `docs/history/<topic>/<unit>.md` |
 
 Raw smh reports (`report*.json`) and mutation logs (`mutate.*`) are not committed; generate them locally with the commands below. Per-unit reports are in Chinese only for now.
@@ -305,7 +306,7 @@ Live text requires a declared, running occurrence with no settled result. A PTC 
 
 For registered calls with a fixed occurrence and approval ID during an observation, projecting the Host journal reproduces the decisions, child phases and selected inbox of `Model.system` after every trace of replies, claims, stops and completions. With ID reuse, a separate theorem covers every routed session event after stopping a pending child. Its cancelled card and approval persist, and its parent can receive only an aborted notice or no notice. [Journal projection](lean/model/Model/JournalSystem.lean) · [Stop under reuse](lean/model/Model/RetiredCall.lean)
 
-The session also models batch admission and execution identity. The original batch writer can produce unreadable history. The repaired writer rejects the entire duplicate batch before dispatch. For trusted field assignments, the model derives the tool body and result observer's name and arguments and compares them with the declaration. The Unit 4 identity-freeze patch is tested separately from the Host patch stack. [Execution policies](lean/model/Model/SessionExecution.lean) · [Unit 4](docs/history/gate/unit4-args.md)
+The session also models batch admission and execution identity. The original batch writer can produce unreadable history. The repaired writer rejects the entire duplicate batch before dispatch. For trusted field assignments, the model derives the tool body and result observer's name and arguments and compares them with the declaration. The Unit 4 identity-freeze patch is tested separately from the verified Host baseline. [Execution policies](lean/model/Model/SessionExecution.lean) · [Unit 4](docs/history/gate/unit4-args.md)
 
 The Host routes each event to a session. Within the session, a declaration is addressed by turn, step and tool-call ID. Approval replies carry an approval ID. A single cold transition restores outstanding inbox claims, settles pending approvals by their original IDs, and closes missing results using the same occurrence's start or declaration. The session also tracks an open file response across path replacement. Lean proves that late messages for an old occurrence preserve the newer occurrence and its approval. For every finite chain of fresh PTC child occurrences, each child records its immediate parent and inherits the root. Unit 27 exercises registered compositions through depth four in a real Web Host. For a policy requiring consent at each level, a missing grant prevents the write. Six identifier domains require explicit construction from wire strings. [Session semantics and proofs](lean/model/Model/Session.lean) · [PTC regression](docs/history/agents/unit27-concurrent-lineage.md) · [Identifier checks](evidence/shared/check-lean-models.py)
 
@@ -315,7 +316,7 @@ The lower-level file-server model tracks an inode table, the directory entry, ac
 
 Eight suites run the same schedules on a clean build of `2e39e70` and the patched Host or components. Each baseline supplies 2,909 traces and 16,785 checkpoints. The SDK approval, queue-claim published-job lifetime and Web Host stop recordings agree across versions. The differing schedules are card ID reuse (136/176), claimed-prompt recovery (60/180), the combined inbox and approval recovery cut (630/1,416), and a missing start in the cold card header (2/4). The driver checks the exact case sets. Other component comparisons and browser suites have the baselines listed in the inventory. [Dual-baseline driver](evidence/shared/check-recorded-cases.py) · [Web Host fixture](evidence/shared/system-stop.e2e.ts)
 
-**Crash consistency.** Persistence can expose any record prefix of a session log: complete batches and, for JSONL, the complete records of a torn final frame. Cold open appends its repair as one more batch, which can itself be torn. For each baseline, a sweep takes the final logs of the 60 Web Host stop schedules (parent and child sessions), the six steering scenarios and the 60 await-interleaving schedules. It cold-opens every record prefix and every partial repair with that build's own `openTurnClosers` and inbox projection. It then checks that turns close, approvals have decisions, declared calls have results, reopening adds nothing, accepted prompts survive unless the user deleted them, and job registrations are settled. The patched scan finds zero lost claims after cancellation (issue 10). It still detects the issue 8 split and issue 9 unsettled jobs. The original scan finds 200 lost claims after cancellation, alongside the claimed-prompt loss of issue 2 (627) and the open approvals of issue 6 (305). Any other violation fails the check. A per-event inventory records which operations write several records, whether an `await` separates them, and the evidence for each. [Event atomicity](docs/EVENT-ATOMICITY.md) · [Sweep](evidence/shared/crash-prefix-sweep.ts)
+**Crash consistency.** Persistence can expose any record prefix of a session log: complete batches and, for JSONL, the complete records of a torn final frame. Cold open appends its repair as one more batch, which can itself be torn. For each baseline, a sweep takes the final logs of the 60 Web Host stop schedules (parent and child sessions), the six steering scenarios and the 60 await-interleaving schedules. It cold-opens every record prefix and every partial repair with that build's own `openTurnClosers` and inbox projection. It then checks that turns close, approvals have decisions, declared calls have results, reopening adds nothing, accepted prompts survive unless the user deleted them, and job registrations are settled. The patched scan checks the jobs-local resume hook as well as turn repair. It requires zero torn steering moves, unsettled jobs and claims lost after cancellation (issues 8–10). The original scan finds 200 lost claims after cancellation, alongside the claimed-prompt loss of issue 2 (627) and the open approvals of issue 6 (305). Any other violation fails the check. A per-event inventory records which operations write several records, whether an `await` separates them, and the evidence for each. [Event atomicity](docs/EVENT-ATOMICITY.md) · [Sweep](evidence/shared/crash-prefix-sweep.ts)
 
 **Await interleavings.** The shared model treats each event as one step, while the Host suspends some operations at `await`s and serves other requests meanwhile. A real Web Host test pauses a prompt at each of the five `await`s between its claim splice and its `user/message`, and inside prompt admission. While it is paused, the test completes new prompts, steering prompts, same-ID retries, queue steering and stops, then releases it. The Lean model replays all 60 schedules on both baselines and matches every settled queue, admitted message, turn ending and retry receipt. Every schedule without a stop settles as if the other requests arrived after the prompt was recorded (`window_without_stop_linearizes`). The original loses the target on all 25 in-window stops (`stop_in_window_not_linearizable`). The patched Host returns it to its lane before closing the step or turn. All 25 then settle like stopping before the claim (`restoring_cancel_is_cancel_before_claim`). The other 35 schedules agree across builds. [Interleaving model](lean/model/Model/AwaitWindow.lean) · [Web Host test](evidence/shared/await-interleavings.e2e.ts) · [Issue 10](findings/10-cancel-drops-claimed-prompt/README.md)
 
@@ -339,11 +340,10 @@ Two conventions affect how results read. The patched baseline excludes the Unit 
 
 You need Git, Node.js 24.9 or later, Python 3, and Lean 4.36.0 (install with [elan](https://github.com/leanprover/elan) and make sure `lake` is on your `PATH`).
 
-From the repository root, fetch the code under test and smh:
+Initialize the pinned harness submodule from the repository root with an account that can read the lab repository, then install its dependencies and fetch smh:
 
 ```sh
-git clone https://github.com/deepseek-ai/deepseek-harness.git upstream
-git -C upstream checkout --detach 2e39e70496aa02986ca6a820c5d497e816b69d7e
+sh evidence/baseline/init-submodule.sh
 (cd upstream && npx -y pnpm@11.28.5 install --frozen-lockfile)
 
 git clone https://github.com/VeriInfra-Lab/semantic-modeling-harness.git ../semantic-modeling-harness
@@ -362,14 +362,16 @@ cd evidence/gate/unit1-gate
 
 The commands and expected results for the other units are in each unit's report under `docs/history/`. Mutation testing uses isolated workspace copies when possible and restores any files it has to edit in place. Keep `upstream/` unchanged while it runs.
 
-Units 9–52 run against 2e39e70 plus the fix patches listed in [evidence/baseline/fixes.series](evidence/baseline/fixes.series). Apply them to the fresh checkout, then run the project check from the repository root:
+The original Host is pinned in [original.rev](evidence/baseline/original.rev). The repaired Host is pinned by the Git entry for [upstream/](upstream). To compare the fixes and run the checks from the repository root:
 
 ```sh
-sh evidence/baseline/apply-fixes.sh
+git -C upstream log --oneline --reverse "$(cat evidence/baseline/original.rev)..HEAD"
 ./check.sh
 ```
 
-`check.sh` confirms that `upstream/` equals 2e39e70 plus the series, builds every Lean unit, audits theorem dependencies in the shared model and all 53 unit packages, checks shared refinements, builds temporary original and patched Hosts using the installed workspace pnpm and its offline store, replays eight suites and checks cold delivery across torn queue moves on both baselines, sweeps every record prefix of the recorded Host logs through each baseline's cold repair, and runs the component comparisons. Unit 1 and 7 kernel certificates run by default, as does the Unit 8 Seatbelt certificate on macOS. Unit 8 certifies only the macOS Seatbelt reference profile. The pinned upstream provider also ships Linux bwrap and Landlock, and the Windows restricted-token/ACL runner. Those backends have no corresponding deployment certificate here. On other platforms the run prints `SKIPPED` and lists the certificate in its closing summary. Use `REQUIRE_ALL_CERTIFICATES=1 ./check.sh` to require it. [Upstream runner selection](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70496aa02986ca6a820c5d497e816b69d7e/packages/sandbox/sandbox-local/README.md#runner-selection) · [Environmental assumptions and evidence](docs/TRUST-BASE.md)
+New fixes and their TypeScript tests belong in the lab harness repository. Publish the harness commit there first, then stage the new `upstream/` pointer in proof and run the checks before committing that pointer.
+
+`check.sh` checks the submodule revision, clean source tree and ancestry, builds every Lean unit, audits theorem dependencies in the shared model and all 53 unit packages, checks shared refinements, builds temporary original and patched Hosts using the installed workspace pnpm and its offline store, replays eight suites and checks cold delivery across torn queue moves on both baselines, sweeps every record prefix of the recorded Host logs through each baseline's cold repair, and runs the component comparisons. Unit 1 and 7 kernel certificates run by default, as does the Unit 8 Seatbelt certificate on macOS. Unit 8 certifies only the macOS Seatbelt reference profile. The pinned upstream provider also ships Linux bwrap and Landlock, and the Windows restricted-token/ACL runner. Those backends have no corresponding deployment certificate here. On other platforms the run prints `SKIPPED` and lists the certificate in its closing summary. Use `REQUIRE_ALL_CERTIFICATES=1 ./check.sh` to require it. [Upstream runner selection](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70496aa02986ca6a820c5d497e816b69d7e/packages/sandbox/sandbox-local/README.md#runner-selection) · [Environmental assumptions and evidence](docs/TRUST-BASE.md)
 
 The default run also certifies production batch handling (31), queued request and approval recovery (21, 23), file version responses (25) and SDK approval binding (5). Each affected unit is measured separately on both builds. [Input domains and limits](docs/LEAN-MODEL-COVERAGE.md#新增有限域证书)
 

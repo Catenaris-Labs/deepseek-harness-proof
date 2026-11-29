@@ -1002,13 +1002,18 @@
   {
     "id": "model.job-settlement",
     "unit": null,
-    "claim": "每个任务登记都有对应的结算记录。",
+    "claim": "持有写权的会话在新进程中恢复时，每个仍未结算的本地任务登记补一条中断结算；重复打开不再追加。",
     "rules": null,
-    "theorems": [],
-    "evidence": [
-      "evidence/shared/crash-prefix-sweep.ts"
+    "theorems": [
+      "Model.JobAudit.cold_open_settles_all",
+      "Model.JobAudit.second_open_adds_no_settlements"
     ],
-    "status": "open",
+    "evidence": [
+      "evidence/shared/crash-prefix-sweep.ts",
+      "evidence/recovery/unit38-job-host-crash/job-crash.e2e.ts",
+      "evidence/recovery/unit38-job-host-crash/fix-interrupted-job-audit.diff"
+    ],
+    "status": "fixed",
     "findings": [
       9
     ]
@@ -1131,9 +1136,10 @@
     ],
     "evidence": [
       "evidence/shared/steer-recovery/steer-recovery.e2e.ts",
-      "evidence/shared/crash-prefix-sweep.ts"
+      "evidence/shared/crash-prefix-sweep.ts",
+      "evidence/turns/unit14-queue-claim/fix-atomic-queue-steer.diff"
     ],
-    "status": "open",
+    "status": "fixed",
     "findings": [
       8
     ],

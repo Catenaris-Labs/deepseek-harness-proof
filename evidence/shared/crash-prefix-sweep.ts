@@ -18,9 +18,18 @@ type Kind = 'turn-open' | 'approval-open' | 'tool-unanswered' | 'not-idempotent'
 
 const [baseline, dumpPath] = process.argv.slice(2)
 if (baseline !== 'patched' && baseline !== 'original') throw new Error('baseline must be patched or original')
-const logs: { source: string, events: Event[] }[] = readFileSync(dumpPath!, 'utf8').trimEnd().split('\n').map(l => JSON.parse(l))
+const logs: { source: string, sessionId: string, events: Event[] }[] = readFileSync(dumpPath!, 'utf8').trimEnd().split('\n').map(l => JSON.parse(l))
 
-const repair = (events: Event[]) => openTurnClosers(events, { kind: 'interrupted' }) as Event[]
+const recoverJobs = baseline === 'patched'
+  ? (await import(new URL('../../../../packages/jobs/jobs-local/src/recovery.ts', import.meta.url).href)).interruptedJobs
+  : undefined
+
+function repair(events: Event[], owner: string): Event[] {
+  const turn = openTurnClosers(events, { kind: 'interrupted' })
+  // A cold process has an empty registry. Freeze the audit clock for idempotence comparisons.
+  const jobs = recoverJobs?.(owner, events, () => false, 2000000000000) ?? []
+  return [...turn, ...jobs.map((data: Event) => ({ type: 'job/settled', data }))]
+}
 const accepted = (m: Event) => (m.source?.kind === 'user' || m.source?.kind === 'retry') && 'rpcId' in m.source
 
 /** Replay the production inbox projection, reporting the messages each splice removed. */
@@ -40,7 +49,9 @@ function lanes(events: Event[], visit?: (index: number, event: Event, removed: E
 function deletedOnPurpose(full: Event[]) {
   const removedAt = new Map<string, number>()
   lanes(full, (index, event, removed) => {
-    if (event.data.outcome === 'canceled') for (const m of removed) removedAt.set(m.id, index)
+    if (event.data.outcome !== 'canceled') return
+    const reinserted = new Set(event.data.inserted.map((message: Event) => message.id))
+    for (const m of removed) if (!reinserted.has(m.id)) removedAt.set(m.id, index)
   })
   for (const [id, at] of [...removedAt]) {
     if (full.slice(at + 1).some(e => (e.type === 'agent/inbox/spliced' && e.data.inserted.some((m: Event) => m.id === id))
@@ -50,7 +61,7 @@ function deletedOnPurpose(full: Event[]) {
 }
 
 /** Invariants of one opened log; `prefix` is the durable part before any repair. */
-function violations(opened: Event[], prefix: Event[], full: Event[], purposeful: Set<string>) {
+function violations(opened: Event[], prefix: Event[], full: Event[], purposeful: Set<string>, owner: string) {
   const found: { kind: Kind, detail: string }[] = []
   let open = 0
   for (const e of opened) {
@@ -73,14 +84,14 @@ function violations(opened: Event[], prefix: Event[], full: Event[], purposeful:
     if (e.type === 'tool/result') declared.delete(`${e.data.turn}/${e.data.step}/${e.data.message.source.callId}`)
   }
   for (const id of declared.values()) found.push({ kind: 'tool-unanswered', detail: id })
-  // job/registered and job/settled are a log-only pair; cold open has no closer for it.
+  // Check the writable session’s audit independently of the jobs registry.
   const jobs = new Set<string>()
   for (const e of opened) {
-    if (e.type === 'job/registered') jobs.add(e.data.jobId)
-    if (e.type === 'job/settled') jobs.delete(e.data.jobId)
+    if (e.type === 'job/registered' && e.data.owner === owner) jobs.add(e.data.jobId)
+    if (e.type === 'job/settled' && e.data.owner === owner) jobs.delete(e.data.jobId)
   }
   for (const id of jobs) found.push({ kind: 'job-unsettled', detail: id })
-  if (repair(opened).length !== 0) found.push({ kind: 'not-idempotent', detail: 'second open appends closers' })
+  if (repair(opened, owner).length !== 0) found.push({ kind: 'not-idempotent', detail: 'second open appends closers' })
 
   const state = lanes(opened)
   const delivered = new Set([...state['next-turn'], ...state['next-step']].map((m: Event) => m.id))
@@ -114,28 +125,29 @@ function violations(opened: Event[], prefix: Event[], full: Event[], purposeful:
 
 // Web cancellation restores unadmitted input only on the patched baseline.
 const allowed: Record<string, Kind[]> = {
-  patched: ['steer-split', 'job-unsettled'],
+  patched: [],
   original: ['steer-split', 'job-unsettled', 'cancel-claim', 'claim-split', 'approval-open'],
 }
 const seen = new Map<Kind, number>()
 const unexpected: string[] = []
 let opens = 0
 let prefixes = 0
-for (const { source, events: full } of logs) {
+for (const { source, sessionId, events: full } of logs) {
+  if (!sessionId) throw new Error('missing owner in crash recording: ' + source)
   const purposeful = deletedOnPurpose(full)
   for (let k = 0; k <= full.length; k++) {
     const prefix = full.slice(0, k)
-    const closers = repair(prefix)
+    const closers = repair(prefix, sessionId)
     prefixes++
     // j = closers.length is the completed repair; shorter j are torn repair batches.
     for (let j = 0; j <= closers.length; j++) {
       const partial = prefix.concat(closers.slice(0, j))
-      const opened = partial.concat(repair(partial))
+      const opened = partial.concat(repair(partial, sessionId))
       opens++
       // A torn repair batch that already wrote everything must equal the single repair.
       if (j === closers.length && JSON.stringify(opened.slice(prefix.length).map(e => e.data))
         !== JSON.stringify(closers.map(e => e.data))) unexpected.push(`${source}@${k}: repair is not stable`)
-      for (const v of violations(opened, prefix, full, purposeful)) {
+      for (const v of violations(opened, prefix, full, purposeful, sessionId)) {
         seen.set(v.kind, (seen.get(v.kind) ?? 0) + 1)
         if (!allowed[baseline]!.includes(v.kind)) unexpected.push(`${source}@${k}+${j}: ${v.kind} ${v.detail}`)
       }

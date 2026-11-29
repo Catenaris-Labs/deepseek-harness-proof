@@ -1,3 +1,4 @@
+import { inboxProjectionDefinition } from '../../../../packages/core/agent-loop/src/inbox.ts'
 // Read only the frame emitted by this test Host. Classify each possible byte count
 // with the same incomplete-frame decoder and complete-record scanner as cold open.
 import { expect } from 'vitest'
@@ -26,7 +27,7 @@ function blockEnds(frame: Buffer) {
   return ends
 }
 
-export async function scanAppend(prior: Buffer, frame: Buffer, before: readonly SessionEvent[], after: readonly SessionEvent[]) {
+export async function scanAppend(prior: Buffer, frame: Buffer, before: readonly SessionEvent[], after: readonly SessionEvent[], id: string) {
   const oldFrames = scanZstdFrames(prior)
   expect(oldFrames.tornStart).toBeUndefined()
   const [header, ...history] = await Promise.all(oldFrames.frames.map(f => decompressZstdFrame(prior.subarray(f.start, f.end))))
@@ -52,7 +53,10 @@ export async function scanAppend(prior: Buffer, frame: Buffer, before: readonly 
     const count = events.length - before.length
     expect(count).toBeGreaterThanOrEqual(0)
     expect(events).toEqual(after.slice(0, events.length))
-    if (count === after.length - before.length - 1) {
+    const queues = events.reduce(inboxProjectionDefinition.apply, inboxProjectionDefinition.init())
+    const copies = [...queues['next-turn'], ...queues['next-step']].filter(m => m.id === id)
+    expect(copies.length).toBeLessThanOrEqual(1)
+    if (copies.length === 0) {
       middle.push(end)
       middlePlainBytes.add(plaintext.length)
     }

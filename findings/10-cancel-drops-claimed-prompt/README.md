@@ -25,7 +25,7 @@
 
 **基线的跨重启回归。** 真实 Web Host 先让 `next-step` 的恢复 splice 落盘，在下一条 `next-turn` 恢复写入前受控地终止进程。第一次冷打开只补缺少的 `next-turn`；第二次没有重复写。回归核对原消息 ID、请求元数据和终态。[进程回归](../../evidence/turns/unit17-stop-boundary/claim-crash.e2e.ts)
 
-**待审的 #2 持久化补丁。** 基线的 `keepInbox: false` 对已领取输入只做内存丢弃。如果随即杀掉 Host，且还没有步骤或回合结尾，冷恢复看到的日志与“刚领取就崩溃”相同，会放回两个 ID。这项未进 `fixes.series`。可选补丁增加必需的持久化事件 `agent/inbox/claims-discarded` 和 `Agent.cancel` 的 `void | Promise<void>` 回执，调用端可等待落盘，旧 Host 不能读取包含新事件的日志。测试注入 flush 失败、重试，并在回执成功后立即 SIGKILL；独立运行器比较基线和加补丁后的两次冷打开，并遍历带丢弃决定的前缀和部分修复。现有 Lean 定理覆盖的是 Web 停止，没有证明这套持久化协议。常规前缀扫描的 186 份日志不包含这个显式丢弃调度，故单独报告。[候选补丁](../../evidence/turns/unit17-stop-boundary/fix-durable-claim-discard.diff) · [独立对照](../../evidence/turns/unit17-stop-boundary/optional-discard/check.py)
+**待审的 #2 持久化补丁。** 基线的 `keepInbox: false` 对已领取输入只做内存丢弃。如果随即杀掉 Host，且还没有步骤或回合结尾，冷恢复看到的日志与“刚领取就崩溃”相同，会放回两个 ID。这项未纳入修复版基线。可选补丁增加必需的持久化事件 `agent/inbox/claims-discarded` 和 `Agent.cancel` 的 `void | Promise<void>` 回执，调用端可等待落盘，旧 Host 不能读取包含新事件的日志。测试注入 flush 失败、重试，并在回执成功后立即 SIGKILL；独立运行器比较基线和加补丁后的两次冷打开，并遍历带丢弃决定的前缀和部分修复。现有 Lean 定理覆盖的是 Web 停止，没有证明这套持久化协议。常规前缀扫描的 186 份日志不包含这个显式丢弃调度，故单独报告。[候选补丁](../../evidence/turns/unit17-stop-boundary/fix-durable-claim-discard.diff) · [独立对照](../../evidence/turns/unit17-stop-boundary/optional-discard/check.py)
 
 拆分后，agent-loop、session、agent、ACP、subagent、goal 与 session-controller 共 174 个测试文件在两种配置都通过。基线通过 3,779 个用例，加候选补丁后通过 3,780 个，多出的一例检查丢弃回执失败与重试。独立 Host 对照在同一崩溃点观察到基线放回两条消息，带候选补丁时两次冷打开均为零。
 

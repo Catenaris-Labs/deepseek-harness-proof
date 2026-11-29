@@ -28,7 +28,7 @@ if (process.env.DSH_TEST_BACKEND === 'jsonl') {
     const payload = args.at(-1)
     if (!this.sourceSQL.startsWith('INSERT INTO frames ') || !(payload instanceof Uint8Array)) return run.apply(this, args)
     const row = JSON.parse(Buffer.from(payload).toString())
-    const removal = row.type === 'agent/inbox/spliced' && row.data.outcome === 'canceled'
+    const removal = row.type === 'agent/inbox/moved' || (row.type === 'agent/inbox/spliced' && row.data.outcome === 'canceled')
     if (removal && process.env.DSH_TEST_SQL_CUT === 'sqlite-before') {
       observe({ op: 'before-remove', seq: row.seq })
       process.kill(process.pid, 'SIGKILL')

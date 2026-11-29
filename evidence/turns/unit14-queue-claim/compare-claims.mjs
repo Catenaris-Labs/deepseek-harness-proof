@@ -71,6 +71,7 @@ async function changes(ops) {
     if (name === 'agent/inbox/claimed') claimed.push(row(payload.message))
   } })
   const agent = { id: 'queue', status: 'running', inbox, session,
+    steerQueued(id) { return inbox.steerQueued(id, false) },
     steer(message) { inbox.append('next-step', message) } }
   const controller = new SessionCommandController({ agents: new Map([[agent.id, agent]]) }, {}, '/fixture')
   for (const id of ['target', 'next-one', 'next-two']) {

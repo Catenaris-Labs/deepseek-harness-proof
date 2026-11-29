@@ -206,7 +206,7 @@ for (const steps of stopSchedules()) it(steps.join(' → '), async () => {
       for (const [role, log] of [['parent', parent.session], ['child', session]] as const) {
         expect(Number(log.inheritedEventCount)).toBe(0)
         await appendFile(process.env.DSH_SESSION_DUMP, JSON.stringify({
-          source: `system-stop:${steps.join('-')}:${role}`, events: log.ownEvents(),
+          source: `system-stop:${steps.join('-')}:${role}`, sessionId: log.id, events: log.ownEvents(),
         }) + '\n')
       }
     }

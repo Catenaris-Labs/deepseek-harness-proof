@@ -108,7 +108,9 @@ function facts(events: readonly SessionEvent[]) {
   const settled = events.filter(e => e.type === 'job/settled')
   expect(settled.length).toBeLessThanOrEqual(1)
   for (const e of settled) {
-    expect(e.data).toMatchObject({ ...reg, producerReported: true })
+    const interrupted = String(e.data.cause) === 'interrupted'
+    expect(e.data).toMatchObject({ ...reg, producerReported: !interrupted })
+    if (interrupted) expect(e.data).toMatchObject({ status: 'failed', detail: expect.stringContaining('interrupted') })
     expect(e.data.finishedAt).toBeGreaterThanOrEqual(reg.startedAt)
   }
   const readCalls = events.filter(e => e.type === 'tool/call' && e.data.name === 'job_output')
@@ -122,7 +124,7 @@ function facts(events: readonly SessionEvent[]) {
   const tailStored = JSON.stringify(events).includes(ring)
   expect(tailStored).toBe(noticeOutput.includes('ring'))
   for (const message of notices) expect(JSON.stringify(message.content)).toContain(reg.jobId)
-  return { id: reg.jobId, owner: reg.owner, settlement: settled[0]?.data.status ?? null,
+  return { id: reg.jobId, owner: reg.owner, settlement: settled.find(e => e.data.producerReported)?.data.status ?? null,
     saved: markers(JSON.stringify(reads[0].data.message.content)), noticeOutput }
 }
 
@@ -224,12 +226,19 @@ it.each(cases)('recovers a local $mode job (large output: $wide)', async ({ mode
     expect(originalRequests.length).toBe(mode === 'running' ? 3 : 4)
     const cold = []
     await first.host.crash()
+    const patched = process.env.DSH_JOB_AUDIT_BASELINE !== 'original'
+    function audit(events: readonly SessionEvent[]) {
+      return events.filter(e => e.type === 'job/settled' && String(e.data.cause) === 'interrupted')
+    }
+    let firstAudit: readonly SessionEvent[] | undefined
     for (let i = 0; i < 2; i++) {
       const next = await boot()
       const log = await next.rpc<{ records: { type: string; event: SessionEvent }[]; hasMore: boolean }>('session/events',
         { address: { kind: 'session', sessionId }, maxMessages: 80 })
       expect(log.hasMore).toBe(false)
       const events = log.records.map(r => r.event)
+      expect(audit(events)).toEqual(firstAudit ?? [])
+      expect(audit(await physicalLog(sessions, sessionId))).toEqual(firstAudit ?? [])
       expect(events.slice(0,before.length)).toEqual(before)
       expect(facts(await physicalLog(sessions, sessionId))).toEqual(disk)
       const roster = await stream(next.url, 'job/list', { sessionId }, v => v.type === 'rows')
@@ -247,6 +256,10 @@ it.each(cases)('recovers a local $mode job (large output: $wide)', async ({ mode
         .toEqual([plan.listed, plan.missing, plan.saved, plan.notice])
       expect(await next.rpc('session/prompt', prompt)).toEqual({ accepted: true })
       await next.host.flush(sessionId)
+      const repaired = audit(await physicalLog(sessions, sessionId))
+      expect(repaired).toHaveLength(mode === 'running' && patched ? 1 : 0)
+      if (firstAudit) expect(repaired).toEqual(firstAudit)
+      firstAudit = repaired
       expect(await next.rpc('session/state', { sessionId })).toMatchObject({ running: false })
       expect(facts(await physicalLog(sessions, sessionId))).toEqual(disk)
       await check(next.host)

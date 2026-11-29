@@ -27,7 +27,7 @@ summarize() {
 trap summarize EXIT
 
 echo "== baseline"
-sh evidence/baseline/apply-fixes.sh --check
+python3 evidence/shared/host_baseline.py
 
 echo "== Lean build and theorem audit"
 (cd lean/model && lake build Model model-replay)

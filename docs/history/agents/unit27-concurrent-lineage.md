@@ -1,6 +1,6 @@
 # 单元 27 · 多 agent 并发与 PTC 调用层级
 
-当前实测使用 `2e39e70` 加仓库的 `evidence/baseline/fixes.series`。四条真实 Chrome 用例分别走普通工具、标准 PTC、显式组合到第三层和第四层。两条并发会话的四份正常轨迹均获 Lean 接受，八份故意错配的轨迹均被拒绝。[Lean 规格与定理](../../../lean/properties/agents/unit27-concurrent-lineage/Unit27/Proofs.lean) · [Web 用例](../../../evidence/agents/unit27-concurrent-lineage/concurrent-lineage.e2e.ts)
+本次历史实测使用 `2e39e70` 加仓库的 `evidence/baseline/fixes.series`。四条真实 Chrome 用例分别走普通工具、标准 PTC、显式组合到第三层和第四层。两条并发会话的四份正常轨迹均获 Lean 接受，八份故意错配的轨迹均被拒绝。[Lean 规格与定理](../../../lean/properties/agents/unit27-concurrent-lineage/Unit27/Proofs.lean) · [Web 用例](../../../evidence/agents/unit27-concurrent-lineage/concurrent-lineage.e2e.ts)
 
 ## 同一个调用 ID 如何区分
 

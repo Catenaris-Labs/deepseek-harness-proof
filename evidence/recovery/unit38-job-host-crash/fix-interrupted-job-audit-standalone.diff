@@ -1,0 +1,754 @@
+diff --git a/docs/persistence-catalog.i18n.yaml b/docs/persistence-catalog.i18n.yaml
+index 73ca9368d8..8d01863e83 100644
+--- a/docs/persistence-catalog.i18n.yaml
++++ b/docs/persistence-catalog.i18n.yaml
+@@ -9,8 +9,8 @@
+   en: 1387c4505dde2faf
+   zh: 48570fa1c13d6910
+ /session-persistence-event-catalog/persistence-type-fingerprints:
+-  en: 3de1bc82a91b1fda
+-  zh: e4268205f18b81e8
++  en: 0cdb53ad2a0e016b
++  zh: 9d370d4150cf01c7
+ /session-persistence-event-catalog/event-envelope:
+   en: 5cae0233560db4d6
+   zh: c8f5efc48be52095
+@@ -1110,14 +1110,11 @@
+   en: b3b7b8a3414bcb6b
+   zh: 06be5b8e56bacedf
+ /session-persistence-event-catalog/resolved-persistence-types/jobregistereddata:
+-  en: f604eebb973fe2cf
+-  zh: 0c0aba1e17ecf66e
+-/session-persistence-event-catalog/resolved-persistence-types/jobsettlecause:
+-  en: 3f193f1c8bbae065
+-  zh: b8c828959d28480d
++  en: c3017016a334a538
++  zh: d65f415e95097a63
+ /session-persistence-event-catalog/resolved-persistence-types/jobsettleddata:
+-  en: fc8caf270a7581f7
+-  zh: b467e1d4191106eb
++  en: 0967becdcff341c3
++  zh: 8f7efca88b616ffc
+ /session-persistence-event-catalog/resolved-persistence-types/jobtoolcall:
+   en: 7ffee3cc96604a88
+   zh: 026abfab0e46c21a
+@@ -1419,8 +1416,11 @@
+   en: 9e296094df7462ba
+   zh: e7e3255a3ada9279
+ /session-persistence-event-catalog/resolved-persistence-types/union-3-variants~4:
+-  en: 4ac5570e2b5181be
+-  zh: 447832dc281d0caf
++  en: 93aaf79f581aa8ef
++  zh: d4fc2767efedee18
++/session-persistence-event-catalog/resolved-persistence-types/union-4-variants:
++  en: 1c1f8cec98b401e9
++  zh: d2dfb94369ec7716
+ /session-persistence-event-catalog/resolved-persistence-types/union-5-variants:
+   en: f60d7d997e33f12d
+   zh: ec049a1c1ab9f8b3
+@@ -2082,11 +2082,11 @@
+   en: bf512693267d4262
+   zh: 805710898b4e913a
+ /session-persistence-event-catalog/resolved-persistence-types/type-job-registered:
+-  en: 734d3bb283cc6f66
+-  zh: 75bcb55f71673e34
++  en: 3f244f0c88d46a83
++  zh: 7d91c3fcff476398
+ /session-persistence-event-catalog/resolved-persistence-types/type-job-settled:
+-  en: 742c3a1543414ecb
+-  zh: e256fb92d72b8184
++  en: b230434fe34fe036
++  zh: 13ba688e6ea613e5
+ /session-persistence-event-catalog/resolved-persistence-types/type-llm-retry:
+   en: 6d026baeac30a0f1
+   zh: 55131683e3d5ed27
+diff --git a/docs/persistence-catalog.md b/docs/persistence-catalog.md
+index ea4be01ac2..c117746ea0 100644
+--- a/docs/persistence-catalog.md
++++ b/docs/persistence-catalog.md
+@@ -45,7 +45,7 @@ The [format references](persistence-changes/historical-formats/README.md) cover
+ | `event:hook/result` | event | `e75916628f3f10c2d50658bd143052a46285fbf1a9a700ba54947614603d26b4` | [`{ type: "hook/result" }`](#persistence-type-sha256-e75916628f3f10c2d50658bd143052a46285fbf1a9a700ba54947614603d26b4) |
+ | `event:image/offload` | event | `b222069eea2d768065161c1147b1f2c78c1b54328c84b3586ae5c8f91b8ed35e` | [`{ type: "image/offload" }`](#persistence-type-sha256-b222069eea2d768065161c1147b1f2c78c1b54328c84b3586ae5c8f91b8ed35e) |
+ | `event:job/registered` | event | `f5520c1d261ca86ea03735799c311a0a9ede8babb588cf0a65422576d2ee0ad1` | [`{ type: "job/registered" }`](#persistence-type-sha256-f5520c1d261ca86ea03735799c311a0a9ede8babb588cf0a65422576d2ee0ad1) |
+-| `event:job/settled` | event | `edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf` | [`{ type: "job/settled" }`](#persistence-type-sha256-edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf) |
++| `event:job/settled` | event | `4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40` | [`{ type: "job/settled" }`](#persistence-type-sha256-4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40) |
+ | `event:llm/retry` | event | `525254db03b1d1e6b74cf55aced52817568331ac1f96c0818728910b6692e336` | [`{ type: "llm/retry" }`](#persistence-type-sha256-525254db03b1d1e6b74cf55aced52817568331ac1f96c0818728910b6692e336) |
+ | `event:llm/retry-started` | event | `48e5c9861f16ac07e78cb7b5ae9dabdf7bb85c58baed5a51b4ad275050ea58e3` | [`{ type: "llm/retry-started" }`](#persistence-type-sha256-48e5c9861f16ac07e78cb7b5ae9dabdf7bb85c58baed5a51b4ad275050ea58e3) |
+ | `event:model/selection` | event | `35203ba7ad5ef6f97d556b85df20ae98f04f09c65748cecdf8eefdb8b6405ffc` | [`{ type: "model/selection" }`](#persistence-type-sha256-35203ba7ad5ef6f97d556b85df20ae98f04f09c65748cecdf8eefdb8b6405ffc) |
+@@ -3915,25 +3915,7 @@ Sources: [`packages/jobs/jobs/src/types.ts:24`](../packages/jobs/jobs/src/types.
+ | `startedAt` | required | `number` |
+ | `toolCall` | optional | [`JobToolCall`](#persistence-type-sha256-39cf2d3ff8bac81c62d49ac2ba38a095b18e80f3ad700819fa1f650a4e60197f) |
+ 
+-<a id="persistence-type-sha256-750a2b129d67704df675c06823c20c80b65cbae89d5aaa914fd5a72e3df395b5"></a>
+-
+-<a id="persistence-type-jobsettlecause"></a>
+-
+-<a id="persistence-type-packagesjobsjobssrctypestsjobsettlecause"></a>
+-
+-### `JobSettleCause`
+-
+-SHA-256: `750a2b129d67704df675c06823c20c80b65cbae89d5aaa914fd5a72e3df395b5`
+-
+-Sources: [`packages/jobs/jobs/src/types.ts:253`](../packages/jobs/jobs/src/types.ts)
+-
+-One of:
+-
+-- `"kill"`
+-- `"producer"`
+-- `"teardown"`
+-
+-<a id="persistence-type-sha256-611d82d2dc50df706cf08a0fc04bc8eaf78083391fe6f10313de943e615dd2da"></a>
++<a id="persistence-type-sha256-37c10494186c31285c65f5e7bcac5a81ef70841279d13c8cf51d16e488f7aff5"></a>
+ 
+ <a id="persistence-type-jobsettleddata"></a>
+ 
+@@ -3941,13 +3923,13 @@ One of:
+ 
+ ### `JobSettledData`
+ 
+-SHA-256: `611d82d2dc50df706cf08a0fc04bc8eaf78083391fe6f10313de943e615dd2da`
++SHA-256: `37c10494186c31285c65f5e7bcac5a81ef70841279d13c8cf51d16e488f7aff5`
+ 
+ Sources: [`packages/jobs/jobs/src/types.ts:40`](../packages/jobs/jobs/src/types.ts)
+ 
+ | Property | Presence | Type |
+ |---|---|---|
+-| `cause` | required | [`JobSettleCause`](#persistence-type-sha256-750a2b129d67704df675c06823c20c80b65cbae89d5aaa914fd5a72e3df395b5) |
++| `cause` | required | [`union (4 variants)`](#persistence-type-sha256-4c82004551ad7fdda850e8d6b3b4b78a6d047ea2173497692c8623bfb80a8375) |
+ | `detail` | optional | `string` |
+ | `finishedAt` | required | `number` |
+ | `jobId` | required | `string` |
+@@ -5840,6 +5822,19 @@ One of:
+ - `"in_progress"`
+ - `"pending"`
+ 
++<a id="persistence-type-sha256-4c82004551ad7fdda850e8d6b3b4b78a6d047ea2173497692c8623bfb80a8375"></a>
++
++### `union (4 variants)`
++
++SHA-256: `4c82004551ad7fdda850e8d6b3b4b78a6d047ea2173497692c8623bfb80a8375`
++
++One of:
++
++- `"interrupted"`
++- `"kill"`
++- `"producer"`
++- `"teardown"`
++
+ <a id="persistence-type-sha256-866f7b2dbdc5b421eab3e629312d1c839b75c259633b4b43b50d23bac44d92a0"></a>
+ 
+ ### `union (5 variants)`
+@@ -8687,17 +8682,17 @@ SHA-256: `f5520c1d261ca86ea03735799c311a0a9ede8babb588cf0a65422576d2ee0ad1`
+ | `time` | required | `number` |
+ | `type` | required | `"job/registered"` |
+ 
+-<a id="persistence-type-sha256-edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf"></a>
++<a id="persistence-type-sha256-4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40"></a>
+ 
+ <a id="persistence-type-eventjobsettled"></a>
+ 
+ ### `{ type: "job/settled" }`
+ 
+-SHA-256: `edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf`
++SHA-256: `4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40`
+ 
+ | Property | Presence | Type |
+ |---|---|---|
+-| `data` | required | [`JobSettledData`](#persistence-type-sha256-611d82d2dc50df706cf08a0fc04bc8eaf78083391fe6f10313de943e615dd2da) |
++| `data` | required | [`JobSettledData`](#persistence-type-sha256-37c10494186c31285c65f5e7bcac5a81ef70841279d13c8cf51d16e488f7aff5) |
+ | `ignorable` | optional | `true` |
+ | `seq` | required | `number` |
+ | `time` | required | `number` |
+diff --git a/docs/persistence-catalog.zh.md b/docs/persistence-catalog.zh.md
+index aa7a5f1a29..9444867923 100644
+--- a/docs/persistence-catalog.zh.md
++++ b/docs/persistence-catalog.zh.md
+@@ -47,7 +47,7 @@
+ | `event:hook/result` | event | `e75916628f3f10c2d50658bd143052a46285fbf1a9a700ba54947614603d26b4` | [`{ type: "hook/result" }`](#persistence-type-sha256-e75916628f3f10c2d50658bd143052a46285fbf1a9a700ba54947614603d26b4) |
+ | `event:image/offload` | event | `b222069eea2d768065161c1147b1f2c78c1b54328c84b3586ae5c8f91b8ed35e` | [`{ type: "image/offload" }`](#persistence-type-sha256-b222069eea2d768065161c1147b1f2c78c1b54328c84b3586ae5c8f91b8ed35e) |
+ | `event:job/registered` | event | `f5520c1d261ca86ea03735799c311a0a9ede8babb588cf0a65422576d2ee0ad1` | [`{ type: "job/registered" }`](#persistence-type-sha256-f5520c1d261ca86ea03735799c311a0a9ede8babb588cf0a65422576d2ee0ad1) |
+-| `event:job/settled` | event | `edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf` | [`{ type: "job/settled" }`](#persistence-type-sha256-edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf) |
++| `event:job/settled` | event | `4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40` | [`{ type: "job/settled" }`](#persistence-type-sha256-4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40) |
+ | `event:llm/retry` | event | `525254db03b1d1e6b74cf55aced52817568331ac1f96c0818728910b6692e336` | [`{ type: "llm/retry" }`](#persistence-type-sha256-525254db03b1d1e6b74cf55aced52817568331ac1f96c0818728910b6692e336) |
+ | `event:llm/retry-started` | event | `48e5c9861f16ac07e78cb7b5ae9dabdf7bb85c58baed5a51b4ad275050ea58e3` | [`{ type: "llm/retry-started" }`](#persistence-type-sha256-48e5c9861f16ac07e78cb7b5ae9dabdf7bb85c58baed5a51b4ad275050ea58e3) |
+ | `event:model/selection` | event | `35203ba7ad5ef6f97d556b85df20ae98f04f09c65748cecdf8eefdb8b6405ffc` | [`{ type: "model/selection" }`](#persistence-type-sha256-35203ba7ad5ef6f97d556b85df20ae98f04f09c65748cecdf8eefdb8b6405ffc) |
+@@ -3917,25 +3917,7 @@ SHA-256: `e3056e0dda3a379e895386e368c3ce42131460ea65e410e1d091cca98a347305`
+ | `startedAt` | 必需 | `number` |
+ | `toolCall` | 可选 | [`JobToolCall`](#persistence-type-sha256-39cf2d3ff8bac81c62d49ac2ba38a095b18e80f3ad700819fa1f650a4e60197f) |
+ 
+-<a id="persistence-type-sha256-750a2b129d67704df675c06823c20c80b65cbae89d5aaa914fd5a72e3df395b5"></a>
+-
+-<a id="persistence-type-jobsettlecause"></a>
+-
+-<a id="persistence-type-packagesjobsjobssrctypestsjobsettlecause"></a>
+-
+-### `JobSettleCause`
+-
+-SHA-256: `750a2b129d67704df675c06823c20c80b65cbae89d5aaa914fd5a72e3df395b5`
+-
+-来源：[`packages/jobs/jobs/src/types.ts:253`](../packages/jobs/jobs/src/types.ts)
+-
+-以下类型之一：
+-
+-- `"kill"`
+-- `"producer"`
+-- `"teardown"`
+-
+-<a id="persistence-type-sha256-611d82d2dc50df706cf08a0fc04bc8eaf78083391fe6f10313de943e615dd2da"></a>
++<a id="persistence-type-sha256-37c10494186c31285c65f5e7bcac5a81ef70841279d13c8cf51d16e488f7aff5"></a>
+ 
+ <a id="persistence-type-jobsettleddata"></a>
+ 
+@@ -3943,13 +3925,13 @@ SHA-256: `750a2b129d67704df675c06823c20c80b65cbae89d5aaa914fd5a72e3df395b5`
+ 
+ ### `JobSettledData`
+ 
+-SHA-256: `611d82d2dc50df706cf08a0fc04bc8eaf78083391fe6f10313de943e615dd2da`
++SHA-256: `37c10494186c31285c65f5e7bcac5a81ef70841279d13c8cf51d16e488f7aff5`
+ 
+ 来源：[`packages/jobs/jobs/src/types.ts:40`](../packages/jobs/jobs/src/types.ts)
+ 
+ | 属性 | 存在性 | 类型 |
+ |---|---|---|
+-| `cause` | 必需 | [`JobSettleCause`](#persistence-type-sha256-750a2b129d67704df675c06823c20c80b65cbae89d5aaa914fd5a72e3df395b5) |
++| `cause` | 必需 | [`union (4 variants)`](#persistence-type-sha256-4c82004551ad7fdda850e8d6b3b4b78a6d047ea2173497692c8623bfb80a8375) |
+ | `detail` | 可选 | `string` |
+ | `finishedAt` | 必需 | `number` |
+ | `jobId` | 必需 | `string` |
+@@ -5842,6 +5824,19 @@ SHA-256: `fd0d91a1f9dd2efb8959bdf5e07f8f0a98b1cdfa38ce8d4732ebde0b44c3abd4`
+ - `"in_progress"`
+ - `"pending"`
+ 
++<a id="persistence-type-sha256-4c82004551ad7fdda850e8d6b3b4b78a6d047ea2173497692c8623bfb80a8375"></a>
++
++### `union (4 variants)`
++
++SHA-256: `4c82004551ad7fdda850e8d6b3b4b78a6d047ea2173497692c8623bfb80a8375`
++
++以下类型之一：
++
++- `"interrupted"`
++- `"kill"`
++- `"producer"`
++- `"teardown"`
++
+ <a id="persistence-type-sha256-866f7b2dbdc5b421eab3e629312d1c839b75c259633b4b43b50d23bac44d92a0"></a>
+ 
+ ### `union (5 variants)`
+@@ -8689,17 +8684,17 @@ SHA-256: `f5520c1d261ca86ea03735799c311a0a9ede8babb588cf0a65422576d2ee0ad1`
+ | `time` | 必需 | `number` |
+ | `type` | 必需 | `"job/registered"` |
+ 
+-<a id="persistence-type-sha256-edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf"></a>
++<a id="persistence-type-sha256-4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40"></a>
+ 
+ <a id="persistence-type-eventjobsettled"></a>
+ 
+ ### `{ type: "job/settled" }`
+ 
+-SHA-256: `edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf`
++SHA-256: `4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40`
+ 
+ | 属性 | 存在性 | 类型 |
+ |---|---|---|
+-| `data` | 必需 | [`JobSettledData`](#persistence-type-sha256-611d82d2dc50df706cf08a0fc04bc8eaf78083391fe6f10313de943e615dd2da) |
++| `data` | 必需 | [`JobSettledData`](#persistence-type-sha256-37c10494186c31285c65f5e7bcac5a81ef70841279d13c8cf51d16e488f7aff5) |
+ | `ignorable` | 可选 | `true` |
+ | `seq` | 必需 | `number` |
+ | `time` | 必需 | `number` |
+diff --git a/docs/persistence-changes/2026-11-29-interrupted-job-audit.i18n.yaml b/docs/persistence-changes/2026-11-29-interrupted-job-audit.i18n.yaml
+new file mode 100644
+index 0000000000..1dc7df4308
+--- /dev/null
++++ b/docs/persistence-changes/2026-11-29-interrupted-job-audit.i18n.yaml
+@@ -0,0 +1,28 @@
++# Bilingual-pair consistency record for 2026-11-29-interrupted-job-audit.md (docs/i18n/README.md): per heading
++# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
++# After editing either side, bring the other along and re-record with:
++#   pnpm run verify-translation-pairing --write docs/persistence-changes/2026-11-29-interrupted-job-audit.md
++/:
++  en: 3d5a424ae7d7e46b
++  zh: c22a8e4a62d8cc1a
++/2026-11-29-interrupted-job-audit:
++  en: 7ad6a998d16fdaf2
++  zh: cc26b8de09779a16
++/2026-11-29-interrupted-job-audit/summary:
++  en: 862c6d765b3bcfdf
++  zh: 45dcb96201e6c31d
++/2026-11-29-interrupted-job-audit/table-of-contents:
++  en: 6cf314a069ceb451
++  zh: 9adff678e9ecab3b
++/2026-11-29-interrupted-job-audit/declaration:
++  en: 6907136f28e48c90
++  zh: 02f8298485f3d8e7
++/2026-11-29-interrupted-job-audit/compatibility:
++  en: 05b08bfffc95e759
++  zh: cbc294ccb3de990e
++/2026-11-29-interrupted-job-audit/verification:
++  en: bc9c005746289114
++  zh: ec03649fea12e1be
++/2026-11-29-interrupted-job-audit/dev-note:
++  en: b75c8458928b72b9
++  zh: 003ba4e17b4b5269
+diff --git a/docs/persistence-changes/2026-11-29-interrupted-job-audit.md b/docs/persistence-changes/2026-11-29-interrupted-job-audit.md
+new file mode 100644
+index 0000000000..62d239a711
+--- /dev/null
++++ b/docs/persistence-changes/2026-11-29-interrupted-job-audit.md
+@@ -0,0 +1,48 @@
++---
++description: "Records a persistence type transition and its compatibility acknowledgement."
++kind: persistence-change
++---
++
++# 2026-11-29-interrupted-job-audit
++
++English | [中文](2026-11-29-interrupted-job-audit.zh.md)
++
++## Summary
++
++Records interrupted local registrations on writable resume.
++
++## Table of Contents
++
++- [Declaration](#declaration)
++- [Compatibility](#compatibility)
++- [Verification](#verification)
++- [Dev Note](#dev-note)
++
++<a id="declaration"></a>
++## Declaration
++
++```yaml persistence-change
++schemaVersion: 1
++id: 2026-11-29-interrupted-job-audit
++baseline: false
++changes:
++  - root: "event:job/settled"
++    previous: "2026-09-30-job-session-lifecycle"
++    after: "4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40"
++    decision: same-version
++```
++
++<a id="compatibility"></a>
++## Compatibility
++
++Existing records and live events retain their meanings. Earlier readers retain job/settled as audit data and do not reconstruct execution or publish live notices from its cause.
++
++<a id="verification"></a>
++## Verification
++
++The jobs-local lifecycle tests exercise closed turns, missing records, partial repair and repeated resume.
++
++<a id="dev-note"></a>
++## Dev Note
++
++None.
+diff --git a/docs/persistence-changes/2026-11-29-interrupted-job-audit.schema.json b/docs/persistence-changes/2026-11-29-interrupted-job-audit.schema.json
+new file mode 100644
+index 0000000000..8b285ce2df
+--- /dev/null
++++ b/docs/persistence-changes/2026-11-29-interrupted-job-audit.schema.json
+@@ -0,0 +1,26 @@
++{
++  "formatVersion": 2,
++  "roots": [
++    {"key":"event:job/settled","kind":"event","event":"job/settled","surface":false,"digest":"4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40"}
++  ],
++  "types": [],
++  "nodes": {
++    "0657d3ca5ac4e7bf": {"kind":"primitive","type":"number"},
++    "1ebc6f9ff3aa9e3a": {"kind":"literal","value":"completed"},
++    "347de3380f2da308": {"kind":"literal","value":"job/settled"},
++    "37c10494186c3128": {"kind":"object","properties":[{"name":"cause","type":"4c82004551ad7fdd","optional":false},{"name":"detail","type":"4cd48f3e5108bd6e","optional":true},{"name":"finishedAt","type":"0657d3ca5ac4e7bf","optional":false},{"name":"jobId","type":"4cd48f3e5108bd6e","optional":false},{"name":"kind","type":"4cd48f3e5108bd6e","optional":false},{"name":"label","type":"4cd48f3e5108bd6e","optional":false},{"name":"owner","type":"4cd48f3e5108bd6e","optional":false},{"name":"producerReported","type":"aa93010d0e521ad7","optional":false},{"name":"startedAt","type":"0657d3ca5ac4e7bf","optional":false},{"name":"status","type":"c2f49004d9ae38a9","optional":false},{"name":"toolCall","type":"39cf2d3ff8bac81c","optional":true}],"indices":[]},
++    "39cf2d3ff8bac81c": {"kind":"object","properties":[{"name":"callId","type":"4cd48f3e5108bd6e","optional":false},{"name":"rootCallId","type":"4cd48f3e5108bd6e","optional":false}],"indices":[]},
++    "4ba6e3d1b15e8c92": {"kind":"object","properties":[{"name":"data","type":"37c10494186c3128","optional":false},{"name":"ignorable","type":"dacf3d5f3e4ff619","optional":true},{"name":"seq","type":"0657d3ca5ac4e7bf","optional":false},{"name":"time","type":"0657d3ca5ac4e7bf","optional":false},{"name":"type","type":"347de3380f2da308","optional":false}],"indices":[]},
++    "4c82004551ad7fdd": {"kind":"union","types":["5cb63db9fe57dc09","69d238a6e9b08d67","6cf082d0fb6034de","bab6865794007548"]},
++    "4cd48f3e5108bd6e": {"kind":"primitive","type":"string"},
++    "5cb63db9fe57dc09": {"kind":"literal","value":"teardown"},
++    "69d238a6e9b08d67": {"kind":"literal","value":"interrupted"},
++    "6cf082d0fb6034de": {"kind":"literal","value":"producer"},
++    "aa93010d0e521ad7": {"kind":"primitive","type":"boolean"},
++    "b57a2889408de36e": {"kind":"literal","value":"failed"},
++    "bab6865794007548": {"kind":"literal","value":"kill"},
++    "c2f49004d9ae38a9": {"kind":"union","types":["1ebc6f9ff3aa9e3a","b57a2889408de36e","ef226a90ddac6cd8"]},
++    "dacf3d5f3e4ff619": {"kind":"literal","value":true},
++    "ef226a90ddac6cd8": {"kind":"literal","value":"killed"}
++  }
++}
+diff --git a/docs/persistence-changes/2026-11-29-interrupted-job-audit.zh.md b/docs/persistence-changes/2026-11-29-interrupted-job-audit.zh.md
+new file mode 100644
+index 0000000000..27e055b5d6
+--- /dev/null
++++ b/docs/persistence-changes/2026-11-29-interrupted-job-audit.zh.md
+@@ -0,0 +1,48 @@
++---
++description: "记录持久化类型更改及其兼容性确认。"
++kind: persistence-change
++---
++
++# 2026-11-29-interrupted-job-audit
++
++[English](2026-11-29-interrupted-job-audit.md) | 中文
++
++## 概述
++
++持有写权限恢复会话时，补记本地任务登记的中断。
++
++## 目录
++
++- [声明](#declaration)
++- [兼容性](#compatibility)
++- [验证](#verification)
++- [开发备注](#dev-note)
++
++<a id="declaration"></a>
++## 声明
++
++```yaml persistence-change
++schemaVersion: 1
++id: 2026-11-29-interrupted-job-audit
++baseline: false
++changes:
++  - root: "event:job/settled"
++    previous: "2026-09-30-job-session-lifecycle"
++    after: "4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40"
++    decision: same-version
++```
++
++<a id="compatibility"></a>
++## 兼容性
++
++旧记录和实时事件含义保持一致。旧版将 job/settled 作为审计数据，不根据其中的原因重建任务或发布实时通知。
++
++<a id="verification"></a>
++## 验证
++
++jobs-local 生命周期测试覆盖已关闭回合、缺记录、部分补写与重复恢复。
++
++<a id="dev-note"></a>
++## 开发备注
++
++无。
+diff --git a/docs/persistence-schema.json b/docs/persistence-schema.json
+index cc446efccb..4ac87d425e 100644
+--- a/docs/persistence-schema.json
++++ b/docs/persistence-schema.json
+@@ -27,7 +27,7 @@
+     {"key":"event:hook/result","kind":"event","event":"hook/result","surface":false,"digest":"e75916628f3f10c2d50658bd143052a46285fbf1a9a700ba54947614603d26b4"},
+     {"key":"event:image/offload","kind":"event","event":"image/offload","surface":false,"digest":"b222069eea2d768065161c1147b1f2c78c1b54328c84b3586ae5c8f91b8ed35e"},
+     {"key":"event:job/registered","kind":"event","event":"job/registered","surface":false,"digest":"f5520c1d261ca86ea03735799c311a0a9ede8babb588cf0a65422576d2ee0ad1"},
+-    {"key":"event:job/settled","kind":"event","event":"job/settled","surface":false,"digest":"edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf"},
++    {"key":"event:job/settled","kind":"event","event":"job/settled","surface":false,"digest":"4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40"},
+     {"key":"event:llm/retry","kind":"event","event":"llm/retry","surface":false,"digest":"525254db03b1d1e6b74cf55aced52817568331ac1f96c0818728910b6692e336"},
+     {"key":"event:llm/retry-started","kind":"event","event":"llm/retry-started","surface":false,"digest":"48e5c9861f16ac07e78cb7b5ae9dabdf7bb85c58baed5a51b4ad275050ea58e3"},
+     {"key":"event:model/selection","kind":"event","event":"model/selection","surface":false,"digest":"35203ba7ad5ef6f97d556b85df20ae98f04f09c65748cecdf8eefdb8b6405ffc"},
+@@ -212,6 +212,7 @@
+     {"digest":"37184378c6439257d105c4e2022d80fc9c3a3f7c7f6ac661b00bc9f18d871006","names":[],"sources":[]},
+     {"digest":"374fdd68aee5ff844e378c0cbdd961d247a0f22e4ade0bb03d800cd2a46a2b8b","names":[],"sources":["packages/llm/llm-retry/src/types.ts:30"]},
+     {"digest":"378f90f9f6022a0991928a1eaf7991094ea1920fe89a9248358a1da106e1a970","names":[],"sources":[]},
++    {"digest":"37c10494186c31285c65f5e7bcac5a81ef70841279d13c8cf51d16e488f7aff5","names":["packages/jobs/jobs/src/types.ts#JobSettledData"],"sources":["packages/jobs/jobs/src/types.ts:40"]},
+     {"digest":"37cbc9cf06d494cfe5c67f078af1605eacb8e4c2c853e9e26455b73de0ee7ccf","names":[],"sources":[]},
+     {"digest":"37ff65426bcf130f045d3a59ef2a4648eb170cd30280cbd024108a2e9b4401d1","names":[],"sources":["packages/web/web-search-deepseek/src/provider.ts:83"]},
+     {"digest":"383cf73ae4748e5beb281ae74857ba1ffb92ae01075b9fbf51af78b666007a8f","names":[],"sources":[]},
+@@ -264,7 +265,9 @@
+     {"digest":"4b1e632e05776982a2d21c25a50c7c04c199d311c5675218fa73ff9fe30d22cd","names":["packages/schedule/schedule/src/types.ts#LegacyScheduleRecord"],"sources":["packages/schedule/schedule/src/types.ts:185"]},
+     {"digest":"4b259f7f8f0a44ad5e90b70a73553ced1df27012d126921d397ff403b6c86731","names":["packages/llm/llm/src/message.ts#ToolResultMessage"],"sources":["packages/llm/llm/src/message.ts:172"]},
+     {"digest":"4b7ddaf3710b88ff9b8df66304f5f97bf03688fd19730eedc2e9535203c820ea","names":[],"sources":[]},
++    {"digest":"4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40","names":[],"sources":[]},
+     {"digest":"4bb451330ff699f36b45539ceb0eb2606ead72084e2c5bb637c36cc80e2252db","names":[],"sources":["packages/core/session/src/types.ts:202"]},
++    {"digest":"4c82004551ad7fdda850e8d6b3b4b78a6d047ea2173497692c8623bfb80a8375","names":[],"sources":[]},
+     {"digest":"4cd48f3e5108bd6ebedf7301c3638839b8b2b9db8dbd493974177fbdeb91a01b","names":["packages/api/session-controller/src/types.ts#SessionRequestId","packages/attachment/attachment/src/brand.ts#AttachmentId","packages/compaction/compaction/src/brand.ts#CompactionId","packages/core/session/src/types.ts#SessionId","packages/experimental/webhook/src/brand.ts#WebhookDeliveryId","packages/experimental/webhook/src/brand.ts#WebhookRuleId","packages/experimental/webhook/src/brand.ts#WebhookSourceId","packages/feedback/message-feedback/src/types.ts#MessageFeedbackVersion","packages/goal/goal/src/types.ts#GoalId","packages/interaction/commands/src/brand.ts#CommandId","packages/interaction/user-approval/src/types.ts#ApprovalRequestId","packages/jobs/jobs/src/brand.ts#JobId","packages/llm/llm-retry/src/brand.ts#RetryId","packages/llm/llm/src/brand.ts#MessageId","packages/llm/llm/src/brand.ts#ProviderRequestId","packages/llm/llm/src/brand.ts#ReasoningEffortId","packages/llm/llm/src/brand.ts#ToolCallId","packages/schedule/schedule/src/types.ts#ScheduleId","packages/session/session-title/src/types.ts#SessionTitleProviderId","packages/team/agent-team/src/types.ts#TeamId","packages/team/agent-team/src/types.ts#TeamMessageId","packages/team/agent-team/src/types.ts#TeamTaskId","packages/workflow/workflow/src/types.ts#WorkflowRunId"],"sources":["packages/api/session-controller/src/types.ts:383","packages/attachment/attachment/src/brand.ts:6","packages/compaction/compaction/src/brand.ts:4","packages/core/session/src/types.ts:21","packages/experimental/webhook/src/brand.ts:12","packages/experimental/webhook/src/brand.ts:6","packages/experimental/webhook/src/brand.ts:9","packages/feedback/message-feedback/src/types.ts:14","packages/goal/goal/src/types.ts:17","packages/interaction/commands/src/brand.ts:22","packages/interaction/user-approval/src/types.ts:17","packages/jobs/jobs/src/brand.ts:9","packages/llm/llm-retry/src/brand.ts:4","packages/llm/llm/src/brand.ts:16","packages/llm/llm/src/brand.ts:31","packages/llm/llm/src/brand.ts:43","packages/llm/llm/src/brand.ts:67","packages/schedule/schedule/src/types.ts:14","packages/session/session-title/src/types.ts:17","packages/team/agent-team/src/types.ts:20","packages/team/agent-team/src/types.ts:32","packages/team/agent-team/src/types.ts:8","packages/workflow/workflow/src/types.ts:14"]},
+     {"digest":"4d60dddaa65d3da8d4cd014d85ce3d2c2875664dd0433e331d8e9d395289686b","names":["packages/experimental/liveshare/src/host/viewer-principal.ts#ShareViewerPrincipal"],"sources":["packages/experimental/liveshare/src/host/viewer-principal.ts:24"]},
+     {"digest":"4e011753f8263f436efaabfbb3b4db53a98fc55342c5ded2daf7208b217be159","names":[],"sources":[]},
+@@ -319,7 +322,6 @@
+     {"digest":"5f758f3de5f00c18968a7c6d347083aac5c9ae13f6a79c78f6611b23c4973564","names":["packages/subagent/subagent/src/descriptor.ts#OneShotSubagentDescriptorData"],"sources":["packages/subagent/subagent/src/descriptor.ts:61"]},
+     {"digest":"6085488d223aeffdef51d7ae17655fc26ab22ee13cbed82a50e62e2b6fb5b918","names":[],"sources":[]},
+     {"digest":"611cae9a3539733aa0c42f66035a7d90f19dcbbdfb5d9e3b628b13705253942d","names":[],"sources":[]},
+-    {"digest":"611d82d2dc50df706cf08a0fc04bc8eaf78083391fe6f10313de943e615dd2da","names":["packages/jobs/jobs/src/types.ts#JobSettledData"],"sources":["packages/jobs/jobs/src/types.ts:40"]},
+     {"digest":"616f93a5047de668e1c30d57b1786abd76beeb4123599637ec1dc5290320ede5","names":[],"sources":[]},
+     {"digest":"6292bcbedaa97feaec5b48a03bb8144b581b93309d9d6c905f26da7a6a7a0a4f","names":[],"sources":[]},
+     {"digest":"62e6a429ff3f390a46ac39fb468692032f42936ca0db19b53454184189401379","names":[],"sources":[]},
+@@ -364,7 +366,6 @@
+     {"digest":"71bb3254ec8f1e491ce63b762a7b5f18709de23aa4e8abcc8b886f4b6ce051dd","names":[],"sources":["packages/llm/llm/src/assistant-stream.ts:27"]},
+     {"digest":"72ec79127a9c0d0241b1106a74cc2b24c81ce467170f1c3c93f7b71a9496d227","names":[],"sources":[]},
+     {"digest":"7382c4fc95fe8c5db65ca4d9da572b115d0dbb818b7f32c22ab040318ffbb4bc","names":[],"sources":[]},
+-    {"digest":"750a2b129d67704df675c06823c20c80b65cbae89d5aaa914fd5a72e3df395b5","names":["packages/jobs/jobs/src/types.ts#JobSettleCause"],"sources":["packages/jobs/jobs/src/types.ts:253"]},
+     {"digest":"7554565be416b0342053ee6a46256c9dab07c487349b4a5f10bab1edc151c619","names":[],"sources":[]},
+     {"digest":"756b5e23a5cb2c7f486f366a828f7461c88902af21125bd6810881f4ccbff6cc","names":[],"sources":[]},
+     {"digest":"7624ca28c61ca0eaa4f015140f3cea6e0c16cce2f2960fab5f531203d253903e","names":[],"sources":[]},
+@@ -661,7 +662,6 @@
+     {"digest":"ec38b5949af8eacaf00df002f4acbe344f934f8a061e9cdc65a52a48e5f6dd93","names":[],"sources":[]},
+     {"digest":"ec8b5ff7c77ca6893ac7ba5a0c5b2aefeb52f12c64450b7359660c2a7e8a53d7","names":[],"sources":["packages/core/session/src/types.ts:238"]},
+     {"digest":"edbbfff1128099fda7b792c56330d2cb04debc9790988e66d1c3f4026e813e0e","names":[],"sources":[]},
+-    {"digest":"edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf","names":[],"sources":[]},
+     {"digest":"ee4277d9b4c96ab0a024b3c65d294712b6721808c564162bce7f7feed40c139f","names":["packages/session/session-title-llm/src/index.ts#SessionTitleLlmRequestEventData"],"sources":["packages/session/session-title-llm/src/index.ts:43"]},
+     {"digest":"ee577a0cc18664c9daee50e9455153321155604f8f1817362f8f4a4b6fb9e1ad","names":[],"sources":[]},
+     {"digest":"eea687d437880bd5f55fb447a561112800ca34334c0724d9cecb98493059d9e4","names":["packages/schedule/schedule/src/types.ts#ScheduleCreateChange"],"sources":["packages/schedule/schedule/src/types.ts:199"]},
+@@ -854,6 +854,7 @@
+     "37184378c6439257": {"kind":"object","properties":[{"name":"data","type":"a853902cfab417b8","optional":false},{"name":"ignorable","type":"dacf3d5f3e4ff619","optional":true},{"name":"seq","type":"0657d3ca5ac4e7bf","optional":false},{"name":"time","type":"0657d3ca5ac4e7bf","optional":false},{"name":"type","type":"f1996af2602e6f62","optional":false}],"indices":[]},
+     "374fdd68aee5ff84": {"kind":"object","properties":[{"name":"delayMs","type":"0657d3ca5ac4e7bf","optional":false},{"name":"failure","type":"5f2117d1856a5ab4","optional":false},{"name":"mode","type":"142c37d302aa22a0","optional":false},{"name":"policyKey","type":"4cd48f3e5108bd6e","optional":false},{"name":"provider","type":"4cd48f3e5108bd6e","optional":false},{"name":"retry","type":"0657d3ca5ac4e7bf","optional":false},{"name":"retryId","type":"4cd48f3e5108bd6e","optional":false},{"name":"step","type":"0657d3ca5ac4e7bf","optional":false},{"name":"turn","type":"0657d3ca5ac4e7bf","optional":false}],"indices":[]},
+     "378f90f9f6022a09": {"kind":"literal","value":"approval/decided"},
++    "37c10494186c3128": {"kind":"object","properties":[{"name":"cause","type":"4c82004551ad7fdd","optional":false},{"name":"detail","type":"4cd48f3e5108bd6e","optional":true},{"name":"finishedAt","type":"0657d3ca5ac4e7bf","optional":false},{"name":"jobId","type":"4cd48f3e5108bd6e","optional":false},{"name":"kind","type":"4cd48f3e5108bd6e","optional":false},{"name":"label","type":"4cd48f3e5108bd6e","optional":false},{"name":"owner","type":"4cd48f3e5108bd6e","optional":false},{"name":"producerReported","type":"aa93010d0e521ad7","optional":false},{"name":"startedAt","type":"0657d3ca5ac4e7bf","optional":false},{"name":"status","type":"c2f49004d9ae38a9","optional":false},{"name":"toolCall","type":"39cf2d3ff8bac81c","optional":true}],"indices":[]},
+     "37cbc9cf06d494cf": {"kind":"object","properties":[{"name":"data","type":"b158f3ff69237148","optional":false},{"name":"ignorable","type":"dacf3d5f3e4ff619","optional":true},{"name":"seq","type":"0657d3ca5ac4e7bf","optional":false},{"name":"time","type":"0657d3ca5ac4e7bf","optional":false},{"name":"type","type":"70b082fe78991edf","optional":false}],"indices":[]},
+     "37ff65426bcf130f": {"kind":"object","properties":[{"name":"type","type":"0b9b8facbe2c1977","optional":false}],"indices":[]},
+     "383cf73ae4748e5b": {"kind":"literal","value":"recall"},
+@@ -906,7 +907,9 @@
+     "4b1e632e05776982": {"kind":"union","types":["3fdf9582c3b5597d","a926dc71814edd01","b63b089a00b3b935"]},
+     "4b259f7f8f0a44ad": {"kind":"object","properties":[{"name":"content","type":"b52f215a6cd69105","optional":false},{"name":"id","type":"4cd48f3e5108bd6e","optional":false},{"name":"isError","type":"aa93010d0e521ad7","optional":true},{"name":"role","type":"a13d8f379222ece8","optional":false},{"name":"source","type":"d9c462b9f62fdd3e","optional":false},{"name":"toolCallId","type":"4cd48f3e5108bd6e","optional":false}],"indices":[]},
+     "4b7ddaf3710b88ff": {"kind":"array","element":"a99f76fd149051c3"},
++    "4ba6e3d1b15e8c92": {"kind":"object","properties":[{"name":"data","type":"37c10494186c3128","optional":false},{"name":"ignorable","type":"dacf3d5f3e4ff619","optional":true},{"name":"seq","type":"0657d3ca5ac4e7bf","optional":false},{"name":"time","type":"0657d3ca5ac4e7bf","optional":false},{"name":"type","type":"347de3380f2da308","optional":false}],"indices":[]},
+     "4bb451330ff699f3": {"kind":"object","properties":[{"name":"kind","type":"b38f206d59bad891","optional":false}],"indices":[]},
++    "4c82004551ad7fdd": {"kind":"union","types":["5cb63db9fe57dc09","69d238a6e9b08d67","6cf082d0fb6034de","bab6865794007548"]},
+     "4cd48f3e5108bd6e": {"kind":"primitive","type":"string"},
+     "4d60dddaa65d3da8": {"kind":"object","properties":[{"name":"actor","type":"0a92c5bdfa06c2e2","optional":false},{"name":"kind","type":"6ba7edb6447b6a3e","optional":false},{"name":"shareId","type":"4cd48f3e5108bd6e","optional":false}],"indices":[]},
+     "4e011753f8263f43": {"kind":"literal","value":"team/message/queued"},
+@@ -961,7 +964,6 @@
+     "5f758f3de5f00c18": {"kind":"object","properties":[{"name":"label","type":"4cd48f3e5108bd6e","optional":true},{"name":"mode","type":"d28765f87d6b6ab4","optional":false},{"name":"provider","type":"4cd48f3e5108bd6e","optional":false},{"name":"version","type":"0657d3ca5ac4e7bf","optional":false}],"indices":[]},
+     "6085488d223aeffd": {"kind":"object","properties":[{"name":"form","type":"fee1caf8ab6a65c1","optional":false},{"name":"kind","type":"2f3f201c8846e19c","optional":false}],"indices":[]},
+     "611cae9a3539733a": {"kind":"literal","value":"llm/retry"},
+-    "611d82d2dc50df70": {"kind":"object","properties":[{"name":"cause","type":"750a2b129d67704d","optional":false},{"name":"detail","type":"4cd48f3e5108bd6e","optional":true},{"name":"finishedAt","type":"0657d3ca5ac4e7bf","optional":false},{"name":"jobId","type":"4cd48f3e5108bd6e","optional":false},{"name":"kind","type":"4cd48f3e5108bd6e","optional":false},{"name":"label","type":"4cd48f3e5108bd6e","optional":false},{"name":"owner","type":"4cd48f3e5108bd6e","optional":false},{"name":"producerReported","type":"aa93010d0e521ad7","optional":false},{"name":"startedAt","type":"0657d3ca5ac4e7bf","optional":false},{"name":"status","type":"c2f49004d9ae38a9","optional":false},{"name":"toolCall","type":"39cf2d3ff8bac81c","optional":true}],"indices":[]},
+     "616f93a5047de668": {"kind":"literal","value":"tool-call-chunks"},
+     "6292bcbedaa97fea": {"kind":"object","properties":[{"name":"kind","type":"f68c335306535a00","optional":false}],"indices":[]},
+     "62e6a429ff3f390a": {"kind":"union","types":["1d8798b1a5e8c545","1e346446e183ee76","34d1ab5c5df37818","7624ca28c61ca0ea","ad22a5ca5bbaab2e","d9196086e41e4dd5"]},
+@@ -1006,7 +1008,6 @@
+     "71bb3254ec8f1e49": {"kind":"object","properties":[{"name":"dt","type":"5d03ba38734809bc","optional":false},{"name":"index","type":"0657d3ca5ac4e7bf","optional":false},{"name":"texts","type":"93c33d9687613293","optional":false},{"name":"time0","type":"0657d3ca5ac4e7bf","optional":false},{"name":"type","type":"688e853dc149f0d3","optional":false}],"indices":[]},
+     "72ec79127a9c0d02": {"kind":"array","element":"c592ce75aab73fca"},
+     "7382c4fc95fe8c5d": {"kind":"literal","value":"remove"},
+-    "750a2b129d67704d": {"kind":"union","types":["5cb63db9fe57dc09","6cf082d0fb6034de","bab6865794007548"]},
+     "7554565be416b034": {"kind":"object","properties":[{"name":"form","type":"383cf73ae4748e5b","optional":false},{"name":"kind","type":"2f3f201c8846e19c","optional":false}],"indices":[]},
+     "756b5e23a5cb2c7f": {"kind":"object","properties":[{"name":"form","type":"383cf73ae4748e5b","optional":false},{"name":"kind","type":"8067b0d232c350f1","optional":false}],"indices":[]},
+     "7624ca28c61ca0ea": {"kind":"literal","value":"create"},
+@@ -1303,7 +1304,6 @@
+     "ec38b5949af8eaca": {"kind":"object","properties":[{"name":"data","type":"2fe5026daf14bd4f","optional":false},{"name":"ignorable","type":"dacf3d5f3e4ff619","optional":true},{"name":"seq","type":"0657d3ca5ac4e7bf","optional":false},{"name":"time","type":"0657d3ca5ac4e7bf","optional":false},{"name":"type","type":"2aed07493b1c65b6","optional":false}],"indices":[]},
+     "ec8b5ff7c77ca689": {"kind":"object","properties":[{"name":"kind","type":"b2245a906e13aa94","optional":false}],"indices":[]},
+     "edbbfff1128099fd": {"kind":"object","properties":[{"name":"form","type":"e8de0f457fed5b9f","optional":false},{"name":"kind","type":"a9059a81430b3207","optional":false},{"name":"summary","type":"4cd48f3e5108bd6e","optional":false}],"indices":[]},
+-    "edd37b1e4974af64": {"kind":"object","properties":[{"name":"data","type":"611d82d2dc50df70","optional":false},{"name":"ignorable","type":"dacf3d5f3e4ff619","optional":true},{"name":"seq","type":"0657d3ca5ac4e7bf","optional":false},{"name":"time","type":"0657d3ca5ac4e7bf","optional":false},{"name":"type","type":"347de3380f2da308","optional":false}],"indices":[]},
+     "ee4277d9b4c96ab0": {"kind":"object","properties":[{"name":"maxTokens","type":"0657d3ca5ac4e7bf","optional":false},{"name":"messageSeqs","type":"5d03ba38734809bc","optional":false},{"name":"messages","type":"39fe981d6583647f","optional":false},{"name":"reasoningEffort","type":"4cd48f3e5108bd6e","optional":true},{"name":"route","type":"07e1a58c58b593f5","optional":false},{"name":"system","type":"4cd48f3e5108bd6e","optional":false},{"name":"titleProvider","type":"4cd48f3e5108bd6e","optional":false}],"indices":[]},
+     "ee577a0cc18664c9": {"kind":"object","properties":[{"name":"form","type":"e8de0f457fed5b9f","optional":false},{"name":"kind","type":"8067b0d232c350f1","optional":false},{"name":"summary","type":"4cd48f3e5108bd6e","optional":false}],"indices":[]},
+     "eea687d437880bd5": {"kind":"object","properties":[{"name":"operation","type":"7624ca28c61ca0ea","optional":false},{"name":"schedule","type":"4b1e632e05776982","optional":false},{"name":"version","type":"f88f1b7b6bb733f6","optional":false}],"indices":[]},
+diff --git a/docs/subsystems/jobs.md b/docs/subsystems/jobs.md
+index 02cad8a1a7..ad3d215632 100644
+--- a/docs/subsystems/jobs.md
++++ b/docs/subsystems/jobs.md
+@@ -55,8 +55,8 @@ interface JobSettledData extends JobRegisteredData {
+   readonly finishedAt: number
+   /** Recorded terminal outcome. */
+   readonly status: JobOutcome['status']
+-  /** Source of the termination request, or producer completion. */
+-  readonly cause: JobSettleCause
++  /** Live settlement cause, or loss of the registry before a producer outcome was recorded. */
++  readonly cause: JobSettleCause | 'interrupted'
+   /** True when done fulfilled; false for rejection or forced failure. Does not certify resource release. */
+   readonly producerReported: boolean
+   /** Terminal reason, including a recorded kill reason when applicable. */
+diff --git a/docs/subsystems/jobs.zh.md b/docs/subsystems/jobs.zh.md
+index b2c767bbee..0c420ab1d1 100644
+--- a/docs/subsystems/jobs.zh.md
++++ b/docs/subsystems/jobs.zh.md
+@@ -55,8 +55,8 @@ interface JobSettledData extends JobRegisteredData {
+   readonly finishedAt: number
+   /** Recorded terminal outcome. */
+   readonly status: JobOutcome['status']
+-  /** Source of the termination request, or producer completion. */
+-  readonly cause: JobSettleCause
++  /** Live settlement cause, or loss of the registry before a producer outcome was recorded. */
++  readonly cause: JobSettleCause | 'interrupted'
+   /** True when done fulfilled; false for rejection or forced failure. Does not certify resource release. */
+   readonly producerReported: boolean
+   /** Terminal reason, including a recorded kill reason when applicable. */
+diff --git a/packages/jobs/jobs-local/README.i18n.yaml b/packages/jobs/jobs-local/README.i18n.yaml
+index 746d8cbf72..f71600df4d 100644
+--- a/packages/jobs/jobs-local/README.i18n.yaml
++++ b/packages/jobs/jobs-local/README.i18n.yaml
+@@ -9,8 +9,8 @@
+   en: 20bc108b32378c74
+   zh: 8d1121f0a70f454a
+ /deepseek-ai-dsh-jobs-local/summary:
+-  en: b76227a7ed290b11
+-  zh: 866fd04f48303a89
++  en: 4564f2456d5c0721
++  zh: 42bbe82dad7bccfa
+ /deepseek-ai-dsh-jobs-local/table-of-contents:
+   en: d152484eb41ac6b4
+   zh: 09388d293f9be9cb
+diff --git a/packages/jobs/jobs-local/README.md b/packages/jobs/jobs-local/README.md
+index 7f7b5b1401..ec21c455b0 100644
+--- a/packages/jobs/jobs-local/README.md
++++ b/packages/jobs/jobs-local/README.md
+@@ -11,6 +11,8 @@ English | [中文](README.zh.md)
+ 
+ `dsh-jobs-local` runs background jobs inside the harness process while the agent continues. The owning agent can read, wait on, list, and cancel its jobs; mounting `dsh-tool-jobs` also delivers completion notices in-session. Configurable concurrency and output-retention limits bound resource use. Producers can supply output for periodic reading or append it directly; users can observe retained output without consuming the agent's unread output. Jobs end when their owner or the harness shuts down.
+ 
++On writable resume, jobs-local appends an interrupted audit settlement for each owned registration without a recorded outcome or retained job. Read-only queries show the recorded history. Recovery never starts a producer or publishes a live completion notice.
++
+ ## Table of Contents
+ 
+ - [Use this package](#use-this-package)
+diff --git a/packages/jobs/jobs-local/README.zh.md b/packages/jobs/jobs-local/README.zh.md
+index ee2ff3c879..57ab4f6570 100644
+--- a/packages/jobs/jobs-local/README.zh.md
++++ b/packages/jobs/jobs-local/README.zh.md
+@@ -11,6 +11,8 @@ kind: "package-reference"
+ 
+ `dsh-jobs-local` 在 agent（智能体）继续推进时，于 harness 进程内运行后台任务。拥有任务的 agent 可以读取、等待、列出和取消任务；同时挂载 `dsh-tool-jobs` 时，还会收到会话内完成通知。可配置的并发与输出保留上限约束资源使用。生产方可以提供供定期读取的输出，也可以直接追加；用户可以观察保留的输出，而不消耗 agent 尚未读取的内容。任务在拥有者或 harness 关闭时结束。
+ 
++持有写权限恢复会话时，jobs-local 会为本会话中缺少结算且注册表不再保留的任务补记中断。只读查询显示已记录的历史。恢复不会启动生产者或发送实时完成通知。
++
+ ## 目录
+ 
+ - [使用本包](#use-this-package)
+diff --git a/packages/jobs/jobs-local/src/index.ts b/packages/jobs/jobs-local/src/index.ts
+index 39e487861e..94e345ab97 100644
+--- a/packages/jobs/jobs-local/src/index.ts
++++ b/packages/jobs/jobs-local/src/index.ts
+@@ -25,6 +25,7 @@ import type {
+ import { JobEventHub, JobLayer } from './events.ts'
+ import { startPump } from './pump.ts'
+ import type { PumpHandle } from './pump.ts'
++import { interruptedJobs } from './recovery.ts'
+ import { OutputRing } from './ring.ts'
+ import { brandString } from '@deepseek-ai/dsh-brand'
+ 
+@@ -200,6 +201,15 @@ export class LocalJobRegistry extends JobRegistry {
+     this.pumpPollMs = resolved.pumpPollMs
+     this.selfCtx = ctx
+     this.hub = new JobEventHub(this.layers, (message) => { ctx.logger.warn(message) })
++    ctx.inject(['sessions'], scope => {
++      scope.on('agent/created', async ({ agent, source }) => {
++        if (source !== 'resume') return
++        const audit = interruptedJobs(agent.id, agent.session.ownEvents(), id => this.store.has(id), Date.now())
++        if (!audit.length) return
++        for (const data of audit) agent.session.append('job/settled', data)
++        await scope.sessions.flush(agent.session)
++      })
++    })
+     ctx.effect(() => () => this.disposeAll(), 'jobs teardown')
+   }
+ 
+diff --git a/packages/jobs/jobs-local/src/recovery.ts b/packages/jobs/jobs-local/src/recovery.ts
+new file mode 100644
+index 0000000000..b2823c6e62
+--- /dev/null
++++ b/packages/jobs/jobs-local/src/recovery.ts
+@@ -0,0 +1,22 @@
++import type { SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
++import type { JobId, JobRegisteredData, JobSettledData } from '@deepseek-ai/dsh-jobs'
++
++/** Audit local registrations whose owner resumed without a surviving registry entry.
++ * @param owner - session that holds write ownership.
++ * @param events - its journal in sequence order.
++ * @param retained - whether this process still owns the job record.
++ * @param now - registry recovery time in Unix milliseconds.
++ * @returns terminal audit records in registration order.
++ */
++export function interruptedJobs(owner: SessionId, events: readonly SessionEvent[],
++  retained: (id: JobId) => boolean, now: number): JobSettledData[] {
++  const pending = new Map<JobId, JobRegisteredData>()
++  for (const event of events) {
++    if (event.type === 'job/registered' && event.data.owner === owner) pending.set(event.data.jobId, event.data)
++    if (event.type === 'job/settled' && event.data.owner === owner) pending.delete(event.data.jobId)
++  }
++  return [...pending.values()].filter(job => !retained(job.jobId)).map(job => ({
++    ...job, status: 'failed', cause: 'interrupted', producerReported: false, finishedAt: now,
++    detail: 'Host interrupted before a producer outcome was recorded',
++  }))
++}
+diff --git a/packages/jobs/jobs-local/tests/jobs.spec.ts b/packages/jobs/jobs-local/tests/jobs.spec.ts
+index 731f2e2890..d356596ab6 100644
+--- a/packages/jobs/jobs-local/tests/jobs.spec.ts
++++ b/packages/jobs/jobs-local/tests/jobs.spec.ts
+@@ -2,7 +2,7 @@ import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
+ import { randomUUID } from 'node:crypto'
+ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
+ import { Context } from '@deepseek-ai/cordis'
+-import { Session, type SessionId } from '@deepseek-ai/dsh-session'
++import SessionStore, { Session, type SessionId } from '@deepseek-ai/dsh-session'
+ import type { ToolCallId } from '@deepseek-ai/dsh-llm/types'
+ import { createUserMessage } from '@deepseek-ai/dsh-llm'
+ import AgentRegistry from '@deepseek-ai/dsh-agent'
+@@ -1560,6 +1560,69 @@ describe('owned job Session lifecycle records', () => {
+   beforeEach(async () => { ctx = await harness() })
+   afterEach(async () => { await ctx.fiber.dispose() })
+ 
++  it('preserves a live job across same-process resume and records only its producer settlement', async () => {
++    await ctx.plugin(SessionStore)
++    const owner = stubAgent(ctx, 'resumed-live-job')
++    const session = owner.session
++    const detachSession = ctx.sessions.enter(session)
++    const detachAgent = ctx.agents.enter(owner)
++    try {
++      ctx.sessions.announce(session)
++      const live = producer({ owner, cancel: () => live.settle({ status: 'killed' }) })
++      const id = ctx.jobs.start(live.spec)
++      const settlements = () => session.snapshotEvents().filter(event => event.type === 'job/settled')
++      expect(session.snapshotEvents().filter(event => event.type === 'job/registered').map(event => event.data))
++        .toMatchObject([{ jobId: id, owner: owner.id }])
++
++      await ctx.agents.announce(owner, 'resume')
++      expect(ctx.jobs.get(id, owner.id).status).toBe('running')
++      expect(settlements()).toHaveLength(0)
++
++      live.settle({ status: 'completed' })
++      await ctx.jobs.wait(id, 1000, owner.id)
++      expect(settlements().map(event => event.data)).toEqual([expect.objectContaining({
++        jobId: id, owner: owner.id, status: 'completed', cause: 'producer', producerReported: true,
++      })])
++    } finally {
++      detachAgent()
++      detachSession()
++    }
++  })
++
++  it('repairs only missing local settlements when a writer resumes a closed turn or a partial repair', async () => {
++    await ctx.plugin(SessionStore)
++    for (const partial of [0, 1, 2]) {
++      const owner = stubAgent(ctx, 'repair-' + partial)
++      const session = owner.session
++      const detach = ctx.sessions.enter(session)
++      ctx.sessions.announce(session)
++      const jobs = ['a', 'b'].map(id => ({
++        jobId: brandString<JobId>(id), kind: 'bash' as const, label: id, owner: owner.id, startedAt: 1,
++      }))
++      session.append('turn/start', { turn: 1 })
++      for (const data of jobs) session.append('job/registered', data)
++      session.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
++      for (const job of jobs.slice(0, partial)) session.append('job/settled', {
++        ...job, finishedAt: 2, status: 'completed', cause: 'producer', producerReported: true,
++      })
++      session.append('job/registered', { ...jobs[0]!, owner: brandString<SessionId>('fork-parent') })
++      const before = session.snapshotEvents()
++      for (const source of ['startup', 'resume', 'resume'] as const) {
++        const leave = ctx.agents.enter(owner)
++        await ctx.agents.announce(owner, source)
++        leave()
++        if (source === 'startup') expect(session.snapshotEvents()).toEqual(before)
++      }
++      const suffix = session.snapshotEvents().slice(before.length)
++      expect(suffix.map(e => e.type)).toEqual(jobs.slice(partial).map(() => 'job/settled'))
++      expect(suffix.map(e => e.data)).toEqual(jobs.slice(partial).map(job => ({
++        ...job, cause: 'interrupted', status: 'failed', producerReported: false,
++        finishedAt: expect.any(Number), detail: expect.stringContaining('before a producer outcome'),
++      })))
++      detach()
++    }
++  })
++
+   it('records lifecycle commits before synchronous hub reactions', async () => {
+     const owner = await liveAgent(ctx, 'ordered-owner')
+     const p = producer({ owner, cancel: () => { p.settle({ status: 'killed' }) } })
+diff --git a/packages/jobs/jobs/src/types.ts b/packages/jobs/jobs/src/types.ts
+index 633b224da6..d115cab22c 100644
+--- a/packages/jobs/jobs/src/types.ts
++++ b/packages/jobs/jobs/src/types.ts
+@@ -42,8 +42,8 @@ export interface JobSettledData extends JobRegisteredData {
+   readonly finishedAt: number
+   /** Recorded terminal outcome. */
+   readonly status: JobOutcome['status']
+-  /** Source of the termination request, or producer completion. */
+-  readonly cause: JobSettleCause
++  /** Live settlement cause, or loss of the registry before a producer outcome was recorded. */
++  readonly cause: JobSettleCause | 'interrupted'
+   /** True when done fulfilled; false for rejection or forced failure. Does not certify resource release. */
+   readonly producerReported: boolean
+   /** Terminal reason, including a recorded kill reason when applicable. */

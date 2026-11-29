@@ -11,6 +11,8 @@ import Model.HostContext
 import Model.Proofs.HostContext
 import Model.Identifiers
 import Model.Proofs.Identifiers
+import Model.JobAudit
+import Model.Proofs.JobAudit
 import Model.JournalSystem
 import Model.Proofs.JournalSystem
 import Model.Liveness

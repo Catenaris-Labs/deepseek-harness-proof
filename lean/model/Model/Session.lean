@@ -249,7 +249,7 @@ def sessionStep (s : SessionState) : SessionOp → SessionState
   | .signal k op => {s with surfaces := putAt s.surfaces k (applySignal s k op), asks := decidePeer s k op}
   | .service op => {s with services := serviceStep (liveOccurrence s) s.services op}
   | .batch t n calls => admitSessionBatch true s t n calls
-  -- fixes.series deliberately excludes the unit 4 identity-freeze patch.
+  -- The verified Host baseline deliberately excludes the unit 4 identity-freeze patch.
   | .dispatch k b o enters => dispatchSession false s k b o enters
   | .declare k h => insertRun s k {declared := h, root := k.callId}
   | .spawn p n t step h => match s.runs p with

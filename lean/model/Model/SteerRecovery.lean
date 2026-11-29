@@ -48,7 +48,12 @@ def replay (patched : Bool) (input : Schedule) : Lean.Json := Id.run do
   let isClaim := match input.cut with | .claim => true | _ => false
   let history := if isClaim then [] else [.submit lead false, .claim true, .recordUser lead]
   let machine := recoveryMachine patched
-  let recovered := machine.run (history ++ [.submit p false] ++ prefixFor p input.cut ++ [.restart])
+  let queued := machine.run (history ++ [.submit p false])
+  let boundary := match patched, input.cut with
+    | true, .before | true, .removed => applyMoveRecord p false queued
+    | true, .inserted => applyMoveRecord p true queued
+    | _, cut => machine.runFrom queued (prefixFor p cut)
+  let recovered := machine.step boundary .restart
   let retried := machine.step recovered (.submit p false)
   let lane := fun s atStep => (queuedAt s atStep).map PromptIdentity.messageId
   let display := fun (q : PromptIdentity) =>

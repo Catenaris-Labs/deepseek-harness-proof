@@ -6,8 +6,8 @@ Shared drivers, fixtures and checks. [`../../check.sh`](../../check.sh) runs the
 
 | File | Role |
 |---|---|
-| [fixes.series](../baseline/fixes.series) | The nine fix patches that turn upstream `2e39e70` into the patched baseline, in order |
-| [apply-fixes.sh](../baseline/apply-fixes.sh) | Applies the series; `--check` confirms `upstream/` equals `2e39e70` plus the series |
+| [original.rev](../baseline/original.rev) | Original Host commit for the unpatched comparison |
+| [host_baseline.py](host_baseline.py) | Confirms that the harness checkout is clean, its HEAD matches the proof gitlink, and the original commit is an ancestor |
 
 ## Top-level checks (run by `check.sh`)
 

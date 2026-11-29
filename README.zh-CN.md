@@ -8,7 +8,7 @@
 
 单元 9–52 的逐项结论、真实用例和有限域差分范围见[模型与实现证据](docs/LEAN-MODEL-COVERAGE.md)。
 
-**当前进展。** 单元 1–8 检查工具调用关卡与隔离；单元 9–52 沿审批、队列、崩溃恢复、文件交付和 Web 界面端到端跟踪请求。52 个单元的复核与后续测试共确认 10 个实现问题。其中 8 项已有补丁，第 10 项已纳入修复版基线；第 8、9 项在两条 Host 基线上均可复现。[summary.md](summary.md) 分两部分说明 Lean 证明了什么、哪些规格在实现上不成立，并给出各自的证据和补丁状态。这些问题尚未报告给上游。下文第 1–3 节是第一版报告，除特别说明外只涉及单元 1–4；3.2 节同时列出这 10 个问题。
+**当前进展。** 单元 1–8 检查工具调用关卡与隔离；单元 9–52 沿审批、队列、崩溃恢复、文件交付和 Web 界面端到端跟踪请求。52 个单元的复核与后续测试共确认 10 个实现问题。十项都有补丁，其中九项已纳入 Host 基线，包括第 8 项的原子插话和第 9 项的冷恢复任务结算。第 5 项的补丁单独验证。[summary.md](summary.md) 分两部分说明 Lean 证明了什么、哪些规格在实现上不成立，并给出各自的证据和补丁状态。这些问题尚未报告给上游。下文第 1–3 节是第一版报告，除特别说明外只涉及单元 1–4；3.2 节同时列出这 10 个问题。
 
 ## 摘要
 
@@ -92,7 +92,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 
 ### 3.2 发现的问题
 
-系统测试确认了 10 个实现问题。第 1–7、10 项有补丁，第 8 项有两种候选修复思路，第 9 项有一种。每一处都是一条我们写下的、在真实实现上不成立的规格。被违反的性质、反例和证据见 [summary.md](summary.md)。
+系统测试确认了 10 个实现问题。十项都有补丁。每一处都是一条我们写下的、在真实实现上不成立的规格。被违反的性质、反例和证据见 [summary.md](summary.md)。
 
 | # | 问题 | 单元 | 影响 |
 |---|---|---|---|
@@ -103,8 +103,8 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 | 5 | 插件能改写工具名和参数（即下文问题 1） | 4 | 审计与执行不一致 |
 | 6 | 崩溃时待批的审批永远缺「决定」记录 | 23 | 仅审计 |
 | 7 | 文件被替换后旧版本链接可能返回新内容 | 25 | 很小 |
-| 8 | 插话时 JSONL 批次写入不完整，已受理消息丢失；默认 zstd 下也可触发 | 14 / 21 后续复核 | 同 ID 重试仍收到受理回执，消息没有重新入队 |
-| 9 | 后台任务运行期间崩溃，登记永远没有结算记录 | 崩溃前缀扫描 | 只影响审计记录 |
+| 8 | 插话时 JSONL 批次写入不完整，已受理消息丢失；默认 zstd 下也可触发 | 14 / 21 后续复核 | 修复版以单条持久记录移动消息 |
+| 9 | 后台任务运行期间崩溃，登记永远没有结算记录 | 崩溃前缀扫描 / 单元 38 | 修复版在可写恢复时补记一次中断结算 |
 | 10 | 普通 Web 停止落在消息被领取、尚未写入 `user/message` 之间，已受理消息丢失 | await 点交错测试 | 原版丢失输入；修复版在全部 25 种窗口内停止调度中保住了输入 |
 
 第 10 项的基线补丁只覆盖普通 Web 停止。显式丢弃后、回合关闭前崩溃的持久化修复另行待审，未纳入补丁基线。[适用范围](findings/10-cancel-drops-claimed-prompt/README.md)
@@ -167,7 +167,8 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 | [lean/model/](lean/README.md) | 共享语义模型：`Model/*.lean` 是类型和可执行定义，`Model/Proofs/*.lean` 是关于它们的定理和精化，`Replay.lean` 是回放实测记录的可执行程序 |
 | [lean/properties/](lean/README.md) | 每个单元一个 Lean 包（`lean/properties/<主题>/<单元>/`）：`UnitN/Model.lean` 是单元自己的模型，`UnitN/Proofs.lean` 是证明，`Replay.lean` 是实现对照调用的可执行程序 |
 | [lean/smh/](lean/smh/) | 引入的 smh 库，版本由 [smh.rev](smh.rev) 锁定 |
-| [evidence/](evidence/README.md) | 与真实实现的对照：上游基线与修复补丁序列（`evidence/baseline/`）、共用驱动和检查（`evidence/shared/`）、各单元的探针、测试和补丁（`evidence/<主题>/<单元>/`） |
+| [upstream/](upstream) | 指向实验室 harness 修复提交的 Git 子模块 |
+| [evidence/](evidence/README.md) | 与真实实现的对照：上游原版的固定提交（`evidence/baseline/`）、共用驱动和检查（`evidence/shared/`）、各单元的探针、测试和补丁（`evidence/<主题>/<单元>/`） |
 | [findings/](findings/README.md) | 实现上不成立的 10 处规格，每处一个文件夹 |
 | [docs/](docs/) | [PROPERTIES.md](docs/PROPERTIES.md)（自动生成的追溯表：每个性质对应的规则、定理、证据和结论）、[LEAN-MODEL-COVERAGE.md](docs/LEAN-MODEL-COVERAGE.md)、[EVENT-ATOMICITY.md](docs/EVENT-ATOMICITY.md)、[TRUST-BASE.md](docs/TRUST-BASE.md)、[PLAN.md](docs/PLAN.md)，以及保存各单元原始报告的 [history/](docs/history/README.md) |
 | [summary.md](summary.md) | Lean 证明了什么，以及实现上不成立的 10 处规格 |
@@ -195,7 +196,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 | 输入空间、探针和 smh 配置 | `evidence/<主题>/<单元>/domain*.json`、`probe.ts`、`smh.json` |
 | 集成测试和组件对照 | `evidence/<主题>/<单元>/*.e2e.ts`、`compare-*.mjs`、`run.sh` |
 | 差异归类、已审阅基线、溯源链接、变异补丁 | `evidence/<主题>/<单元>/triage.py`、`baseline*.json`、`trace.json`、`bugs/` |
-| 修复补丁 | `evidence/<主题>/<单元>/fix-*.diff`，按 `evidence/baseline/fixes.series` 的顺序应用 |
+| 已验证修复 | `upstream/` 子模块锁定实验室 harness 的修复提交。各单元保留历史 diff 快照，供查阅和独立复现。 |
 | 原始报告 | `docs/history/<主题>/<单元>.md` |
 
 smh 的原始报告（`report*.json`）和变异日志（`mutate.*`）不提交，可用下文的命令在本地生成。各单元报告目前只有中文版。
@@ -305,7 +306,7 @@ smh 的原始报告（`report*.json`）和变异日志（`mutate.*`）不提交�
 
 对已经登记的调用，只要观察期间每个调用键对应固定的调用位置和审批 ID，Lean 证明，从 Host 日志投影出的审批决定、子调用阶段和指定会话的队列，与 `Model.system` 在任意答复、领取、停止、完成序列后完全相同。另一个定理允许后续轮次或步骤复用 ID。待批且在运行的旧调用被停止后，任意会话事件都保留旧卡的取消结果及审批决定，父会话只能看到中止通知或暂时没有通知。[日志投影](lean/model/Model/JournalSystem.lean) · [ID 复用后的停止性质](lean/model/Model/RetiredCall.lean)
 
-会话模型还记录批次准入和执行身份。原版写入器可产生无法回读的日志，修复版在分派前整批拒绝重复 ID。对可信扩展赋值的情形，模型从赋值顺序推导工具体和结果观察者的名字、参数，再与同一调用声明核对。单元 4 的身份冻结补丁独立于 Host 补丁序列验证。[执行策略](lean/model/Model/SessionExecution.lean) · [单元 4](docs/history/gate/unit4-args.md)
+会话模型还记录批次准入和执行身份。原版写入器可产生无法回读的日志，修复版在分派前整批拒绝重复 ID。对可信扩展赋值的情形，模型从赋值顺序推导工具体和结果观察者的名字、参数，再与同一调用声明核对。单元 4 的身份冻结补丁在修复版 Host 基线之外单独验证。[执行策略](lean/model/Model/SessionExecution.lean) · [单元 4](docs/history/gate/unit4-args.md)
 
 Host 按会话路由事件。会话内用轮次、步骤、工具调用 ID 定位声明，用审批 ID 定位答复。一次冷恢复同时归还已领取的消息、按原 ID 结算待批审批，并从同次调用的启动或声明补回未完成卡片。会话还记录已打开的附件响应。Lean 证明旧调用的迟到消息会保留新调用和新审批，打开后替换路径也会保留已选响应的版本与字节。对任意有限条新建 PTC 调用，Lean 证明每层保留直接父调用和根 ID。单元 27 的真实 Web Host 实测已注册的组合到第四层。在要求逐层审批的策略下，缺少任意一层的批准都无法写入。六种 ID 在字符串边界都需要显式构造。[会话定理](lean/model/Model/Session.lean) · [PTC 回归](docs/history/agents/unit27-concurrent-lineage.md) · [类型检查](evidence/shared/check-lean-models.py)
 
@@ -315,7 +316,7 @@ Host 按会话路由事件。会话内用轮次、步骤、工具调用 ID 定�
 
 八组录制分别在零补丁 `2e39e70` 和修复版上执行，每边 2,909 条序列、16,785 个检查点。SDK 审批、队列领取、已发布后台任务、真实 Web Host 停止四组在两个版本上一致。其余四组出现差异的是复用卡片 ID 的 136/176 条、已领取请求恢复的 60/180 条、队列和审批联合恢复的 630/1,416 条、缺少启动记录的卡头 2/4 条。驱动逐一核对发生差异的序列。其余组件差分和 Chrome 用例的基线见逐规格清单。[双基线驱动](evidence/shared/check-recorded-cases.py) · [Web Host 用例](evidence/shared/system-stop.e2e.ts)
 
-**崩溃一致性。** 持久化层可能暴露会话日志的任意记录前缀：已完整写入的批次，以及 JSONL 被截断的末尾帧中已经完整的记录。冷启动把修复记录作为一个新批次追加，这一批也可能被截断。扫描在每个基线上取 60 种 Web Host 停止调度（父子两个会话）、6 种插话场景和 60 种 await 点交错调度的最终日志，用该版本自己的 `openTurnClosers` 和 inbox 投影逐个打开每个记录前缀及每个部分修复，检查回合都已结束、审批都有决定、声明的调用都有结果、再次打开不追加记录、已受理的消息除非被用户删除都仍在、任务登记都有结算。修复版上第 10 项计数为 0，仍可观察到第 8 项的插话截断和第 9 项的未结算任务登记。原版上第 10 项出现 200 次，另有第 2 项的已领取消息丢失（627 次）和第 6 项的未决审批（305 次）。出现其他任何违反，检查即失败。逐事件清单记录了哪些操作会写多条记录、记录之间是否隔着 `await`，以及各自的证据。[事件原子性](docs/EVENT-ATOMICITY.md) · [扫描脚本](evidence/shared/crash-prefix-sweep.ts)
+**崩溃一致性。** 持久化层可能暴露会话日志的任意记录前缀：已完整写入的批次，以及 JSONL 被截断的末尾帧中已经完整的记录。冷启动把修复记录作为一个新批次追加，这一批也可能被截断。扫描在每个基线上取 60 种 Web Host 停止调度（父子两个会话）、6 种插话场景和 60 种 await 点交错调度的最终日志，用该版本自己的 `openTurnClosers` 和 inbox 投影逐个打开每个记录前缀及每个部分修复，检查回合都已结束、审批都有决定、声明的调用都有结果、再次打开不追加记录、已受理的消息除非被用户删除都仍在、任务登记都有结算。修复版也执行 jobs-local 的可写恢复逻辑，要求第 8–10 项计数均为 0。原版上第 10 项出现 200 次，另有第 2 项的已领取消息丢失（627 次）和第 6 项的未决审批（305 次）。出现其他任何违反，检查即失败。逐事件清单记录了哪些操作会写多条记录、记录之间是否隔着 `await`，以及各自的证据。[事件原子性](docs/EVENT-ATOMICITY.md) · [扫描脚本](evidence/shared/crash-prefix-sweep.ts)
 
 **await 点交错。** 共享模型把每个事件看作一步完成，而 Host 会在 `await` 处挂起一个操作、同时处理别的请求。一组真实 Web Host 测试让一条消息停在领取与写入 `user/message` 之间的五个 `await` 点，以及提交准入中，期间完成新提交、插话提交、同 ID 重试、队列改插话和停止，再放行。Lean 模型重放两条基线上的全部 60 种调度，结算后的队列、已写入的消息、回合结束原因和重试回执逐项一致。不含停止的调度都等于“其他请求在消息写入之后到达”（`window_without_stop_linearizes`）；原版在全部 25 种窗口内停止调度中丢失输入（`stop_in_window_not_linearizable`）。修复版在关闭步骤或回合前把输入放回原队首，25 种结果都等于领取之前停止（`restoring_cancel_is_cancel_before_claim`）。其余 35 种调度两版一致。[交错模型](lean/model/Model/AwaitWindow.lean) · [Web Host 测试](evidence/shared/await-interleavings.e2e.ts) · [第 10 项](findings/10-cancel-drops-claimed-prompt/README.md)
 
@@ -339,11 +340,10 @@ Host 按会话路由事件。会话内用轮次、步骤、工具调用 ID 定�
 
 需要 Git、Node.js 24.9 或更新版本、Python 3，以及 Lean 4.36.0（通过 [elan](https://github.com/leanprover/elan) 安装，确保 `lake` 在 `PATH` 里）。
 
-在本仓库根目录准备上游代码和 smh：
+使用有权读取实验室 harness 仓库的账号，在本仓库根目录初始化子模块、安装依赖并获取 smh。
 
 ```sh
-git clone https://github.com/deepseek-ai/deepseek-harness.git upstream
-git -C upstream checkout --detach 2e39e70496aa02986ca6a820c5d497e816b69d7e
+sh evidence/baseline/init-submodule.sh
 (cd upstream && npx -y pnpm@11.28.5 install --frozen-lockfile)
 
 git clone https://github.com/VeriInfra-Lab/semantic-modeling-harness.git ../semantic-modeling-harness
@@ -362,14 +362,16 @@ cd evidence/gate/unit1-gate
 
 其余单元的命令和预期结果见 `docs/history/` 下各单元的报告。变异测试尽可能使用隔离的工作区副本，若原地修改文件则会在结束时恢复。运行期间请保持 `upstream/` 不变。
 
-单元 9–52 的被测实现是 2e39e70 加 [evidence/baseline/fixes.series](evidence/baseline/fixes.series) 列出的修复补丁。在新克隆的上游上打补丁，然后在仓库根目录运行统一检查：
+原版 Host 的提交由 [original.rev](evidence/baseline/original.rev) 指定。修复版由 proof 的 [upstream/](upstream) 子模块指针锁定。可在根目录查看修复历史并运行全检。
 
 ```sh
-sh evidence/baseline/apply-fixes.sh
+git -C upstream log --oneline --reverse "$(cat evidence/baseline/original.rev)..HEAD"
 ./check.sh
 ```
 
-`check.sh` 会确认 `upstream/` 等于 2e39e70 加补丁序列，构建所有 Lean 单元，审计共享模型和 53 个单元工程的定理依赖，检查共享精化，用 upstream 工作区已安装的 pnpm 及其离线缓存分别构建临时零补丁和十补丁 Host，在两个基线上回放八组实测记录并核对插话日志截断后的交付，用各基线自己的冷恢复逐个打开已导出 Host 日志的全部记录前缀，再运行 Lean 与 TypeScript 的组件差分。单元 1 和 7 的内核证书默认运行，macOS 另跑单元 8 的 Seatbelt 证书。单元 8 仅验证 macOS Seatbelt 的参考配置。固定版本的上游还提供 Linux bwrap、Landlock 和 Windows restricted-token/ACL 后端，这三个后端尚无对应部署证书。在非 macOS 上会看到 `SKIPPED` 和末尾的跳过清单；`REQUIRE_ALL_CERTIFICATES=1 ./check.sh` 要求全部运行。[上游平台选择](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70496aa02986ca6a820c5d497e816b69d7e/packages/sandbox/sandbox-local/README.md#runner-selection) · [信任基础与部署证据](docs/TRUST-BASE.md)
+后续修复及对应的 TypeScript 测试直接提交到实验室的 harness 仓库。先将修复提交推到该仓库，再在 proof 暂存新的 `upstream/` 指针，运行全检后提交指针。
+
+`check.sh` 会核对子模块指针、源码树和原版提交的祖先关系，构建所有 Lean 单元，审计共享模型和 53 个单元工程的定理依赖，检查共享精化，用 upstream 工作区已安装的 pnpm 及其离线缓存分别构建临时原版和修复版 Host，在两个基线上回放八组实测记录并核对插话日志截断后的交付，用各基线自己的冷恢复逐个打开已导出 Host 日志的全部记录前缀，再运行 Lean 与 TypeScript 的组件差分。单元 1 和 7 的内核证书默认运行，macOS 另跑单元 8 的 Seatbelt 证书。单元 8 仅验证 macOS Seatbelt 的参考配置。固定版本的上游还提供 Linux bwrap、Landlock 和 Windows restricted-token/ACL 后端，这三个后端尚无对应部署证书。在非 macOS 上会看到 `SKIPPED` 和末尾的跳过清单；`REQUIRE_ALL_CERTIFICATES=1 ./check.sh` 要求全部运行。[上游平台选择](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70496aa02986ca6a820c5d497e816b69d7e/packages/sandbox/sandbox-local/README.md#runner-selection) · [信任基础与部署证据](docs/TRUST-BASE.md)
 
 默认检查还为批次处理（31）、队列与审批恢复（21、23）、文件版本响应（25）、SDK 审批绑定（5）生成内核证书。有修复的单元分别运行原版与修复版。[输入域与上限](docs/LEAN-MODEL-COVERAGE.md#新增有限域证书)
 

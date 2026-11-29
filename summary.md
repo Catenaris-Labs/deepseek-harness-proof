@@ -1,6 +1,6 @@
 # 验证总结 · 内部记录
 
-对象：DeepSeek Harness，提交 `2e39e70496aa02986ca6a820c5d497e816b69d7e`（`0.2.2-rc.5`）。下文的代码链接都指向这个提交。修复版基线是该提交加上 [`fixes.series`](evidence/baseline/fixes.series) 中的九个补丁。
+对象：DeepSeek Harness，提交 `2e39e70496aa02986ca6a820c5d497e816b69d7e`（`0.2.2-rc.5`）。下文的代码链接都指向这个提交。修复版基线是该提交加上 [`fixes.series`](evidence/baseline/fixes.series) 中的十个补丁。
 
 本文分两部分。第一部分说明 Lean 证明了什么，以及这些证明通过哪些证据接到真实实现上。第二部分列出我们写下的规格中，在真实实现上不成立的 10 处，也就是本项目发现的实现问题。这些结论都没有报告给上游。
 
@@ -39,13 +39,13 @@
 | 工具卡 | 按“轮、步、ID”区分的卡片，ID 复用时两次调用都保留；迟到的旧结果不影响新调用 | `occurrence_preserves_both`（[卡片](lean/model/Model/Cards.lean)）、`stale_suffix_preserves_new_occurrence`（[会话](lean/model/Model/Session.lean)） | 卡片 176 组、卡头 4 组 |
 | 文件交付与进程 I/O | 只交付已发布清单中的字节；已打开的句柄在替换后仍返回原内容；TCP 字节守恒，读到 EOF 时已收齐 | `opened_bytes_come_from_manifest`、`revoke_and_replace`（[服务定理](lean/model/Model/ServiceLaws.lean)）、`inode_survives`、`bytes_conserved`、`peer_at_eof_has_all_bytes`（[进程](lean/model/Model/ProcessIO.lean)） | 文件服务差分（真实 SHA-256）；描述符 720 种、进程 I/O 720 种调度；单元 25 内核证书 |
 | 跨层与交错 | 多会话日志投影到系统模型；执行器阶段、端口、PTC token 在任意事件交错下等于独立计算的值；信号是否被接受只取决于调用目录 | `journal_projects_to_system`（[投影](lean/model/Model/JournalSystem.lean)）、`runner_after_trace`、`ports_after_event`、`tokens_after_trace`（[交错](lean/model/Model/SessionInterleavings.lean)）、`admission_reads_directory`（[完整会话](lean/model/Model/FullSession.lean)） | 由上面各项的录制和差分覆盖 |
-| 请求交错 | 领取到写入用户消息之间、提交准入期间完成的其他请求（新提交、插话、同 ID 重试、队列改插话）都等于某个原子顺序 | `window_without_stop_linearizes`、`admission_retry_admits_once`（[交错](lean/model/Model/Proofs/AwaitWindow.lean)） | 6 个真实 await 点、60 种暂停调度，两版一致 |
+| 请求交错 | 领取到写入用户消息之间、提交准入期间完成的其他请求（新提交、插话、同 ID 重试、队列改插话）都等于某个原子顺序 | `window_without_stop_linearizes`、`admission_retry_admits_once`（[交错](lean/model/Model/Proofs/AwaitWindow.lean)） | 6 个真实 await 点、每版 60 种调度；35 种结果相同，25 种窗口内停止见第 10 项 |
 | 有界活性 | 已受理消息在重启后经一次正常回合即被记录；答复、停止或重启使待定审批有决定；停止的调用在下次完成或重启时结束；任务结算或重启后进入终态 | `accepted_prompt_delivered`、`pending_approval_decided`、`stopped_call_ends`、`job_settles`、`settled_job_is_final`（[有界活性](lean/model/Model/Liveness.lean)） | 崩溃前缀扫描；system-stop；后台任务录制 |
 
 ### 证明不包括什么
 
 - **模型与实现的等价性。** 没有证明 Lean 模型等价于完整的 TypeScript 实现；对应关系由上述有限输入上的证据确立。
-- **事件原子性。** 模型假设每个事件一步完成。逐事件清单、崩溃前缀扫描和在真实 await 点暂停的交错测试检查了这一假设。插话在持久化层不满足它（第二部分第 8 处）；停止落在领取与写入用户消息之间时也不满足（第 10 处）。[事件原子性](docs/EVENT-ATOMICITY.md)
+- **事件原子性。** 模型假设每个事件一步完成。逐事件清单、崩溃前缀扫描和在真实 await 点暂停的交错测试检查了这一假设。插话在持久化层不满足它（第二部分第 8 处）；原版在领取与写入之间停止也会违反这条性质，修复版的 25 种窗口内停止均等价于领取之前停止（第 10 处）。[事件原子性](docs/EVENT-ATOMICITY.md)
 - **环境。** 编译器、Node、操作系统、文件系统和 Lean 内核本身的正确性；Linux 和 Windows 沙箱后端没有部署证书。[信任基础](docs/TRUST-BASE.md)
 - **范围之外的子系统。** 上下文压缩、模型流的内容与时序、远程访问与 SSH、设置、除调用身份以外的插件行为、Windows PowerShell 工具。
 - **前提条件。** 日志到系统的投影假设公开 ID 等于工具调用 ID、同一会话内审批票据唯一、领取来自同一个 inbox。
@@ -55,7 +55,7 @@
 
 ## 二、没能证明的：实现上不成立的规格（10 处）
 
-下表每一行是一条我们写下的规格。在原版（`2e39e70`）真实实现上，都观察到了违反它的运行。前 7 处有补丁：修复后的模型证明了这条性质，修复版实现也通过了同一组检查。第 8、9、10 处在两个版本上都还不成立。
+下表每一行是一条我们写下的规格。在原版（`2e39e70`）真实实现上，都观察到了违反它的运行。第 1–7、10 处有补丁。第 5 处的补丁单独验证，其余七项已纳入修复版基线。第 8、9 处在两条基线上仍可复现。
 
 | # | 应当成立的性质 | 实现中的反例 | 修复后的定理与实测 | 严重度 | 状态 |
 | --- | --- | --- | --- | --- | --- |
@@ -68,7 +68,9 @@
 | 7 | 版本链接只返回该版本的内容 | 先查版本、后读内容，旧链接在替换后得到新内容（`send_after_replace` 的原版分支） | `send_after_replace` 的快照分支；单元 25 两版内核证书 | 低 | 有补丁 |
 | 8 | 在任意崩溃前缀下，插话之后的消息仍在某个队列中 | 被截断的批次只留下移除记录，消息丢失，同 ID 重试不重新入队（`removed_loses_prompt_on_retry`） | 候选设计 `atomic_move_survives_restart`；两版共 78 次真实冷启动与模型一致 | 中低 | 两版均可复现 |
 | 9 | 每个任务登记都有对应的结算记录 | 任务运行期间崩溃，冷恢复不补结算（前缀扫描的 `job-unsettled`） | 只有候选修复；修复版 11 次、原版 10 次冷启动 | 低 | 两版均可复现 |
-| 10 | 保留队列的停止不会丢掉已领取、未写入历史的消息 | 停止落在领取与 `user/message` 之间，消息丢失，同 ID 重试不重新入队（`stop_in_window_loses_target`、`stop_in_window_not_linearizable`） | 候选设计 `restoring_cancel_linearizes`；两版各 25 种含停止的真实调度全部丢失，与模型一致 | 中 | 两版均可复现 |
+| 10 | 普通 Web 停止不会丢掉已领取、未写入历史的消息 | 停止落在领取与 `user/message` 之间，消息丢失，同 ID 重试不重新入队（`stop_in_window_loses_target`、`stop_in_window_not_linearizable`） | `restoring_cancel_linearizes`；修复版 60/60 与模型一致，两版恰在 25 种窗口内停止上不同，前缀扫描 0 对 200 | 中 | 有补丁 |
+
+第 10 项的基线补丁只修复普通 Web 停止。显式丢弃后、回合关闭前的冷恢复属于第 2 项的遗留窗口；对应的持久化补丁单独待审，未计入基线。[范围与对照](findings/10-cancel-drops-claimed-prompt/README.md)
 
 严重度看两点：后果多重，触发是否需要罕见条件。按影响分三类：#1 会导致会话打不开；#2、#8 和 #10 会丢失已受理的用户消息，其中 #2 只需进程崩溃，#8 需要存储层的撕裂写入，#10 只需用户在回合刚领取输入时按下停止；#3、#4 只影响界面，日志本身正确；#5、#6、#7、#9 违反文档承诺，未观察到实际危害，其中 #6 和 #9 只影响审计记录。
 
@@ -106,7 +108,7 @@
 | #7 旧版本链接 | 第 3 项（25） | [evidence/isolation/unit25-revocation](docs/history/isolation/unit25-revocation.md) | `Unit25.lean`：`checkVersion` | [fix-media-content-version.diff](evidence/isolation/unit25-revocation/fix-media-content-version.diff) |
 | #8 插话截断丢消息 | 后续发现 | [插话冷恢复回归](evidence/shared/steer-recovery/steer-recovery.e2e.ts) | [removed_loses_prompt_on_retry](lean/model/Model/Proofs/SteerRecovery.lean#L17) | 仅有设计方案 |
 | #9 任务登记无结算 | 后续发现 | [崩溃前缀扫描](evidence/shared/crash-prefix-sweep.ts) | 扫描的 `job-unsettled` 配对检查 | 仅有设计方案 |
-| #10 停止丢已领取消息 | 后续发现 | [await 点交错测试](evidence/shared/await-interleavings.e2e.ts) | [stop_in_window_not_linearizable](lean/model/Model/Proofs/AwaitWindow.lean) | 仅有设计方案 |
+| #10 停止丢已领取消息 | 后续发现 | [await 点交错测试](evidence/shared/await-interleavings.e2e.ts) | [restoring_cancel_linearizes](lean/model/Model/Proofs/AwaitWindow.lean) | [基线补丁](evidence/turns/unit17-stop-boundary/fix-cancel-claimed-prompt.diff) |
 | 不再列为问题 | 第 9 项（35） | [evidence/ui/unit35-paged-card](docs/history/ui/unit35-paged-card.md) | — | 作为 #3 的分页回归用例 |
 | 不再列为问题 | 第 10 项（36） | [evidence/ui/unit36-paged-unknown](docs/history/ui/unit36-paged-unknown.md) | — | 作为回归用例 |
 
@@ -142,7 +144,7 @@
 
 **模型定理与有限输入比对。** 单元 1 的 Lean 定理对模型中的任意守卫列表成立。任一守卫拒绝，工具体就不会运行；增加守卫只能收紧放行条件；重排同一组守卫不改变工具体是否运行。实现侧另外枚举了 21,000 个输入并比较模型和 TypeScript 的输出。单元 2–5 也枚举了各自定义的有限输入域，其中单元 4 的 256 种插件动作组合直接用于核对执行和审计。单元 6–8 在模型中证明性质，再与指定环境和场景的真实运行比较，分别覆盖 21 个沙箱用例、24 组文件权限回放和 80 组 Seatbelt 网络用例。[守卫定理](lean/properties/gate/unit1-gate/Unit1/Proofs.lean) · [单元 4](docs/history/gate/unit4-args.md) · [单元 6](docs/history/isolation/unit6-sandbox-failure.md) · [单元 7](docs/history/isolation/unit7-session-isolation.md) · [单元 8](docs/history/isolation/unit8-network-isolation.md)
 
-**系统测试中的 Lean 判定器。** 从单元 9 起，许多单元把可执行的 Lean 规格用作测试预言机（oracle）。测试驱动真实 Host、浏览器或文件系统，采集日志、界面和副作用，再用判定器及测试断言核对这条实际轨迹。例如，单元 31① 在原版上观察到两个工具体均已执行，正式读取器随后拒绝打开该会话；修复后，同一场景在执行前拒绝了重复 ID，日志仍可读。模型定理证明的是所定义规则的性质，运行结果给出实现偏离规格的具体反例，补丁回归说明已测场景恢复了预期行为。九项实现结论的证据来自这些运行记录；本项目没有建立 Lean 模型与完整 TypeScript 实现之间的等价性证明。[单元 9](docs/history/approval/unit9-web-approval.md) · [单元 31](docs/history/agents/unit31-same-turn-calls.md)
+**系统测试中的 Lean 判定器。** 从单元 9 起，许多单元把可执行的 Lean 规格用作测试预言机（oracle）。测试驱动真实 Host、浏览器或文件系统，采集日志、界面和副作用，再用判定器及测试断言核对这条实际轨迹。例如，单元 31① 在原版上观察到两个工具体均已执行，正式读取器随后拒绝打开该会话；修复后，同一场景在执行前拒绝了重复 ID，日志仍可读。模型定理证明的是所定义规则的性质，运行结果给出实现偏离规格的具体反例，补丁回归说明已测场景恢复了预期行为。十项实现结论的证据来自这些运行记录；本项目没有建立 Lean 模型与完整 TypeScript 实现之间的等价性证明。[单元 9](docs/history/approval/unit9-web-approval.md) · [单元 31](docs/history/agents/unit31-same-turn-calls.md)
 
 这次复核（2026-11-22）在一份干净的 `2e39e70` 检出上逐条阅读相关源码，确认每个现象都有对应的代码原因，并核对了文档原文。#5 重新运行了探针，结果与原记录一致。其余各项的 Chrome / 真实 Host 结果沿用各单元原有的实测记录，这次没有重跑。#3 中「分叉也会触发」的结论只来自读代码。
 

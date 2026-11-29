@@ -13,4 +13,4 @@
 | [7](07-stale-version-link/README.md) | 版本链接只返回该版本的内容 | 低 | 有补丁 |
 | [8](08-steer-split-loses-prompt/README.md) | 在任意崩溃前缀下，插话之后的消息仍在某个队列中 | 中低 | 两版均可复现 |
 | [9](09-unsettled-job-registration/README.md) | 每个任务登记都有对应的结算记录 | 低 | 两版均可复现 |
-| [10](10-cancel-drops-claimed-prompt/README.md) | 保留队列的停止不会丢掉已领取、未写入历史的消息 | 中 | 两版均可复现 |
+| [10](10-cancel-drops-claimed-prompt/README.md) | 普通 Web 停止保留已领取、未写入历史的输入 | 中 | Web 停止已入基线；显式丢弃的持久化另行待审 |

@@ -112,11 +112,9 @@ function violations(opened: Event[], prefix: Event[], full: Event[], purposeful:
   return found
 }
 
-// Expected classes per baseline. Issues 8, 9 (the unsettled job registration) and 10 (a
-// cancellation between claim and user/message) are open on both; the original also lacks the claimed-input restore (issue 2) and the
-// pending-approval closer (issue 6).
+// Web cancellation restores unadmitted input only on the patched baseline.
 const allowed: Record<string, Kind[]> = {
-  patched: ['steer-split', 'job-unsettled', 'cancel-claim'],
+  patched: ['steer-split', 'job-unsettled'],
   original: ['steer-split', 'job-unsettled', 'cancel-claim', 'claim-split', 'approval-open'],
 }
 const seen = new Map<Kind, number>()

@@ -13,3 +13,4 @@ evidence/agents/unit31-same-turn-calls/fix-web-tool-card-step.diff
 evidence/recovery/unit34-unstarted-step/fix-unstarted-card-head.diff
 evidence/ui/unit35-paged-card/fix-paged-step-refresh.diff
 evidence/ui/unit36-paged-unknown/fix-unknown-card-head.diff
+evidence/turns/unit17-stop-boundary/fix-cancel-claimed-prompt.diff

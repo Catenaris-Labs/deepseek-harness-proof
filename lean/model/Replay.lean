@@ -200,7 +200,8 @@ def replayDetachedJob (trace : Smh.Steps JobCheckpoint) : Smh.Steps Lean.Json :=
       ("status",Lean.toJson (if running then "running" else "completed")),("chunks",Lean.toJson chunks)]) initial ops⟩
 
 def main : List String → IO Unit
-  | ["await"] => Smh.serve Model.AwaitWindow.replay
+  | ["await"] => Smh.serve (Model.AwaitWindow.replay true)
+  | ["await-original"] => Smh.serve (Model.AwaitWindow.replay false)
   | ["steer"] => Smh.serve (Model.SteerRecovery.replay true)
   | ["steer-original"] => Smh.serve (Model.SteerRecovery.replay false)
   | ["headers"] => Smh.serve (replayHeaders true)

@@ -1,0 +1,449 @@
+diff --git a/docs/subsystems/core.md b/docs/subsystems/core.md
+index a316daaba9..cbf1090bde 100644
+--- a/docs/subsystems/core.md
++++ b/docs/subsystems/core.md
+@@ -84,6 +84,9 @@ interface Agent {
+    */
+   cancel(cause: AgentCancelCause, options?: CancelOptions): void
+ 
++  /** Stop the current user turn and park unadmitted claims in their original queues. */
++  stopPreservingInput?(): void
++
+   /**
+    * Resolve after the current whole-agent activity reaches quiescence. This
+    * follows replacement work started before the observed driver retires,
+diff --git a/docs/subsystems/core.zh.md b/docs/subsystems/core.zh.md
+index 9d8d401f85..4c1bf440e2 100644
+--- a/docs/subsystems/core.zh.md
++++ b/docs/subsystems/core.zh.md
+@@ -88,6 +88,9 @@ interface Agent {
+    */
+   cancel(cause: AgentCancelCause, options?: CancelOptions): void
+ 
++  /** Stop the current user turn and park unadmitted claims in their original queues. */
++  stopPreservingInput?(): void
++
+   /**
+    * Resolve after the current whole-agent activity reaches quiescence. This
+    * follows replacement work started before the observed driver retires,
+diff --git a/docs/subsystems/persistence.i18n.yaml b/docs/subsystems/persistence.i18n.yaml
+index a8345dc761..277cf631ad 100644
+--- a/docs/subsystems/persistence.i18n.yaml
++++ b/docs/subsystems/persistence.i18n.yaml
+@@ -12,8 +12,8 @@
+   en: a751d1952a47d938
+   zh: f0ae8447fdc26dfb
+ /session-persistence/crash-recovery-preserves-an-interrupted-turn:
+-  en: 534044a0ce482d52
+-  zh: d2e8a7dfeb066946
++  en: 5e5e7a7467a60b48
++  zh: 12fd14d82ebbedde
+ /session-persistence/sessionlocation-per-session-artifact-metadata:
+   en: e310ff426d848262
+   zh: 8a7667349b0549a7
+diff --git a/docs/subsystems/persistence.md b/docs/subsystems/persistence.md
+index 80ff7f32b3..3b2c7e4aa9 100644
+--- a/docs/subsystems/persistence.md
++++ b/docs/subsystems/persistence.md
+@@ -111,7 +111,7 @@ A log crashed mid-turn ends with an open `turn/start` and no `turn/end`. Persist
+ 
+ An open turn's durable approval requests receive a matching `approval/decided` with outcome `cancelled` when their logs lack a decision. Each cancellation uses the original approval ID and precedes the synthesized turn end. Existing decisions are preserved, including cancellations already stored by a partially appended repair.
+ 
+-Crash repair also returns input from the unfinished step to the front of its original inbox when a claim removed it before its `user/message` was committed. The restored message keeps its identity and original request metadata. Explicitly canceled input and input already admitted to the conversation are excluded. This is a queue repair. It does not start a turn or rerun a tool.
++Crash repair also returns input from the unfinished step to the front of its original inbox when a claim removed it before its `user/message` was committed. The restored message keeps its identity and original request metadata. A logged cancellation or user admission excludes its input. An in-memory discard of an outstanding claim leaves no record before turn closure, so a crash can restore it. This is a queue repair. It does not start a turn or rerun a tool. A Web stop using `stopPreservingInput()` writes the ordinary insertion splices before closing the step or turn. If the Host crashes between those writes, cold repair skips message IDs already reinserted.
+ 
+ Repair therefore writes only under write ownership: a live session's write handle is held by its lifecycle owner, so a concurrent `open(id, 'write')` rejects with `SessionAlreadyOwnedError` instead of racing repair against a live turn. Read-only observers (session-query) balance an interrupted cold log with the same closers in memory only, writing nothing back.
+ 
+diff --git a/docs/subsystems/persistence.zh.md b/docs/subsystems/persistence.zh.md
+index 1dc0abe199..b980995ae0 100644
+--- a/docs/subsystems/persistence.zh.md
++++ b/docs/subsystems/persistence.zh.md
+@@ -111,7 +111,7 @@ interface SessionHandle extends AsyncDisposable {
+ 
+ 在未结束的轮次中，若已落盘的审批请求缺少决定，崩溃修复会在补记轮次结束事件前，以原审批 ID 追加结果为 `cancelled` 的 `approval/decided`。已有决定原样保留，包括修复只写入一部分时已经落盘的取消决定。
+ 
+-崩溃修复也会把未完成步骤已领取、但尚未持久化为 `user/message` 的输入放回原收件队列的开头。恢复的消息保留原身份和请求元数据。显式取消的输入和已经录入会话的输入均不会恢复到队列。这一步只修复队列，不启动轮次或重跑工具。
++崩溃修复也会把未完成步骤已领取、但尚未持久化为 `user/message` 的输入放回原收件队列的开头。恢复的消息保留原身份和请求元数据。已记录的取消和已录入的用户消息会排除相应输入。已领取输入若只在内存中丢弃，回合关闭前崩溃仍可能使它重新入队。这一步只修复队列，不启动轮次或重跑工具。普通 Web 回合通过 `stopPreservingInput()` 停止时，会在步骤或回合结束之前写入普通的入队 splice。如果 Host 在这些写入之间崩溃，冷恢复会跳过已经重新入队的消息 ID。
+ 
+ 因此修复只在写所有权之下写入：活跃会话的写句柄由其生命周期所有者持有，故并发的 `open(id, 'write')` 会以 `SessionAlreadyOwnedError` 拒绝，而不是让修复与活跃轮次竞速。只读观察方（session-query）仅在内存中用同样的闭合事件配平被中断的冷日志，不回写任何内容。
+ 
+diff --git a/packages/api/session-controller/src/commands.ts b/packages/api/session-controller/src/commands.ts
+index d97ffc8532..5e2a04d5a4 100644
+--- a/packages/api/session-controller/src/commands.ts
++++ b/packages/api/session-controller/src/commands.ts
+@@ -537,7 +537,8 @@ export class SessionCommandController {
+     if (hasApiSessionSubagentOwner(agent.session)) {
+       throw apiSessionSubagentOwnershipError(request.sessionId)
+     }
+-    agent.cancel({ kind: 'user' }, { keepInbox: true })
++    if (agent.stopPreservingInput) agent.stopPreservingInput()
++    else agent.cancel({ kind: 'user' }, { keepInbox: true })
+     return { accepted: true }
+   }
+ 
+diff --git a/packages/core/agent-loop/README.i18n.yaml b/packages/core/agent-loop/README.i18n.yaml
+index 6addf80ec9..58e66e5602 100644
+--- a/packages/core/agent-loop/README.i18n.yaml
++++ b/packages/core/agent-loop/README.i18n.yaml
+@@ -24,8 +24,8 @@
+   en: 82ec792637e8e57f
+   zh: e32f8ec5ee17afcf
+ /deepseek-ai-dsh-agent-loop/use-this-package/what-a-step-does:
+-  en: b18ddd35e853e039
+-  zh: 65b759b6fa0baebb
++  en: 63575869de134f12
++  zh: 67adbf7f17b0a8d8
+ /deepseek-ai-dsh-agent-loop/understand-the-implementation:
+   en: ce7e776e9d516bdb
+   zh: 59d2751743db7795
+diff --git a/packages/core/agent-loop/README.md b/packages/core/agent-loop/README.md
+index fab9e4844b..e0236d1ca3 100644
+--- a/packages/core/agent-loop/README.md
++++ b/packages/core/agent-loop/README.md
+@@ -72,7 +72,7 @@ Every inbox mutation commits one normalized `agent/inbox/spliced` event. The pro
+ 
+ ### What a step does
+ 
+-Each step sends the session's derived history — with the latest non-empty `system/message` node as the effective prompt, or no system messages when the rendered prompt is empty — and its visible tool schemas; the model's tool calls run through the guarded tool pipeline and every accepted fact is appended to the session log before the next step derives from it. The loop passes the complete raw call batch to `ctx.tools.execute()`; built-in executors preserve model-order results and exclusive barriers. Cancellation is cooperative: `agent.cancel()` aborts the current activity and, unless `keepInbox` is set, clears pending work; a cancelled stream finalizes the text already delivered to the user.
++Each step sends the session's derived history — with the latest non-empty `system/message` node as the effective prompt, or no system messages when the rendered prompt is empty — and its visible tool schemas; the model's tool calls run through the guarded tool pipeline and every accepted fact is appended to the session log before the next step derives from it. The loop passes the complete raw call batch to `ctx.tools.execute()`; built-in executors preserve model-order results and exclusive barriers. Cancellation is cooperative: `agent.cancel()` aborts the current activity and, unless `keepInbox` is set, clears pending work; a cancelled stream finalizes the text already delivered to the user. For ordinary Web stops, `stopPreservingInput()` puts claimed input still awaiting user admission back at the head of each original queue, in order, before closing the step or turn. Restoration does not wake the agent.
+ 
+ Tool call IDs must be distinct within one assistant batch. If an ID repeats, the loop records the stream as an `assistant/attempt` and ends the turn with `INVALID_RESPONSE` before dispatching any tool. A later step may reuse a settled ID.
+ 
+diff --git a/packages/core/agent-loop/README.zh.md b/packages/core/agent-loop/README.zh.md
+index 3220400e3c..c566e25c97 100644
+--- a/packages/core/agent-loop/README.zh.md
++++ b/packages/core/agent-loop/README.zh.md
+@@ -72,7 +72,7 @@ const handle = await ctx.agents.create({
+ 
+ ### 一个步骤做什么
+ 
+-每个步骤都会发送会话的派生历史——最新的非空 `system/message` 节点是有效提示词，渲染提示词为空时则没有系统消息——及其可见工具 schema；模型的工具调用经过受守卫的工具流水线，每个被接纳的事实都会在下一步据此派生之前追加到会话日志。循环把完整的原始调用批次传给 `ctx.tools.execute()`；内置执行器保留模型顺序的结果和独占屏障。取消是协作式的：`agent.cancel()` 中止当前活动，并在未设置 `keepInbox` 时清除待处理工作；被取消的流会终结已送达用户的文本。
++每个步骤都会发送会话的派生历史——最新的非空 `system/message` 节点是有效提示词，渲染提示词为空时则没有系统消息——及其可见工具 schema；模型的工具调用经过受守卫的工具流水线，每个被接纳的事实都会在下一步据此派生之前追加到会话日志。循环把完整的原始调用批次传给 `ctx.tools.execute()`；内置执行器保留模型顺序的结果和独占屏障。取消是协作式的：`agent.cancel()` 中止当前活动，并在未设置 `keepInbox` 时清除待处理工作；被取消的流会终结已送达用户的文本。普通 Web 停止调用 `stopPreservingInput()`，会在步骤或回合关闭前，把已领取但尚未写入用户历史的输入按原顺序放回各自队首。这次恢复不会唤醒 agent。
+ 
+ 同一批次内的工具调用 ID 必须唯一。出现重复 ID 时，循环把模型流记为 `assistant/attempt`，在工具分派前以 `INVALID_RESPONSE` 结束本轮。后续步骤可以复用已结算的 ID。
+ 
+diff --git a/packages/core/agent-loop/src/agent.ts b/packages/core/agent-loop/src/agent.ts
+index 76ab2286ba..d61a9adf37 100644
+--- a/packages/core/agent-loop/src/agent.ts
++++ b/packages/core/agent-loop/src/agent.ts
+@@ -58,7 +58,9 @@ type Phase =
+     lastTurn: number
+     wakeRequested: boolean
+   }
+-  | { kind: 'running'; abort: AbortController; turn: number; step: number; wakeRequested: boolean }
++  | { kind: 'running'; abort: AbortController; turn: number; step: number; wakeRequested: boolean; restoreOnAbort: boolean }
++
++type Claims = Map<UserMessage['id'], { source: InboxTarget; message: UserMessage }>
+ 
+ type StepEndReason = Extract<TurnEndReason, { kind: 'completed' | 'max-tokens' }>
+ 
+@@ -112,6 +114,7 @@ function abortedCancelCause(signal: AbortSignal): AgentCancelCause | undefined {
+ export class ReactLoopAgent implements Agent {
+   readonly model: AgentModel
+   readonly inbox: ReactLoopInbox
++  private readonly unadmitted: Claims = new Map()
+   private phase: Phase
+   private activityDone: Promise<void> = Promise.resolve()
+ 
+@@ -189,9 +192,18 @@ export class ReactLoopAgent implements Agent {
+     this.send(input, 'next-step', false)
+   }
+ 
++  stopPreservingInput(): void {
++    if (this.phase.kind === 'running' && !this.phase.abort.signal.aborted) this.phase.restoreOnAbort = true
++    this.cancel({ kind: 'user' }, { keepInbox: true })
++  }
++
+   cancel(cause: AgentCancelCause, options: CancelOptions = {}): void {
+     try {
+-      if (!options.keepInbox) this.inbox.clear()
++      if (!options.keepInbox) {
++        this.unadmitted.clear()
++        if (this.phase.kind === 'running') this.phase.restoreOnAbort = false
++        this.inbox.clear()
++      }
+     } finally {
+       // Queue persistence must not prevent cancellation of admitted work.
+       if (this.phase.kind !== 'idle') {
+@@ -252,6 +264,7 @@ export class ReactLoopAgent implements Agent {
+       turn: this.phase.lastTurn,
+       step: 0,
+       wakeRequested: false,
++      restoreOnAbort: false,
+     })
+     this.loopCtx.agents.withInitiator(this, () => this.kick()).then(driver.resolve, driver.reject)
+   }
+@@ -286,11 +299,11 @@ export class ReactLoopAgent implements Agent {
+     }
+   }
+ 
+-  private async preStep(target: InboxTarget, position: { turn: number; step: number }): Promise<PreparedStep> {
++  private async preStep(target: InboxTarget, position: { turn: number; step: number }, pending: Claims): Promise<PreparedStep> {
+     /* v8 ignore next -- private callers establish the running phase before proposing a step */
+     if (this.phase.kind !== 'running') throw new Error(`agent "${this.id}": pre-step outside running phase`)
+     const signal = this.phase.abort.signal
+-    const claimed = this.inbox.claim(target, position.turn)
++    const claimed = this.inbox.claim(target, position.turn, (source, message) => pending.set(message.id, { source, message }))
+     const selection = this.model.current()
+     if (selection === undefined) {
+       throw new Error(`agent "${this.id}" has no provider/model: set AgentOptions.provider and AgentOptions.model or record a model selection`)
+@@ -345,12 +358,15 @@ export class ReactLoopAgent implements Agent {
+     }
+     phase.turn = turn
+     let turnEnds: TurnEndReason | null = null
++    const pending = this.unadmitted
++    let deferredStepEnd: number | undefined
+     let target: InboxTarget = 'next-turn'
+     try {
+       while (true) {
+         signal.throwIfAborted()
+         const step = phase.step + 1
+-        const decision = await this.preStep(target, { turn, step })
++        pending.clear()
++        const decision = await this.preStep(target, { turn, step }, pending)
+         if (decision.kind === 'reject') {
+           turnEnds = { kind: 'blocked' }
+           return false
+@@ -373,7 +389,7 @@ export class ReactLoopAgent implements Agent {
+           try {
+             // max-tokens is sticky: once any step hits the ceiling, later steps
+             // that complete normally must not downgrade the turn outcome.
+-            const stepEnd = await this.step(decision)
++            const stepEnd = await this.step(decision, pending)
+             // max-tokens stays sticky: a later completed step must not
+             // downgrade the turn outcome.
+             if (turnEnds === null || turnEnds.kind !== 'max-tokens') turnEnds = stepEnd
+@@ -391,7 +407,9 @@ export class ReactLoopAgent implements Agent {
+             throw error
+           } finally {
+             stopRecovery()
+-            this.session.append('step/end', { turn, step })
++            // Cold repair forgets unadmitted claims at step/end as well as turn/end.
++            if (signal.aborted && phase.restoreOnAbort && pending.size > 0) deferredStepEnd = step
++            else this.session.append('step/end', { turn, step })
+           }
+         } finally {
+           // Admission closes once the step's tool batch settles or no step opens.
+@@ -424,8 +442,18 @@ export class ReactLoopAgent implements Agent {
+       this.throwError(error)
+     } finally {
+       try {
++        if (turnEnds?.kind === 'aborted' && phase.restoreOnAbort && pending.size > 0) {
++          for (const lane of ['next-step', 'next-turn'] as const) {
++            if (!phase.restoreOnAbort) break // An insertion listener may explicitly discard the inbox.
++            const queued = new Set([...this.inbox.nextStep, ...this.inbox.nextTurn].map(m => m.id))
++            const messages = [...pending.values()].filter(c => c.source === lane && !queued.has(c.message.id))
++            if (messages.length) this.inbox.splice(lane, 0, 0, messages.map(c => c.message))
++          }
++        }
++        if (deferredStepEnd !== undefined) this.session.append('step/end', { turn, step: deferredStepEnd })
+         // oxlint-disable-next-line typescript/no-non-null-assertion -- every exit assigns a turn ending
+         this.session.append('turn/end', { turn, reason: turnEnds! })
++        pending.clear()
+       } catch (error: unknown) {
+         this.throwError(error)
+       }
+@@ -438,7 +466,7 @@ export class ReactLoopAgent implements Agent {
+     return true
+   }
+ 
+-  private async step(decision: Extract<PreparedStep, { kind: 'enter' }>): Promise<StepEndReason | null> {
++  private async step(decision: Extract<PreparedStep, { kind: 'enter' }>, pending: Claims): Promise<StepEndReason | null> {
+     /* v8 ignore next -- private callers establish the running phase before executing a step */
+     if (this.phase.kind !== 'running') throw new Error(`agent "${this.id}": step outside running phase`)
+     const { turn, step, abort: { signal } } = this.phase
+@@ -471,16 +499,20 @@ export class ReactLoopAgent implements Agent {
+           if (message.source.kind === 'runtime-context') {
+             if (context !== undefined && !contextAdmitted) {
+               this.session.append('user/message', context, { surfaceOp: 'append' })
++              pending.delete(context.id)
+               contextAdmitted = true
+             }
+           } else {
+             this.session.append('user/message', message, { surfaceOp: 'append' })
++            pending.delete(message.id)
+           }
+         }
+       }
+       if (context !== undefined && !contextAdmitted) {
+         this.session.append('user/message', context, { surfaceOp: 'append' })
+       }
++      // A successful admission also consumes claims intentionally filtered by pre-step.
++      pending.clear()
+       firstAttempt = false
+       const request = this.buildRequest(config, preparedCall, assembly.tools, { turn, step }, startsRequestSeries, signal)
+       const live = new AssistantStreamAttempt(
+diff --git a/packages/core/agent-loop/src/inbox.ts b/packages/core/agent-loop/src/inbox.ts
+index affe0c6b2f..5aa1ebaf4b 100644
+--- a/packages/core/agent-loop/src/inbox.ts
++++ b/packages/core/agent-loop/src/inbox.ts
+@@ -103,11 +103,15 @@ export class ReactLoopInbox implements InboxContract {
+    * Remove and return the complete batch proposed for one step.
+    * @param target - whether this boundary also consumes one queued turn.
+    * @param turn - turn that will own the claimed batch.
++   * @param taken - retain the source of each removed entry until user admission.
+    * @returns next-step input followed by the queued turn, when requested.
+    */
+-  claim(target: InboxTarget, turn: number): UserMessage[] {
+-    const claimed = this.mutate('next-step', 0, this.nextStep.length, [], false)
+-    if (target === 'next-turn') claimed.push(...this.mutate('next-turn', 0, 1, [], false))
++  claim(target: InboxTarget, turn: number, taken?: (source: InboxTarget, message: UserMessage) => void): UserMessage[] {
++    const claimed = this.mutate('next-step', 0, this.nextStep.length, [], false, taken)
++    if (target === 'next-turn') {
++      const queued = this.mutate('next-turn', 0, 1, [], false, taken)
++      claimed.push(...queued)
++    }
+     for (const message of claimed) this.dispatch.emit('agent/inbox/claimed', { message, turn })
+     return claimed
+   }
+@@ -189,6 +193,7 @@ export class ReactLoopInbox implements InboxContract {
+     deleteCount: number,
+     inserted: UserMessage[],
+     discardRemoved: boolean,
++    taken?: (source: InboxTarget, message: UserMessage) => void,
+   ): UserMessage[] {
+     const state = this.readState()
+     const inbox = state[target]
+@@ -220,6 +225,8 @@ export class ReactLoopInbox implements InboxContract {
+       ...(outcome === undefined ? {} : { outcome }),
+     }
+     const removed = inbox.slice(actualStart, actualStart + actualDeleteCount)
++    // A synchronous session/event listener can cancel after this splice commits.
++    for (const message of removed) taken?.(target, message)
+     const event = this.session.append('agent/inbox/spliced', splice)
+     if (discardRemoved) {
+       for (const message of removed) this.dispatch.emit('agent/inbox/discarded', { message })
+diff --git a/packages/core/agent-loop/tests/cancel.spec.ts b/packages/core/agent-loop/tests/cancel.spec.ts
+index 8bb705719e..68f3b2e515 100644
+--- a/packages/core/agent-loop/tests/cancel.spec.ts
++++ b/packages/core/agent-loop/tests/cancel.spec.ts
+@@ -10,7 +10,7 @@ import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
+ import { brandString } from '@deepseek-ai/dsh-brand'
+ import { type ToolCallId, createUserMessage, expandAssistantStream } from '@deepseek-ai/dsh-llm'
+ 
+-import { describe, expect, it } from 'vitest'
++import { describe, expect, it, vi } from 'vitest'
+ import { Context } from '@deepseek-ai/cordis'
+ import LlmRuntime from '@deepseek-ai/dsh-llm'
+ import SessionStore, { Session, type SessionId, SessionLogOffset, TurnEndReason } from '@deepseek-ai/dsh-session'
+@@ -193,6 +193,79 @@ describe('Agent.cancel()', () => {
+     expect(adapter.requests).toHaveLength(1)
+   })
+ 
++  describe.each(['resolve', 'assemble', 'pre-step', 'request', 'prepare-call'])('before admission at %s', point => {
++    it.each([true, false, 'unclaimed'] as const)('applies inbox retention %s to both source queues', async retention => {
++      const keepInbox = retention !== false
++      const discardClaimed = retention === 'unclaimed'
++      const ctx = await harness(new MockAdapter([]))
++      const paused = Promise.withResolvers<void>()
++      const release = Promise.withResolvers<void>()
++      async function pause() { paused.resolve(); await release.promise }
++      try {
++        const agent = await ctx.agentLoop.create(brandString<SessionId>('claim-window'), { provider: 'mock', model: 'mock' })
++        const tools = ctx.tools, prompts = ctx.systemPrompt, llm = ctx.llm
++        const resolve = tools.resolve.bind(tools), assemble = prompts.assemble.bind(prompts), prepare = llm.prepareCall.bind(llm)
++        if (point === 'resolve') tools.resolve = async (...args) => { await pause(); return resolve(...args) }
++        if (point === 'assemble') prompts.assemble = async (...args) => { await pause(); return assemble(...args) }
++        if (point === 'pre-step') ctx.on('agent/pre-step', async (_, next) => { await pause(); return next() })
++        if (point === 'request') ctx.on('agent/request', async (_, next) => { await pause(); return next() })
++        if (point === 'prepare-call') llm.prepareCall = async (...args) => { await pause(); return prepare(...args) }
++        const msg = (text: string) => createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user', rpcId: text } })
++        const first = msg('first'), second = msg('second'), target = msg('target')
++        const laterStep = msg('later-step'), laterTurn = msg('later-turn')
++        agent.inject(first)
++        agent.inject(second)
++        agent.followup(target)
++        await paused.promise
++        agent.inject(laterStep)
++        agent.followup(laterTurn)
++        if (retention === true) agent.stopPreservingInput!()
++        else agent.cancel({ kind: 'user' }, { keepInbox })
++        release.resolve()
++        await agent.whenIdle()
++        expect(agent.inbox.nextStep).toEqual(discardClaimed ? [laterStep] : keepInbox ? [first, second, laterStep] : [])
++        expect(agent.inbox.nextTurn).toEqual(discardClaimed ? [laterTurn] : keepInbox ? [target, laterTurn] : [])
++        expect(userTexts(agent)).toEqual([])
++        const events = agent.session.snapshotEvents()
++        expect(events.filter(e => e.type === 'turn/start')).toHaveLength(1)
++        expect(events.at(-1)).toMatchObject({ type: 'turn/end', data: { reason: { kind: 'aborted', reason: { kind: 'user' } } } })
++        if (retention === true) {
++          const firstEnd = events.findIndex(e => e.type === 'step/end' || e.type === 'turn/end')
++          const restores = events.slice(firstEnd - 2, firstEnd).map(e => e.data)
++          expect(restores).toEqual([{ target: 'next-step', start: 0, inserted: [first, second] },
++            { target: 'next-turn', start: 0, inserted: [target] }])
++        }
++      } finally {
++        release.resolve()
++        await ctx.fiber.dispose()
++      }
++    })
++  })
++
++  it('keeps the turn open for crash repair if a restore splice cannot be written', async () => {
++    const ctx = await harness(new MockAdapter([]))
++    try {
++      const agent = await ctx.agentLoop.create(brandString<SessionId>('restore-write-failure'), { provider: 'mock', model: 'mock' })
++      const errors: unknown[] = []
++      ctx.on('agent/error', ({ error }) => { errors.push(error) })
++      const failure = new Error('restore splice could not be written')
++      ctx.on('agent/request', (_, next) => {
++        vi.spyOn(agent.inbox, 'splice').mockImplementationOnce(() => { throw failure })
++        agent.stopPreservingInput!()
++        return next()
++      })
++      send(agent, 'awaiting admission')
++      await agent.whenIdle()
++      const types = agent.session.snapshotEvents().map(e => e.type)
++      expect(types).toContain('step/start')
++      expect(types).not.toContain('step/end')
++      expect(types).not.toContain('turn/end')
++      expect(errors).toEqual([failure])
++    } finally {
++      await ctx.fiber.dispose()
++    }
++  })
++
+   it('cancel({ keepInbox: true }) parks queued work after an active turn aborts', async () => {
+     const adapter = new MockAdapter([
+       'hang',
+diff --git a/packages/core/agent/src/runtime-types.ts b/packages/core/agent/src/runtime-types.ts
+index 7012dfdf50..3b21ad9309 100644
+--- a/packages/core/agent/src/runtime-types.ts
++++ b/packages/core/agent/src/runtime-types.ts
+@@ -212,6 +212,9 @@ declare module './types.ts' {
+    */
+     cancel(cause: AgentCancelCause, options?: CancelOptions): void
+ 
++    /** Stop the current user turn and park unadmitted claims in their original queues. */
++    stopPreservingInput?(): void
++
+     /**
+    * Resolve after the current whole-agent activity reaches quiescence. This
+    * follows replacement work started before the observed driver retires,
+diff --git a/packages/core/session/src/repair.ts b/packages/core/session/src/repair.ts
+index c676d19dbc..4600713843 100644
+--- a/packages/core/session/src/repair.ts
++++ b/packages/core/session/src/repair.ts
+@@ -54,6 +54,7 @@ function interruptedInboxRestores(events: readonly SessionEvent[]): SessionEvent
+         if (outcome === undefined && inserted.length === 0) {
+           for (const message of removed) claimed.set(message.id, { message, target })
+         }
++        // A live cancel or an earlier recovery may already have restored this ID.
+         for (const message of inserted) claimed.delete(message.id)
+         break
+       }
+diff --git a/packages/core/session/tests/repair.spec.ts b/packages/core/session/tests/repair.spec.ts
+index 4ca9acd735..d0f0c2016c 100644
+--- a/packages/core/session/tests/repair.spec.ts
++++ b/packages/core/session/tests/repair.spec.ts
+@@ -64,6 +64,10 @@ it('requeues only unadmitted claims and tolerates a partial recovery append', ()
+   expect(recovery.slice(0, 2)).toEqual(restored)
+   expect(recovery.slice(2).map(event => event.type)).toEqual(['step/end', 'turn/end'])
+   expect(interruptedTurnClosers([...prefix, ...recovery.slice(0, 1)])).toEqual(recovery.slice(1))
++  // Live keepInbox cancellation uses the same insertion splices. A crash after
++  // either queue was restored must never synthesize a second copy of its IDs.
++  expect(interruptedTurnClosers([...prefix, ...restored])).toEqual(recovery.slice(2))
++  expect(interruptedTurnClosers([...prefix, ...restored, recovery[2]!])).toEqual(recovery.slice(3))
+   expect(interruptedTurnClosers([...prefix, ...recovery])).toEqual([])
+   expect(openTurnClosers(prefix, { kind: 'forked' }).map(event => event.type)).toEqual(['step/end', 'turn/end'])
+ })

@@ -48,6 +48,8 @@ export class RealHost {
       && (message.type === 'flushed' || message.type === 'flush-error')), { timeout: limit }).toMatchObject({ type: 'flushed' })
   }
 
+  releaseClaim() { this.child.send({ type: 'release-claim' }) }
+
   async crash() {
     if (!this.child.kill('SIGKILL')) throw new Error(`Did not signal the test child ${this.pid}`)
     await this.waitForCrash()

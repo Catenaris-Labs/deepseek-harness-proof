@@ -153,9 +153,9 @@ structure Schedule where
   ops : List PausedRequest
   deriving Lean.FromJson
 
-def replay (input : Schedule) : Lean.Json :=
+def replay (restore : Bool) (input : Schedule) : Lean.Json :=
   Lean.toJson (observe (if input.point == "admission" then runAdmission input.ops
-    else runWindow false .window input.ops))
+    else runWindow restore .window input.ops))
 
 /-- The window schedules exercised on the real Host at each of its five await points. -/
 def windowSchedules : List (List PausedRequest) :=

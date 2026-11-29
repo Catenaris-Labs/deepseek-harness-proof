@@ -60,19 +60,32 @@ def record_await(directory, host, patched):
     rows = [json.loads(line) for line in recording.read_text().splitlines()]
     if len(rows) != AWAIT_CASES or len({json.dumps(r["input"]) for r in rows}) != AWAIT_CASES:
         raise ValueError(f"await {baseline}: expected {AWAIT_CASES} distinct schedules, got {len(rows)}")
-    replay = subprocess.run([ROOT / "lean/model/.lake/build/bin/model-replay", "await"],
+    replay = subprocess.run([ROOT / "lean/model/.lake/build/bin/model-replay", "await" if patched else "await-original"],
                             input="".join(json.dumps({"id": i, "input": r["input"]}) + "\n" for i, r in enumerate(rows)),
                             text=True, capture_output=True, check=True)
-    if [json.loads(line) for line in replay.stdout.splitlines()] != [{"id": i, "output": r["output"]} for i, r in enumerate(rows)]:
-        raise ValueError(f"await {baseline}: Lean and Host interleavings disagree")
-    lost = [r for r in rows if "stop" in r["input"]["ops"] and r["input"]["point"] != "admission"]
-    if not lost or any(r["output"]["users"].count("AWAIT_TARGET") or "AWAIT_TARGET" in
-                       r["output"]["nextTurn"] + r["output"]["nextStep"] or r["output"]["requeued"] for r in lost):
-        raise ValueError(f"await {baseline}: cancellation inside the claim window no longer loses the target")
+    predictions = [json.loads(line) for line in replay.stdout.splitlines()]
+    if len(predictions) != len(rows):
+        raise ValueError(f"await {baseline}: Lean returned {len(predictions)} predictions for {len(rows)} inputs")
+    for i, (row, prediction) in enumerate(zip(rows, predictions)):
+        if prediction != {"id": i, "output": row["output"]}:
+            raise ValueError(f"await {baseline} {row['input']}: Host {row['output']}, Lean {prediction}")
+    stopped = [r for r in rows if window_stop(r["input"])]
+    if len(stopped) != 25:
+        raise ValueError(f"await {baseline}: expected 25 in-window stop schedules")
+    for row in stopped:
+        obs = row["output"]
+        copies = sum(obs[key].count("AWAIT_TARGET") for key in ("users", "nextTurn", "nextStep"))
+        if copies != int(patched) or obs["requeued"]:
+            raise ValueError(f"await {baseline}: unexpected cancellation/retry result: {row}")
     print(f"await {baseline}: all {len(rows)} paused schedules matched Lean "
-          f"({len(rows) - len(lost)} settle like an atomic order)", flush=True)
-    print("KNOWN ISSUE: cancellation between claim and user/message loses accepted message", flush=True)
+          f"({len(stopped)} in-window stops)", flush=True)
+    if not patched:
+        print("KNOWN ISSUE: cancellation between claim and user/message loses accepted message", flush=True)
     return rows
+
+
+def window_stop(schedule):
+    return schedule["point"] != "admission" and "stop" in schedule["ops"]
 
 
 def sweep_crash_prefixes(host, patched):
@@ -125,6 +138,25 @@ def compare_steer_observations(rows, scans, patched):
         raise ValueError(f"{baseline} Lean and cold Host delivery observations disagree")
     print(f"steer {baseline}: all {len(rows)} real cold opens matched Lean", flush=True)
     print("KNOWN ISSUE: steer split across torn batch loses accepted message", flush=True)
+
+
+def check_subagent_interrupt(host, baseline):
+    suites = ["packages/subagent/subagent/tests/continuation.spec.ts",
+              "packages/subagent/subagent/tests/sibling-messages.spec.ts"]
+    subprocess.run([host / "node_modules/.bin/vitest", "run", *suites], cwd=host, check=True)
+    print(f"subagent {baseline}: continuation and sibling messaging suites passed", flush=True)
+
+
+def check_claim_crash(host, suite="claim-crash.e2e.ts", durable=False):
+    unit = ROOT / "evidence/turns/unit17-stop-boundary"
+    with tempfile.TemporaryDirectory(dir=host / "apps/web/tests", prefix="claim-crash-") as staging:
+        stage = Path(staging)
+        for src in [unit / suite, unit / "claim-crash-harness.ts", unit / "claim-crash-probe.mjs",
+                    ROOT / "evidence/shared/web-host.ts", ROOT / "evidence/recovery/unit21-host-crash-recovery/crash-barrier.mjs"]:
+            shutil.copyfile(src, stage / src.name)
+        subprocess.run([host / "node_modules/.bin/vitest", "run", "--config", "vitest.web.config.ts",
+                        f"{stage.name}/{Path(suite).name}"], cwd=host, check=True,
+                       env={**os.environ, "DSH_SNAPSHOT": "replay", "DSH_DURABLE_DISCARD": str(int(durable))})
 
 
 def record_steer_recovery(host, patched):
@@ -250,10 +282,16 @@ def check_original(smh, directory, protocol):
     base.mkdir()
     source = build_host(directory, False)
     (base / "upstream").symlink_to(source, target_is_directory=True)
+    check_subagent_interrupt(source, "original")
     record_steer_recovery(source, False)
     record_system(base, source)
-    if record_await(base, source, False) != [json.loads(line) for line in (directory / "await.jsonl").read_text().splitlines()]:
-        raise ValueError("original and patched Host await interleavings differ")
+    old = record_await(base, source, False)
+    new = observations(directory / "await.jsonl", "await")
+    original = {json.dumps(r["input"], sort_keys=True): r["output"] for r in old}
+    designated = {json.dumps(r["input"], sort_keys=True) for r in old if window_stop(r["input"])}
+    if original.keys() != new.keys() or {k for k in original if original[k] != new[k]} != designated:
+        raise ValueError("await: baseline differences did not match the designated in-window stops")
+    print(f"await: original vs patched Host differed on exactly {len(designated)}/{len(old)} schedules", flush=True)
     sweep_crash_prefixes(source, False)
     check_recording(smh, base, "detached-job", 1, 6)
     if observations(base / "detached-job.jsonl", "detached-job") != observations(directory / "detached-job.jsonl", "detached-job"):
@@ -321,6 +359,9 @@ def main():
     smh = Path(os.environ.get("SMH", ROOT.parent / "semantic-modeling-harness/bin/smh")).resolve()
     with tempfile.TemporaryDirectory(prefix="smh-recorded-") as tmp:
         patched = build_host(Path(tmp), True)
+        check_subagent_interrupt(patched, "patched")
+        check_claim_crash(patched)
+        print("claim crash: only the missing lane was restored across two cold opens", flush=True)
         record_steer_recovery(patched, True)
         record_system(Path(tmp), patched)
         record_await(Path(tmp), patched, True)

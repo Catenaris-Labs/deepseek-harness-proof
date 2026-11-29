@@ -963,7 +963,7 @@
   {
     "id": "model.cancel-keeps-claimed",
     "unit": null,
-    "claim": "保留队列的停止落在领取与写入用户消息之间时，已领取的消息回到队列。",
+    "claim": "内置驱动接到普通 Web 停止，且停止落在领取与写入用户消息之间时，已领取的消息回到队列。",
     "rules": null,
     "theorems": [
       "Model.AwaitWindow.restoring_cancel_linearizes",
@@ -971,9 +971,11 @@
     ],
     "evidence": [
       "evidence/shared/await-interleavings.e2e.ts",
-      "evidence/shared/crash-prefix-sweep.ts"
+      "evidence/shared/crash-prefix-sweep.ts",
+      "evidence/turns/unit17-stop-boundary/claim-crash.e2e.ts",
+      "evidence/turns/unit17-stop-boundary/fix-cancel-claimed-prompt.diff"
     ],
-    "status": "open",
+    "status": "fixed",
     "findings": [
       10
     ],

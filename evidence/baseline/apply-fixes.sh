@@ -1,6 +1,7 @@
 #!/bin/sh
 # Apply evidence/baseline/fixes.series to upstream/, or check that it is applied.
 #   apply-fixes.sh          apply the series to a clean 2e39e70 checkout
+#   apply-fixes.sh --append-last  apply the last patch to an exact copy of the prior baseline
 #   apply-fixes.sh --check  exit 1 unless upstream/ equals 2e39e70 + series
 set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
@@ -10,14 +11,23 @@ series=$(grep -v '^#' "$root/evidence/baseline/fixes.series")
 
 [ "$(git -C "$up" rev-parse HEAD)" = "$base" ] || { echo "upstream/ is not at $base" >&2; exit 1; }
 
-if [ "${1:-}" = "--check" ]; then
+if [ "${1:-}" = "--check" ] || [ "${1:-}" = "--append-last" ]; then
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
   git clone -q --local --no-checkout "$up" "$tmp/wt"
   git -C "$tmp/wt" checkout -q --detach "$base"
-  for p in $series; do git -C "$tmp/wt" apply "$root/$p"; done
-  if [ "$(git -C "$tmp/wt" diff)" = "$(git -C "$up" diff)" ]; then
-    echo "upstream/ matches 2e39e70 + fixes.series"
+  last=$(printf '%s\n' "$series" | tail -n 1)
+  for p in $series; do
+    if [ "${1:-}" = "--append-last" ] && [ "$p" = "$last" ]; then break; fi
+    git -C "$tmp/wt" apply "$root/$p"
+  done
+  if [ "$(git -C "$tmp/wt" diff HEAD --)" = "$(git -C "$up" diff HEAD --)" ]; then
+    if [ "${1:-}" = "--append-last" ]; then
+      git -C "$up" apply "$root/$last"
+      echo "applied $last"
+    else
+      echo "upstream/ matches 2e39e70 + fixes.series"
+    fi
   else
     echo "upstream/ differs from 2e39e70 + fixes.series" >&2; exit 1
   fi

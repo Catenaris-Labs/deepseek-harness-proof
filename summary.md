@@ -59,16 +59,16 @@
 
 | # | 应当成立的性质 | 实现中的反例 | 修复后的定理与实测 | 严重度 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 同一批工具调用的日志总能读回 | 批内 ID 重复时两个工具都执行，之后会话打不开（`original_duplicate_breaks_readback`） | `reject_entire_duplicate_batch`、`admitted_batch_is_readable`；单元 31 两版内核证书 | 高 | 有补丁 |
-| 2 | 已受理的消息在崩溃恢复后仍会交付 | 领取后、写入历史前崩溃，消息丢失，同 ID 重试被去重（`original_loses_claim_on_retry`、`original_claim_never_delivered`） | `repaired_preserves_prompt`、`accepted_prompt_delivered`；恢复录制 60/180 处两版不同，前缀扫描 0 对 627 | 中 | 有补丁 |
-| 3 | 冷加载后，未启动的工具卡保留工具名和参数 | 卡头为空，看不出哪个调用没运行 | `restart_closes_pending_and_restores_header`；卡头录制 2/4 处两版不同 | 中低 | 有补丁 |
-| 4 | 每次调用对应一张独立的工具卡 | 调用 ID 复用时两张卡合成一张（`raw_key_overwrites_first`、`reused_card_rows`） | `occurrence_preserves_both`、`stale_suffix_preserves_new_occurrence`；卡片录制 136/176 处两版不同 | 中低 | 有补丁 |
-| 5 | 实际执行、日志与观察者看到的是同一个调用 | 插件可以改写工具名和参数，256 种组合中 170 种不一致（`original_dispatch_can_disagree`） | `frozen_dispatch_agrees_with_journal`、`ran_as_logged` | 低 | 有补丁，但不在修复版基线中 |
-| 6 | 崩溃时待定的审批会得到决定 | 日志里永远缺这条决定（`original_leaves_ask_open`、`original_restart_leaves_approval_pending`） | `pending_approval_decided`；前缀扫描 0 对 305 | 低 | 有补丁 |
-| 7 | 版本链接只返回该版本的内容 | 先查版本、后读内容，旧链接在替换后得到新内容（`send_after_replace` 的原版分支） | `send_after_replace` 的快照分支；单元 25 两版内核证书 | 低 | 有补丁 |
-| 8 | 插话移动前后的任意持久化前缀中，消息恰在一个队列 | 原版撕裂批次只留下移除，同 ID 重试不重新入队 | `atomic_move_survives_restart`；JSONL、zstd 和 SQLite 冷启动 | 中低 | 有补丁，已入基线 |
-| 9 | 冷打开后本会话未完成的任务登记有结算记录 | 原版前缀扫描有 10 次 `job-unsettled` | 全日志配对、部分补记及连续两次恢复；单元 38 真实 Host | 低 | 有补丁，已入基线 |
-| 10 | 普通 Web 停止不会丢掉已领取、未写入历史的消息 | 停止落在领取与 `user/message` 之间，消息丢失，同 ID 重试不重新入队（`stop_in_window_loses_target`、`stop_in_window_not_linearizable`） | `restoring_cancel_linearizes`；修复版 60/60 与模型一致，两版恰在 25 种窗口内停止上不同，前缀扫描 0 对 200 | 中 | 有补丁 |
+| [1](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/1) | 同一批工具调用的日志总能读回 | 批内 ID 重复时两个工具都执行，之后会话打不开（`original_duplicate_breaks_readback`） | `reject_entire_duplicate_batch`、`admitted_batch_is_readable`；单元 31 两版内核证书 | 高 | 有补丁 |
+| [2](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/2) | 已受理的消息在崩溃恢复后仍会交付 | 领取后、写入历史前崩溃，消息丢失，同 ID 重试被去重（`original_loses_claim_on_retry`、`original_claim_never_delivered`） | `repaired_preserves_prompt`、`accepted_prompt_delivered`；恢复录制 60/180 处两版不同，前缀扫描 0 对 627 | 中 | 有补丁 |
+| [3](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/3) | 冷加载后，未启动的工具卡保留工具名和参数 | 卡头为空，看不出哪个调用没运行 | `restart_closes_pending_and_restores_header`；卡头录制 2/4 处两版不同 | 中低 | 有补丁 |
+| [4](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/4) | 每次调用对应一张独立的工具卡 | 调用 ID 复用时两张卡合成一张（`raw_key_overwrites_first`、`reused_card_rows`） | `occurrence_preserves_both`、`stale_suffix_preserves_new_occurrence`；卡片录制 136/176 处两版不同 | 中低 | 有补丁 |
+| [5](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/5) | 实际执行、日志与观察者看到的是同一个调用 | 插件可以改写工具名和参数，256 种组合中 170 种不一致（`original_dispatch_can_disagree`） | `frozen_dispatch_agrees_with_journal`、`ran_as_logged` | 低 | 有补丁，但不在修复版基线中 |
+| [6](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/6) | 崩溃时待定的审批会得到决定 | 日志里永远缺这条决定（`original_leaves_ask_open`、`original_restart_leaves_approval_pending`） | `pending_approval_decided`；前缀扫描 0 对 305 | 低 | 有补丁 |
+| [7](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/7) | 版本链接只返回该版本的内容 | 先查版本、后读内容，旧链接在替换后得到新内容（`send_after_replace` 的原版分支） | `send_after_replace` 的快照分支；单元 25 两版内核证书 | 低 | 有补丁 |
+| [8](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/8) | 插话移动前后的任意持久化前缀中，消息恰在一个队列 | 原版撕裂批次只留下移除，同 ID 重试不重新入队 | `atomic_move_survives_restart`；JSONL、zstd 和 SQLite 冷启动 | 中低 | 有补丁，已入基线 |
+| [9](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/9) | 冷打开后本会话未完成的任务登记有结算记录 | 原版前缀扫描有 10 次 `job-unsettled` | 全日志配对、部分补记及连续两次恢复；单元 38 真实 Host | 低 | 有补丁，已入基线 |
+| [10](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/10) | 普通 Web 停止不会丢掉已领取、未写入历史的消息 | 停止落在领取与 `user/message` 之间，消息丢失，同 ID 重试不重新入队（`stop_in_window_loses_target`、`stop_in_window_not_linearizable`） | `restoring_cancel_linearizes`；修复版 60/60 与模型一致，两版恰在 25 种窗口内停止上不同，前缀扫描 0 对 200 | 中 | 有补丁 |
 
 第 10 项的基线补丁只修复普通 Web 停止。显式丢弃后、回合关闭前的冷恢复属于第 2 项的遗留窗口；对应的持久化补丁单独待审，未计入基线。[范围与对照](findings/10-cancel-drops-claimed-prompt/README.md)
 

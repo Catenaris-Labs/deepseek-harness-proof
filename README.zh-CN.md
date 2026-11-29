@@ -64,7 +64,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 **阶段一：语义建模。**
 
 1. **把代码翻译成 Lean。** 逐个函数、逐个状态机，用可执行的 Lean 函数描述 TypeScript 代码实际怎么做，包括它的 bug。原版和修复版行为不同的地方，各有一份模型。
-2. **用真实代码核对模型。** 用 semantic-modeling-harness（smh，版本锁定在 [smh.rev](smh.rev)）枚举输入，同一个输入分别交给 Lean 模型和真实代码（通过一个不含逻辑、只做翻译的 probe），比较输出。真实 Host 录制、Lean 内核证书和崩溃前缀扫描也以同样的方式比较模型和代码。输入空间尽量做成有限的，以便穷举。
+2. **用真实代码核对模型。** 用 [semantic-modeling-harness](https://github.com/VeriInfra-Lab/semantic-modeling-harness/tree/dc1155493e2aaacd44895c37325fcb13c63eadbe)（smh）枚举输入，同一个输入分别交给 Lean 模型和真实代码（通过一个不含逻辑、只做翻译的 probe），比较输出。真实 Host 录制、Lean 内核证书和崩溃前缀扫描也以同样的方式比较模型和代码。输入空间尽量做成有限的，以便穷举。
 3. **不一致就改模型。** 这一阶段的不一致说明模型写错了，要写明理由并改到与代码一致为止。我们故意改错模型、手写贴近现实的 bug 补丁、自动生成变异体，确认检查能发现差异；每个没被发现的变异体都要说明原因。
 
 **阶段二：证明。**
@@ -103,16 +103,16 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 
 | # | 问题 | 单元 | 影响 |
 |---|---|---|---|
-| 1 | 同一批工具调用 ID 重复，会话日志读不回来 | 31 | 会话无法再打开 |
-| 2 | Host 崩溃弄丢已取走、未写入历史的用户消息 | 21 | 用户输入消失，重发被去重 |
-| 3 | 冷加载时「未启动」工具卡没有工具名和参数 | 34 | 仅界面 |
-| 4 | 调用 ID 复用时两张工具卡合成一张 | 30、31 | 仅界面 |
-| 5 | 插件能改写工具名和参数（即下文问题 1） | 4 | 审计与执行不一致 |
-| 6 | 崩溃时待批的审批永远缺「决定」记录 | 23 | 仅审计 |
-| 7 | 文件被替换后旧版本链接可能返回新内容 | 25 | 很小 |
-| 8 | 插话时 JSONL 批次写入不完整，已受理消息丢失；默认 zstd 下也可触发 | 14 / 21 后续复核 | 修复版以单条持久记录移动消息 |
-| 9 | 后台任务运行期间崩溃，登记永远没有结算记录 | 崩溃前缀扫描 / 单元 38 | 修复版在可写恢复时补记一次中断结算 |
-| 10 | 普通 Web 停止落在消息被领取、尚未写入 `user/message` 之间，已受理消息丢失 | await 点交错测试 | 原版丢失输入；修复版在全部 25 种窗口内停止调度中保住了输入 |
+| [1](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/1) | 同一批工具调用 ID 重复，会话日志读不回来 | 31 | 会话无法再打开 |
+| [2](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/2) | Host 崩溃弄丢已取走、未写入历史的用户消息 | 21 | 用户输入消失，重发被去重 |
+| [3](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/3) | 冷加载时「未启动」工具卡没有工具名和参数 | 34 | 仅界面 |
+| [4](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/4) | 调用 ID 复用时两张工具卡合成一张 | 30、31 | 仅界面 |
+| [5](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/5) | 插件能改写工具名和参数（即下文问题 1） | 4 | 审计与执行不一致 |
+| [6](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/6) | 崩溃时待批的审批永远缺「决定」记录 | 23 | 仅审计 |
+| [7](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/7) | 文件被替换后旧版本链接可能返回新内容 | 25 | 很小 |
+| [8](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/8) | 插话时 JSONL 批次写入不完整，已受理消息丢失；默认 zstd 下也可触发 | 14 / 21 后续复核 | 修复版以单条持久记录移动消息 |
+| [9](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/9) | 后台任务运行期间崩溃，登记永远没有结算记录 | 崩溃前缀扫描 / 单元 38 | 修复版在可写恢复时补记一次中断结算 |
+| [10](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/10) | 普通 Web 停止落在消息被领取、尚未写入 `user/message` 之间，已受理消息丢失 | await 点交错测试 | 原版丢失输入；修复版在全部 25 种窗口内停止调度中保住了输入 |
 
 第 10 项的基线补丁只覆盖普通 Web 停止。显式丢弃后、回合关闭前崩溃的持久化修复另行待审，未纳入补丁基线。[适用范围](findings/10-cancel-drops-claimed-prompt/README.md)
 

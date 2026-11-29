@@ -1,6 +1,6 @@
 # 问题 9：崩溃后后台任务的登记永远没有结算记录
 
-[验证总结](../../summary.md) · [性质追溯表](../../docs/PROPERTIES.md)
+[Issue #9](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/9) · [验证总结](../../summary.md) · [性质追溯表](../../docs/PROPERTIES.md)
 
 **现象。** 后台任务开始时写 `job/registered`，结束时写 `job/settled`，两条记录之间是任务的整个运行期（`jobs-local` 的 `recordSessionEvent`）。上游类型注释说结算记录与登记按同一个 jobId 成对出现。如果 Host 在两者之间崩溃，冷恢复只补回合、步骤、工具结果、审批和已领取的消息，不处理任务记录，于是日志里留下一条永远不会结束的登记。重启后任务的实时状态已经随进程消失，日志却仍显示它已登记、未结算。[任务记录](../../upstream/packages/jobs/jobs-local/src/index.ts) · [任务事件类型](../../upstream/packages/jobs/jobs/src/types.ts) · [冷恢复](../../upstream/packages/core/session/src/repair.ts)
 

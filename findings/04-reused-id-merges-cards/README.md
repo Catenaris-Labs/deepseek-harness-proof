@@ -1,6 +1,6 @@
 # 问题 4：调用 ID 被复用时，两张工具卡合成一张
 
-[验证总结](../../summary.md) · [性质追溯表](../../docs/PROPERTIES.md)
+[Issue #4](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/4) · [验证总结](../../summary.md) · [性质追溯表](../../docs/PROPERTIES.md)
 
 **通俗地说。** 快递柜按取件码存包裹。昨天一个包裹用了取件码 1234，今天另一个包裹又分到 1234。柜子系统只认取件码，于是把今天的包裹放进了昨天的格子，昨天那个包裹的记录被覆盖了。日志里两次调用记得清清楚楚，只是界面只按编号找卡片。
 

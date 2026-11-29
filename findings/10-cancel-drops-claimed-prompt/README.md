@@ -1,6 +1,6 @@
 # 问题 10：在领取与写入历史之间停止回合，已受理的消息丢失
 
-[验证总结](../../summary.md) · [性质追溯表](../../docs/PROPERTIES.md) · [事件原子性](../../docs/EVENT-ATOMICITY.md)
+[Issue #10](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/10) · [验证总结](../../summary.md) · [性质追溯表](../../docs/PROPERTIES.md) · [事件原子性](../../docs/EVENT-ATOMICITY.md)
 
 **状态。** 严重度中。本地修复版已包含补丁，未报告给上游。[基线补丁](../../evidence/turns/unit17-stop-boundary/fix-cancel-claimed-prompt.diff) · [独立补丁](../../evidence/turns/unit17-stop-boundary/fix-cancel-claimed-prompt-standalone.diff)
 

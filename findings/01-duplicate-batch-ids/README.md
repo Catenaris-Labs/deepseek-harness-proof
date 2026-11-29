@@ -1,6 +1,6 @@
 # 问题 1：同一批工具调用里 ID 重复，会话日志读不回来
 
-[验证总结](../../summary.md) · [性质追溯表](../../docs/PROPERTIES.md)
+[Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/1) · [验证总结](../../summary.md) · [性质追溯表](../../docs/PROPERTIES.md)
 
 **通俗地说。** 服务员一次接了两道菜，两张单子都写成了「3 号桌」。厨房照做了两道菜，账本也记了两笔。第二天会计翻账本，看到同一个编号出现两次，认定账本被篡改，整本拒绝打开。Harness 写日志时不查编号重复，读日志时却把重复当成损坏，结果写出了一份连它自己都读不回来的日志。
 

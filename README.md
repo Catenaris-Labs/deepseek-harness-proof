@@ -64,7 +64,7 @@ Proving theorems is not enough on its own. A theorem is about the semantic model
 **Phase 1: semantic modelling.**
 
 1. **Translate the code into Lean.** Function by function and state machine by state machine, we wrote executable Lean functions that describe what the TypeScript code actually does, bugs included. Where the original and the patched build differ, each has its own model.
-2. **Check the model against the code.** semantic-modeling-harness (smh, pinned in [smh.rev](smh.rev)) enumerates inputs and gives each one both to the Lean model and to the real code, through a probe that only translates and holds no logic, then compares the outputs. Real Host recordings, Lean kernel certificates and crash-prefix sweeps compare the model with the code in the same way. Input spaces are kept finite wherever possible so the check is exhaustive.
+2. **Check the model against the code.** [semantic-modeling-harness](https://github.com/VeriInfra-Lab/semantic-modeling-harness/tree/dc1155493e2aaacd44895c37325fcb13c63eadbe) (smh) enumerates inputs and gives each one both to the Lean model and to the real code, through a probe that only translates and holds no logic, then compares the outputs. Real Host recordings, Lean kernel certificates and crash-prefix sweeps compare the model with the code in the same way. Input spaces are kept finite wherever possible so the check is exhaustive.
 3. **Fix the model on every mismatch.** In this phase a mismatch means the model is wrong. It is corrected, with the reason recorded, until it matches the code. We deliberately broke models, wrote realistic bug patches and generated mutants to confirm that the checks catch differences; every mutant that survives is explained.
 
 **Phase 2: proof.**
@@ -103,16 +103,16 @@ System tests confirmed ten implementation issues. Each violates a specification 
 
 | # | Issue | Unit | Impact |
 |---|---|---|---|
-| 1 | Duplicate call IDs in one batch make the session log unreadable | 31 | Session can no longer be opened |
-| 2 | A Host crash loses a claimed prompt that was not yet in history | 21 | User input disappears; retry is deduplicated |
-| 3 | Cold-loaded "not started" tool cards lack tool name and arguments | 34 | UI only |
-| 4 | Reused call IDs merge two tool cards into one | 30, 31 | UI only |
-| 5 | Plugins can rewrite tool name and arguments (Issue 1 below) | 4 | Audit disagrees with execution |
-| 6 | Approvals pending at a crash never get a decision record | 23 | Audit only |
-| 7 | An old version URL can serve replaced file content | 25 | Minor |
-| 8 | A torn JSONL append during steering loses an accepted prompt, including with default zstd | 14 / 21 follow-up | Patched Host promotes it with a single durable move |
-| 9 | A crash while a background job runs leaves its registration without a settlement record | crash-prefix sweep / Unit 38 | Patched writable resume records one interrupted settlement |
-| 10 | An ordinary Web stop between a prompt's claim and its `user/message` loses the accepted prompt | await interleavings | The original loses the input. The patched Host restores it in all 25 in-window stop schedules |
+| [1](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/1) | Duplicate call IDs in one batch make the session log unreadable | 31 | Session can no longer be opened |
+| [2](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/2) | A Host crash loses a claimed prompt that was not yet in history | 21 | User input disappears; retry is deduplicated |
+| [3](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/3) | Cold-loaded "not started" tool cards lack tool name and arguments | 34 | UI only |
+| [4](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/4) | Reused call IDs merge two tool cards into one | 30, 31 | UI only |
+| [5](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/5) | Plugins can rewrite tool name and arguments (Issue 1 below) | 4 | Audit disagrees with execution |
+| [6](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/6) | Approvals pending at a crash never get a decision record | 23 | Audit only |
+| [7](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/7) | An old version URL can serve replaced file content | 25 | Minor |
+| [8](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/8) | A torn JSONL append during steering loses an accepted prompt, including with default zstd | 14 / 21 follow-up | Patched Host promotes it with a single durable move |
+| [9](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/9) | A crash while a background job runs leaves its registration without a settlement record | crash-prefix sweep / Unit 38 | Patched writable resume records one interrupted settlement |
+| [10](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/10) | An ordinary Web stop between a prompt's claim and its `user/message` loses the accepted prompt | await interleavings | The original loses the input. The patched Host restores it in all 25 in-window stop schedules |
 
 The issue 10 baseline patch covers ordinary Web stops. A separate candidate handles an explicit discard followed by a crash before turn closure. It is outside the verified baseline. [Finding and scope](findings/10-cancel-drops-claimed-prompt/README.md)
 

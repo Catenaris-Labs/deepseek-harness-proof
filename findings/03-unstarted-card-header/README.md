@@ -1,6 +1,6 @@
 # 问题 3：冷加载时，「未启动」工具卡没有工具名和参数
 
-[验证总结](../../summary.md) · [性质追溯表](../../docs/PROPERTIES.md)
+[Issue #3](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/3) · [验证总结](../../summary.md) · [性质追溯表](../../docs/PROPERTIES.md)
 
 **通俗地说。** 待办清单上写着「打电话给张三」，还没打就被打断了。事后翻记录，只剩一条「未完成」，看不出是给谁打电话、要说什么。其实这些信息就写在当初的计划里，界面只是没去读。
 

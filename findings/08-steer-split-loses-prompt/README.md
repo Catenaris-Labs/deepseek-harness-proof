@@ -1,6 +1,6 @@
 # 问题 8：插话的日志批次被截断后，已受理的消息丢失
 
-[验证总结](../../summary.md) · [性质追溯表](../../docs/PROPERTIES.md)
+[Issue #8](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/8) · [验证总结](../../summary.md) · [性质追溯表](../../docs/PROPERTIES.md)
 
 **现象。** 用户将一条已受理的消息从下一轮改为插入当前轮。Host 在同一次写入中先从 `next-turn` 移除它（`outcome: 'canceled'`），再以原消息 ID 插入 `next-step`。若持久化前缀只包含移除，冷启动后两个队列和用户历史都没有这条消息。首次入队记录仍在，因此原 `requestId` 重试返回 `accepted: true`，不会再入队。显式唤醒后，模型也收不到它。[插话与重试](../../upstream/packages/api/session-controller/src/commands.ts) · [中断恢复](../../upstream/packages/core/session/src/repair.ts)
 

@@ -114,7 +114,7 @@ System tests confirmed ten implementation issues. Each violates a specification 
 | [9](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/9) | A crash while a background job runs leaves its registration without a settlement record | crash-prefix sweep / Unit 38 | Patched writable resume records one interrupted settlement |
 | [10](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/10) | An ordinary Web stop between a prompt's claim and its `user/message` loses the accepted prompt | await interleavings | The original loses the input. The patched Host restores it in all 25 in-window stop schedules |
 
-Issue 10 preserves input on ordinary Web stops. Callers that acknowledge a durable discard await its checkpoint. Stops, teardown, archive and ACP notifications log checkpoint failures and continue. Issue 5 seals the execution object and keeps only the signal writable until settlement. Its two certificates cover 256 action combinations and 192 field-write schedules per baseline. [Finding and scope](findings/10-cancel-drops-claimed-prompt/README.md)
+Issue 10 preserves input on ordinary Web stops. Callers that acknowledge a durable discard await its checkpoint. The agent loop logs a failed checkpoint itself; stops, teardown, archive and ACP notifications do not wait for it. Issue 5 seals the execution object and keeps only the signal writable until settlement. Its two certificates cover 256 action combinations and 192 field-write schedules per baseline. [Finding and scope](findings/10-cancel-drops-claimed-prompt/README.md)
 
 The rest of this section is the version 1 analysis of units 1–4.
 

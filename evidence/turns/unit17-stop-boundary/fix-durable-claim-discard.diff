@@ -16,7 +16,7 @@ index 9661ac7ad6..b8eea00f68 100644
 +++ b/docs/architecture.md
 @@ -169,3 +169,5 @@ New behavior attaches to a documented extension point. Changing the loop itself
  | Scope a registration to one agent | use that agent's `agent.ctx` |
-
+ 
  The [extension cookbook](cookbook/extension-cookbook.md) maps features to capabilities and indexes the step-by-step guides for [packages](cookbook/adding-a-package.md), [tools](cookbook/adding-a-tool.md), [LLM adapters](cookbook/adding-an-llm-adapter.md), and [settings pages](cookbook/adding-a-settings-card.md). The [Conversation subsystem](subsystems/conversation.md) owns Chat-node assembly.
 +
 +Explicit cancellation checkpoints discarded claims before acknowledging the request.
@@ -26,7 +26,7 @@ index 41595f1bbb..f756cda530 100644
 +++ b/docs/architecture.zh.md
 @@ -173,3 +173,5 @@ seam 正是替换一个提供方就能改变整个产品的原因。文件系统
  | 将注册项限定到单个 agent | 使用该 agent 的 `agent.ctx` |
-
+ 
  [扩展实操手册](cookbook/extension-cookbook.zh.md)将功能映射到能力，并索引[包](cookbook/adding-a-package.zh.md)、[工具](cookbook/adding-a-tool.zh.md)、[LLM（大语言模型）适配器](cookbook/adding-an-llm-adapter.zh.md)和[设置页](cookbook/adding-a-settings-card.zh.md)的分步指南。[Conversation 子系统](subsystems/conversation.zh.md)负责 Chat node 组装。
 +
 +显式取消在确认请求前持久化已丢弃的领取记录。
@@ -419,14 +419,14 @@ index ea4be01ac2..a77ecff36c 100644
 @@ -162,24 +163,31 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  }[T]
  ```
-
+ 
 -Sources: [`packages/core/session/src/types.ts:443`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:451`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:474`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:510`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:453`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:461`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:484`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:520`](../packages/core/session/src/types.ts)
-
+ 
  ## Events
-
+ 
  ### `agent/*`
-
+ 
 +<a id="agentinboxclaims-discarded--log-only"></a>
 +
 +#### `agent/inbox/claims-discarded` — log-only
@@ -439,9 +439,9 @@ index ea4be01ac2..a77ecff36c 100644
 +Source: [`packages/core/session/src/types.ts:449`](../packages/core/session/src/types.ts)
 +
  <a id="agentinboxspliced--log-only"></a>
-
+ 
  #### `agent/inbox/spliced` — log-only
-
+ 
  ```ts persistence-catalog
 -/**
 - * One normalized mutation of an agent's durable pending-message lists.
@@ -458,151 +458,151 @@ index ea4be01ac2..a77ecff36c 100644
 @@ -187,7 +195,7 @@ Sources: [`packages/core/session/src/types.ts:443`](../packages/core/session/src
  }
  ```
-
+ 
 -Source: [`packages/core/agent/src/types.ts:110`](../packages/core/agent/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:293`](../packages/core/session/src/types.ts)
-
+ 
  ### `agent-preset/*`
-
+ 
 @@ -291,7 +299,7 @@ Source: [`packages/interaction/user-approval/src/index.ts:41`](../packages/inter
  'assistant/attempt': { turn: number; step: number; stream: AssistantStreamRecord[] }
  ```
-
+ 
 -Source: [`packages/core/session/src/types.ts:367`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:375`](../packages/core/session/src/types.ts)
-
+ 
  <a id="assistantmessage--surface"></a>
-
+ 
 @@ -321,7 +329,7 @@ Source: [`packages/core/session/src/types.ts:367`](../packages/core/session/src/
-
+ 
  Types: [TokenUsage](subsystems/llm-streaming.md)
-
+ 
 -Source: [`packages/core/session/src/types.ts:353`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:361`](../packages/core/session/src/types.ts)
-
+ 
  ### `command/*`
-
+ 
 @@ -509,7 +517,7 @@ Source: [`packages/deliverables/tool-present/src/types.ts:15`](../packages/deliv
  }
  ```
-
+ 
 -Source: [`packages/core/session/src/types.ts:321`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:329`](../packages/core/session/src/types.ts)
-
+ 
  ### `feedback/*`
-
+ 
 @@ -701,7 +709,7 @@ Source: [`packages/llm/llm-retry/src/types.ts:11`](../packages/llm/llm-retry/src
  'model/selection': ModelSelection
  ```
-
+ 
 -Source: [`packages/core/agent/src/types.ts:121`](../packages/core/agent/src/types.ts)
 +Source: [`packages/core/agent/src/types.ts:109`](../packages/core/agent/src/types.ts)
-
+ 
  ### `permission/*`
-
+ 
 @@ -754,7 +762,7 @@ Source: [`packages/plan/plan-mode/src/index.ts:55`](../packages/plan/plan-mode/s
  'request/context': RequestContext
  ```
-
+ 
 -Source: [`packages/core/session/src/types.ts:414`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:422`](../packages/core/session/src/types.ts)
-
+ 
  <a id="requestheader--log-only"></a>
-
+ 
 @@ -773,7 +781,7 @@ Source: [`packages/core/session/src/types.ts:414`](../packages/core/session/src/
  }
  ```
-
+ 
 -Source: [`packages/core/session/src/types.ts:402`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:410`](../packages/core/session/src/types.ts)
-
+ 
  ### `sandbox/*`
-
+ 
 @@ -850,7 +858,7 @@ Source: [`packages/schedule/schedule/src/types.ts:625`](../packages/schedule/sch
  'session/end-seed': { inherited?: true }
  ```
-
+ 
 -Source: [`packages/core/session/src/types.ts:439`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:447`](../packages/core/session/src/types.ts)
-
+ 
  <a id="sessiontitle--log-only"></a>
-
+ 
 @@ -912,7 +920,7 @@ Source: [`packages/session/session-log-deepseek/src/types.ts:96`](../packages/se
  'step/end': { turn: number; step: number }
  ```
-
+ 
 -Source: [`packages/core/session/src/types.ts:311`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:319`](../packages/core/session/src/types.ts)
-
+ 
  <a id="stepstart--log-only"></a>
-
+ 
 @@ -923,7 +931,7 @@ Source: [`packages/core/session/src/types.ts:311`](../packages/core/session/src/
  'step/start': { turn: number; step: number }
  ```
-
+ 
 -Source: [`packages/core/session/src/types.ts:309`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:317`](../packages/core/session/src/types.ts)
-
+ 
  ### `subagent/*`
-
+ 
 @@ -1000,7 +1008,7 @@ Source: [`packages/subagent/tool-subagent/src/model-selection-state.ts:12`](../p
  'system/message': { turn: number; step: number; message: SystemMessage }
  ```
-
+ 
 -Source: [`packages/core/session/src/types.ts:342`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:350`](../packages/core/session/src/types.ts)
-
+ 
  ### `team/*`
-
+ 
 @@ -1104,7 +1112,7 @@ Source: [`packages/todo/tool-todo/src/types.ts:33`](../packages/todo/tool-todo/s
-
+ 
  Types: [ToolCallId](subsystems/core.md)
-
+ 
 -Source: [`packages/core/session/src/types.ts:373`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:381`](../packages/core/session/src/types.ts)
-
+ 
  <a id="toolptc-dispatch--log-only"></a>
-
+ 
 @@ -1185,7 +1193,7 @@ Source: [`packages/core/tool-executor-ptc/src/types.ts:45`](../packages/core/too
  }
  ```
-
+ 
 -Source: [`packages/core/session/src/types.ts:387`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:395`](../packages/core/session/src/types.ts)
-
+ 
  ### `tool-workflow/*`
-
+ 
 @@ -1265,7 +1273,7 @@ Source: [`packages/workflow/tool-workflow/src/types.ts:47`](../packages/workflow
-
+ 
  Types: [TurnEndReason](subsystems/session.md)
-
+ 
 -Source: [`packages/core/session/src/types.ts:307`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:315`](../packages/core/session/src/types.ts)
-
+ 
  <a id="turnstart--log-only"></a>
-
+ 
 @@ -1281,7 +1289,7 @@ Source: [`packages/core/session/src/types.ts:307`](../packages/core/session/src/
  'turn/start': { turn: number }
  ```
-
+ 
 -Source: [`packages/core/session/src/types.ts:298`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:306`](../packages/core/session/src/types.ts)
-
+ 
  ### `user/*`
-
+ 
 @@ -1300,7 +1308,7 @@ Source: [`packages/core/session/src/types.ts:298`](../packages/core/session/src/
  'user/message': UserMessage
  ```
-
+ 
 -Source: [`packages/core/session/src/types.ts:319`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:327`](../packages/core/session/src/types.ts)
-
+ 
  ### `web/*`
-
+ 
 @@ -1430,6 +1438,14 @@ SHA-256: `557e148d30b79ee48645850832b30c717d7c3b64641deb5d6133b8b4e91ee0b8`
-
+ 
  `"agent-preset/selected"`
-
+ 
 +<a id="persistence-type-sha256-ae6df4f1435fe5216b295b754a12f751a03c78b99ec5592d9b33507c33e3e697"></a>
 +
 +### `"agent/inbox/claims-discarded"`
@@ -612,12 +612,12 @@ index ea4be01ac2..a77ecff36c 100644
 +`"agent/inbox/claims-discarded"`
 +
  <a id="persistence-type-sha256-829a2fb3be6efd4ba36aef8ed2d381a4c6fb2a0aaf50c823a6f3f8290786b809"></a>
-
+ 
  ### `"agent/inbox/spliced"`
 @@ -3877,23 +3893,6 @@ SHA-256: `9e2c06d8653585b33d72d5c1a80da79c8a24a88c284409bca15cc0f0ead5ebfb`
-
+ 
  Array of [`ImageOffloadTarget`](#persistence-type-sha256-1cde1bedde79c5e8a56aee9c05c8e0a579cf5bc611deb85b93fa331a16ca978f).
-
+ 
 -<a id="persistence-type-sha256-96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c"></a>
 -
 -<a id="persistence-type-inboxtarget"></a>
@@ -636,21 +636,21 @@ index ea4be01ac2..a77ecff36c 100644
 -- `"next-turn"`
 -
  <a id="persistence-type-sha256-e3056e0dda3a379e895386e368c3ce42131460ea65e410e1d091cca98a347305"></a>
-
+ 
  <a id="persistence-type-jobregistereddata"></a>
 @@ -4999,7 +4998,7 @@ Sources: [`packages/subagent/subagent/src/continuation-messages.ts:29`](../packa
-
+ 
  SHA-256: `335e242de1fcc17b6ca920fc420d71bec2d76e53e37955c00948b65ab77f05c5`
-
+ 
 -Sources: [`packages/core/session/src/types.ts:474`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:484`](../packages/core/session/src/types.ts)
-
+ 
  One of:
-
+ 
 @@ -5779,6 +5778,17 @@ SHA-256: `824a4aad44a54e245c67196817d67946734a2dc0eee0b0b6834a5b2a6ef352ce`
  | `owner` | not declared | none | [`{ kind: "owner" }`](#persistence-type-sha256-deebfc7c62177ea840f23c6362b8615bc78ffa93377dd5d243c04e541c413af5) |
  | `share-viewer` | not declared | `actor`: [`{ displayName?, providerId, subjectId, tenantId }`](#persistence-type-sha256-0a92c5bdfa06c2e2615b777728f3aa95f408d43b9012e7b754568311251db623); `shareId`: `string` | [`ShareViewerPrincipal`](#persistence-type-sha256-4d60dddaa65d3da8d4cd014d85ce3d2c2875664dd0433e331d8e9d395289686b) |
-
+ 
 +<a id="persistence-type-sha256-96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c"></a>
 +
 +### `union (2 variants)`
@@ -663,78 +663,78 @@ index ea4be01ac2..a77ecff36c 100644
 +- `"next-turn"`
 +
  <a id="persistence-type-sha256-9947aa5938fe19a895298da412917acbf9ffb5093a73ab8baa257e6ae9e63a07"></a>
-
+ 
  ### `union (2 variants)`
 @@ -5958,7 +5968,7 @@ Sources: [`packages/interaction/commands/src/types.ts:105`](../packages/interact
-
+ 
  SHA-256: `e4c18e294232c3ba6c9f1999f168263cc55956147cfe4121720899be8e52edd1`
-
+ 
 -Sources: [`packages/core/session/src/types.ts:373`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:381`](../packages/core/session/src/types.ts)
-
+ 
  | Property | Presence | Type |
  |---|---|---|
 @@ -6147,7 +6157,7 @@ SHA-256: `cbbe8377ee744964537dbafd83607219e58ba79a13f6db0d0645c7ad3d5e8a09`
-
+ 
  SHA-256: `a81059ca06999da1e712414520c2c65e491d052fcf9640fae20aa38f0a5dc735`
-
+ 
 -Sources: [`packages/core/session/src/types.ts:395`](../packages/core/session/src/types.ts) · [`packages/core/tool-executor-ptc/src/types.ts:27`](../packages/core/tool-executor-ptc/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:403`](../packages/core/session/src/types.ts) · [`packages/core/tool-executor-ptc/src/types.ts:27`](../packages/core/tool-executor-ptc/src/types.ts)
-
+ 
  | Property | Presence | Type |
  |---|---|---|
 @@ -6394,7 +6404,7 @@ Sources: [`packages/compaction/compaction/src/types.ts:38`](../packages/compacti
-
+ 
  SHA-256: `bcf0caf62d964b2fcf5404bd5c909cfa9a21c3f3c96e6b7e36d9e33565223825`
-
+ 
 -Sources: [`packages/core/session/src/types.ts:476`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:486`](../packages/core/session/src/types.ts)
-
+ 
  | Property | Presence | Type |
  |---|---|---|
 @@ -6421,7 +6431,7 @@ Sources: [`packages/core/session/src/types.ts:222`](../packages/core/session/src
-
+ 
  SHA-256: `5302e763151277614b97e77f00e3b326694c6c1247b916a20503c344dc970777`
-
+ 
 -Sources: [`packages/core/session/src/types.ts:387`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:395`](../packages/core/session/src/types.ts)
-
+ 
  | Property | Presence | Type |
  |---|---|---|
 @@ -6463,7 +6473,7 @@ Sources: [`packages/llm/llm/src/types.ts:168`](../packages/llm/llm/src/types.ts)
-
+ 
  SHA-256: `ad0c38a0adb82a94c925456df41586d9b5f9202fca18593eae2213d4445b4585`
-
+ 
 -Sources: [`packages/core/session/src/types.ts:402`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:410`](../packages/core/session/src/types.ts)
-
+ 
  | Property | Presence | Type |
  |---|---|---|
 @@ -6477,7 +6487,7 @@ Sources: [`packages/core/session/src/types.ts:402`](../packages/core/session/src
-
+ 
  SHA-256: `129f610271310df606674a5ce5c28b444bbf42c231b0f48ad26a0104ffeb6fde`
-
+ 
 -Sources: [`packages/core/session/src/types.ts:321`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:329`](../packages/core/session/src/types.ts)
-
+ 
  | Property | Presence | Type |
  |---|---|---|
 @@ -6560,7 +6570,7 @@ SHA-256: `e3e77b26f0148755a505f5b8ea843a3be117827d4703bb5754d9dc8ddbef521f`
-
+ 
  SHA-256: `17d1afb770d9941936130996da00dc86782cfef731d8d6526162c301256a4ac3`
-
+ 
 -Sources: [`packages/core/session/src/types.ts:439`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:447`](../packages/core/session/src/types.ts)
-
+ 
  | Property | Presence | Type |
  |---|---|---|
 @@ -6572,7 +6582,7 @@ Sources: [`packages/core/session/src/types.ts:439`](../packages/core/session/src
-
+ 
  SHA-256: `261128de68865c1f92f2bfa2ccd21f362d6e624cb00fc0cf5558d9d7b82302c5`
-
+ 
 -Sources: [`packages/core/agent/src/types.ts:110`](../packages/core/agent/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:293`](../packages/core/session/src/types.ts)
-
+ 
  | Property | Presence | Type |
  |---|---|---|
 @@ -6580,7 +6590,7 @@ Sources: [`packages/core/agent/src/types.ts:110`](../packages/core/agent/src/typ
@@ -743,31 +743,31 @@ index ea4be01ac2..a77ecff36c 100644
  | `start` | required | `number` |
 -| `target` | required | [`InboxTarget`](#persistence-type-sha256-96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c) |
 +| `target` | required | [`union (2 variants)`](#persistence-type-sha256-96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c) |
-
+ 
  <a id="persistence-type-sha256-1ccb56061942f5ccb0d30c9e4f2883b9d115ff906560029de637b61d3cde896d"></a>
-
+ 
 @@ -6588,7 +6598,7 @@ Sources: [`packages/core/agent/src/types.ts:110`](../packages/core/agent/src/typ
-
+ 
  SHA-256: `1ccb56061942f5ccb0d30c9e4f2883b9d115ff906560029de637b61d3cde896d`
-
+ 
 -Sources: [`packages/core/session/src/types.ts:353`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:361`](../packages/core/session/src/types.ts)
-
+ 
  | Property | Presence | Type |
  |---|---|---|
 @@ -8042,7 +8052,7 @@ Sources: [`packages/team/agent-team/src/types.ts:179`](../packages/team/agent-te
-
+ 
  SHA-256: `6bc8e51124d0874bc89e1d0ceff381a9c3cd0fc240667d69f841ce4f60f65fe5`
-
+ 
 -Sources: [`packages/core/session/src/types.ts:342`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:350`](../packages/core/session/src/types.ts)
-
+ 
  | Property | Presence | Type |
  |---|---|---|
 @@ -8079,6 +8089,18 @@ Sources: [`packages/team/agent-team/src/types.ts:185`](../packages/team/agent-te
  | `teamId` | required | `string` |
  | `version` | required | `2` |
-
+ 
 +<a id="persistence-type-sha256-f1b49adb6d115dcfb6ebba2864f95946e7880c8bb0f3cace6d3b3a0a21e2cbc3"></a>
 +
 +### `{ messageIds }`
@@ -781,48 +781,48 @@ index ea4be01ac2..a77ecff36c 100644
 +| `messageIds` | required | [`string[]`](#persistence-type-sha256-93c33d9687613293f8c95d46c4d922fe9ceae83b84c384beff5c3315abe005f2) |
 +
  <a id="persistence-type-sha256-9890113e97dd3541787bfe6704f2b223d3a890b5325ca0acae2b0398909b413e"></a>
-
+ 
  ### `{ mode, source? }`
 @@ -8123,7 +8145,7 @@ Sources: [`packages/interaction/permission-presets/src/index.ts:61`](../packages
-
+ 
  SHA-256: `e481c46af3813e0010558e93f578b2986acd658404cec2d1679e3ac2a6c48654`
-
+ 
 -Sources: [`packages/core/session/src/types.ts:307`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:315`](../packages/core/session/src/types.ts)
-
+ 
  | Property | Presence | Type |
  |---|---|---|
 @@ -8177,7 +8199,7 @@ Sources: [`packages/compaction/compaction/src/types.ts:82`](../packages/compacti
-
+ 
  SHA-256: `54f9276a1617d7c12594722c89cfe864bcbe4517e9a6f9c98bab14f199a135e0`
-
+ 
 -Sources: [`packages/core/session/src/types.ts:367`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:375`](../packages/core/session/src/types.ts)
-
+ 
  | Property | Presence | Type |
  |---|---|---|
 @@ -8191,7 +8213,7 @@ Sources: [`packages/core/session/src/types.ts:367`](../packages/core/session/src
-
+ 
  SHA-256: `ef11a3b7fa2033ae4279545ff8a8a2ee4e301b9b73e5b91654c48e6d08283545`
-
+ 
 -Sources: [`packages/core/session/src/types.ts:309`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:311`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:317`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:319`](../packages/core/session/src/types.ts)
-
+ 
  | Property | Presence | Type |
  |---|---|---|
 @@ -8242,7 +8264,7 @@ Sources: [`packages/todo/tool-todo/src/types.ts:33`](../packages/todo/tool-todo/
-
+ 
  SHA-256: `f90eb4ab2d3897bc20c521a038e3119d581f791ec974b1a0004f63a8ab9e232d`
-
+ 
 -Sources: [`packages/core/session/src/types.ts:298`](../packages/core/session/src/types.ts) · [`packages/deliverables/workspace-changes/src/types.ts:106`](../packages/deliverables/workspace-changes/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:306`](../packages/core/session/src/types.ts) · [`packages/deliverables/workspace-changes/src/types.ts:106`](../packages/deliverables/workspace-changes/src/types.ts)
-
+ 
  | Property | Presence | Type |
  |---|---|---|
 @@ -8264,6 +8286,22 @@ SHA-256: `a10c17474eaf2ddab7095a099e0fe3d046fc18e56c3e344fc8894c05ff9ef97b`
  | `time` | required | `number` |
  | `type` | required | `"agent-preset/selected"` |
-
+ 
 +<a id="persistence-type-sha256-da1e20a244fcb5ab5fed8b5d2b90308c688946c1e7e9ad088612145de8a56248"></a>
 +
 +<a id="persistence-type-eventagentinboxclaims-discarded"></a>
@@ -840,7 +840,7 @@ index ea4be01ac2..a77ecff36c 100644
 +| `type` | required | `"agent/inbox/claims-discarded"` |
 +
  <a id="persistence-type-sha256-f5d843edb0eeef61c9f5328599d5f92b61112b7710b0310b043196b15b390d64"></a>
-
+ 
  <a id="persistence-type-eventagentinboxspliced"></a>
 diff --git a/docs/persistence-catalog.zh.md b/docs/persistence-catalog.zh.md
 index aa7a5f1a29..cafad4a33f 100644
@@ -857,14 +857,14 @@ index aa7a5f1a29..cafad4a33f 100644
 @@ -164,24 +165,31 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  }[T]
  ```
-
+ 
 -来源：[`packages/core/session/src/types.ts:443`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:451`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:474`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:510`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:453`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:461`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:484`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:520`](../packages/core/session/src/types.ts)
-
+ 
  ## 事件
-
+ 
  ### `agent/*`
-
+ 
 +<a id="agentinboxclaims-discarded--log-only"></a>
 +
 +#### `agent/inbox/claims-discarded` — log-only
@@ -877,9 +877,9 @@ index aa7a5f1a29..cafad4a33f 100644
 +来源：[`packages/core/session/src/types.ts:449`](../packages/core/session/src/types.ts)
 +
  <a id="agentinboxspliced--log-only"></a>
-
+ 
  #### `agent/inbox/spliced` — log-only
-
+ 
  ```ts persistence-catalog
 -/**
 - * One normalized mutation of an agent's durable pending-message lists.
@@ -896,151 +896,151 @@ index aa7a5f1a29..cafad4a33f 100644
 @@ -189,7 +197,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  }
  ```
-
+ 
 -来源：[`packages/core/agent/src/types.ts:110`](../packages/core/agent/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:293`](../packages/core/session/src/types.ts)
-
+ 
  ### `agent-preset/*`
-
+ 
 @@ -293,7 +301,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  'assistant/attempt': { turn: number; step: number; stream: AssistantStreamRecord[] }
  ```
-
+ 
 -来源：[`packages/core/session/src/types.ts:367`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:375`](../packages/core/session/src/types.ts)
-
+ 
  <a id="assistantmessage--surface"></a>
-
+ 
 @@ -323,7 +331,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
-
+ 
  类型：[TokenUsage](subsystems/llm-streaming.zh.md)
-
+ 
 -来源：[`packages/core/session/src/types.ts:353`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:361`](../packages/core/session/src/types.ts)
-
+ 
  ### `command/*`
-
+ 
 @@ -511,7 +519,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  }
  ```
-
+ 
 -来源：[`packages/core/session/src/types.ts:321`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:329`](../packages/core/session/src/types.ts)
-
+ 
  ### `feedback/*`
-
+ 
 @@ -703,7 +711,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  'model/selection': ModelSelection
  ```
-
+ 
 -来源：[`packages/core/agent/src/types.ts:121`](../packages/core/agent/src/types.ts)
 +来源：[`packages/core/agent/src/types.ts:109`](../packages/core/agent/src/types.ts)
-
+ 
  ### `permission/*`
-
+ 
 @@ -756,7 +764,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  'request/context': RequestContext
  ```
-
+ 
 -来源：[`packages/core/session/src/types.ts:414`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:422`](../packages/core/session/src/types.ts)
-
+ 
  <a id="requestheader--log-only"></a>
-
+ 
 @@ -775,7 +783,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  }
  ```
-
+ 
 -来源：[`packages/core/session/src/types.ts:402`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:410`](../packages/core/session/src/types.ts)
-
+ 
  ### `sandbox/*`
-
+ 
 @@ -852,7 +860,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  'session/end-seed': { inherited?: true }
  ```
-
+ 
 -来源：[`packages/core/session/src/types.ts:439`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:447`](../packages/core/session/src/types.ts)
-
+ 
  <a id="sessiontitle--log-only"></a>
-
+ 
 @@ -914,7 +922,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  'step/end': { turn: number; step: number }
  ```
-
+ 
 -来源：[`packages/core/session/src/types.ts:311`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:319`](../packages/core/session/src/types.ts)
-
+ 
  <a id="stepstart--log-only"></a>
-
+ 
 @@ -925,7 +933,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  'step/start': { turn: number; step: number }
  ```
-
+ 
 -来源：[`packages/core/session/src/types.ts:309`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:317`](../packages/core/session/src/types.ts)
-
+ 
  ### `subagent/*`
-
+ 
 @@ -1002,7 +1010,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  'system/message': { turn: number; step: number; message: SystemMessage }
  ```
-
+ 
 -来源：[`packages/core/session/src/types.ts:342`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:350`](../packages/core/session/src/types.ts)
-
+ 
  ### `team/*`
-
+ 
 @@ -1106,7 +1114,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
-
+ 
  类型：[ToolCallId](subsystems/core.zh.md)
-
+ 
 -来源：[`packages/core/session/src/types.ts:373`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:381`](../packages/core/session/src/types.ts)
-
+ 
  <a id="toolptc-dispatch--log-only"></a>
-
+ 
 @@ -1187,7 +1195,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  }
  ```
-
+ 
 -来源：[`packages/core/session/src/types.ts:387`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:395`](../packages/core/session/src/types.ts)
-
+ 
  ### `tool-workflow/*`
-
+ 
 @@ -1267,7 +1275,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
-
+ 
  类型：[TurnEndReason](subsystems/session.zh.md)
-
+ 
 -来源：[`packages/core/session/src/types.ts:307`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:315`](../packages/core/session/src/types.ts)
-
+ 
  <a id="turnstart--log-only"></a>
-
+ 
 @@ -1283,7 +1291,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  'turn/start': { turn: number }
  ```
-
+ 
 -来源：[`packages/core/session/src/types.ts:298`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:306`](../packages/core/session/src/types.ts)
-
+ 
  ### `user/*`
-
+ 
 @@ -1302,7 +1310,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  'user/message': UserMessage
  ```
-
+ 
 -来源：[`packages/core/session/src/types.ts:319`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:327`](../packages/core/session/src/types.ts)
-
+ 
  ### `web/*`
-
+ 
 @@ -1432,6 +1440,14 @@ SHA-256: `557e148d30b79ee48645850832b30c717d7c3b64641deb5d6133b8b4e91ee0b8`
-
+ 
  `"agent-preset/selected"`
-
+ 
 +<a id="persistence-type-sha256-ae6df4f1435fe5216b295b754a12f751a03c78b99ec5592d9b33507c33e3e697"></a>
 +
 +### `"agent/inbox/claims-discarded"`
@@ -1050,12 +1050,12 @@ index aa7a5f1a29..cafad4a33f 100644
 +`"agent/inbox/claims-discarded"`
 +
  <a id="persistence-type-sha256-829a2fb3be6efd4ba36aef8ed2d381a4c6fb2a0aaf50c823a6f3f8290786b809"></a>
-
+ 
  ### `"agent/inbox/spliced"`
 @@ -3879,23 +3895,6 @@ SHA-256: `9e2c06d8653585b33d72d5c1a80da79c8a24a88c284409bca15cc0f0ead5ebfb`
-
+ 
  [`ImageOffloadTarget`](#persistence-type-sha256-1cde1bedde79c5e8a56aee9c05c8e0a579cf5bc611deb85b93fa331a16ca978f) 的数组。
-
+ 
 -<a id="persistence-type-sha256-96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c"></a>
 -
 -<a id="persistence-type-inboxtarget"></a>
@@ -1074,21 +1074,21 @@ index aa7a5f1a29..cafad4a33f 100644
 -- `"next-turn"`
 -
  <a id="persistence-type-sha256-e3056e0dda3a379e895386e368c3ce42131460ea65e410e1d091cca98a347305"></a>
-
+ 
  <a id="persistence-type-jobregistereddata"></a>
 @@ -5001,7 +5000,7 @@ SHA-256: `848639f8787f035b480ec53cb5686850897c5e8006d87ca231cd8a9ee8634936`
-
+ 
  SHA-256: `335e242de1fcc17b6ca920fc420d71bec2d76e53e37955c00948b65ab77f05c5`
-
+ 
 -来源：[`packages/core/session/src/types.ts:474`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:484`](../packages/core/session/src/types.ts)
-
+ 
  以下类型之一：
-
+ 
 @@ -5781,6 +5780,17 @@ SHA-256: `824a4aad44a54e245c67196817d67946734a2dc0eee0b0b6834a5b2a6ef352ce`
  | `owner` | 未声明 | 无 | [`{ kind: "owner" }`](#persistence-type-sha256-deebfc7c62177ea840f23c6362b8615bc78ffa93377dd5d243c04e541c413af5) |
  | `share-viewer` | 未声明 | `actor`: [`{ displayName?, providerId, subjectId, tenantId }`](#persistence-type-sha256-0a92c5bdfa06c2e2615b777728f3aa95f408d43b9012e7b754568311251db623); `shareId`: `string` | [`ShareViewerPrincipal`](#persistence-type-sha256-4d60dddaa65d3da8d4cd014d85ce3d2c2875664dd0433e331d8e9d395289686b) |
-
+ 
 +<a id="persistence-type-sha256-96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c"></a>
 +
 +### `union (2 variants)`
@@ -1101,78 +1101,78 @@ index aa7a5f1a29..cafad4a33f 100644
 +- `"next-turn"`
 +
  <a id="persistence-type-sha256-9947aa5938fe19a895298da412917acbf9ffb5093a73ab8baa257e6ae9e63a07"></a>
-
+ 
  ### `union (2 variants)`
 @@ -5960,7 +5970,7 @@ SHA-256: `a853902cfab417b8f08aa51ad6855fea46f34ed4588a74e47403035111d0fb86`
-
+ 
  SHA-256: `e4c18e294232c3ba6c9f1999f168263cc55956147cfe4121720899be8e52edd1`
-
+ 
 -来源：[`packages/core/session/src/types.ts:373`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:381`](../packages/core/session/src/types.ts)
-
+ 
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -6149,7 +6159,7 @@ SHA-256: `cbbe8377ee744964537dbafd83607219e58ba79a13f6db0d0645c7ad3d5e8a09`
-
+ 
  SHA-256: `a81059ca06999da1e712414520c2c65e491d052fcf9640fae20aa38f0a5dc735`
-
+ 
 -来源：[`packages/core/session/src/types.ts:395`](../packages/core/session/src/types.ts) · [`packages/core/tool-executor-ptc/src/types.ts:27`](../packages/core/tool-executor-ptc/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:403`](../packages/core/session/src/types.ts) · [`packages/core/tool-executor-ptc/src/types.ts:27`](../packages/core/tool-executor-ptc/src/types.ts)
-
+ 
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -6396,7 +6406,7 @@ SHA-256: `9e41386b3a0c9572b0d63078492ebb3997da7d3a830d44e0259418bd02f4bcb2`
-
+ 
  SHA-256: `bcf0caf62d964b2fcf5404bd5c909cfa9a21c3f3c96e6b7e36d9e33565223825`
-
+ 
 -来源：[`packages/core/session/src/types.ts:476`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:486`](../packages/core/session/src/types.ts)
-
+ 
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -6423,7 +6433,7 @@ SHA-256: `79650cfa10aa3c52440328d85e8a25f0ffadc8d7efd784e3c0819d8bb74a1985`
-
+ 
  SHA-256: `5302e763151277614b97e77f00e3b326694c6c1247b916a20503c344dc970777`
-
+ 
 -来源：[`packages/core/session/src/types.ts:387`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:395`](../packages/core/session/src/types.ts)
-
+ 
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -6465,7 +6475,7 @@ SHA-256: `693f4952fb5565da96c06bace8924b098ac2fbc915fde0ff8019701183abc057`
-
+ 
  SHA-256: `ad0c38a0adb82a94c925456df41586d9b5f9202fca18593eae2213d4445b4585`
-
+ 
 -来源：[`packages/core/session/src/types.ts:402`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:410`](../packages/core/session/src/types.ts)
-
+ 
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -6479,7 +6489,7 @@ SHA-256: `ad0c38a0adb82a94c925456df41586d9b5f9202fca18593eae2213d4445b4585`
-
+ 
  SHA-256: `129f610271310df606674a5ce5c28b444bbf42c231b0f48ad26a0104ffeb6fde`
-
+ 
 -来源：[`packages/core/session/src/types.ts:321`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:329`](../packages/core/session/src/types.ts)
-
+ 
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -6562,7 +6572,7 @@ SHA-256: `e3e77b26f0148755a505f5b8ea843a3be117827d4703bb5754d9dc8ddbef521f`
-
+ 
  SHA-256: `17d1afb770d9941936130996da00dc86782cfef731d8d6526162c301256a4ac3`
-
+ 
 -来源：[`packages/core/session/src/types.ts:439`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:447`](../packages/core/session/src/types.ts)
-
+ 
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -6574,7 +6584,7 @@ SHA-256: `17d1afb770d9941936130996da00dc86782cfef731d8d6526162c301256a4ac3`
-
+ 
  SHA-256: `261128de68865c1f92f2bfa2ccd21f362d6e624cb00fc0cf5558d9d7b82302c5`
-
+ 
 -来源：[`packages/core/agent/src/types.ts:110`](../packages/core/agent/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:293`](../packages/core/session/src/types.ts)
-
+ 
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -6582,7 +6592,7 @@ SHA-256: `261128de68865c1f92f2bfa2ccd21f362d6e624cb00fc0cf5558d9d7b82302c5`
@@ -1181,31 +1181,31 @@ index aa7a5f1a29..cafad4a33f 100644
  | `start` | 必需 | `number` |
 -| `target` | 必需 | [`InboxTarget`](#persistence-type-sha256-96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c) |
 +| `target` | 必需 | [`union (2 variants)`](#persistence-type-sha256-96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c) |
-
+ 
  <a id="persistence-type-sha256-1ccb56061942f5ccb0d30c9e4f2883b9d115ff906560029de637b61d3cde896d"></a>
-
+ 
 @@ -6590,7 +6600,7 @@ SHA-256: `261128de68865c1f92f2bfa2ccd21f362d6e624cb00fc0cf5558d9d7b82302c5`
-
+ 
  SHA-256: `1ccb56061942f5ccb0d30c9e4f2883b9d115ff906560029de637b61d3cde896d`
-
+ 
 -来源：[`packages/core/session/src/types.ts:353`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:361`](../packages/core/session/src/types.ts)
-
+ 
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -8044,7 +8054,7 @@ SHA-256: `b1ebd5cda47d90d980bb05bffc3f970c51537b9aff15b3bc3d639811727741b1`
-
+ 
  SHA-256: `6bc8e51124d0874bc89e1d0ceff381a9c3cd0fc240667d69f841ce4f60f65fe5`
-
+ 
 -来源：[`packages/core/session/src/types.ts:342`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:350`](../packages/core/session/src/types.ts)
-
+ 
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -8081,6 +8091,18 @@ SHA-256: `0bcfaf5566d271028429ac7b562cb59053c9d78b8ae14708c35fac835108d1b1`
  | `teamId` | 必需 | `string` |
  | `version` | 必需 | `2` |
-
+ 
 +<a id="persistence-type-sha256-f1b49adb6d115dcfb6ebba2864f95946e7880c8bb0f3cace6d3b3a0a21e2cbc3"></a>
 +
 +### `{ messageIds }`
@@ -1219,48 +1219,48 @@ index aa7a5f1a29..cafad4a33f 100644
 +| `messageIds` | 必需 | [`string[]`](#persistence-type-sha256-93c33d9687613293f8c95d46c4d922fe9ceae83b84c384beff5c3315abe005f2) |
 +
  <a id="persistence-type-sha256-9890113e97dd3541787bfe6704f2b223d3a890b5325ca0acae2b0398909b413e"></a>
-
+ 
  ### `{ mode, source? }`
 @@ -8125,7 +8147,7 @@ SHA-256: `8a9c990773f798eac10ca8878e6bcc531ee080bc589cac956730e462cc6a09ad`
-
+ 
  SHA-256: `e481c46af3813e0010558e93f578b2986acd658404cec2d1679e3ac2a6c48654`
-
+ 
 -来源：[`packages/core/session/src/types.ts:307`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:315`](../packages/core/session/src/types.ts)
-
+ 
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -8179,7 +8201,7 @@ SHA-256: `5dd766ccd1702a1142ad8b4bd44f2242f8e8a6752669ad3de0a5d224329b1438`
-
+ 
  SHA-256: `54f9276a1617d7c12594722c89cfe864bcbe4517e9a6f9c98bab14f199a135e0`
-
+ 
 -来源：[`packages/core/session/src/types.ts:367`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:375`](../packages/core/session/src/types.ts)
-
+ 
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -8193,7 +8215,7 @@ SHA-256: `54f9276a1617d7c12594722c89cfe864bcbe4517e9a6f9c98bab14f199a135e0`
-
+ 
  SHA-256: `ef11a3b7fa2033ae4279545ff8a8a2ee4e301b9b73e5b91654c48e6d08283545`
-
+ 
 -来源：[`packages/core/session/src/types.ts:309`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:311`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:317`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:319`](../packages/core/session/src/types.ts)
-
+ 
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -8244,7 +8266,7 @@ SHA-256: `79ddc907312f97cf9553d4841e8b3fc937097bd8d97900a790efad3c05255e99`
-
+ 
  SHA-256: `f90eb4ab2d3897bc20c521a038e3119d581f791ec974b1a0004f63a8ab9e232d`
-
+ 
 -来源：[`packages/core/session/src/types.ts:298`](../packages/core/session/src/types.ts) · [`packages/deliverables/workspace-changes/src/types.ts:106`](../packages/deliverables/workspace-changes/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:306`](../packages/core/session/src/types.ts) · [`packages/deliverables/workspace-changes/src/types.ts:106`](../packages/deliverables/workspace-changes/src/types.ts)
-
+ 
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -8266,6 +8288,22 @@ SHA-256: `a10c17474eaf2ddab7095a099e0fe3d046fc18e56c3e344fc8894c05ff9ef97b`
  | `time` | 必需 | `number` |
  | `type` | 必需 | `"agent-preset/selected"` |
-
+ 
 +<a id="persistence-type-sha256-da1e20a244fcb5ab5fed8b5d2b90308c688946c1e7e9ad088612145de8a56248"></a>
 +
 +<a id="persistence-type-eventagentinboxclaims-discarded"></a>
@@ -1278,7 +1278,7 @@ index aa7a5f1a29..cafad4a33f 100644
 +| `type` | 必需 | `"agent/inbox/claims-discarded"` |
 +
  <a id="persistence-type-sha256-f5d843edb0eeef61c9f5328599d5f92b61112b7710b0310b043196b15b390d64"></a>
-
+ 
  <a id="persistence-type-eventagentinboxspliced"></a>
 diff --git a/docs/persistence-changes/2026-11-29-durable-claim-discard.i18n.yaml b/docs/persistence-changes/2026-11-29-durable-claim-discard.i18n.yaml
 new file mode 100644
@@ -1645,7 +1645,7 @@ index a316daaba9..b14a7902b5 100644
     */
 -  cancel(cause: AgentCancelCause, options?: CancelOptions): void
 +  cancel(cause: AgentCancelCause, options?: CancelOptions): void | Promise<void>
-
+ 
    /**
     * Resolve after the current whole-agent activity reaches quiescence. This
 diff --git a/docs/subsystems/core.zh.md b/docs/subsystems/core.zh.md
@@ -1658,7 +1658,7 @@ index 9d8d401f85..496933de84 100644
     */
 -  cancel(cause: AgentCancelCause, options?: CancelOptions): void
 +  cancel(cause: AgentCancelCause, options?: CancelOptions): void | Promise<void>
-
+ 
    /**
     * Resolve after the current whole-agent activity reaches quiescence. This
 diff --git a/docs/subsystems/persistence.i18n.yaml b/docs/subsystems/persistence.i18n.yaml
@@ -1688,7 +1688,7 @@ index 8b8bed8209..63301e0ece 100644
 --- a/docs/subsystems/persistence.md
 +++ b/docs/subsystems/persistence.md
 @@ -459,3 +459,5 @@ Types: [SessionId](core.md)
-
+ 
  Source: [`packages/session/session-persistence/src/index.ts`](../../packages/session/session-persistence/src/index.ts)
  <!-- END GENERATED cordis-surface -->
 +
@@ -1698,7 +1698,7 @@ index 9565c5988f..43c8d99cef 100644
 --- a/docs/subsystems/persistence.zh.md
 +++ b/docs/subsystems/persistence.zh.md
 @@ -459,3 +459,5 @@ Types: [SessionId](core.zh.md)
-
+ 
  Source: [`packages/session/session-persistence/src/index.ts`](../../packages/session/session-persistence/src/index.ts)
  <!-- END GENERATED cordis-surface -->
 +
@@ -1709,31 +1709,22 @@ index 792ec6a424..2357b7c780 100644
 +++ b/packages/acp/acp/src/index.ts
 @@ -365,8 +365,7 @@ export function apply(ctx: Context, config: AcpConfig): void {
      },
-
+ 
      cancel(params: CancelNotification): Promise<void> {
 -      sessions.get(brandString<SessionId>(params.sessionId))?.cancel()
 -      return Promise.resolve()
 +      return Promise.resolve(sessions.get(brandString<SessionId>(params.sessionId))?.cancel())
      },
    }
-
+ 
 diff --git a/packages/acp/acp/src/session.ts b/packages/acp/acp/src/session.ts
-index b0ec319e9f..0ee5dc141f 100644
+index b0ec319e9f..b837d0d480 100644
 --- a/packages/acp/acp/src/session.ts
 +++ b/packages/acp/acp/src/session.ts
-@@ -12,7 +12,7 @@ import {
-   type StopReason,
- } from '@agentclientprotocol/sdk'
- import type { Agent, AgentHandle, AgentOptions, AgentStatus } from '@deepseek-ai/dsh-agent'
--import { installModelSelection } from '@deepseek-ai/dsh-agent'
-+import { installModelSelection, observeDiscardReceipt } from '@deepseek-ai/dsh-agent'
- import { createUserMessage, errorChain, type UserMessage } from '@deepseek-ai/dsh-llm'
- import { type Session, type SessionEvent, type SessionId, type TurnEndReason } from '@deepseek-ai/dsh-session'
- import { AcpContentError, admitAcpPrompt } from './content.ts'
 @@ -309,11 +309,11 @@ export class AcpSession {
      }
    }
-
+ 
 -  /** Cancel the active prompt, or autonomous work when no ACP prompt exists. */
 +  /** Deliver a one-way stop. A rejected storage receipt is logged locally; the active prompt
 +   * settles through normal quiescence and the notification has no protocol error response. */
@@ -1744,7 +1735,7 @@ index b0ec319e9f..0ee5dc141f 100644
 +    if (this.inflight === undefined) this.cancelAgent()
 +    else this.cancelPrompt('ACP prompt cancelled')
    }
-
+ 
    /**
 @@ -421,7 +421,7 @@ export class AcpSession {
        const failures: unknown[] = []
@@ -1758,9 +1749,9 @@ index b0ec319e9f..0ee5dc141f 100644
 @@ -460,6 +460,10 @@ export class AcpSession {
      if (this.closing !== undefined) throw invalidParams(`session is closing: ${this.agent.session.id}`)
    }
-
+ 
 +  private cancelAgent(): void {
-+    observeDiscardReceipt(this.ctx, this.agent.id, this.agent.cancel({ kind: 'user' }))
++    void this.agent.cancel({ kind: 'user' })
 +  }
 +
    private cancelPrompt(detail: string): void {
@@ -1775,15 +1766,28 @@ index b0ec319e9f..0ee5dc141f 100644
      if (firstCancellation) {
        const done = inflight.cancellationDone
        // Plugin disposal can detach status observers before this activity retires.
+diff --git a/packages/acp/acp/tests/dispose.spec.ts b/packages/acp/acp/tests/dispose.spec.ts
+index 9ee0912839..5585369577 100644
+--- a/packages/acp/acp/tests/dispose.spec.ts
++++ b/packages/acp/acp/tests/dispose.spec.ts
+@@ -111,7 +111,7 @@ describe('ACP connection ownership', () => {
+         cancelObserved = true
+         order.push('parent cancelled')
+       }
+-      cancel(...args)
++      void cancel(...args)
+     })
+ 
+     const disposal = harness.acpFiber.dispose()
 diff --git a/packages/acp/acp/tests/turns.spec.ts b/packages/acp/acp/tests/turns.spec.ts
-index c212ef1c0f..75f49ce8ac 100644
+index c212ef1c0f..bd29d1febc 100644
 --- a/packages/acp/acp/tests/turns.spec.ts
 +++ b/packages/acp/acp/tests/turns.spec.ts
 @@ -262,6 +262,28 @@ describe('ACP prompt lifecycle', () => {
      await vi.waitFor(() => { expect(messageText(harness!)).toBe('real answer') })
    })
-
-+  it('settles a cancelled prompt when its discard receipt rejects', async () => {
+ 
++  it('settles a cancelled prompt without waiting for the driver-owned discard receipt', async () => {
 +    harness = await makeBridgeHarness({ script: ['hang'] })
 +    const sessionId = await newSession(harness)
 +    const agent = harness.ctx.agents.get(brandString<SessionId>(sessionId))!
@@ -1791,36 +1795,141 @@ index c212ef1c0f..75f49ce8ac 100644
 +    await vi.waitFor(() => { expect(agent.status).toBe('running') })
 +    const realCancel = agent.cancel.bind(agent)
 +    const cancel = vi.spyOn(agent, 'cancel').mockImplementationOnce((cause, options) => {
-+      realCancel(cause, options)
-+      return Promise.reject(new Error('ACP discard unavailable'))
++      void realCancel(cause, options)
++      // The driver observes its own receipt; the ACP notification only requests the stop.
++      const receipt = Promise.reject(new Error('ACP discard unavailable'))
++      receipt.catch(() => undefined)
++      return receipt
 +    })
-+    const warn = vi.spyOn(harness.ctx.logger, 'warn')
 +    try {
 +      await harness.client.cancel({ sessionId })
 +      await expect(prompt).resolves.toEqual({ stopReason: 'cancelled' })
-+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('ACP discard unavailable'))
 +    } finally {
 +      cancel.mockRestore()
-+      warn.mockRestore()
 +    }
 +  })
 +
    it('ignores an autonomous message turn while correlating the client turn', async () => {
      harness = await makeBridgeHarness({ script: ['hang'] })
      const sessionId = await newSession(harness)
+@@ -412,7 +434,7 @@ describe('ACP prompt lifecycle', () => {
+     releaseValidation.resolve(undefined)
+     await expect(prompt).resolves.toEqual({ stopReason: 'cancelled' })
+     expect(agent.status).toBe('running')
+-    agent.cancel({ kind: 'hook', reason: 'test cleanup' })
++    void agent.cancel({ kind: 'hook', reason: 'test cleanup' })
+     await agent.whenIdle()
+   })
+ 
+@@ -523,7 +545,7 @@ describe('ACP prompt lifecycle', () => {
+     await vi.waitFor(() => { expect(agent.status).toBe('running') })
+     // A hook or another owner cancels the agent: the ACP client never called
+     // session/cancel, so this is ordinary quiescence and reports end_turn.
+-    agent.cancel({ kind: 'hook', reason: 'owner intervention' })
++    void agent.cancel({ kind: 'hook', reason: 'owner intervention' })
+     await expect(prompt).resolves.toEqual({ stopReason: 'end_turn' })
+   })
+ 
+@@ -665,7 +687,7 @@ describe('ACP prompt lifecycle', () => {
+     const cancel = parent.cancel.bind(parent)
+     let delivered = false
+     vi.spyOn(parent, 'cancel').mockImplementation((...args) => {
+-      cancel(...args)
++      void cancel(...args)
+       if (delivered) return
+       delivered = true
+       queueMicrotask(() => {
+diff --git a/packages/api/session-controller/src/commands.ts b/packages/api/session-controller/src/commands.ts
+index d97ffc8532..5f2cad04d5 100644
+--- a/packages/api/session-controller/src/commands.ts
++++ b/packages/api/session-controller/src/commands.ts
+@@ -537,7 +537,7 @@ export class SessionCommandController {
+     if (hasApiSessionSubagentOwner(agent.session)) {
+       throw apiSessionSubagentOwnershipError(request.sessionId)
+     }
+-    agent.cancel({ kind: 'user' }, { keepInbox: true })
++    void agent.cancel({ kind: 'user' }, { keepInbox: true })
+     return { accepted: true }
+   }
+ 
+diff --git a/packages/compaction/compaction-image-offload/tests/image-offload.spec.ts b/packages/compaction/compaction-image-offload/tests/image-offload.spec.ts
+index 4063b7c63c..a6ab80d10d 100644
+--- a/packages/compaction/compaction-image-offload/tests/image-offload.spec.ts
++++ b/packages/compaction/compaction-image-offload/tests/image-offload.spec.ts
+@@ -229,7 +229,7 @@ describe('compaction-image-offload', () => {
+     const ctx = await harness(adapter)
+     const agent = await ctx.agentLoop.create(brandString<SessionId>('offload-cancel-before-record'), { provider: 'mock', model: 'mock' })
+     ctx.on('session/event', (session, event) => {
+-      if (session === agent.session && event.type === 'assistant/attempt') agent.cancel({ kind: 'user' })
++      if (session === agent.session && event.type === 'assistant/attempt') void agent.cancel({ kind: 'user' })
+     })
+     agent.followup(createUserMessage({ content: [image('original')], source: { kind: 'user' } }))
+     await agent.whenIdle()
+@@ -250,7 +250,7 @@ describe('compaction-image-offload', () => {
+     const ctx = await harness(adapter)
+     const agent = await ctx.agentLoop.create(brandString<SessionId>('offload-cancel-after-record'), { provider: 'mock', model: 'mock' })
+     ctx.on('session/event', (session, event) => {
+-      if (session === agent.session && event.type === 'image/offload') agent.cancel({ kind: 'user' })
++      if (session === agent.session && event.type === 'image/offload') void agent.cancel({ kind: 'user' })
+     })
+     agent.followup(createUserMessage({ content: [image('original')], source: { kind: 'user' } }))
+     await agent.whenIdle()
+diff --git a/packages/context/agent-instructions/tests/agent-instructions.spec.ts b/packages/context/agent-instructions/tests/agent-instructions.spec.ts
+index 23b5e63c8a..7cc3d734de 100644
+--- a/packages/context/agent-instructions/tests/agent-instructions.spec.ts
++++ b/packages/context/agent-instructions/tests/agent-instructions.spec.ts
+@@ -4304,7 +4304,7 @@ describe('dynamic nested workspace context injection', () => {
+         description: 'Abort the current test step.',
+         parameters: {},
+         async execute() {
+-          agent.cancel({ kind: 'user' })
++          void agent.cancel({ kind: 'user' })
+           return [{ type: 'text', text: 'aborted' }]
+         },
+       }))
+diff --git a/packages/context/time-context/tests/initialization.spec.ts b/packages/context/time-context/tests/initialization.spec.ts
+index dd102c50c3..556e637046 100644
+--- a/packages/context/time-context/tests/initialization.spec.ts
++++ b/packages/context/time-context/tests/initialization.spec.ts
+@@ -45,7 +45,7 @@ describe('time-context activation', () => {
+     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'what time is it?' }], source: { kind: 'user' } }))
+     await preparing.promise
+ 
+-    if (outcome === 'cancelled') agent.cancel({ kind: 'user' })
++    if (outcome === 'cancelled') void agent.cancel({ kind: 'user' })
+     const disposal = outcome === 'disposed' ? fiber.dispose() : undefined
+     if (outcome === 'failed') {
+       const rejected = expect(Promise.resolve(fiber)).rejects.toThrow('time registration failed')
+diff --git a/packages/context/time-context/tests/time-context.spec.ts b/packages/context/time-context/tests/time-context.spec.ts
+index d6526fbd36..60ea8248b7 100644
+--- a/packages/context/time-context/tests/time-context.spec.ts
++++ b/packages/context/time-context/tests/time-context.spec.ts
+@@ -571,7 +571,7 @@ describe('real agent-loop request history', () => {
+     const ctx = await loopHarness(adapter)
+     ctx.on('agent/pre-step', ({ agent: subject }, next) => {
+       if (mode === 'throws') throw new Error('later pre-step failure')
+-      subject.cancel({ kind: 'user' })
++      void subject.cancel({ kind: 'user' })
+       return next()
+     })
+     const agent = await ctx.agentLoop.create(brandString<SessionId>(`late-${mode}`), { provider: 'mock', model: 'mock' })
+diff --git a/packages/context/tmux-context/tests/tmux-context.spec.ts b/packages/context/tmux-context/tests/tmux-context.spec.ts
+index 7e056dedaa..3f1d1af883 100644
+--- a/packages/context/tmux-context/tests/tmux-context.spec.ts
++++ b/packages/context/tmux-context/tests/tmux-context.spec.ts
+@@ -204,7 +204,7 @@ describe('tmux-context injection', () => {
+     }, { prepend: true })
+     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'where is this terminal?' }], source: { kind: 'user' } }))
+     await preparing.promise
+-    if (outcome === 'cancelled') agent.cancel({ kind: 'user' })
++    if (outcome === 'cancelled') void agent.cancel({ kind: 'user' })
+     const disposal = outcome === 'disposed' ? fiber.dispose() : undefined
+     if (outcome === 'failed') {
+       const rejected = expect(Promise.resolve(fiber)).rejects.toThrow('tmux registration failed')
 diff --git a/packages/core/agent-loop/src/agent.ts b/packages/core/agent-loop/src/agent.ts
-index 7ec43dd132..ea2fc2dd8c 100644
+index 7ec43dd132..abab8c44a2 100644
 --- a/packages/core/agent-loop/src/agent.ts
 +++ b/packages/core/agent-loop/src/agent.ts
-@@ -18,7 +18,7 @@ import type {
-   PreStepDecision,
-   RequestErrorAction,
- } from '@deepseek-ai/dsh-agent'
--import { AgentModel, agentEvents, assembleContextFor } from '@deepseek-ai/dsh-agent'
-+import { AgentModel, agentEvents, assembleContextFor, observeDiscardReceipt } from '@deepseek-ai/dsh-agent'
- import type { GenerateOptions, LlmCallConfig, Message, PreparedLlmCall } from '@deepseek-ai/dsh-llm'
- import {
-   LlmError,
 @@ -112,6 +112,11 @@ function abortedCancelCause(signal: AbortSignal): AgentCancelCause | undefined {
  export class ReactLoopAgent implements Agent {
    readonly model: AgentModel
@@ -1832,11 +1941,11 @@ index 7ec43dd132..ea2fc2dd8c 100644
 +  private durableDiscard = 0
    private phase: Phase
    private activityDone: Promise<void> = Promise.resolve()
-
+ 
 @@ -189,9 +194,15 @@ export class ReactLoopAgent implements Agent {
      this.send(input, 'next-step', false)
    }
-
+ 
 -  cancel(cause: AgentCancelCause, options: CancelOptions = {}): void {
 +  cancel(cause: AgentCancelCause, options: CancelOptions = {}): void | Promise<void> {
 +    const discardClaims = !options.keepInbox
@@ -1851,7 +1960,7 @@ index 7ec43dd132..ea2fc2dd8c 100644
      } finally {
        // Queue persistence must not prevent cancellation of admitted work.
        if (this.phase.kind !== 'idle') {
-@@ -199,6 +210,23 @@ export class ReactLoopAgent implements Agent {
+@@ -199,6 +210,25 @@ export class ReactLoopAgent implements Agent {
          this.phase.abort.abort(cause)
        }
      }
@@ -1868,14 +1977,16 @@ index 7ec43dd132..ea2fc2dd8c 100644
 +        await this.loopCtx.sessions.flush(this.session)
 +        this.durableDiscard = Math.max(this.durableDiscard, generation)
 +      })
-+      // Legacy callers may send a stop without waiting. Awaiters still receive the rejection.
-+      observeDiscardReceipt(this.loopCtx, this.id, checkpoint)
++      // The driver reports a failed checkpoint once. Callers that do not acknowledge persistence ignore the receipt.
++      void checkpoint.catch((error: unknown) => {
++        this.loopCtx.logger.warn(`inbox discard checkpoint failed for "${this.id}": ${errorChain(error)}`)
++      })
 +      return checkpoint
 +    }
    }
-
+ 
    runMaintenance<T>(job: (signal: AbortSignal) => Promise<T>): Promise<T> {
-@@ -290,7 +318,7 @@ export class ReactLoopAgent implements Agent {
+@@ -290,7 +320,7 @@ export class ReactLoopAgent implements Agent {
      /* v8 ignore next -- private callers establish the running phase before proposing a step */
      if (this.phase.kind !== 'running') throw new Error(`agent "${this.id}": pre-step outside running phase`)
      const signal = this.phase.abort.signal
@@ -1884,7 +1995,7 @@ index 7ec43dd132..ea2fc2dd8c 100644
      const selection = this.model.current()
      if (selection === undefined) {
        throw new Error(`agent "${this.id}" has no provider/model: set AgentOptions.provider and AgentOptions.model or record a model selection`)
-@@ -350,6 +378,7 @@ export class ReactLoopAgent implements Agent {
+@@ -350,6 +380,7 @@ export class ReactLoopAgent implements Agent {
        while (true) {
          signal.throwIfAborted()
          const step = phase.step + 1
@@ -1892,7 +2003,7 @@ index 7ec43dd132..ea2fc2dd8c 100644
          const decision = await this.preStep(target, { turn, step })
          if (decision.kind === 'reject') {
            turnEnds = { kind: 'blocked' }
-@@ -426,6 +455,7 @@ export class ReactLoopAgent implements Agent {
+@@ -426,6 +457,7 @@ export class ReactLoopAgent implements Agent {
        try {
          // oxlint-disable-next-line typescript/no-non-null-assertion -- every exit assigns a turn ending
          this.session.append('turn/end', { turn, reason: turnEnds! })
@@ -1900,7 +2011,7 @@ index 7ec43dd132..ea2fc2dd8c 100644
        } catch (error: unknown) {
          this.throwError(error)
        }
-@@ -471,16 +501,19 @@ export class ReactLoopAgent implements Agent {
+@@ -471,16 +503,19 @@ export class ReactLoopAgent implements Agent {
            if (message.source.kind === 'runtime-context') {
              if (context !== undefined && !contextAdmitted) {
                this.session.append('user/message', context, { surfaceOp: 'append' })
@@ -1961,24 +2072,15 @@ index affe0c6b2f..5aa1ebaf4b 100644
      if (discardRemoved) {
        for (const message of removed) this.dispatch.emit('agent/inbox/discarded', { message })
 diff --git a/packages/core/agent-loop/src/index.ts b/packages/core/agent-loop/src/index.ts
-index a280f83231..6b7070fab8 100644
+index a280f83231..eb52fd06c3 100644
 --- a/packages/core/agent-loop/src/index.ts
 +++ b/packages/core/agent-loop/src/index.ts
-@@ -23,7 +23,7 @@ import type {
-   ModelSelectionProjectionState,
-   InboxState,
- } from '@deepseek-ai/dsh-agent'
--import { modelSelectionProjectionDefinition } from '@deepseek-ai/dsh-agent'
-+import { modelSelectionProjectionDefinition, observeDiscardReceipt } from '@deepseek-ai/dsh-agent'
- import { errorChain, type ReasoningEffortId } from '@deepseek-ai/dsh-llm'
- import { interruptedTurnClosers, SessionLogOffset, SessionPreparation } from '@deepseek-ai/dsh-session'
- import type { Session, SessionHeader, SessionId } from '@deepseek-ai/dsh-session'
 @@ -512,11 +512,11 @@ export class AgentLoop extends Service implements AgentFactory {
          /* v8 ignore next -- setup failure untracks this disposer before resolving without a machine. */
          if (machine !== undefined) {
            try {
 -            machine.cancel({ kind: 'disposed' }, { keepInbox: !ready })
-+            observeDiscardReceipt(this.ctx, id, machine.cancel({ kind: 'disposed' }, { keepInbox: !ready }))
++            void machine.cancel({ kind: 'disposed' }, { keepInbox: !ready })
            } catch (error: unknown) {
              failures.push(error)
            }
@@ -1987,22 +2089,44 @@ index a280f83231..6b7070fab8 100644
            await machine.whenIdle()
          }
        } catch (error: unknown) {
+@@ -642,7 +642,7 @@ export class AgentLoop extends Service implements AgentFactory {
+           return { agent, dispose }
+         } catch (error: unknown) {
+           // Failed initialization must not release queued input into a new turn.
+-          agent.cancel({ kind: 'disposed' }, { keepInbox: true })
++          void agent.cancel({ kind: 'disposed' }, { keepInbox: true })
+           throw error
+         } finally {
+           publication.resolve()
+diff --git a/packages/core/agent-loop/tests/agent.spec.ts b/packages/core/agent-loop/tests/agent.spec.ts
+index ce4c9874c1..b62f2dfe65 100644
+--- a/packages/core/agent-loop/tests/agent.spec.ts
++++ b/packages/core/agent-loop/tests/agent.spec.ts
+@@ -158,7 +158,7 @@ describe('Agent', () => {
+     await Promise.resolve()
+     expect(settled).toBe(false)
+ 
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+     await idle
+     expect(agent.status).toBe('idle')
+   })
 diff --git a/packages/core/agent-loop/tests/cancel.spec.ts b/packages/core/agent-loop/tests/cancel.spec.ts
-index 8bb705719e..946a7c84c9 100644
+index 8bb705719e..b78ed9b704 100644
 --- a/packages/core/agent-loop/tests/cancel.spec.ts
 +++ b/packages/core/agent-loop/tests/cancel.spec.ts
 @@ -10,7 +10,7 @@ import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
  import { brandString } from '@deepseek-ai/dsh-brand'
  import { type ToolCallId, createUserMessage, expandAssistantStream } from '@deepseek-ai/dsh-llm'
-
+ 
 -import { describe, expect, it } from 'vitest'
 +import { describe, expect, it, vi } from 'vitest'
  import { Context } from '@deepseek-ai/cordis'
  import LlmRuntime from '@deepseek-ai/dsh-llm'
  import SessionStore, { Session, type SessionId, SessionLogOffset, TurnEndReason } from '@deepseek-ai/dsh-session'
-@@ -62,6 +62,44 @@ function userTexts(agent: Agent): string[] {
+@@ -62,6 +62,49 @@ function userTexts(agent: Agent): string[] {
  }
-
+ 
  describe('Agent.cancel()', () => {
 +  it('explicit discard wins a repeated cancel and waits for a successful checkpoint', async () => {
 +    const ctx = await harness(new MockAdapter([]))
@@ -2017,16 +2141,21 @@ index 8bb705719e..946a7c84c9 100644
 +      agent.followup(b)
 +      await paused.promise
 +      const flush = vi.spyOn(ctx.sessions, 'flush').mockImplementationOnce(() => { entered.resolve(undefined); return disk.promise })
-+      agent.cancel({ kind: 'user' }, { keepInbox: true })
++      void agent.cancel({ kind: 'user' }, { keepInbox: true })
 +      const discard = agent.cancel({ kind: 'user' }, { keepInbox: false })
-+      agent.cancel({ kind: 'user' }, { keepInbox: true })
++      void agent.cancel({ kind: 'user' }, { keepInbox: true })
 +      let acknowledged = false
 +      const ack = Promise.resolve(discard).then(() => { acknowledged = true })
 +      await entered.promise
 +      expect(acknowledged).toBe(false)
 +      const failure = new Error('discard checkpoint failed')
++      const warn = vi.spyOn(ctx.logger, 'warn')
 +      disk.reject(failure)
 +      await expect(ack).rejects.toBe(failure)
++      // The driver reports its own failed receipt exactly once.
++      await vi.waitFor(() => { expect(warn).toHaveBeenCalledTimes(1) })
++      expect(warn).toHaveBeenCalledWith(expect.stringContaining('discard checkpoint failed'))
++      warn.mockRestore()
 +      await agent.cancel({ kind: 'user' }, { keepInbox: false })
 +      expect(flush).toHaveBeenCalledTimes(2)
 +      const log = agent.session.snapshotEvents()
@@ -2045,10 +2174,85 @@ index 8bb705719e..946a7c84c9 100644
    /**
     * Cancel one turn, let `mutate` alter the caller's cause the way a transport
     * does once it observes the abort, then report every recorded turn ending.
-@@ -311,6 +349,29 @@ describe('Agent.cancel()', () => {
+@@ -79,7 +122,7 @@ describe('Agent.cancel()', () => {
+       ctx.on('agent/request', ({ signal, turn }, next) => {
+         if (turn === 1) {
+           signal.addEventListener('abort', () => { mutate(cause) }, { once: true })
+-          agent.cancel(cause)
++          void agent.cancel(cause)
+         }
+         return next()
+       })
+@@ -155,7 +198,7 @@ describe('Agent.cancel()', () => {
+ 
+     // The loop is parked at the idle wait with nothing queued. A cancel here must
+     // NOT arm the marker — otherwise the next legitimate prompt would be dropped.
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+ 
+     send(agent, 'real prompt')
+     await waitForIdle(ctx, agent)
+@@ -176,7 +219,7 @@ describe('Agent.cancel()', () => {
+     }))
+     // A waking send starts and claims synchronously, so keepInbox has no
+     // pending item to preserve by the time this cancellation runs.
+-    agent.cancel({ kind: 'user' }, { keepInbox: true })
++    void agent.cancel({ kind: 'user' }, { keepInbox: true })
+     expect(agent.session.snapshotEvents().some(event =>
+       event.type === 'agent/inbox/spliced' && event.data.outcome === 'canceled')).toBe(false)
+     await agent.whenIdle()
+@@ -205,7 +248,7 @@ describe('Agent.cancel()', () => {
+     send(agent, 'active')
+     await new Promise(resolve => setTimeout(resolve, 30))
+     send(agent, 'preserved')
+-    agent.cancel({ kind: 'user' }, { keepInbox: true })
++    void agent.cancel({ kind: 'user' }, { keepInbox: true })
+     await agent.whenIdle()
+ 
+     expect(userTexts(agent)).toEqual(['active'])
+@@ -229,7 +272,7 @@ describe('Agent.cancel()', () => {
+ 
+     // The abort signal is set but the driver has not converged to idle yet:
+     // the waking send must be latched, not parked until another wake.
+-    agent.cancel({ kind: 'user' }, { keepInbox: true })
++    void agent.cancel({ kind: 'user' }, { keepInbox: true })
+     send(agent, 'B')
+ 
+     await agent.whenIdle()
+@@ -251,9 +294,9 @@ describe('Agent.cancel()', () => {
+ 
+     send(agent, 'active')
+     await new Promise(resolve => setTimeout(resolve, 30))
+-    agent.cancel({ kind: 'user' }, { keepInbox: true })
++    void agent.cancel({ kind: 'user' }, { keepInbox: true })
+     send(agent, 'B') // latched behind the aborted activity
+-    agent.cancel({ kind: 'user' }) // drops the inbox and the latch with it
++    void agent.cancel({ kind: 'user' }) // drops the inbox and the latch with it
+     await agent.whenIdle()
+ 
+     expect(userTexts(agent)).toEqual(['active'])
+@@ -274,7 +317,7 @@ describe('Agent.cancel()', () => {
+     send(agent, 'active')
+     await new Promise(resolve => setTimeout(resolve, 30))
+ 
+-    agent.cancel({ kind: 'user' }, { keepInbox: true })
++    void agent.cancel({ kind: 'user' }, { keepInbox: true })
+     const steer = createUserMessage({ content: [{ type: 'text', text: 'steer me' }], source: { kind: 'user' } })
+     agent.steer(steer) // latched behind the aborted activity
+     agent.inbox.remove(steer.id) // the wake is retracted before convergence
+@@ -301,7 +344,7 @@ describe('Agent.cancel()', () => {
+     send(agent, 'A')
+     await new Promise(resolve => setTimeout(resolve, 30))
+ 
+-    agent.cancel({ kind: 'user' }, { keepInbox: true })
++    void agent.cancel({ kind: 'user' }, { keepInbox: true })
+     await new Promise(resolve => setTimeout(resolve, 10))
+     send(agent, 'B')
+ 
+@@ -311,6 +354,29 @@ describe('Agent.cancel()', () => {
      expect(agent.inbox.nextTurn).toHaveLength(0)
    })
-
+ 
 +  it.each(['pending', 'rejected'])('disposes while a discard flush is %s', async (outcome) => {
 +    const ctx = await harness(new MockAdapter([]))
 +    const disk = Promise.withResolvers<boolean>()
@@ -2075,19 +2279,507 @@ index 8bb705719e..946a7c84c9 100644
    it('does not latch a wake landing after disposal begins', async () => {
      const adapter = new MockAdapter(['hang-slow', textResponse('late reply')])
      const ctx = await harness(adapter)
+@@ -372,7 +438,7 @@ describe('Agent.cancel()', () => {
+ 
+     send(agent, 'drop me first')
+     send(agent, 'drop me second')
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+ 
+     await new Promise(r => setTimeout(r, 30))
+ 
+@@ -422,7 +488,7 @@ describe('Agent.cancel()', () => {
+     // drops the turn before it runs; the skip path must settle it directly.
+     send(agent, 'q')
+     const idle = agent.whenIdle()
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+ 
+     // Must resolve (not hang). A timeout makes the failure a clear test failure.
+     await Promise.race([
+@@ -447,7 +513,7 @@ describe('Agent.cancel()', () => {
+         requests: adapter.requests.length,
+         turns: agent.session.snapshotEvents().filter(event => event.type === 'turn/start').length,
+       }))
+-      agent.cancel({ kind: 'user' })
++      void agent.cancel({ kind: 'user' })
+       replacementRegistered.resolve(undefined)
+     })
+ 
+@@ -481,7 +547,7 @@ describe('Agent.cancel()', () => {
+     ctx.on('agent/status', ({ agent: subject, status }) => {
+       if (subject !== agent || status !== 'idle' || replacementIdle !== undefined) return
+       send(agent, 'cancelled replacement')
+-      agent.cancel({ kind: 'user' })
++      void agent.cancel({ kind: 'user' })
+       send(agent, 'surviving replacement')
+       replacementIdle = agent.whenIdle()
+       replacementRegistered.resolve(undefined)
+@@ -517,7 +583,7 @@ describe('Agent.cancel()', () => {
+     await new Promise(r => setTimeout(r, 30))
+     expect(agent.status).toBe('running')
+     send(agent, 'queued tail')
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+     await waitForIdle(ctx, agent)
+ 
+     expect(reasons).toEqual([{ kind: 'aborted', reason: { kind: 'user' } }])
+@@ -545,7 +611,7 @@ describe('Agent.cancel()', () => {
+     const agent = await ctx.agentLoop.create(brandString<SessionId>('cancel-after-assistant-message'), { provider: 'mock', model: 'mock' })
+     const dispose = ctx.on('session/event', (session, event) => {
+       if (session === agent.session && event.type === 'assistant/message') {
+-        agent.cancel({ kind: 'user' })
++        void agent.cancel({ kind: 'user' })
+       }
+     })
+ 
+@@ -589,7 +655,7 @@ describe('Agent.cancel()', () => {
+     // First turn hangs; cancel it mid-step.
+     send(agent, 'first')
+     await new Promise(r => setTimeout(r, 30))
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+     await waitForIdle(ctx, agent)
+ 
+     // The marker must have been reset after the cancelled turn — a fresh prompt
+@@ -610,7 +676,7 @@ describe('Agent.cancel()', () => {
+ 
+     send(agent, 'go')
+     await new Promise(r => setTimeout(r, 30))
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+     await waitForIdle(ctx, agent)
+ 
+     // The prefix the user watched stream is committed as the step's message,
+@@ -652,7 +718,7 @@ describe('Agent.cancel()', () => {
+     })
+     ctx.on('agent/assistant-stream', ({ agent: subject, frame }) => {
+       if (subject === agent && frame.type === 'chunk' && frame.chunk.type === 'finish') {
+-        agent.cancel({ kind: 'user' })
++        void agent.cancel({ kind: 'user' })
+       }
+     })
+ 
+@@ -685,7 +751,7 @@ describe('Agent.cancel()', () => {
+ 
+     send(agent, 'go')
+     await new Promise(r => setTimeout(r, 30))
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+     await waitForIdle(ctx, agent)
+ 
+     const message = agent.session.snapshotEvents().find(e => e.type === 'assistant/message')
+@@ -711,7 +777,7 @@ describe('Agent.cancel()', () => {
+ 
+     send(agent, 'go')
+     await new Promise(r => setTimeout(r, 30))
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+     await waitForIdle(ctx, agent)
+ 
+     // The undispatched call is dropped whole — no dangling tool_use to pair.
+@@ -732,7 +798,7 @@ describe('Agent.cancel()', () => {
+     // Cancellation lands while agent/request-error is in flight — the window
+     // dsh-llm-retry opens when its backoff waits after appending llm/retry.
+     ctx.on('agent/request-error', async ({ agent: subject }) => {
+-      if (subject === agent) subject.cancel({ kind: 'user' })
++      if (subject === agent) void subject.cancel({ kind: 'user' })
+     })
+ 
+     send(agent, 'go')
+@@ -819,7 +885,7 @@ describe('Agent.cancel()', () => {
+ 
+     send(agent, 'go')
+     await new Promise(r => setTimeout(r, 30))
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+     await waitForIdle(ctx, agent)
+ 
+     expect(agent.session.snapshotEvents().some(e => e.type === 'assistant/message')).toBe(false)
+@@ -837,7 +903,7 @@ describe('Agent.cancel()', () => {
+     let streamed = false
+     ctx.on('agent/assistant-stream', ({ frame }) => { if (frame.type === 'chunk') streamed = true })
+     const dispose = ctx.on('session/event', (session, event) => {
+-      if (session === agent.session && event.type === 'step/start') agent.cancel({ kind: 'user' })
++      if (session === agent.session && event.type === 'step/start') void agent.cancel({ kind: 'user' })
+     })
+ 
+     const reasons: TurnEndReason[] = []
+@@ -908,7 +974,7 @@ describe('Agent.cancel()', () => {
+     ctx.on('agent/turn-stopping', ({ agent: subject }) => {
+       if (subject === agent && !cancelled) {
+         cancelled = true
+-        agent.cancel({ kind: 'user' })
++        void agent.cancel({ kind: 'user' })
+       }
+     })
+ 
+@@ -931,7 +997,7 @@ describe('Agent.cancel()', () => {
+     let streamed = false
+     ctx.on('agent/assistant-stream', ({ frame }) => { if (frame.type === 'chunk') streamed = true })
+     const dispose = ctx.on('agent/status', ({ agent: subject, status }) => {
+-      if (subject === agent && status === 'running') agent.cancel({ kind: 'user' })
++      if (subject === agent && status === 'running') void agent.cancel({ kind: 'user' })
+     })
+ 
+     send(agent, 'go')
+@@ -953,7 +1019,7 @@ describe('Agent.cancel()', () => {
+     const dispose = ctx.on('agent/status', ({ agent: subject, status }) => {
+       if (subject !== agent || status !== 'running' || replaced) return
+       replaced = true
+-      agent.cancel({ kind: 'user' })
++      void agent.cancel({ kind: 'user' })
+       send(agent, 'B')
+     })
+ 
+@@ -982,7 +1048,7 @@ describe('Agent.cancel()', () => {
+ 
+     send(agent, 'A')
+     const idle = agent.whenIdle()
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+     send(agent, 'B')
+ 
+     await idle
+@@ -1009,7 +1075,7 @@ describe('Agent.cancel()', () => {
+     // Steer (joins the running turn's steering FIFO), then cancel: the steering
+     // must be dropped, NOT re-enqueued as a new queued turn.
+     agent.steer(createUserMessage({ content: [{ type: 'text', text: 'steer text' }], source: { kind: 'user' } }))
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+     await waitForIdle(ctx, agent)
+ 
+     // After the cancelled turn settles, the agent is idle with NO follow-up turn
+@@ -1041,7 +1107,7 @@ describe('Agent.cancel()', () => {
+     if (signal === undefined) throw new Error('model request omitted its turn signal')
+     signal.addEventListener('abort', () => { send(agent, 'replacement') }, { once: true })
+     const idle = agent.whenIdle()
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+     await Promise.race([
+       idle,
+       new Promise((_resolve, reject) => {
+@@ -1081,8 +1147,8 @@ describe('Agent.cancel()', () => {
+ 
+     send(agent, 'go')
+     await expect.poll(() => adapter.requests.length).toBe(1)
+-    agent.cancel(supplied)
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel(supplied)
++    void agent.cancel({ kind: 'user' })
+     await waitForIdle(ctx, agent)
+ 
+     const runtimeReason: unknown = adapter.requests[0]?.signal?.reason
+@@ -1106,7 +1172,7 @@ describe('Agent.cancel()', () => {
+ 
+     send(agent, 'go')
+     await expect.poll(() => adapter.requests.length).toBe(1)
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+     await handle.dispose()
+ 
+     const turnEnd = agent.session.snapshotEvents().findLast(event => event.type === 'turn/end')
+@@ -1178,7 +1244,7 @@ describe('Agent.cancel()', () => {
+     send(agent, 'go')
+     await started.promise
+     const idle = agent.whenIdle()
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+     await idle
+     const turnEnd = agent.session.snapshotEvents().findLast(event => event.type === 'turn/end')
+     expect(turnEnd?.type === 'turn/end' && turnEnd.data.reason)
+diff --git a/packages/core/agent-loop/tests/contract-regressions.spec.ts b/packages/core/agent-loop/tests/contract-regressions.spec.ts
+index d467ed3e2a..37a4fd28c7 100644
+--- a/packages/core/agent-loop/tests/contract-regressions.spec.ts
++++ b/packages/core/agent-loop/tests/contract-regressions.spec.ts
+@@ -96,7 +96,7 @@ describe('abort during tool execution ends the turn', () => {
+       parameters: {},
+       async execute() {
+         agent.inject(createUserMessage({ content: [{ type: 'text', text: 'accepted before abort' }], source: { kind: 'test' } }))
+-        agent.cancel({ kind: 'user' })
++        void agent.cancel({ kind: 'user' })
+         return [{ type: 'text', text: 'done' }]
+       },
+     }))
+@@ -156,7 +156,7 @@ describe('abort during tool execution ends the turn', () => {
+       description: '',
+       parameters: {},
+       async execute() {
+-        agent.cancel({ kind: 'user' })
++        void agent.cancel({ kind: 'user' })
+         return [{ type: 'text', text: 'aborted' }]
+       },
+     }))
+@@ -278,7 +278,7 @@ describe('abort during tool execution ends the turn', () => {
+       description: '',
+       parameters: {},
+       async execute() {
+-        agent.cancel({ kind: 'user' })
++        void agent.cancel({ kind: 'user' })
+         return [{ type: 'text', text: 'done' }]
+       },
+     }))
+@@ -1368,7 +1368,7 @@ describe('disposal and cancellation during pre-step assembly', () => {
+ 
+     send(agent, 'go')
+     await new Promise(r => setTimeout(r, 50))
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+ 
+     releaseAssemble()
+     await waitForIdle(ctx, agent)
+@@ -1466,7 +1466,7 @@ describe('disposal and cancellation during pre-step assembly', () => {
+ 
+     send(agent, 'go')
+     await new Promise(r => setTimeout(r, 30))
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+ 
+     releasePreStep()
+     await waitForIdle(ctx, agent)
+diff --git a/packages/core/agent-loop/tests/coverage-edges.spec.ts b/packages/core/agent-loop/tests/coverage-edges.spec.ts
+index be14b88515..1990bf5032 100644
+--- a/packages/core/agent-loop/tests/coverage-edges.spec.ts
++++ b/packages/core/agent-loop/tests/coverage-edges.spec.ts
+@@ -264,7 +264,7 @@ describe('request-error action edges', () => {
+     const ctx = await harness(adapter)
+     const agent = await ctx.agentLoop.create(brandString<SessionId>('retry-after-cancel'), { provider: 'mock', model: 'mock' })
+     ctx.on('agent/request-error', async ({ agent: subject }) => {
+-      subject.cancel({ kind: 'user' })
++      void subject.cancel({ kind: 'user' })
+       return { kind: 'retry' }
+     })
+ 
+@@ -286,7 +286,7 @@ describe('request-error action edges', () => {
+     const agent = await ctx.agentLoop.create(brandString<SessionId>('retry-raced'), { provider: 'mock', model: 'mock' })
+     ctx.on('agent/request-error', async ({ agent: subject, signal }, next) => {
+       await next()
+-      subject.cancel({ kind: 'user' })
++      void subject.cancel({ kind: 'user' })
+       expect(signal.aborted).toBe(true)
+       return { kind: 'retry' }
+     })
+diff --git a/packages/core/agent-loop/tests/input-lifecycle.spec.ts b/packages/core/agent-loop/tests/input-lifecycle.spec.ts
+index 2c6d5fed0c..dd2c949f91 100644
+--- a/packages/core/agent-loop/tests/input-lifecycle.spec.ts
++++ b/packages/core/agent-loop/tests/input-lifecycle.spec.ts
+@@ -20,7 +20,7 @@ const fixtures: { ctx: Context; agent?: Agent; root: string }[] = []
+ afterEach(async () => {
+   for (const fixture of fixtures.splice(0)) {
+     try {
+-      fixture.agent?.cancel({ kind: 'disposed' }, { keepInbox: true })
++      void fixture.agent?.cancel({ kind: 'disposed' }, { keepInbox: true })
+       await fixture.agent?.whenIdle()
+       await fixture.ctx.fiber.dispose()
+     } finally {
+@@ -71,13 +71,13 @@ it('cancellation still aborts the running request when queue clearing fails', as
+       if (session === agent.session && event.type === 'agent/inbox/spliced' && event.data.target === 'next-turn'
+         && (event.data.removedCount ?? 0) > 0) throw new Error('injected queue clear failure')
+     })
+-    expect(() => { agent.cancel({ kind: 'user' }) }).toThrow('injected queue clear failure')
++    expect(() => { void agent.cancel({ kind: 'user' }) }).toThrow('injected queue clear failure')
+     expect(signal.aborted).toBe(true)
+     expect(agent.inbox.nextTurn).toEqual([queued])
+   } finally {
+     stopRejecting()
+     hold()
+-    agent.cancel({ kind: 'disposed' }, { keepInbox: true })
++    void agent.cancel({ kind: 'disposed' }, { keepInbox: true })
+     release.resolve(undefined)
+     await agent.whenIdle()
+   }
+diff --git a/packages/core/agent-loop/tests/loop.spec.ts b/packages/core/agent-loop/tests/loop.spec.ts
+index 9ec80e1fbf..a9a1254b1b 100644
+--- a/packages/core/agent-loop/tests/loop.spec.ts
++++ b/packages/core/agent-loop/tests/loop.spec.ts
+@@ -369,7 +369,7 @@ describe('agent loop', () => {
+     await started.promise
+ 
+     send(agent, 'discard this wakeup') // latched behind the live maintenance task
+-    agent.cancel({ kind: 'user' }) // drops the queue and the latch, aborts maintenance
++    void agent.cancel({ kind: 'user' }) // drops the queue and the latch, aborts maintenance
+     send(agent, 'park after cancellation') // newer intent: re-latched, replays at convergence
+ 
+     await expect(maintenance).rejects.toThrow('maintenance aborted')
+@@ -851,7 +851,7 @@ describe('agent loop', () => {
+       const agent = await ctx.agentLoop.create(brandString<SessionId>('context-canceled-at-admission'), { provider: 'mock', model: 'mock' })
+       let evaluations = 0
+       ctx.systemPrompt.context({ name: 'cancel', order: 0, text: () => {
+-        if (++evaluations === 2) agent.cancel({ kind: 'user' })
++        if (++evaluations === 2) void agent.cancel({ kind: 'user' })
+         return 'pending'
+       } })
+       send(agent, 'do not commit')
+@@ -1415,7 +1415,7 @@ describe('agent loop', () => {
+     // wait until the stream is hanging, then cancel
+     await new Promise(r => setTimeout(r, 30))
+     expect(agent.status).toBe('running')
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+     await waitForIdle(ctx, agent)
+ 
+     expect(reasons).toEqual([{ kind: 'aborted', reason: { kind: 'user' } }])
+diff --git a/packages/core/agent-loop/tests/request-error.spec.ts b/packages/core/agent-loop/tests/request-error.spec.ts
+index 7782b45448..7ecc55630d 100644
+--- a/packages/core/agent-loop/tests/request-error.spec.ts
++++ b/packages/core/agent-loop/tests/request-error.spec.ts
+@@ -110,7 +110,7 @@ describe('agent/request-error', () => {
+     const ctx = await harness(adapter)
+     const agent = await ctx.agentLoop.create(brandString<SessionId>('request-error-cancel'), { provider: 'mock', model: 'mock' })
+     ctx.on('agent/request-error', async ({ agent: subject }) => {
+-      subject.cancel({ kind: 'user' })
++      void subject.cancel({ kind: 'user' })
+       return { kind: 'retry' }
+     })
+ 
+diff --git a/packages/core/agent-loop/tests/request-freeze.spec.ts b/packages/core/agent-loop/tests/request-freeze.spec.ts
+index 6c4d737141..89b274d9d8 100644
+--- a/packages/core/agent-loop/tests/request-freeze.spec.ts
++++ b/packages/core/agent-loop/tests/request-freeze.spec.ts
+@@ -83,7 +83,7 @@ describe('loop-owned request freezing', () => {
+       { modelSelection: model.readerFor(session), inbox: inbox.readerFor(session) }, ctx.agents.turnBoundaryOf(session).lastTurn,
+       new AbortController().signal)
+     cleanups.push(async () => {
+-      agent.cancel({ kind: 'disposed' })
++      void agent.cancel({ kind: 'disposed' })
+       await agent.whenIdle()
+       await agent.scope.dispose()
+     })
+@@ -134,7 +134,7 @@ describe('loop-owned request freezing', () => {
+       { modelSelection: model.readerFor(session), inbox: inbox.readerFor(session) }, ctx.agents.turnBoundaryOf(session).lastTurn,
+       new AbortController().signal)
+     cleanups.push(async () => {
+-      resumed.cancel({ kind: 'disposed' })
++      void resumed.cancel({ kind: 'disposed' })
+       await resumed.whenIdle()
+       await resumed.scope.dispose()
+     })
+@@ -225,7 +225,7 @@ describe('loop-owned request freezing', () => {
+       expect(request.signal!.aborted).toBe(false)
+       const aborted = Promise.withResolvers<undefined>()
+       request.signal!.addEventListener('abort', () => { aborted.resolve(undefined) }, { once: true })
+-      agent.cancel({ kind: 'user' })
++      void agent.cancel({ kind: 'user' })
+       await aborted.promise
+       await agent.whenIdle()
+       expect(request.signal!.aborted).toBe(true)
+@@ -234,7 +234,7 @@ describe('loop-owned request freezing', () => {
+         type: 'turn/end', data: { reason: { kind: 'aborted', reason: { kind: 'user' } } },
+       })
+     } finally {
+-      agent.cancel({ kind: 'disposed' })
++      void agent.cancel({ kind: 'disposed' })
+       await agent.whenIdle()
+     }
+   })
+diff --git a/packages/core/agent-loop/tests/resource-lifecycle.spec.ts b/packages/core/agent-loop/tests/resource-lifecycle.spec.ts
+index 581ae0340b..185e9ad4c2 100644
+--- a/packages/core/agent-loop/tests/resource-lifecycle.spec.ts
++++ b/packages/core/agent-loop/tests/resource-lifecycle.spec.ts
+@@ -44,8 +44,8 @@ it.each([0, 1, 2])('retains Agent resources until all work exits with %i failed
+   let abortHandled = 0
+   const controller = new AbortController()
+   controller.signal.addEventListener('abort', () => {
+-    agent.cancel({ kind: 'parent' })
+-    agent.cancel({ kind: 'parent' })
++    void agent.cancel({ kind: 'parent' })
++    void agent.cancel({ kind: 'parent' })
+     abortHandled++
+   }, { once: true })
+   agent.ctx.effect(() => () => {
+@@ -103,7 +103,7 @@ it.each(['loop', 'root'] as const)('unloads %s while a background child is stopp
+     const cancel = agent.cancel.bind(agent)
+     vi.spyOn(agent, 'cancel').mockImplementation((cause, options) => {
+       if (agent.id !== parentId) childCancelObserved.resolve(undefined)
+-      cancel(cause, options)
++      void cancel(cause, options)
+     })
+   })
+   ctx.llm.registerAdapter(['mock'], new MockAdapter([textResponse('unused')]))
+diff --git a/packages/core/agent-loop/tests/resume.spec.ts b/packages/core/agent-loop/tests/resume.spec.ts
+index 23d33b92d0..fdf4d8c6a0 100644
+--- a/packages/core/agent-loop/tests/resume.spec.ts
++++ b/packages/core/agent-loop/tests/resume.spec.ts
+@@ -669,7 +669,7 @@ describe('the session-persistence Agent Note: AgentLoop factory create/resume',
+     })
+     ctx.on('agent/created', ({ agent }) => {
+       expect(agent.status).toBe('idle')
+-      expect(() => { agent.cancel({ kind: 'user' }) }).not.toThrow()
++      expect(() => { void agent.cancel({ kind: 'user' }) }).not.toThrow()
+       order.push('agent/created')
+     })
+ 
+diff --git a/packages/core/agent-loop/tests/system-prompt-admission.spec.ts b/packages/core/agent-loop/tests/system-prompt-admission.spec.ts
+index ea2cb29594..a3e629e5ef 100644
+--- a/packages/core/agent-loop/tests/system-prompt-admission.spec.ts
++++ b/packages/core/agent-loop/tests/system-prompt-admission.spec.ts
+@@ -450,7 +450,7 @@ describe('prepared-route prompt admission', () => {
+     }
+     h.agent.followup(createUserMessage({ content: [{ type: 'text', text: 'cancelled' }], source: { kind: 'user' } }))
+     await entered.promise
+-    h.agent.cancel({ kind: 'user' })
++    void h.agent.cancel({ kind: 'user' })
+     release.resolve(undefined)
+     await h.agent.whenIdle()
+     expect(h.capable.requests).toHaveLength(0)
+diff --git a/packages/core/agent-loop/tests/tool-calls.spec.ts b/packages/core/agent-loop/tests/tool-calls.spec.ts
+index 9eb52254f2..96939093a9 100644
+--- a/packages/core/agent-loop/tests/tool-calls.spec.ts
++++ b/packages/core/agent-loop/tests/tool-calls.spec.ts
+@@ -517,7 +517,7 @@ describe('tool-call scheduler: abort handling', () => {
+     const agent = await ctx.agentLoop.create(brandString<SessionId>('a1'), { provider: 'mock', model: 'mock' })
+     ctx.on('session/event', (session, event) => {
+       if (session === agent.session && event.type === 'assistant/message') {
+-        agent.cancel({ kind: 'user' })
++        void agent.cancel({ kind: 'user' })
+       }
+     })
+ 
+@@ -548,7 +548,7 @@ describe('tool-call scheduler: abort handling', () => {
+     const agent = await ctx.agentLoop.create(brandString<SessionId>('a1'), { provider: 'mock', model: 'mock' })
+     ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {
+       if (exec.callId === brandString<ToolCallId>('c1')) {
+-        agent.cancel({ kind: 'user' })
++        void agent.cancel({ kind: 'user' })
+       }
+       return next()
+     })
+@@ -587,7 +587,7 @@ describe('tool-call scheduler: abort handling', () => {
+ 
+     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
+     await until(() => gated.started.length === 2)
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+     gated.release('1')
+     gated.release('2')
+     await waitForIdle(ctx, agent)
+@@ -660,7 +660,7 @@ describe('tool-call scheduler: abort handling', () => {
+ 
+     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
+     await until(() => gated.started.length === 2)
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+     gated.release('1')
+     gated.release('2')
+     await waitForIdle(ctx, agent)
+diff --git a/packages/core/agent-loop/tests/tool-updates.spec.ts b/packages/core/agent-loop/tests/tool-updates.spec.ts
+index ac9306f24a..e06709019d 100644
+--- a/packages/core/agent-loop/tests/tool-updates.spec.ts
++++ b/packages/core/agent-loop/tests/tool-updates.spec.ts
+@@ -163,7 +163,7 @@ describe('step-time tool activation', () => {
+     }), { when: () => { entered.resolve(undefined); return settle.promise } })
+     const running = send(agent, 'cancel during activation')
+     await entered.promise
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+     settle.resolve(true)
+     await running
+     expect(adapter.requests).toEqual([])
 diff --git a/packages/core/agent/src/archive-admission.ts b/packages/core/agent/src/archive-admission.ts
-index 583216b126..701f497906 100644
+index 583216b126..449d7854b8 100644
 --- a/packages/core/agent/src/archive-admission.ts
 +++ b/packages/core/agent/src/archive-admission.ts
-@@ -10,6 +10,7 @@
- import type { Context } from '@deepseek-ai/cordis'
- import type { SessionId } from '@deepseek-ai/dsh-session'
- import type { SessionActivity } from '@deepseek-ai/dsh-workspace'
-+import { observeDiscardReceipt } from './cancel-receipt.ts'
- import type { Agent } from './types.ts'
-
- /**
-@@ -18,8 +19,8 @@ import type { Agent } from './types.ts'
+@@ -18,8 +18,8 @@ import type { Agent } from './types.ts'
   * included), and `workspace/session-stop` by cancelling that turn the way
   * the user's own stop does — `agent.cancel({ kind: 'user' })`, but without
   * the stop button's `keepInbox`, so queued input is discarded with a logged
@@ -2098,52 +2790,19 @@ index 583216b126..701f497906 100644
   * @param ctx - the registry's registration context.
   * @param lookup - the registry's live-Agent lookup by Session id.
   */
-@@ -33,6 +34,6 @@ export function installTurnArchiveAdmission(ctx: Context, lookup: (sessionId: Se
+@@ -33,6 +33,6 @@ export function installTurnArchiveAdmission(ctx: Context, lookup: (sessionId: Se
    })
    ctx.on('workspace/session-stop', ({ sessionId }) => {
      const agent = lookup(sessionId)
 -    if (agent?.status === 'running') agent.cancel({ kind: 'user' })
-+    if (agent?.status === 'running') observeDiscardReceipt(ctx, agent.id, agent.cancel({ kind: 'user' }))
++    if (agent?.status === 'running') void agent.cancel({ kind: 'user' })
    })
  }
-diff --git a/packages/core/agent/src/cancel-receipt.ts b/packages/core/agent/src/cancel-receipt.ts
-new file mode 100644
-index 0000000000..5e35d22ae7
---- /dev/null
-+++ b/packages/core/agent/src/cancel-receipt.ts
-@@ -0,0 +1,19 @@
-+/** Discard checkpoint diagnostics shared by drivers and lifecycle listeners. @module */
-+import type { Context } from '@deepseek-ai/cordis'
-+import { errorChain } from '@deepseek-ai/dsh-llm'
-+import type { SessionId } from '@deepseek-ai/dsh-session'
-+
-+const observed = new WeakSet<Promise<void>>()
-+
-+/**
-+ * Observe a discard checkpoint without joining it. The first observer logs a rejection
-+ * once; callers promising durability can still await the original promise.
-+ * @param ctx - context receiving the warning.
-+ * @param id - session whose discard could not be confirmed durable.
-+ * @param receipt - optional checkpoint returned by the driver.
-+ */
-+export function observeDiscardReceipt(ctx: Context, id: SessionId, receipt: void | Promise<void>): void {
-+  if (receipt === undefined || observed.has(receipt)) return
-+  observed.add(receipt)
-+  void receipt.catch(error => ctx.logger.warn(`inbox discard checkpoint failed for "${id}": ${errorChain(error)}`))
-+}
 diff --git a/packages/core/agent/src/index.ts b/packages/core/agent/src/index.ts
-index 433ee9b167..48ddb6b74b 100644
+index 433ee9b167..e1792d1317 100644
 --- a/packages/core/agent/src/index.ts
 +++ b/packages/core/agent/src/index.ts
-@@ -24,6 +24,7 @@ export { AgentModel, modelSelectionProjectionDefinition, installModelSelection }
- export type { ModelSelectionProjectionState } from './model-selection.ts'
- export type * from './projection.ts'
- export * from './consumed-work.ts'
-+export { observeDiscardReceipt } from './cancel-receipt.ts'
- export { agentCarrier, agentEvents, assembleContextFor, emitAgentEvent } from './dispatch.ts'
- export type { AgentEventDispatch, AgentSubjectEvent } from './dispatch.ts'
-
-@@ -170,6 +171,9 @@ export interface ResumeAgentOptions {
+@@ -170,6 +170,9 @@ export interface ResumeAgentOptions {
   */
  export interface AgentHandle {
    agent: Agent
@@ -2152,26 +2811,27 @@ index 433ee9b167..48ddb6b74b 100644
 +   * persistence-handle close and other teardown failures still reject disposal. */
    dispose(): Promise<void>
  }
-
+ 
 diff --git a/packages/core/agent/src/runtime-types.ts b/packages/core/agent/src/runtime-types.ts
-index 7012dfdf50..bc98a882b9 100644
+index 7012dfdf50..5529e32d3c 100644
 --- a/packages/core/agent/src/runtime-types.ts
 +++ b/packages/core/agent/src/runtime-types.ts
-@@ -209,8 +209,11 @@ declare module './types.ts' {
+@@ -209,8 +209,12 @@ declare module './types.ts' {
     * Queue-write failures still abort the activity and propagate to the caller.
     * @param cause - the stable caller intent carried by the active operation signal.
     * @param options - cancellation options; `keepInbox` preserves pending work.
 +   * @returns a durability checkpoint when the driver discards input. Await it to
-+   * acknowledge persistence. Teardown, archive stop and protocol notifications
-+   * observe failures as warnings and continue to their own quiescence barriers.
++   * acknowledge persistence. The driver logs a rejected checkpoint itself, so
++   * teardown, archive stop and protocol notifications may ignore the receipt and
++   * continue to their own quiescence barriers.
     */
 -    cancel(cause: AgentCancelCause, options?: CancelOptions): void
 +    cancel(cause: AgentCancelCause, options?: CancelOptions): void | Promise<void>
-
+ 
      /**
     * Resolve after the current whole-agent activity reaches quiescence. This
 diff --git a/packages/core/agent/tests/archive-admission.spec.ts b/packages/core/agent/tests/archive-admission.spec.ts
-index 522f510e02..20fed14bc1 100644
+index 522f510e02..012c169743 100644
 --- a/packages/core/agent/tests/archive-admission.spec.ts
 +++ b/packages/core/agent/tests/archive-admission.spec.ts
 @@ -1,6 +1,6 @@
@@ -2182,22 +2842,25 @@ index 522f510e02..20fed14bc1 100644
  import { Context } from '@deepseek-ai/cordis'
  import { Session, type SessionId } from '@deepseek-ai/dsh-session'
  import AgentRegistry from '@deepseek-ai/dsh-agent'
-@@ -78,6 +78,25 @@ describe('Turn archive admission', () => {
+@@ -78,6 +78,28 @@ describe('Turn archive admission', () => {
      expect(idle.cancels).toEqual([])
    })
-
-+  it('accepts an archive stop even if the discard receipt later rejects', async () => {
+ 
++  it('accepts an archive stop without waiting for the driver-owned discard receipt', async () => {
 +    const ctx = new Context()
 +    await ctx.plugin(SessionProjectionRegistry)
 +    await ctx.plugin(AgentRegistry)
 +    const agent = await liveAgent(ctx, 'archive-checkpoint', 'running')
 +    const disk = Promise.withResolvers<undefined>()
++    // The driver observes its own receipt; the archive listener only requests the stop.
++    disk.promise.catch(() => undefined)
 +    agent.cancel = () => disk.promise
 +    const warn = vi.spyOn(ctx.logger, 'warn')
 +    try {
 +      await stop(ctx, agent.id)
 +      disk.reject(new Error('archive disk error'))
-+      await vi.waitFor(() => { expect(warn).toHaveBeenCalledWith(expect.stringContaining('archive disk error')) })
++      await disk.promise.catch(() => undefined)
++      expect(warn).not.toHaveBeenCalled()
 +    } finally {
 +      disk.resolve(undefined)
 +      warn.mockRestore()
@@ -2245,87 +2908,529 @@ index 31b7023c57..c113029cd3 100644
 +  /** Explicit discard of unadmitted claims. Cold repair must not requeue these message IDs. */
 +  'agent/inbox/claims-discarded': { messageIds: UserMessage['id'][] }
  }
-
+ 
  /** The appendable event-type keys of {@link SessionEventMap}, plugin-merged extensions included. */
+diff --git a/packages/experimental/browser-use-runtime/tests/agent-disposal.spec.ts b/packages/experimental/browser-use-runtime/tests/agent-disposal.spec.ts
+index 72ca42a6cf..9715af95f9 100644
+--- a/packages/experimental/browser-use-runtime/tests/agent-disposal.spec.ts
++++ b/packages/experimental/browser-use-runtime/tests/agent-disposal.spec.ts
+@@ -72,7 +72,7 @@ it('disposes an initializing browser after its first caller was already user-can
+     const operation = owner.agent.runMaintenance(signal => resources.run(owner.agent, signal, execute))
+     const canceled = operation.catch((error: unknown) => error)
+     await entered.promise
+-    owner.agent.cancel({ kind: 'user' })
++    void owner.agent.cancel({ kind: 'user' })
+     let disposed = false
+     disposing = owner.dispose().then(() => { disposed = true })
+     await vi.waitFor(() => { expect(acquisitionAborted).toBe(true) })
+diff --git a/packages/experimental/browser-use-stagehand-native/tests/native.e2e.ts b/packages/experimental/browser-use-stagehand-native/tests/native.e2e.ts
+index 3e851a6071..9eaecaf6ab 100644
+--- a/packages/experimental/browser-use-stagehand-native/tests/native.e2e.ts
++++ b/packages/experimental/browser-use-stagehand-native/tests/native.e2e.ts
+@@ -240,7 +240,7 @@ it.skipIf(process.env.DSH_STAGEHAND_E2E !== '1')('drains canceled navigation bef
+     expect((await call('navigate', { url: url.replace('/pending', '/retained') })).isError).toBe(false)
+     const navigation = call('navigate', { url })
+     await entered.promise
+-    owner.agent.cancel({ kind: 'user' })
++    void owner.agent.cancel({ kind: 'user' })
+     release.resolve()
+     expect((await navigation).isError).toBe(true)
+     const tabs = await call('tabs', { action: 'list' })
+diff --git a/packages/experimental/browser-use-stagehand-native/tests/provider.spec.ts b/packages/experimental/browser-use-stagehand-native/tests/provider.spec.ts
+index c3bbda0b3f..265f8edbb1 100644
+--- a/packages/experimental/browser-use-stagehand-native/tests/provider.spec.ts
++++ b/packages/experimental/browser-use-stagehand-native/tests/provider.spec.ts
+@@ -320,7 +320,7 @@ it.each([false, true])('disposes a real AgentHandle while its screenshot waits,
+     owner.agent.followup(createUserMessage({ content: [{ type: 'text', text: 'Take a screenshot.' }], source: { kind: 'user' } }))
+     await entered.promise
+     if (cancelFirst) {
+-      owner.agent.cancel({ kind: 'user' })
++      void owner.agent.cancel({ kind: 'user' })
+       stopped.resolve()
+     }
+     await owner.dispose()
+diff --git a/packages/experimental/claude-code-mods/tests/bridge.spec.ts b/packages/experimental/claude-code-mods/tests/bridge.spec.ts
+index e22ff34231..554747aa51 100644
+--- a/packages/experimental/claude-code-mods/tests/bridge.spec.ts
++++ b/packages/experimental/claude-code-mods/tests/bridge.spec.ts
+@@ -814,7 +814,7 @@ describe('turn.complete reasons and sessions the bridge did not follow from the
+     await h.turn(agent, 'one')
+     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'two' }], source: { kind: 'user' } }))
+     await waitFor(() => adapter.requests.length === 2)
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+     await agent.whenIdle()
+     await h.turn(agent, 'three')
+     const lines = () => h.info.mock.calls.map(call => String(call[0])).filter(line => line.startsWith('ends-mod: '))
+diff --git a/packages/experimental/client-ui-forge/tests/controller.host.spec.ts b/packages/experimental/client-ui-forge/tests/controller.host.spec.ts
+index afb90c250e..86e10b4938 100644
+--- a/packages/experimental/client-ui-forge/tests/controller.host.spec.ts
++++ b/packages/experimental/client-ui-forge/tests/controller.host.spec.ts
+@@ -1440,7 +1440,7 @@ describe('forgePanel worktree creation while a message waits', () => {
+     await follower.until(state => state.worktree.failure !== null)
+ 
+     const ending = follower.next(state => state.worktree.waiting === null)
+-    opened.agent.cancel({ kind: 'user' })
++    void opened.agent.cancel({ kind: 'user' })
+     await opened.agent.whenIdle()
+     const ended = await ending
+ 
+diff --git a/packages/experimental/cua-mcp/src/server.ts b/packages/experimental/cua-mcp/src/server.ts
+index 6d173e7478..b99498f6e3 100644
+--- a/packages/experimental/cua-mcp/src/server.ts
++++ b/packages/experimental/cua-mcp/src/server.ts
+@@ -223,7 +223,7 @@ export async function createCuaMcpServer(ctx: Context, options: CuaMcpServerOpti
+     resetting ??= (async () => {
+       // The running program is cancelled wherever its call stands; releasing its environment then ends the process
+       // without the runtime's wait for the program to yield.
+-      agent.cancel({ kind: 'user' }, { keepInbox: true })
++      void agent.cancel({ kind: 'user' }, { keepInbox: true })
+       let outcome: CallToolResult
+       try {
+         await programs.release(agent)
+diff --git a/packages/experimental/hooks-codex/tests/bridge.spec.ts b/packages/experimental/hooks-codex/tests/bridge.spec.ts
+index 0e60539dd9..b863003c9d 100644
+--- a/packages/experimental/hooks-codex/tests/bridge.spec.ts
++++ b/packages/experimental/hooks-codex/tests/bridge.spec.ts
+@@ -176,7 +176,7 @@ describe('hooks-codex bridge', () => {
+     const pid = Number(readFileSync(pidFile, 'utf8').trim())
+ 
+     const idle = agent.whenIdle()
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+     await idle
+ 
+     expect(() => process.kill(pid, 0)).toThrow()
+diff --git a/packages/experimental/liveshare/src/host/source-access.ts b/packages/experimental/liveshare/src/host/source-access.ts
+index d608fb1d40..ea03f0397e 100644
+--- a/packages/experimental/liveshare/src/host/source-access.ts
++++ b/packages/experimental/liveshare/src/host/source-access.ts
+@@ -525,7 +525,7 @@ export function createSourceAccess(deps: SourceAccessDeps): SourceAccess {
+     const agents = deps.ctx.get('agents')
+     for (const child of forks.listForShare(shareId)) {
+       if (viewer !== undefined && identityKeyOf(child.creator) !== identityKeyOf(viewer)) continue
+-      agents?.get(child.childSessionId as SessionId)?.cancel({ kind: 'user' })
++      void agents?.get(child.childSessionId as SessionId)?.cancel({ kind: 'user' })
+     }
+   }
+ 
+diff --git a/packages/experimental/timeline/tests/fixture.ts b/packages/experimental/timeline/tests/fixture.ts
+index e00a5e01fe..b6fb21c243 100644
+--- a/packages/experimental/timeline/tests/fixture.ts
++++ b/packages/experimental/timeline/tests/fixture.ts
+@@ -205,7 +205,7 @@ export async function setup(
+     await settle()
+   }
+   const close = async (options: { preserve?: boolean } = {}) => {
+-    for (const current of ctx.agents.list()) current.cancel({ kind: 'disposed' })
++    for (const current of ctx.agents.list()) void current.cancel({ kind: 'disposed' })
+     await Promise.all(ctx.agents.list().map(current => current.whenIdle()))
+     await ctx.fiber.dispose()
+     await handle.close()
 diff --git a/packages/goal/goal-round-driver/src/index.ts b/packages/goal/goal-round-driver/src/index.ts
-index d3ddfda4cc..9933ad856a 100644
+index d3ddfda4cc..c5bd37d387 100644
 --- a/packages/goal/goal-round-driver/src/index.ts
 +++ b/packages/goal/goal-round-driver/src/index.ts
-@@ -6,6 +6,7 @@
- import { isDeepStrictEqual } from 'node:util'
- import { FiberState } from '@deepseek-ai/cordis'
- import type { Context } from '@deepseek-ai/cordis'
-+import { observeDiscardReceipt } from '@deepseek-ai/dsh-agent'
- import type { Agent, PreStepDecision } from '@deepseek-ai/dsh-agent'
- import type { GoalMessageSource, GoalRef, GoalView } from '@deepseek-ai/dsh-goal'
- import { createUserMessage } from '@deepseek-ai/dsh-llm'
-@@ -471,7 +472,7 @@ export function apply(ctx: Context): void {
+@@ -307,7 +307,7 @@ export function apply(ctx: Context): void {
+       // pause (update_goal inside its own turn) finishes normally.
+       if (change.operation === 'pause' && agent.status === 'running'
+         && ctx.agents.currentInitiator() !== agent) {
+-        agent.cancel({ kind: 'user' }, { keepInbox: true })
++        void agent.cancel({ kind: 'user' }, { keepInbox: true })
+       }
+       requestDrive(state)
+     })
+@@ -471,7 +471,7 @@ export function apply(ctx: Context): void {
            attempt.stale = true
            /* v8 ignore next -- followup reserves the live agent before publishing a queued attempt */
            if (state.agent.status === 'running') {
 -            state.agent.cancel({ kind: 'parent' })
-+            observeDiscardReceipt(ctx, state.agent.id, state.agent.cancel({ kind: 'parent' }))
++            void state.agent.cancel({ kind: 'parent' })
              waits.push(state.agent.whenIdle())
            }
          }
+diff --git a/packages/goal/goal-round-driver/tests/goal-round-driver.spec.ts b/packages/goal/goal-round-driver/tests/goal-round-driver.spec.ts
+index db0ac86c6b..9311db210d 100644
+--- a/packages/goal/goal-round-driver/tests/goal-round-driver.spec.ts
++++ b/packages/goal/goal-round-driver/tests/goal-round-driver.spec.ts
+@@ -303,7 +303,7 @@ describe('same-session goal driving', () => {
+     const cancel = onClaimedMessage(test.ctx, test.agent, (message) => {
+       if (message.source.kind === 'goal' && message.source.round > 0) {
+         cancel()
+-        test.agent.cancel({ kind: 'user' })
++        void test.agent.cancel({ kind: 'user' })
+       }
+     })
+     test.ctx.goals.create(test.agent, { objective: 'do not start yet' })
+@@ -323,14 +323,14 @@ describe('same-session goal driving', () => {
+     test.ctx.goals.create(test.agent, { objective: 'park behind human work' })
+     await waitForRequests(test.adapter, 1)
+     test.agent.followup(createUserMessage({ content: [{ type: 'text', text: 'human X' }], source: { kind: 'user' } }))
+-    test.agent.cancel({ kind: 'user' }, { keepInbox: true })
++    void test.agent.cancel({ kind: 'user' }, { keepInbox: true })
+     const paused = await waitForGoal(test.ctx, test.agent, goal => goal?.phase === 'paused')
+     // Resuming reserves the next round behind the parked human prompt.
+     test.ctx.goals.resume(test.agent, { id: paused!.id, revision: paused!.revision })
+     await waitForRequests(test.adapter, 2)
+     expect(test.agent.inbox.nextTurn.map(message => message.source.kind)).toEqual(['goal'])
+ 
+-    test.agent.cancel({ kind: 'user' }, { keepInbox: true })
++    void test.agent.cancel({ kind: 'user' }, { keepInbox: true })
+     await test.agent.whenIdle()
+     expect(test.agent.inbox.nextTurn).toEqual([])
+     // The cancelled turn belonged to human work, so continuation disarms without pausing.
+@@ -349,7 +349,7 @@ describe('same-session goal driving', () => {
+     test.ctx.goals.create(test.agent, { objective: 'stop in flight' })
+     await waitForRequests(test.adapter, 1)
+ 
+-    test.agent.cancel({ kind: 'user' })
++    void test.agent.cancel({ kind: 'user' })
+     await test.agent.whenIdle()
+     const goal = await waitForGoal(test.ctx, test.agent, current => current?.phase === 'paused')
+ 
+@@ -669,7 +669,7 @@ describe('same-session goal driving', () => {
+     test.ctx.on('agent/pre-step', async ({ agent, messages }, next) => {
+       if (messages[0]?.source.kind === 'goal' && !fired) {
+         fired = true
+-        agent.cancel({ kind: 'user' })
++        void agent.cancel({ kind: 'user' })
+         throw new Error('hook cancelled then exploded')
+       }
+       return next()
+@@ -877,7 +877,7 @@ describe('same-session goal driving', () => {
+   it('does not invent goal state when ordinary queued work is cancelled', async () => {
+     const test = await harness([])
+     test.agent.followup(createUserMessage({ content: [{ type: 'text', text: 'cancel ordinary work' }], source: { kind: 'user' } }))
+-    test.agent.cancel({ kind: 'user' })
++    void test.agent.cancel({ kind: 'user' })
+     await test.agent.whenIdle()
+ 
+     expect(test.ctx.goals.get(test.agent)).toBeUndefined()
+@@ -890,7 +890,7 @@ describe('same-session goal driving', () => {
+     await waitForRequests(test.adapter, 1)
+     const created = test.ctx.goals.create(test.agent, { objective: 'continue after inspection' })
+ 
+-    test.agent.cancel({ kind: 'user' })
++    void test.agent.cancel({ kind: 'user' })
+     await test.agent.whenIdle()
+ 
+     expect(test.ctx.goals.get(test.agent)).toMatchObject({
+@@ -910,7 +910,7 @@ describe('same-session goal driving', () => {
+       vi.spyOn(test.ctx.goals, 'pause').mockImplementationOnce(() => {
+         throw new Error('pause failed')
+       })
+-      test.agent.cancel({ kind: 'user' })
++      void test.agent.cancel({ kind: 'user' })
+     })
+     test.ctx.goals.create(test.agent, { objective: 'fail closed after cancellation' })
+ 
+@@ -926,7 +926,7 @@ describe('same-session goal driving', () => {
+     test.ctx.on('agent/pre-step', ({ agent, messages }, next) => {
+       if (messages[0]?.source.kind === 'goal' && !cancelled) {
+         cancelled = true
+-        agent.cancel({ kind: 'user' })
++        void agent.cancel({ kind: 'user' })
+       }
+       return next()
+     })
+@@ -1222,7 +1222,7 @@ describe('same-session goal driving', () => {
+     test.ctx.goals.create(test.agent, { objective: 'pause then inspect' })
+     await waitForRequests(test.adapter, 1)
+ 
+-    test.agent.cancel({ kind: 'user' })
++    void test.agent.cancel({ kind: 'user' })
+     await waitForRequests(test.adapter, 2)
+     await test.agent.whenIdle()
+ 
+@@ -1240,7 +1240,7 @@ describe('same-session goal driving', () => {
+     test.ctx.on('agent/pre-step', ({ agent, messages }, next) => {
+       if (messages[0]?.source.kind === 'goal' && !vetoed) {
+         vetoed = true
+-        agent.cancel({ kind: 'user' })
++        void agent.cancel({ kind: 'user' })
+         return Promise.resolve<PreStepDecision>({
+           kind: 'reject',
+         })
+diff --git a/packages/jobs/tool-jobs/tests/steer-wait.spec.ts b/packages/jobs/tool-jobs/tests/steer-wait.spec.ts
+index 7b11aaa309..13fc5e356f 100644
+--- a/packages/jobs/tool-jobs/tests/steer-wait.spec.ts
++++ b/packages/jobs/tool-jobs/tests/steer-wait.spec.ts
+@@ -81,7 +81,7 @@ async function setup(build?: (id: JobId) => ScriptedCall[]) {
+   })
+   return { ctx, agent, adapter, id, done, cancel, registered, released, async dispose() {
+     done.resolve({ status: 'completed' })
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+     await handle.dispose()
+     await ctx.fiber.dispose()
+   } }
+@@ -252,7 +252,7 @@ describe('next-step input during a background result wait', () => {
+     try {
+       h.agent.followup(message('start'))
+       await h.registered.promise
+-      h.agent.cancel({ kind: 'user' })
++      void h.agent.cancel({ kind: 'user' })
+       await h.agent.whenIdle()
+       expect(h.ctx.jobs.get(h.id, h.agent.id).status).toBe('running')
+       expect(h.agent.inbox.nextStep).toHaveLength(0)
+diff --git a/packages/llm/llm-deepseek-account/src/account-tasks.ts b/packages/llm/llm-deepseek-account/src/account-tasks.ts
+index e77b5d8617..fac7210e58 100644
+--- a/packages/llm/llm-deepseek-account/src/account-tasks.ts
++++ b/packages/llm/llm-deepseek-account/src/account-tasks.ts
+@@ -17,7 +17,7 @@ function isRunningAccountTask(agent: Pick<Agent, 'status' | 'session'>, provider
+ export function cancelAccountTasks(ctx: Context, provider: string): void {
+   for (const agent of ctx.get('agents')?.list() ?? []) {
+     if (isRunningAccountTask(agent, provider)) {
+-      agent.cancel({ kind: 'hook', reason: 'deepseek-account/signed-out' }, { keepInbox: true })
++      void agent.cancel({ kind: 'hook', reason: 'deepseek-account/signed-out' }, { keepInbox: true })
+     }
+   }
+ }
+diff --git a/packages/llm/llm-deepseek/tests/account-routing.spec.ts b/packages/llm/llm-deepseek/tests/account-routing.spec.ts
+index e99290ef96..978471d19a 100644
+--- a/packages/llm/llm-deepseek/tests/account-routing.spec.ts
++++ b/packages/llm/llm-deepseek/tests/account-routing.spec.ts
+@@ -93,7 +93,7 @@ it.each(['deepseek-account', 'deepseek-official'])('cancels only the active acco
+   // Changing settings cannot reclassify the already running tool call.
+   expect(agent.session.requestContext()?.provider).toBe(provider)
+   expect(agent.inbox.nextTurn).toHaveLength(1)
+-  if (provider === 'deepseek-official') agent.cancel({ kind: 'user' }, { keepInbox: true })
++  if (provider === 'deepseek-official') void agent.cancel({ kind: 'user' }, { keepInbox: true })
+   release.resolve(undefined)
+   await agent.whenIdle()
+   expect(agent.status).toBe('idle')
+@@ -156,7 +156,7 @@ it.each(['tool', 'retry'])('keeps the active provider until a later step binds a
+     expect(signal.aborted).toBe(transition === 'retry')
+   } finally {
+     proceed.resolve(undefined)
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+     await agent.whenIdle()
+   }
+   expect(agent.status).toBe('idle')
+@@ -247,7 +247,7 @@ it('cancels an account child without stopping its API-key parent', async () => {
+   await childHandle.agent.whenIdle()
+   expect(childSignal.aborted).toBe(true)
+   expect(parentSignal.aborted).toBe(false)
+-  parent.cancel({ kind: 'user' })
++  void parent.cancel({ kind: 'user' })
+   await parent.whenIdle()
+ })
+ 
+diff --git a/packages/llm/llm-retry/tests/initialization.spec.ts b/packages/llm/llm-retry/tests/initialization.spec.ts
+index 20cf6e43e8..ec5e8eedae 100644
+--- a/packages/llm/llm-retry/tests/initialization.spec.ts
++++ b/packages/llm/llm-retry/tests/initialization.spec.ts
+@@ -58,7 +58,7 @@ describe('retry activation', () => {
+     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'recover this request' }], source: { kind: 'user' } }))
+     await recovering.promise
+ 
+-    if (outcome === 'cancelled') agent.cancel({ kind: 'user' })
++    if (outcome === 'cancelled') void agent.cancel({ kind: 'user' })
+     const disposal = outcome === 'disposed' ? fiber.dispose() : undefined
+     if (outcome === 'failed') {
+       const rejected = expect(Promise.resolve(fiber)).rejects.toThrow('retry registration failed')
+diff --git a/packages/llm/llm-retry/tests/retry.spec.ts b/packages/llm/llm-retry/tests/retry.spec.ts
+index 06511588f7..3ff58a4284 100644
+--- a/packages/llm/llm-retry/tests/retry.spec.ts
++++ b/packages/llm/llm-retry/tests/retry.spec.ts
+@@ -890,7 +890,7 @@ describe('provider-routed retry policy', () => {
+     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
+     await entered.promise
+ 
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+     let timer: ReturnType<typeof setTimeout> | undefined
+     const outcome = await Promise.race([
+       idle.then(() => 'idle' as const),
+@@ -917,7 +917,7 @@ describe('provider-routed retry policy', () => {
+     const downstream = Promise.withResolvers<RequestErrorAction>()
+     const entered = Promise.withResolvers<undefined>()
+     context.on('agent/request-error', ({ agent }) => {
+-      agent.cancel({ kind: 'user' })
++      void agent.cancel({ kind: 'user' })
+       entered.resolve(undefined)
+       return downstream.promise
+     })
+@@ -994,7 +994,7 @@ describe('provider-routed retry policy', () => {
+     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
+     await scheduled
+     const idle = waitForIdle(context, agent)
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+     await idle
+ 
+     expect(adapter.requests).toHaveLength(1)
+@@ -1016,7 +1016,7 @@ describe('provider-routed retry policy', () => {
+     ])
+     ;({ ctx: context } = await harness(adapter, { mock: policy }, (ctx) => {
+       ctx.on('agent/request-error', async ({ agent }, next) => {
+-        agent.cancel({ kind: 'user' })
++        void agent.cancel({ kind: 'user' })
+         return next()
+       })
+     }))
+@@ -1043,7 +1043,7 @@ describe('provider-routed retry policy', () => {
+     ;({ ctx: context } = await harness(adapter))
+     const agent = await context.agentLoop.create(brandString<SessionId>('retry-event-cancel'), { provider: 'mock', model: 'mock' })
+     context.on('session/event', (session, event) => {
+-      if (session === agent.session && event.type === 'llm/retry') agent.cancel({ kind: 'user' })
++      if (session === agent.session && event.type === 'llm/retry') void agent.cancel({ kind: 'user' })
+     })
+     const idle = waitForIdle(context, agent)
+ 
+diff --git a/packages/schedule/schedule/tests/delivery.spec.ts b/packages/schedule/schedule/tests/delivery.spec.ts
+index 2507df7ee2..d6a303fd4d 100644
+--- a/packages/schedule/schedule/tests/delivery.spec.ts
++++ b/packages/schedule/schedule/tests/delivery.spec.ts
+@@ -70,7 +70,7 @@ it('acknowledges the real synchronous inbox splice after flush without claiming
+         await runtime.dispose()
+       }
+     } finally {
+-      agent.cancel({ kind: 'user' })
++      void agent.cancel({ kind: 'user' })
+       releaseMaintenance.resolve(undefined)
+       await maintenance
+     }
+diff --git a/packages/schedule/schedule/tests/execution.spec.ts b/packages/schedule/schedule/tests/execution.spec.ts
+index 82bb71a38c..2fd75cbda2 100644
+--- a/packages/schedule/schedule/tests/execution.spec.ts
++++ b/packages/schedule/schedule/tests/execution.spec.ts
+@@ -116,7 +116,7 @@ it('requeues a still-queued delivery after restart instead of enqueuing another
+         await runtime.dispose()
+       }
+     } finally {
+-      agent.cancel({ kind: 'user' })
++      void agent.cancel({ kind: 'user' })
+       releaseMaintenance.resolve(undefined)
+       await maintenance
+     }
+diff --git a/packages/sdk/server/tests/query-activity.spec.ts b/packages/sdk/server/tests/query-activity.spec.ts
+index 965a305ccb..111f92c2dd 100644
+--- a/packages/sdk/server/tests/query-activity.spec.ts
++++ b/packages/sdk/server/tests/query-activity.spec.ts
+@@ -159,7 +159,7 @@ describe('SDK query activity completion', () => {
+     await state
+     expect(await h.completed).toMatchObject({ finalResponse: 'state updated', finishReason: 'completed' })
+     const agent = h.ctx.agents.get(h.sessionId)!
+-    agent.cancel({ kind: 'user' })
++    void agent.cancel({ kind: 'user' })
+     await agent.whenIdle()
+     expect(h.notices.filter(item => item.method === 'session.query.completed')).toHaveLength(2)
+   })
+diff --git a/packages/subagent/subagent-fork-in-process/tests/fork-source.spec.ts b/packages/subagent/subagent-fork-in-process/tests/fork-source.spec.ts
+index 72d4689524..9f687d4f31 100644
+--- a/packages/subagent/subagent-fork-in-process/tests/fork-source.spec.ts
++++ b/packages/subagent/subagent-fork-in-process/tests/fork-source.spec.ts
+@@ -101,7 +101,7 @@ it('takes the completed parent prefix from the live log without including its in
+     await run.dispose()
+     flushing.mockRestore()
+     opening.mockRestore()
+-    parent.cancel({ kind: 'user' })
++    void parent.cancel({ kind: 'user' })
+     await parent.whenIdle()
+   }
+ })
+diff --git a/packages/subagent/subagent-fork-in-process/tests/subagent-fork-in-process.spec.ts b/packages/subagent/subagent-fork-in-process/tests/subagent-fork-in-process.spec.ts
+index e76903f93e..8757339646 100644
+--- a/packages/subagent/subagent-fork-in-process/tests/subagent-fork-in-process.spec.ts
++++ b/packages/subagent/subagent-fork-in-process/tests/subagent-fork-in-process.spec.ts
+@@ -143,7 +143,7 @@ describe('dsh-subagent-fork-in-process', () => {
+     // 1 from the seeded parent turn + 1 from the child's own completed turn.
+     expect(seedTurnEnds.length).toBe(2)
+ 
+-    parent.cancel({ kind: 'user' })
++    void parent.cancel({ kind: 'user' })
+     await run.dispose()
+   })
+ 
 diff --git a/packages/subagent/subagent/src/archive-admission.ts b/packages/subagent/subagent/src/archive-admission.ts
-index 62fda5eee8..39fdf45102 100644
+index 62fda5eee8..058ca29303 100644
 --- a/packages/subagent/subagent/src/archive-admission.ts
 +++ b/packages/subagent/subagent/src/archive-admission.ts
-@@ -8,6 +8,7 @@
-  */
-
- import type { Context } from '@deepseek-ai/cordis'
-+import { observeDiscardReceipt } from '@deepseek-ai/dsh-agent'
- import type { Agent } from '@deepseek-ai/dsh-agent'
- import type { Session, SessionId } from '@deepseek-ai/dsh-session'
- import type { SessionActivity, SessionActivityItem } from '@deepseek-ai/dsh-workspace'
-@@ -17,6 +18,7 @@ import type { SubagentIdentityProjection } from './projection-types.ts'
+@@ -17,6 +17,7 @@ import type { SubagentIdentityProjection } from './projection-types.ts'
   * Answer `workspace/session-activity` with the running subagent descendants of
   * the asked Session, and `workspace/session-stop` by cancelling each of them
   * as their parent would. Reject subsequent steps beneath archived ancestors.
-+ * Discard receipts are observed in the background; storage failure is logged.
++ * The driver logs a failed discard receipt; stopping does not wait for it.
   * All listeners live as long as `ctx`'s fiber.
   * @param ctx - context carrying the Agent registry.
   * @param residentAncestors - verified creation ancestors for an exact managed Agent, absent before publication or for unmanaged Agents.
-@@ -40,7 +42,7 @@ export function installSubagentArchiveAdmission(
+@@ -40,7 +41,7 @@ export function installSubagentArchiveAdmission(
    ctx.on('workspace/session-stop', ({ sessionId }) => {
      for (const child of runningDescendants(sessionId)) {
        try {
 -        child.cancel({ kind: 'parent' })
-+        observeDiscardReceipt(ctx, child.id, child.cancel({ kind: 'parent' }))
++        void child.cancel({ kind: 'parent' })
        } catch (error: unknown) {
          // One child refusing its cancel must not keep its siblings running for an archived parent.
          ctx.logger.warn(`subagent: cancelling "${child.id}" for an archived Session failed: ${String(error)}`)
 diff --git a/packages/subagent/subagent/src/manager.ts b/packages/subagent/subagent/src/manager.ts
-index d8b3dedfbc..25f62f7bf1 100644
+index d8b3dedfbc..cc42701b28 100644
 --- a/packages/subagent/subagent/src/manager.ts
 +++ b/packages/subagent/subagent/src/manager.ts
-@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto'
- import { isAbsolute, resolve } from 'node:path'
- import type {} from '@deepseek-ai/dsh-working-directory'
- import { FiberState, type Context } from '@deepseek-ai/cordis'
-+import { observeDiscardReceipt } from '@deepseek-ai/dsh-agent'
- import type { Agent, AgentOptions, CreateAgentOptions } from '@deepseek-ai/dsh-agent'
- import { brandString } from '@deepseek-ai/dsh-brand'
- import { type ReasoningEffortId, contentHasImage, createUserMessage, errorChain } from '@deepseek-ai/dsh-llm'
-@@ -1063,7 +1064,7 @@ export class SubagentManager {
+@@ -224,7 +224,7 @@ export class SubagentManager {
+     if (activation.closing !== undefined) return
+     const kind = authority.kind === 'user' ? 'user' : 'parent'
+     if (activation.kind === 'local') {
+-      activation.handle.agent.cancel({ kind }, { keepInbox: true })
++      void activation.handle.agent.cancel({ kind }, { keepInbox: true })
+     } else {
+       activation.controller.abort({ kind })
+       // The settlement observer reports teardown failures.
+@@ -1063,7 +1063,7 @@ export class SubagentManager {
          result = await activation.run.result
        } else {
          if (stop) {
 -          activation.handle.agent.cancel({ kind: 'parent' })
-+          observeDiscardReceipt(this.ctx, childId, activation.handle.agent.cancel({ kind: 'parent' }))
++          void activation.handle.agent.cancel({ kind: 'parent' })
            const idle = activation.handle.agent.whenIdle()
            await idle
            await this.flushFinalState(activation)
 diff --git a/packages/subagent/subagent/tests/continuation.spec.ts b/packages/subagent/subagent/tests/continuation.spec.ts
-index cd5c745594..bc9009d25a 100644
+index cd5c745594..8bcaa1c2d4 100644
 --- a/packages/subagent/subagent/tests/continuation.spec.ts
 +++ b/packages/subagent/subagent/tests/continuation.spec.ts
+@@ -254,7 +254,7 @@ function observeCancel(agent: Agent, callback: () => void): void {
+       observed = true
+       callback()
+     }
+-    cancel(cause, options)
++    void cancel(cause, options)
+   })
+ }
+ 
+@@ -2231,7 +2231,7 @@ describe('continuable review regressions', () => {
+     ctx.on('agent/status', ({ agent, status }) => {
+       if (agent === parent || status !== 'idle' || !failed) return
+       failed = false
+-      agent.cancel({ kind: 'hook', reason: 'replace failed task with its retry' })
++      void agent.cancel({ kind: 'hook', reason: 'replace failed task with its retry' })
+       agent.followup(createUserMessage({ content: message('retry'), source: { kind: 'user' } }))
+     })
+     const started = await ctx.subagents.startActivation({ ...startSpec(parent), delivery: 'caller' })
+@@ -2772,7 +2772,7 @@ describe('continuable review regressions', () => {
+     // returns from Agent.followup().
+     const off = child.ctx.on('agent/inbox/inserted', ({ message }) => {
+       if (message.content.some(block => block.type === 'text' && block.text === 'doomed')) {
+-        child.cancel({ kind: 'user' })
++        void child.cancel({ kind: 'user' })
+       }
+     })
+     await queuePrompt(ctx, started.childId, message('doomed'))
+@@ -2796,7 +2796,7 @@ describe('continuable review regressions', () => {
+     await queuePrompt(ctx, started.childId, message('queued'))
+     const off = child.ctx.on('agent/inbox/inserted', ({ message }) => {
+       if (message.content.some(block => block.type === 'text' && block.text === 'doomed')) {
+-        child.cancel({ kind: 'user' })
++        void child.cancel({ kind: 'user' })
+       }
+     })
+     await queuePrompt(ctx, started.childId, message('doomed'))
 @@ -3310,6 +3310,69 @@ describe('continuable settlement delivery', () => {
      )
    })
-
+ 
 +  it('finishes a stopped child while its discard checkpoint is still pending', async () => {
 +    const { ctx, parent } = await setupWith(new GatedAdapter([]))
 +    const entered = Promise.withResolvers<undefined>()

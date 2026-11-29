@@ -114,7 +114,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 | [9](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/9) | 后台任务运行期间崩溃，登记永远没有结算记录 | 崩溃前缀扫描 / 单元 38 | 修复版在可写恢复时补记一次中断结算 |
 | [10](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/10) | 普通 Web 停止落在消息被领取、尚未写入 `user/message` 之间，已受理消息丢失 | await 点交错测试 | 原版丢失输入；修复版在全部 25 种窗口内停止调度中保住了输入 |
 
-第 10 项处理普通 Web 停止。第 2 项要求承诺丢弃已落盘的调用方等待回执。停止、销毁、归档和 ACP 通知在回执失败时记警告并继续收尾。第 5 项封闭执行对象，结算前只允许临时替换信号。两组证书在每个基线上分别覆盖 256 组插件动作和 192 组字段写入时序。[适用范围](findings/10-cancel-drops-claimed-prompt/README.md)
+第 10 项处理普通 Web 停止。第 2 项要求承诺丢弃已落盘的调用方等待回执。回执失败由 agent 循环自己记警告；停止、销毁、归档和 ACP 通知不等待回执，直接继续收尾。第 5 项封闭执行对象，结算前只允许临时替换信号。两组证书在每个基线上分别覆盖 256 组插件动作和 192 组字段写入时序。[适用范围](findings/10-cancel-drops-claimed-prompt/README.md)
 
 本节以下是第一版对单元 1–4 的分析。
 

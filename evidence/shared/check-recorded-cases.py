@@ -1,6 +1,7 @@
 """Replay observed SDK approvals, production inbox claims, cold repair, chat cards and Host child stops with the pinned smh."""
 import fcntl
 import itertools
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -16,7 +17,8 @@ from host_baseline import UPSTREAM, check_checkout, pinned_revision
 ROOT = Path(__file__).resolve().parents[2]
 SDK = ROOT / "evidence/approval/unit5-approval-binding"
 INBOX = ROOT / "evidence/turns/unit14-queue-claim"
-PRE_DISCARD = "f8448f2581ced8b5ca48bb1ac9782e8ad7587057"
+# The control Host is the pinned fix baseline with only the durable discard record removed.
+WITHOUT_DISCARD = ROOT / "evidence/turns/unit17-stop-boundary/optional-discard/without-discard.diff"
 CRASH_LOGS = "crash-prefix-logs.ndjson"
 
 
@@ -510,9 +512,11 @@ def lock(path, blocking=True):
     return handle
 
 
-def install_and_build(host, revision):
+def install_and_build(host, revision, patch=None):
     subprocess.run(["git", "clone", "--quiet", "--local", "--no-checkout", UPSTREAM, host], check=True)
     subprocess.run(["git", "checkout", "--quiet", "--detach", revision], cwd=host, check=True)
+    if patch is not None:
+        subprocess.run(["git", "apply", patch], cwd=host, check=True)
     workspace_bin = UPSTREAM / "node_modules/.bin"
     pnpm = workspace_bin / "pnpm"
     if not os.access(pnpm, os.X_OK):
@@ -525,36 +529,46 @@ def install_and_build(host, revision):
     subprocess.run([host / "node_modules/.bin/pnpm", "run", "build:artifacts"], cwd=host, env=env, check=True)
 
 
-def build_key(revision):
+def build_key(revision, patch=None):
     node = subprocess.check_output(["node", "--version"], text=True).strip()
-    return f"revision {revision}\nnode {node}\n"
+    applied = "" if patch is None else f"patch {hashlib.sha256(patch.read_bytes()).hexdigest()}\n"
+    return f"revision {revision}\nnode {node}\n{applied}"
 
 
-def build_host(directory, patched, revision=None):
-    """A clean, built checkout of the pinned revision. Cached builds are reused only when
-    their recorded revision and Node version match and the checkout resets to a clean tree."""
+def host_name(revision, patch=None):
+    """Cache entry name: the revision, or the revision plus the patch digest for a variant Host."""
+    return revision if patch is None else f"{revision}-{hashlib.sha256(patch.read_bytes()).hexdigest()[:12]}"
+
+
+def build_host(directory, patched, revision=None, patch=None):
+    """A clean, built checkout of the pinned revision, optionally with `patch` applied. Cached builds
+    are reused only when their recorded revision, patch and Node version match and the checkout
+    resets to a clean tree."""
     revision = revision or pinned_revision(patched)
+    name = host_name(revision, patch)
     cache = host_cache()
     if cache is None:
         host = directory / ("patched-host" if patched else "built-host")
-        install_and_build(host, revision)
-        check_checkout(host, revision)
+        install_and_build(host, revision, patch)
+        check_checkout(host, revision, patch)
         return host
     cache.mkdir(parents=True, exist_ok=True)
-    lock(cache / f"{revision}.lock")
-    host, stamp = cache / revision, cache / f"{revision}.stamp"
-    key = build_key(revision)
+    lock(cache / f"{name}.lock")
+    host, stamp = cache / name, cache / f"{name}.stamp"
+    key = build_key(revision, patch)
     if stamp.exists() and stamp.read_text() == key and host.is_dir():
         # Undo anything a test left behind; build outputs and dependencies are ignored files and stay.
         subprocess.run(["git", "checkout", "--quiet", "--detach", "--force", revision], cwd=host, check=True)
         subprocess.run(["git", "clean", "-fdq"], cwd=host, check=True)
-        check_checkout(host, revision)
-        print(f"build: reused cached Host {revision[:12]} from {cache}", flush=True)
+        if patch is not None:
+            subprocess.run(["git", "apply", patch], cwd=host, check=True)
+        check_checkout(host, revision, patch)
+        print(f"build: reused cached Host {name[:25]} from {cache}", flush=True)
         return host
     stamp.unlink(missing_ok=True)
     shutil.rmtree(host, ignore_errors=True)
-    install_and_build(host, revision)
-    check_checkout(host, revision)
+    install_and_build(host, revision, patch)
+    check_checkout(host, revision, patch)
     stamp.write_text(key)
     return host
 
@@ -757,7 +771,7 @@ def main():
         record_original(smh, Path(sys.argv[2]), protocol)
         return
     inputs, protocol, smh = setup()
-    prune_host_cache({pinned_revision(False), pinned_revision(True), PRE_DISCARD})
+    prune_host_cache({pinned_revision(False), pinned_revision(True), host_name(pinned_revision(True), WITHOUT_DISCARD)})
     with tempfile.TemporaryDirectory(prefix="smh-recorded-") as name:
         tmp = Path(name).resolve()
         base = tmp / "original"

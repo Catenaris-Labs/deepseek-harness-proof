@@ -1,4 +1,4 @@
-"""Compare the explicit-discard crash on the archived and pinned Hosts."""
+"""Compare the explicit-discard crash on the pinned Host and on the same Host without the discard record."""
 import argparse
 import os
 import runpy
@@ -20,11 +20,11 @@ def main():
     with tempfile.TemporaryDirectory(prefix="claim-discard-") as directory:
         # Match the full suite's lock order when a standalone run uses the same cache.
         fixed = args.patched_host.resolve() if args.patched_host else shared["build_host"](Path(directory), True)
-        archive_dir = Path(directory) / "previous"
-        archive_dir.mkdir()
-        previous = shared["build_host"](archive_dir, True, shared["PRE_DISCARD"])
+        control_dir = Path(directory) / "without-discard"
+        control_dir.mkdir()
+        previous = shared["build_host"](control_dir, True, patch=shared["WITHOUT_DISCARD"])
         shared["check_claim_crash"](previous, suite)
-        print("explicit discard: pre-discard Host restored both IDs", flush=True)
+        print("explicit discard: Host without the discard record restored both IDs", flush=True)
         shared["check_claim_crash"](fixed, suite, durable=True)
         subprocess.run(["node", "--import", previous / "node_modules/tsx/dist/loader.mjs",
                         unit / "optional-discard/legacy-reader.mjs", fixed / shared["CRASH_LOGS"]],

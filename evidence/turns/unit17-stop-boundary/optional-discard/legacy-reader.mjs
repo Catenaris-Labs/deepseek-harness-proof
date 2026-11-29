@@ -1,4 +1,4 @@
-// Run from the archived Host against the actual acknowledged prefix of the current writer.
+// Run from the Host without the discard record (a v4 reader that predates the event) against the current writer's acknowledged prefix.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'

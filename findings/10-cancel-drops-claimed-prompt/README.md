@@ -25,7 +25,7 @@
 
 **基线的跨重启回归。** 真实 Web Host 先让 `next-step` 的恢复 splice 落盘，在下一条 `next-turn` 恢复写入前受控地终止进程。第一次冷打开只补缺少的 `next-turn`；第二次没有重复写。回归核对原消息 ID、请求元数据和终态。[进程回归](../../evidence/turns/unit17-stop-boundary/claim-crash.e2e.ts)
 
-**显式丢弃与冷恢复（Issue 2）。** 不保留输入的取消收集尚未录入的消息 ID，写一条必需事件 `agent/inbox/claims-discarded`，再等待存储检查点。`Agent.cancel` 返回 `void | Promise<void>`；等待成功的调用方才能确认丢弃。写入失败可以重试，flush 失败时已有的内存记录复用。检查点之后、回合关闭之前杀掉进程，恢复扫描会从未录入的领取中移除这些 ID。原九提交基线在同一位置会放回两条，故保留本地标签 `archive/verified-fixes-pre-discard`（`f8448f2581`）作独立对照。运行检查的 clone 需要同时有该历史对象与当前修复版对象。[Issue 2 增量补丁](../../evidence/turns/unit17-stop-boundary/fix-durable-claim-discard.diff) · [冷启动对照](../../evidence/turns/unit17-stop-boundary/optional-discard/check.py) · [模型与证明](../../lean/model/Model/Proofs/RecoveryFrame.lean)
+**显式丢弃与冷恢复（Issue 2）。** 不保留输入的取消收集尚未录入的消息 ID，写一条必需事件 `agent/inbox/claims-discarded`，再等待存储检查点。`Agent.cancel` 返回 `void | Promise<void>`；等待成功的调用方才能确认丢弃。写入失败可以重试，flush 失败时已有的内存记录复用。检查点之后、回合关闭之前杀掉进程，恢复扫描会从未录入的领取中移除这些 ID。对照版本由当前修复版反向应用 [without-discard.diff](../../evidence/turns/unit17-stop-boundary/optional-discard/without-discard.diff) 构建，只去掉丢弃记录的写入与恢复处理，其余修复不变；它在同一位置会放回两条，同时充当不认识新事件的旧 v4 读取器。[Issue 2 增量补丁](../../evidence/turns/unit17-stop-boundary/fix-durable-claim-discard.diff) · [冷启动对照](../../evidence/turns/unit17-stop-boundary/optional-discard/check.py) · [模型与证明](../../lean/model/Model/Proofs/RecoveryFrame.lean)
 
 **取消回执的边界。** 显式承诺丢弃已落盘的调用方须等待 `agent.cancel()` 返回的回执，失败可以重试。目前没有产品调用方等待这个回执：AgentLoop 销毁、子代理停止、归档、goal 卸载和 ACP 发起取消后都继续各自的收尾。因此回执落盘之前进程崩溃，被丢弃的消息仍可能被放回；窗口缩短为一次日志 flush，销毁和归档最终关闭存储时也会落盘。回执由驱动自己观察，失败时记一次警告；生命周期调用方只发出取消，不再处理回执。ACP 的 `session/cancel` 是单向通知，异步存储拒绝记在 Host，客户端正在等待的 prompt 仍依停机结果返回 `cancelled`。同步的取消异常和最终关闭存储句柄的错误仍走各自原有路径。
 

@@ -12,13 +12,10 @@
 
 **为什么严重度低。** 需要已加载的进程内插件，而插件本来就是被信任的代码，这不是一个安全边界。问题在于文档承诺的不变量在运行时不成立。
 
-**修复。** 创建执行对象时把 `name` 和 `arguments` 设成不可写。[fix-freeze-identity.diff](../../evidence/gate/unit4-args/bugs/fix-freeze-identity.diff) smh 穷举的 256 组输入里，原版有 170 组与规格不符，打补丁后全部消失。只覆盖这两个字段；`callId`、`agent`、`toolSet` 同样可写（见单元 37），但还没证明改它们会造成错误分派。
+**修复与异常处理。** 分支末尾的 Issue 5 提交在执行对象创建时锁定除 `signal` 外的每一个自有字段，包括 `parent`、`schema`、`rootCallId`、`token` 和两个回调，并封闭对象。参数内容继续使用原有的分离快照与深冻结。未提供的可选字段保持缺席，包装器也无法补上它们。用例的输出等价只涉及执行和审计，对象属性反射可以区分两个版本。执行包装器仍可临时更换 `signal`，并在委托完成后恢复。严格模式的直接赋值抛出 `TypeError`，符合工具文档对只读身份和包装器异常的约定。前置阶段或包装器未捕获异常时，工具体没有进入；后置阶段抛出时，工具体已经运行。两者均保留原 `tool/call`，在同一调用的 `tool/result` 写入错误；`tools/result` 观察者看到原身份。插件用 `Reflect.set` 获得 `false` 后继续委托时，原工具仍可成功。[Issue 5 修复提交](https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/d707ac0e9a00b7f4f90edd5971917f59e1f4de05)
 
-```sh
-cd evidence/gate/unit4-args
-echo '{"id":1,"input":{"pre":"keep","guard":"keep","wrapper":"replaceName","post":"keep"}}' \
-  | ../upstream/node_modules/.bin/tsx --tsconfig ../upstream/tsconfig.json probe.ts
-# 输出里 executedTool 为 other，loggedTool 为 echo
-```
+**证据。** 单元 4 对前置策略、守卫、包装器和后置策略各选四种动作，共 256 组。原版有 170 组违反判据，修复版为 0。两版证书分别比较实际进入的工具及参数、日志、观察者、返回文本、错误状态和错误代码。触发条件只计实际到达的替换动作，修复版的 `patchedToolIdentityRegression` 将其余输入对到原版语义。单元 4 的第二组证书在每个基线上各跑 192 组。每次选一个字段，从四个扩展点任选写入阶段，记录同值写入是否成功，包括可写的信号对照。`fieldTraceFrame` 对任意长度、可混合字段的同值写入序列成立；实测域固定每组一个字段。遗漏后置替换、遗漏父 token 的两个错误触发条件都被内核拒绝。单元 37 的 12 个 Chrome 用例中，七个在审批后分别尝试改写 `callId`、`agent`、`toolSet`、`parent`、`schema`、`rootCallId`、`token`，再核对原审批、执行及结算。覆盖的是字段引用，未对 agent 或工具集内部状态作深冻结。[证书](../../evidence/shared/certificates/ToolIdentity.lean) · [Chrome 回归](../../evidence/gate/unit37-hook-identity/hook-identity.e2e.ts)
 
-**复核意见：确认，本次重新运行过上面的命令。**
+**PTC 分派顺序。** 对已注册的普通工具，`createExecution` 在包装器之前执行根调用拒绝检查。四个 PTC 回归均核对普通根调用得到 `UNKNOWN_TOOL`、获准的 `run_code` 才进入包装器、指定字段的同值写入被拒绝，以及两次声明与结果各自的调用 ID。此处只测分派与日志，包装器为获准调用返回固定结果。
+
+单独重跑可在 proof 根目录执行 `../semantic-modeling-harness/bin/smh check evidence/gate/unit4-args/smh.json` 和 `sh evidence/gate/unit37-hook-identity/run.sh`。

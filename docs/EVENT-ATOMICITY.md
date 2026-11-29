@@ -28,7 +28,7 @@
 | `recordUser`（写入用户消息） | `agent.ts` 的 `step`：领取之后经过工具解析、提示词组装和 `prepareRequest` 等多次 `await`，再追加 `user/message` | 一条 `user/message` | 与领取之间**不同步** | 领取已落盘、用户消息未落盘就是 bug 2 的窗口；修复版恢复，原版丢失 | 新提交、插话、重试和队列改插话都等于在写入之后到达；已领取的消息不在队列中，队列操作找不到它。普通 Web 停止在这一段到达时，原版丢失消息，修复版按原顺序放回各自队首（第 10 项） | 单元 21 双基线录制；前缀扫描；`accepted_prompt_delivered`；五个 await 点的中途插入测试，见下文 |
 | `steer`（排队消息改为插话） | `updateQueue` → `steerQueued` | 原版删除、插入各一条；修复版一条 `agent/inbox/moved` | 同一同步调用 | 修复版只有完整移动可见；原版的撕裂批次可只保留删除 | 当前调用栈内无 await | 单元 14；两版真实冷打开、逐字节 zstd 扫描及 SQLite 事务对照 |
 | 队列编辑、删除 | `inbox.ts` 的 `replace`、`remove` | 一条 splice | 是 | 单条记录 | 同步 | 前缀扫描 |
-| 不保留队列的取消 | `agent.cancel` 清空队列并在内存中丢弃领取记录 | 已领取的输入没有单独的丢弃记录 | 同步 | 在 `turn/end` 之前崩溃仍可能被 #2 放回。可选补丁另加持久化回执 | 与普通 Web 停止分开验证 | [基线与候选补丁对照](../evidence/turns/unit17-stop-boundary/optional-discard/check.py) |
+| 不保留队列的取消 | `agent.cancel` 清空队列、记录丢弃的领取 ID 后 flush | 回执等待存储检查点 | 异步 | 回执之前可能只有旧前缀；回执之后冷恢复跳过已丢弃的 ID | 两个真实冷打开及部分修复前缀 | [归档与修复版对照](../evidence/turns/unit17-stop-boundary/optional-discard/check.py) |
 | `batch`（一批工具调用） | `agent.ts` 写 `assistant/message`；`tools/src/batch.ts` 每个调用先写 `tool/call`，`await` 执行后写 `tool/result` | 一条 `assistant/message`，每个调用一对 `tool/call` 和 `tool/result` | 调用与结果之间不同步 | 冷恢复为缺结果的调用补“未启动”或“结果未知” | 停止在执行中途到达，由 abort 信号处理 | 前缀扫描中 `tool-unanswered` 为 0；单元 32–34 录制；修复版在追加前拒绝重复 ID（单元 31 证书） |
 | `answer`（审批） | `interaction/user-approval/src/index.ts` 的 `request`：写 `approval/asked`，`await decide`，再写 `approval/decided` | 两条 | **不同步** | 修复版冷恢复把未决审批记为 `cancelled`；原版不补（bug 6） | 停止、答复、拒绝、完成在等待期间的交错由 system-stop 60 种调度覆盖 | 前缀扫描：`approval-open` 修复版 0 次、原版 305 次；system-stop 双基线 |
 | `stop`（停止） | `agent.ts` 的 `cancel` 触发 abort；回合循环结算剩余结果；保留队列时先写恢复 splice，再关闭已打开的步骤和回合 | 若干条，跨 `await` | 不同步 | 冷恢复补齐结果、步骤结束和回合结束 | 同上 | 前缀扫描中 `turn-open` 为 0；system-stop 双基线 |
@@ -39,18 +39,19 @@
 
 ## 前缀扫描
 
-[`crash-prefix-sweep.ts`](../evidence/shared/crash-prefix-sweep.ts) 在原版和修复版的临时 Host 中各运行一次，读取 system-stop（60 种调度，父子两个会话）、插话冷恢复（6 种）和中途插入测试（60 种）三组真实 Web Host 测试导出的完整日志。对每个记录级前缀 P，它调用该基线自己的 `openTurnClosers` 和 inbox 投影，修复版还调用 jobs-local 的恢复函数，得到冷启动结果 R；再对 P 加上补记的每个部分前缀做第二次冷恢复。然后检查：
+[`crash-prefix-sweep.ts`](../evidence/shared/crash-prefix-sweep.ts) 在原版和修复版的临时 Host 中各运行一次，读取 system-stop（60 种调度，父子两个会话）、插话冷恢复（6 种）和中途插入测试（60 种）三组真实 Web Host 测试导出的完整日志。修复版额外记录一次明确丢弃两条领取的调度。对每个记录级前缀 P，它调用该基线自己的 `openTurnClosers` 和 inbox 投影，修复版还调用 jobs-local 的恢复函数，得到冷启动结果 R；再对 P 加上补记的每个部分前缀做第二次冷恢复。然后检查：
 
 - 没有未结束的回合；
 - 每个 `approval/asked` 都有 `approval/decided`；
 - 每个声明的工具调用在同一回合、同一步骤内都有结果；
 - 再打开一次不会产生新的补记，部分补记再打开的结果与一次补全相同；
 - 每条已受理的消息都在某个队列或用户历史中，除非完整日志表明用户有意删除了它（带 `canceled` 的移除，之后没有再插入）；
+- 检查点列出的丢弃 ID 在所有后续部分修复中均未进入队列或用户历史；
 - 每个 `job/registered` 都有 `job/settled`。
 
 | 基线 | 日志 | 前缀 | 冷启动 | `steer-split` | `claim-split` | `approval-open` | `job-unsettled` | `cancel-claim` | 其他 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 修复版 | 186 | 3600 | 9157 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 修复版 | 187 | 3611 | 9180 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 原版 | 186 | 3550 | 8319 | 27 | 627 | 305 | 10 | 200 | 0 |
 
 修复版的允许违反集合为空。原版必须覆盖表中五类反例。出现额外类型或缺少预期类型都会使检查失败。

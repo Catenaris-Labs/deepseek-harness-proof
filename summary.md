@@ -1,6 +1,6 @@
 # 验证总结 · 内部记录
 
-对象：DeepSeek Harness，提交 `2e39e70496aa02986ca6a820c5d497e816b69d7e`（`0.2.2-rc.5`）。下文的代码链接都指向这个提交。修复版由 [upstream 子模块](upstream) 锁定，每处修复的问题对应一个提交，共九个。
+对象：DeepSeek Harness，提交 `2e39e70496aa02986ca6a820c5d497e816b69d7e`（`0.2.2-rc.5`）。原版源码引用固定在该提交，修复链接指向 fork 或本仓库的补丁。修复版由 [upstream 子模块](upstream) 锁定，每处修复的问题对应一个提交，共十个。
 
 本文分三部分。第一部分说明 Lean 证明了什么，以及这些证明通过哪些证据接到真实实现上。第二部分列出我们写下的规格中，在真实实现上不成立的 10 处，也就是本项目发现的实现问题。第三部分说明修复有没有引入新问题：每个修复只在它的触发条件上改变行为。这些结论都没有报告给上游。
 
@@ -12,14 +12,14 @@
 
 ### 规模
 
-54 个 Lean 工程共 5,628 个定理常量，只依赖 Lean 的三个标准公理，没有 `sorry`。其中单元中手写的定理 733 条，共享模型 160 条。173 条状态机精化和 33 条函数精化全部证完；函数精化都经过检查，没有一条两边按定义直接相等。[公理与身份检查](evidence/shared/check-lean-models.py) · [覆盖清单](docs/LEAN-MODEL-COVERAGE.md)
+54 个 Lean 工程共 5,641 个定理常量，只依赖 Lean 的三个标准公理，没有 `sorry`。其中单元中手写的定理 733 条，共享模型 171 条。173 条状态机精化和 33 条函数精化全部证完；函数精化都经过检查，没有一条两边按定义直接相等。[公理与身份检查](evidence/shared/check-lean-models.py) · [覆盖清单](docs/LEAN-MODEL-COVERAGE.md)
 
 ### 证明怎样接到实现上
 
 - **模型分层连通。** 多会话日志 → 单会话 → 服务层 → 进程 I/O，各层之间都有投影或精化。173 条状态机精化中，61 条以任意会话事件为输入；58 条只接受指定事件的，各有任意 Host 事件重放定理；50 条组件精化，各有“替换后整个 Host 状态相等”的定理。覆盖检查强制要求这些配套定理。
 - **真实录制。** 原版和修复版各一遍，每边 2,909 条序列、16,785 个检查点，全部与对应版本的模型语义一致。
-- **内核证书。** 单元 1、5、7、8、21、23、25、31 在各自整个有限输入域上，把真实输出写成 Lean 函数，由内核逐项证明等于模型语义；有问题的单元对两个版本各出一份。
-- **组件差分与崩溃前缀扫描。** Lean 与 TypeScript 的组件差分全部一致。崩溃前缀扫描用两个版本各自的冷恢复，打开 186 份真实 Host 日志的每个记录前缀。
+- **内核证书。** 单元 1、4、5、7、8、21、23、25、31 在各自整个有限输入域上，把真实输出写成 Lean 函数，由内核逐项证明等于模型语义；有问题的单元对两个版本各出一份。
+- **组件差分与崩溃前缀扫描。** Lean 与 TypeScript 的组件差分全部一致。崩溃前缀扫描用两个版本各自的冷恢复，打开原版 186 份、修复版 187 份真实 Host 日志的每个记录前缀。
 
 ### 按主题
 
@@ -55,22 +55,22 @@
 
 ## 二、没能证明的：实现上不成立的规格（10 处）
 
-下表每一行是一条我们写下的规格。在原版（`2e39e70`）真实实现上，都观察到了违反它的运行。十处都有补丁。第 5 处的补丁单独验证，其余九处已纳入修复版基线。
+下表每一行是一条我们写下的规格。在原版（`2e39e70`）真实实现上，都观察到了违反它的运行。十个修复分别作为一个提交纳入基线。
 
 | # | 应当成立的性质 | 实现中的反例 | 修复后的定理与实测 | 严重度 | 状态 |
 | --- | --- | --- | --- | --- | --- |
 | [1](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/1) | 同一批工具调用的日志总能读回 | 批内 ID 重复时两个工具都执行，之后会话打不开（`original_duplicate_breaks_readback`） | `reject_entire_duplicate_batch`、`admitted_batch_is_readable`；单元 31 两版内核证书 | 高 | 有补丁 |
-| [2](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/2) | 已受理的消息在崩溃恢复后仍会交付 | 领取后、写入历史前崩溃，消息丢失，同 ID 重试被去重（`original_loses_claim_on_retry`、`original_claim_never_delivered`） | `repaired_preserves_prompt`、`accepted_prompt_delivered`；恢复录制 60/180 处两版不同，前缀扫描 0 对 627 | 中 | 有补丁 |
+| [2](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/2) | 已受理且未被显式丢弃的消息在崩溃恢复后仍会交付 | 领取后、写入历史前崩溃，消息丢失，同 ID 重试被去重（`original_loses_claim_on_retry`、`original_claim_never_delivered`） | `repaired_preserves_prompt`、`accepted_prompt_delivered`；恢复录制 60/180 处两版不同，前缀扫描 0 对 627；丢弃回执落盘后两次冷打开均未重新入队 | 中 | 有补丁 |
 | [3](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/3) | 冷加载后，未启动的工具卡保留工具名和参数 | 卡头为空，看不出哪个调用没运行 | `restart_closes_pending_and_restores_header`；卡头录制 2/4 处两版不同 | 中低 | 有补丁 |
 | [4](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/4) | 每次调用对应一张独立的工具卡 | 调用 ID 复用时两张卡合成一张（`raw_key_overwrites_first`、`reused_card_rows`） | `occurrence_preserves_both`、`stale_suffix_preserves_new_occurrence`；卡片录制 136/176 处两版不同 | 中低 | 有补丁 |
-| [5](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/5) | 实际执行、日志与观察者看到的是同一个调用 | 插件可以改写工具名和参数，256 种组合中 170 种不一致（`original_dispatch_can_disagree`） | `frozen_dispatch_agrees_with_journal`、`ran_as_logged` | 低 | 有补丁，但不在修复版基线中 |
+| [5](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/5) | 实际执行、日志与观察者看到的是同一个调用 | 插件可以改写工具名和参数，256 种组合中 170 种不一致（`original_dispatch_can_disagree`） | `frozen_dispatch_agrees_with_journal`、`ran_as_logged`；修复版 0/256 违例，另有 192 组字段证书、12 条 Chrome 回归 | 低 | 有补丁，执行对象封闭，只允许临时替换信号 |
 | [6](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/6) | 崩溃时待定的审批会得到决定 | 日志里永远缺这条决定（`original_leaves_ask_open`、`original_restart_leaves_approval_pending`） | `pending_approval_decided`；前缀扫描 0 对 305 | 低 | 有补丁 |
 | [7](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/7) | 版本链接只返回该版本的内容 | 先查版本、后读内容，旧链接在替换后得到新内容（`send_after_replace` 的原版分支） | `send_after_replace` 的快照分支；单元 25 两版内核证书 | 低 | 有补丁 |
 | [8](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/8) | 插话移动前后的任意持久化前缀中，消息恰在一个队列 | 原版撕裂批次只留下移除，同 ID 重试不重新入队 | `atomic_move_survives_restart`；JSONL、zstd 和 SQLite 冷启动 | 中低 | 有补丁，已入基线 |
 | [9](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/9) | 冷打开后本会话未完成的任务登记有结算记录 | 原版前缀扫描有 10 次 `job-unsettled` | 全日志配对、部分补记及连续两次恢复；单元 38 真实 Host | 低 | 有补丁，已入基线 |
 | [10](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/10) | 普通 Web 停止不会丢掉已领取、未写入历史的消息 | 停止落在领取与 `user/message` 之间，消息丢失，同 ID 重试不重新入队（`stop_in_window_loses_target`、`stop_in_window_not_linearizable`） | `restoring_cancel_linearizes`；修复版 60/60 与模型一致，两版恰在 25 种窗口内停止上不同，前缀扫描 0 对 200 | 中 | 有补丁 |
 
-第 10 项的基线补丁只修复普通 Web 停止。显式丢弃后、回合关闭前的冷恢复属于第 2 项的遗留窗口；对应的持久化补丁单独待审，未计入基线。[范围与对照](findings/10-cancel-drops-claimed-prompt/README.md)
+第 10 项的基线补丁只修复普通 Web 停止。显式丢弃后、回合关闭前的冷恢复属于第 2 项，由 Issue 2 提交里的丢弃记录 `agent/inbox/claims-discarded` 修复。[范围与对照](findings/10-cancel-drops-claimed-prompt/README.md)
 
 严重度看两点：后果多重，触发是否需要罕见条件。按影响分三类：#1 会导致会话打不开；#2、#8 和 #10 会丢失已受理的用户消息，其中 #2 只需进程崩溃，#8 需要存储层的撕裂写入，#10 只需用户在回合刚领取输入时按下停止；#3、#4 只影响界面，日志本身正确；#5、#6、#7、#9 违反文档承诺，未观察到实际危害，其中 #6 和 #9 只影响审计记录。
 
@@ -100,10 +100,10 @@
 | 本文 | 旧顺位 | 单元目录 | 发现它的 Lean 检查 | 修复补丁 |
 | --- | --- | --- | --- | --- |
 | #1 同批重复 ID | 第 2 项（31①） | [evidence/agents/unit31-same-turn-calls](docs/history/agents/unit31-same-turn-calls.md) | `Unit31.lean`：`replayable`，`judge` 的 `readback` 检查 | [fix-duplicate-tool-batch.diff](evidence/agents/unit31-same-turn-calls/fix-duplicate-tool-batch.diff) |
-| #2 崩溃丢消息 | 第 1 项（21） | [evidence/recovery/unit21-host-crash-recovery](docs/history/recovery/unit21-host-crash-recovery.md) | `Unit21.lean`：`restoreAdmission`，`judge` 的最后一项检查 | [fix-claimed-prompt.diff](evidence/recovery/unit21-host-crash-recovery/fix-claimed-prompt.diff) |
+| #2 崩溃丢消息 | 第 1 项（21） | [evidence/recovery/unit21-host-crash-recovery](docs/history/recovery/unit21-host-crash-recovery.md) | `Unit21.lean`：`restoreAdmission`，`judge` 的最后一项检查 | [领取恢复](evidence/recovery/unit21-host-crash-recovery/fix-claimed-prompt.diff)、[丢弃回执](evidence/turns/unit17-stop-boundary/fix-durable-claim-discard.diff) |
 | #3 未启动卡缺字段 | 第 8 项（34） | [evidence/recovery/unit34-unstarted-step](docs/history/recovery/unit34-unstarted-step.md) | `Unit34.lean`：`webCards`，`judge` 的 "wrong restored cards" 检查 | [fix-unstarted-card-head.diff](evidence/recovery/unit34-unstarted-step/fix-unstarted-card-head.diff) |
 | #4 卡片合并 | 第 5 项（30，跨轮）、第 4 项（31②，同轮） | [evidence/agents/unit30-child-rewake](docs/history/agents/unit30-child-rewake.md)、[evidence/agents/unit31-same-turn-calls](docs/history/agents/unit31-same-turn-calls.md) | `Unit30.lean`：`render`；`Unit31.lean`：`chatCards` | [fix-web-tool-card-turn.diff](evidence/agents/unit30-child-rewake/fix-web-tool-card-turn.diff)、[fix-web-tool-card-step-standalone.diff](evidence/agents/unit31-same-turn-calls/fix-web-tool-card-step-standalone.diff) |
-| #5 插件改写身份 | 第 7 项（4） | [evidence/gate/unit4-args](docs/history/gate/unit4-args.md) | `Unit4.lean`：`clauses`（smh 穷举 256 组，拒绝 170 组） | [fix-freeze-identity.diff](evidence/gate/unit4-args/bugs/fix-freeze-identity.diff) |
+| #5 插件改写身份 | 第 7 项（4） | [evidence/gate/unit4-args](docs/history/gate/unit4-args.md) | `Unit4.lean`：`clauses`（smh 穷举 256 组，拒绝 170 组） | [Issue 5 修复提交](https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/d707ac0e9a00b7f4f90edd5971917f59e1f4de05) |
 | #6 审批缺终态 | 第 6 项（23） | [evidence/approval/unit23-approval-host-crash](docs/history/approval/unit23-approval-host-crash.md) | `Unit23.lean`：`closeAudit`，`judge` 的 `missingTerminalReason` | [fix-pending-approvals-standalone.diff](evidence/approval/unit23-approval-host-crash/fix-pending-approvals-standalone.diff) |
 | #7 旧版本链接 | 第 3 项（25） | [evidence/isolation/unit25-revocation](docs/history/isolation/unit25-revocation.md) | `Unit25.lean`：`checkVersion` | [fix-media-content-version.diff](evidence/isolation/unit25-revocation/fix-media-content-version.diff) |
 | #8 插话截断丢消息 | 后续发现 | [插话冷恢复回归](evidence/shared/steer-recovery/steer-recovery.e2e.ts) | [removed_loses_prompt_on_retry](lean/model/Model/Proofs/SteerRecovery.lean#L17) | [基线补丁](evidence/turns/unit14-queue-claim/fix-atomic-queue-steer.diff) |
@@ -160,14 +160,16 @@
 | --- | --- | --- | --- |
 | #1 批内重复 ID | 批内有重复调用 ID | 单元 31 证书模板 `frame`：两版写入器恰在触发条件上不同 | 修复版单元 31 证书由内核证明：40 个输入中非触发的，修复版实现满足原版规格 |
 | #2 已领取消息 | 重启时有已领取、未写入历史的输入 | `recovery_frame`：对任意会话历史成立；`quiet_iff_restart_unchanged`：条件是精确的 | 单元 21 证书（180 个输入）；原版 Host 的 3,550 个日志前缀交给两版冷恢复，修复版改变的 657 个前缀全部是放回的已领取输入，逐条在前缀中核实 |
+| #5 调用身份 | 实际运行的插件阶段尝试整体替换身份 | `ToolIdentityCertificate.frame`，只考虑先前阶段没有中断的动作 | 每版 256 组动作另加 192 组字段观测（`fieldFrame`）。漏掉后置替换或父 token 写入的两项反向对照均被拒绝。单元 37 在 Chrome 核对 12 个用例，其中七个分别检查获批后的字段写入 |
+| #2 显式丢弃 | 持久记录列出已领取的消息 ID | `discarded_claim_after_restart` 覆盖任意中间历史。只要期间没有重新领取该 ID，`discard_restart_does_not_enqueue` 保证最终重启保留其队列条目的来源、顺序和份数。`recovery_without_discard` 覆盖所有无标记历史 | 历史基线与当前 Host 在丢弃确认后被杀，各冷打开两次。补充回归覆盖回执挂起时销毁与子代理停止、回执失败时销毁、归档及 ACP 通知 |
 | #6 待定审批 | 重启时有未决审批 | 同上，单元 23 证书模板 `frame` | 单元 23 证书（540 个输入）；同一组前缀中改变 61 个，全部是关闭未决审批 |
 | #7 版本链接 | 读取元数据和读取内容之间文件被替换 | 单元 25 证书模板 `frame` | 单元 25 证书（96 个输入） |
-| #3、#4 界面修复 | #3：卡片未启动、分页时声明晚于结果到达、结果未知；#4：调用 ID 跨回合或跨步骤复用 | `raw_rows_match_occurrence`：调用 ID 不复用时两种键法的卡片行相同 | 从原版到修复版逐个提交录制工具卡组件（卡片 176、冷启动卡头 24、分页窗口 172 组）：这两个提交各自只在自己的触发条件上改变结果，其余七个提交不改变工具卡 |
+| #3、#4 界面修复 | #3：卡片未启动、分页时声明晚于结果到达、结果未知；#4：调用 ID 跨回合或跨步骤复用 | `raw_rows_match_occurrence`：调用 ID 不复用时两种键法的卡片行相同 | 从原版到修复版逐个提交录制工具卡组件（卡片 176、冷启动卡头 24、分页窗口 172 组）：这两个提交各自只在自己的触发条件上改变结果，其余八个提交不改变工具卡 |
 | #8 插话原子移动 | 插话移动被截断 | 截断前与写完后的两条定理对两版都成立 | 真实 Host 的 10 种截断中，两版只在被截断的移动和领取截断（属于 #2）上不同 |
 | #9 任务结算 | 重启时有未结算的登记 | `closers_only_settle_pending`：只追加结算，没有未结算登记时什么都不补 | 原版日志前缀中只有 2 个前缀多出结算；运行中的任务录制两版相同 |
 | #10 停止丢消息 | 请求序列中含停止 | `restore_frame`：对任意不含停止的请求序列和任意位置，两版相同 | 真实 Host 的 60 种 await 调度，两版恰在 25 种窗口内停止上不同 |
 
 另有四组真实录制要求两版逐字节相同：系统停止 60 组、审批 576 组、inbox 496 组、后台任务 1 组。
 
-**这些结论的边界。** 回归验证只覆盖已建模、已录制的路径。它能说明「在这些路径上，修复只改变了预期的行为」，不能说明「没有任何回归」。#10 的第一版补丁让子代理中断后卡死，就发生在当时模型和录制都没有覆盖的调用方上，是上游单元测试发现的；修复版现在把这两个子代理测试纳入了 `check.sh`。#5 的补丁不在修复版里，没有做回归验证。证书模板中的定理只在 `check.sh` 生成证书时编译，公理审计通过证书中的回归定理间接覆盖它们。[性质追溯表的回归一节](docs/PROPERTIES.md)
+**这些结论的边界。** 回归验证只覆盖已建模、已录制的路径。它能说明「在这些路径上，修复只改变了预期的行为」，不能说明「没有任何回归」。#10 的第一版补丁让子代理中断后卡死，就发生在当时模型和录制都没有覆盖的调用方上，是上游单元测试发现的；修复版现在把这两个子代理测试纳入了 `check.sh`。证书模板中的定理只在 `check.sh` 生成证书时编译，公理审计通过证书中的回归定理间接覆盖它们。[性质追溯表的回归一节](docs/PROPERTIES.md)
 

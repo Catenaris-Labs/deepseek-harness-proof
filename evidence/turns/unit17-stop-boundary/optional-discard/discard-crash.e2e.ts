@@ -1,3 +1,4 @@
+import { appendFile } from 'node:fs/promises'
 import { expect, it } from 'vitest'
 import { observeClaimCrash } from './claim-crash-harness.ts'
 import { openTurnClosers } from '../../../../packages/core/session/src/repair.ts'
@@ -5,7 +6,7 @@ import { inboxProjectionDefinition as inbox } from '../../../../packages/core/ag
 
 it('checks explicit discard before turn/end and every prefix carrying the decision', async () => {
   const durable = process.env.DSH_DURABLE_DISCARD === '1'
-  const { prefix, step, turn, coldOpens } = await observeClaimCrash('discard')
+  const { sessionId, prefix, step, turn, coldOpens } = await observeClaimCrash('discard')
   const ids = [step.id, turn.id]
   const decisions = prefix.flatMap(e => e.type === 'agent/inbox/claims-discarded' ? [e.data.messageIds] : [])
   expect(decisions).toEqual(durable ? [ids] : [])
@@ -17,6 +18,11 @@ it('checks explicit discard before turn/end and every prefix carrying the decisi
   }
   // A marker-free baseline cannot infer the caller's discard from the journal alone.
   if (!durable) return
+  if (process.env.DSH_SESSION_DUMP) {
+    await appendFile(process.env.DSH_SESSION_DUMP, JSON.stringify({
+      source: 'discard:acknowledged', sessionId, events: prefix,
+    }) + '\n')
+  }
   for (const { log } of coldOpens) {
     const discarded = new Set<string>()
     for (const [index, event] of log.entries()) {

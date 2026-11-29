@@ -249,8 +249,7 @@ def sessionStep (s : SessionState) : SessionOp → SessionState
   | .signal k op => {s with surfaces := putAt s.surfaces k (applySignal s k op), asks := decidePeer s k op}
   | .service op => {s with services := serviceStep (liveOccurrence s) s.services op}
   | .batch t n calls => admitSessionBatch true s t n calls
-  -- The verified Host baseline deliberately excludes the unit 4 identity-freeze patch.
-  | .dispatch k b o enters => dispatchSession false s k b o enters
+  | .dispatch k b o enters => dispatchSession true s k b o enters
   | .declare k h => insertRun s k {declared := h, root := k.callId}
   | .spawn p n t step h => match s.runs p with
     | none => s
@@ -305,6 +304,24 @@ def recoveryMachine (patched : Bool) : Smh.Machine SessionState SessionOp where
     | .restart => if patched then next else { next with asks := s.asks, prompts := s.prompts.map fun row =>
         { row with place := (promptJournal false).step row.place .restart } }
     | _ => next
+
+/-- Recovery consumes a durable discard checkpoint in addition to the older session alphabet. -/
+inductive RecoveryEvent
+  | session (op : SessionOp)
+  | discard (messageIds : List MessageId)
+
+/-- A discarded identity stays in the deduplication index but has no remaining delivery site.
+    A decision names only claims: already recorded or requeued rows keep their places. -/
+def discardClaim (ids : List MessageId) (r : PromptRow) : PromptRow :=
+  if r.identity.messageId ∈ ids ∧ r.place = .claimed then {r with place := .lost} else r
+
+/-- Both closer policies can be compared on a decoded history. Actual older v4 readers
+    reject the new required event before invoking either closer. -/
+def durableRecovery (restore : Bool) : Smh.Machine SessionState RecoveryEvent where
+  init := {}
+  step s
+    | .session op => (recoveryMachine restore).step s op
+    | .discard ids => {s with prompts := s.prompts.map (discardClaim ids)}
 
 def displayedHead (fallback : Bool) (s : RunSlot) : Option CallHead :=
   if fallback then some s.head else s.started

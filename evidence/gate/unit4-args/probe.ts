@@ -65,7 +65,16 @@ function textOf(args: unknown): string | null {
     : null
 }
 
-async function runCase(input: Input): Promise<Output> {
+type Phase = keyof Input
+type FieldInput = { field: string; writes: Record<Phase, boolean> }
+
+async function runCase(input: Input | FieldInput): Promise<Output | (boolean | null)[]> {
+  const fieldWrites: (boolean | null)[] = []
+  function visit(phase: Phase, exec: object) {
+    if (!('writes' in input)) return act(input[phase], exec)
+    // A same-value write tests the slot itself. No other tool, parent or principal is supplied.
+    fieldWrites.push(input.writes[phase] ? Reflect.set(exec, input.field, Reflect.get(exec, input.field)) : null)
+  }
   const ctx = new Context()
   await ctx.plugin(LlmRuntime)
   await ctx.plugin(SessionStore)
@@ -95,10 +104,10 @@ async function runCase(input: Input): Promise<Output> {
     }))
   }
 
-  ctx.on('tools/pre-execute', async (exec, next) => { act(input.pre, exec); return next() })
-  ctx.tools.guard((exec) => { act(input.guard, exec); return undefined })
-  ctx.on('tools/execute', async (exec, next) => { act(input.wrapper, exec); return next() })
-  ctx.on('tools/post-execute', async (exec, _result, next) => { act(input.post, exec); return next() })
+  ctx.on('tools/pre-execute', async (exec, next) => { visit('pre', exec); return next() })
+  ctx.tools.guard((exec) => { visit('guard', exec); return undefined })
+  ctx.on('tools/execute', async (exec, next) => { visit('wrapper', exec); return next() })
+  ctx.on('tools/post-execute', async (exec, _result, next) => { visit('post', exec); return next() })
   ctx.on('tools/result', (exec) => {
     observedTool = exec.name
     observedText = textOf(exec.arguments)
@@ -119,10 +128,22 @@ async function runCase(input: Input): Promise<Output> {
 
   const callEvent = session.ownEvents().find(e => e.type === 'tool/call') as
     { data?: { name?: string, arguments?: string } } | undefined
+  const settled = session.ownEvents().find(e => e.type === 'tool/result')
+  if (settled?.type !== 'tool/result' || settled.data.message.toolCallId !== 'c1'
+    || Boolean(settled.data.message.isError) !== result.isError
+    || JSON.stringify(settled.data.message.content) !== JSON.stringify(result.content)
+    || settled.data.error?.code !== result.error?.info?.code) throw new Error('tool/result differs from the returned result')
   const call = callEvent?.data
   await ctx.fiber.dispose()
 
   const first = result.content[0]
+  if ('writes' in input) {
+    if (fieldWrites.length !== 4 || result.isError || call?.name !== 'echo' || executedTool !== 'echo'
+        || executedText !== 'hi' || observedTool !== 'echo' || observedText !== 'hi') {
+      throw new Error('field recording did not complete the declared call through all four phases')
+    }
+    return fieldWrites
+  }
   return {
     executedTool,
     executedText,

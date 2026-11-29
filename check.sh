@@ -33,7 +33,9 @@ trap summarize EXIT
 took() { echo "   ($(( $(date +%s) - $1 ))s)"; }
 
 echo "== baseline"
+t=$(date +%s)
 python3 evidence/shared/host_baseline.py
+took "$t"
 
 echo "== Lean build and theorem audit"
 t=$(date +%s)

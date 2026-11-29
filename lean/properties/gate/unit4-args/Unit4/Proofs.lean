@@ -135,7 +135,7 @@ theorem dispatchObservation (k : Model.CardOccurrence) (initial : Model.SessionS
     (before after : List Model.HeadAssignment) (enter : Model.CallHead → Bool) :
     let next := Model.sessionStep initial (.dispatch k before after enter)
     ∃ v, next.visits k = some v ∧ auditMatches (visitOutput v false none) = v.bound := by
-  refine ⟨_,Model.dispatch_observation (checked := true) initial k r present fresh live openCall false before after enter,?_⟩
+  refine ⟨_,Model.dispatch_observation (checked := true) initial k r present fresh live openCall true before after enter,?_⟩
   exact session_visit_matches_judge_binding _ _ _
 
 /-- Observe schema admission against the definition present in the live registry

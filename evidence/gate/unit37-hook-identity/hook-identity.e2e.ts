@@ -11,6 +11,7 @@ import { launchWebScaffold, readPersistedEvents, type WebScaffold } from '../sca
 import { connectFreshWorkspace, newEnglishPage } from '../support.ts'
 
 const fields = ['callId', 'agent', 'toolSet'] as const
+const challengeFields = [...fields, 'parent', 'schema', 'rootCallId', 'token'] as const
 const name = 'unit37_marker'
 const reason = 'Review the Unit 37 marker'
 const done = 'UNIT37_SETTLED'
@@ -39,13 +40,15 @@ function check(mode: string, output: object, reason?: string) {
   expect(JSON.parse(result)).toMatchObject(reason ? { verdict: 'reject', reason } : { verdict: 'accept' })
 }
 
-const cases: {choice: 'allow' | 'deny'; protect: boolean; cached?: boolean}[] = [
+const fixed = process.env.DSH_UNIT37_ORIGINAL !== '1'
+const cases: {choice: 'allow' | 'deny'; protect: boolean; cached?: boolean; challenge?: typeof challengeFields[number]}[] = [
   { choice: 'allow', protect: false }, { choice: 'deny', protect: false },
   { choice: 'allow', protect: true }, { choice: 'deny', protect: true },
   { choice: 'allow', protect: false, cached: true },
+  ...fixed ? challengeFields.map(challenge => ({ choice: 'allow' as const, protect: false, challenge })) : [],
 ]
 
-it.each(cases)('$choice traces a native approval (test-only identity lock: $protect, cached: $cached)', async ({ choice, protect, cached = false }) => {
+it.each(cases)('$choice traces a native approval (test-only identity lock: $protect, cached: $cached, field: $challenge)', async ({ choice, protect, cached = false, challenge }) => {
   const temp = await mkdtemp(join(tmpdir(), 'dsh-unit37-'))
   const id = `u37-${choice}-${protect ? 'locked' : 'stock'}`
   let host: WebScaffold | undefined
@@ -61,7 +64,7 @@ it.each(cases)('$choice traces a native approval (test-only identity lock: $prot
       locked: fields.map(field => {
         const desc = Object.getOwnPropertyDescriptor(exec, field)
         if (!desc || !('value' in desc)) throw new Error('Expected own data field ' + field)
-        expect(desc.writable).toBe(!protect && stage !== 'result')
+        expect(desc.writable).toBe(!fixed && !protect && stage !== 'result')
         return !desc.writable && !desc.configurable
       }) }
   }
@@ -107,6 +110,12 @@ it.each(cases)('$choice traces a native approval (test-only identity lock: $prot
     ctx.tools.guard(exec => { if (exec.name === name) visits.push(observe('guard', exec)) })
     ctx.on('tools/execute', async (exec, next) => {
       if (exec.name !== name) return next()
+      if (challenge) {
+        expect(Object.isSealed(exec)).toBe(true)
+        const before = exec[challenge]
+        expect(Reflect.set(exec, challenge, Symbol('unit37 replacement'))).toBe(false)
+        expect(exec[challenge]).toBe(before)
+      }
       if (protect) attempts.push({ stage: 'wrapper', rejected: challengeLockedFields(exec) })
       visits.push(observe('wrapper', exec))
       if (cached) return { isError: false, value: 'U37_BODY', content: [{ type: 'text', text: 'U37_BODY' }] }
@@ -192,7 +201,7 @@ it.each(cases)('$choice traces a native approval (test-only identity lock: $prot
       check('direct/toolSet', trace, 'insufficient direct evidence')
       check('direct/callId', { ...trace, declared: 'different-declaration' }, 'direct evidence differs')
     }
-    check('immutable', trace, protect ? undefined : 'runtime fields not all locked')
+    check('immutable', trace, fixed || protect ? undefined : 'runtime fields not all locked')
     check('binding', { ...trace, decisionId: 'another-approval' }, 'journal binding')
     check('binding', { ...trace, sources: [result.seq] }, 'journal binding')
     if (choice === 'allow') {

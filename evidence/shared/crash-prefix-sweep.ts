@@ -16,7 +16,7 @@ import { inboxProjectionDefinition } from '../../../../packages/core/agent-loop/
 // oxlint-disable-next-line typescript/no-explicit-any -- recorded JSON from both baselines
 type Event = any
 type Kind = 'turn-open' | 'approval-open' | 'tool-unanswered' | 'not-idempotent' | 'accepted-lost'
-  | 'steer-split' | 'claim-split' | 'job-unsettled' | 'cancel-claim'
+  | 'discard-restored' | 'steer-split' | 'claim-split' | 'job-unsettled' | 'cancel-claim'
 
 const [baseline, dumpPath] = process.argv.slice(2)
 if (baseline !== 'patched' && baseline !== 'original') throw new Error('baseline must be patched or original')
@@ -98,6 +98,15 @@ function violations(opened: Event[], prefix: Event[], full: Event[], purposeful:
   const state = lanes(opened)
   const delivered = new Set([...state['next-turn'], ...state['next-step']].map((m: Event) => m.id))
   for (const e of opened) if (e.type === 'user/message') delivered.add(e.data.id)
+  const discarded = new Set<string>()
+  for (const event of prefix) {
+    if (event.type === 'agent/inbox/claims-discarded') {
+      for (const id of event.data.messageIds) discarded.add(id)
+    }
+  }
+  for (const id of discarded) {
+    if (delivered.has(id)) found.push({ kind: 'discard-restored', detail: id })
+  }
   const removedBy = new Map<string, Event>()
   const acceptedIds = new Map<string, Event>()
   lanes(prefix, (_index, event, removed) => {
@@ -106,7 +115,7 @@ function violations(opened: Event[], prefix: Event[], full: Event[], purposeful:
   })
   const next = full[prefix.length]
   for (const id of acceptedIds.keys()) {
-    if (delivered.has(id) || purposeful.has(id)) continue
+    if (discarded.has(id) || delivered.has(id) || purposeful.has(id)) continue
     const removal = removedBy.get(id)
     const recorded = prefix.some(e => e.type === 'user/message' && e.data.id === id)
     if (removal?.data.outcome === 'canceled' && removal === prefix.at(-1) && removal.data.target === 'next-turn'

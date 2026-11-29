@@ -28,7 +28,7 @@ smh 锁定到 `dc11554`（与 `a2fdf59` 相比只改了文档和 skill，Lean �
 
 表末的“固定原生输入”还要求一条具体的解码等式。例子包括单元 39 把实际日志字节送入具体读取游标、45 把实际响应块送入累积缓冲，以及 9 的审批面板。单元 1 有一个带反馈的客户端，首次守卫拒绝会写入原审批的决定。单元 15 的挂载代际有不同的信息来源。两次不同代际的挂载产生相同的原生日志但不同的网关状态；加入显式挂载通知后，Lean 证明旧答复被忽略、新答复写入原审批。这两条证据使用固定的模型连接方式，未额外声称生产代码中的任意插件均采用该方式。[守卫反馈](../lean/properties/gate/unit1-gate/Unit1/Proofs.lean) · [窗口代际](../lean/properties/approval/unit15-approval-recovery/Unit15/Proofs.lean)
 
-**崩溃一致性与有界活性。** 模型事件与上游操作的对应、每个操作写入的记录及记录之间是否隔着 `await`，见逐事件清单。前缀扫描用两条基线各自的冷恢复打开 186 份真实 Host 日志的每个记录前缀和每个部分修复，结果按基线限定允许出现的违反类型。`Liveness.lean` 给出已受理消息、待定审批、停止的调用和后台任务的四条有界活性，以及原版的反例。[事件原子性](EVENT-ATOMICITY.md) · [有界活性](../lean/model/Model/Liveness.lean)
+**崩溃一致性与有界活性。** 模型事件与上游操作的对应、每个操作写入的记录及记录之间是否隔着 `await`，见逐事件清单。前缀扫描用两条基线各自的冷恢复打开原版 186 份及修复版 187 份真实 Host 日志的每个记录前缀和每个部分修复，结果按基线限定允许出现的违反类型。`Liveness.lean` 给出已受理消息、待定审批、停止的调用和后台任务的四条有界活性，以及原版的反例。[事件原子性](EVENT-ATOMICITY.md) · [有界活性](../lean/model/Model/Liveness.lean)
 
 <!-- session-coverage:begin -->
 
@@ -191,7 +191,7 @@ smh 锁定到 `dc11554`（与 `a2fdf59` 相比只改了文档和 skill，Lean �
 | 取消后迟到的答复或工具结果 | 一次停止同时结算待批审批并将运行中的子调用转入停止流程。对任意后续答复、领取、停止和完成事件序列，审批始终为 cancelled，父通知的观测值只能是空，或不含结果的 aborted 通知。证明将子调用不变量沿精化投回组合状态。 | 前提为同一个会话与调用组合键，停止前正在运行且待批。模型允许兄弟调用的事件交错，期间没有为该键新建生命周期。真实 Web Host 的联合录制核对审批与子调用。队列另有独立录制。原键投影沿用该生命周期的前提；支持复用的联合证明见下文。[组合证明](../lean/model/Model/System.lean) · [单元 29 的父通知定理](../lean/properties/agents/unit29-sibling-cancel/Unit29/Proofs.lean) |
 | #2 已领取的请求在冷恢复时丢失 | 原策略在“受理、领取、重启、重发”后仍保留去重信息，队列与用户日志都找不到原消息。修复策略对任意后续重试、领取、落盘和重启，都能在队列、未落盘的领取记录或用户历史中定位原 requestId 和 messageId。 | 共享证明跟踪单个请求。多消息在步／轮边界的领取顺序另由队列精化覆盖。下表的恢复录制比较两项 ID 与落盘状态；真实杀进程另见单元 21。[单请求状态机](../lean/model/Model/Recovery.lean) · [单元 21 的具体日志投影](../lean/properties/recovery/unit21-host-crash-recovery/Unit21/Proofs.lean) |
 | #4 两次复用 callId 的卡片 | 原策略把后一次结果写进第一张卡。按轮次、步骤和 callId 定位后，两张卡各保留自己的结果；其他调用的更新序列保持该卡不变。单元 30 将定理接到跨轮的取消与成功，31 接到同轮分步的两个结果。 | 同一会话中的两个不同调用位置，均有声明和结果。生产组件录制检查每个完整调用后的界面行；实时显示与刷新由 Chrome 用例覆盖。同批重复 ID 的拒绝和分页缺帧有各自的规格。[卡片状态机](../lean/model/Model/Cards.lean) · [跨轮](../lean/properties/agents/unit30-child-rewake/Unit30/Proofs.lean) · [分步](../lean/properties/agents/unit31-same-turn-calls/Unit31/Proofs.lean) |
-| #5 校验、执行与审计 | 会话从声明和可信扩展在工具体前后的字段赋值，推导可选的工具体入口与结果观察者所见字段。原策略允许与声明不一致，冻结策略对任意赋值序列都满足绑定判据。单元 4 将会话观测投到同一组 judge 字段并证明绑定失败必被拒绝。 | `canEnter` 是给定工具视图、参数检查及继续执行的输入。模型涵盖顶层名字和参数替换；这里只观察已到达结果观察者的调用。真实扩展的各阶段结果见单元 4。身份冻结是独立补丁，常规 Host 补丁序列保留原行为。Issue #2 的身份字段全链路范围单列。[会话执行](../lean/model/Model/SessionExecution.lean) · [单元判据](../lean/properties/gate/unit4-args/Unit4/Proofs.lean) |
+| #5 校验、执行与审计 | 会话从声明和可信扩展在工具体前后的字段赋值，推导可选的工具体入口与结果观察者所见字段。原策略允许与声明不一致，冻结策略对任意赋值序列都满足绑定判据。单元 4 将会话观测投到同一组 judge 字段并证明绑定失败必被拒绝。 | `canEnter` 是给定工具视图、参数检查及继续执行的输入。模型涵盖顶层名字和参数替换；这里只观察已到达结果观察者的调用。真实扩展的各阶段结果见单元 4。修复版的会话分派采用冻结策略。真实插件异常和工具返回值由单元 4 的两版 256 组证书单独核对。Issue #2 的身份字段全链路范围单列。[会话执行](../lean/model/Model/SessionExecution.lean) · [单元判据](../lean/properties/gate/unit4-args/Unit4/Proofs.lean) |
 
 会话内每个调用实例按 `(turn, step, callId)` 寻址，跨会话由 `hostJournal` 路由。旧窗口答复仍携带原审批 ID。`stale_suffix_preserves_new_occurrence` 允许答复、结果及完成事件按任意顺序迟到，只要求新旧调用位置不同且审批 ID 不同。单批准入通过后才分配调用位置。对已停止的旧位置，`stopped_occurrence_survives_reuse` 允许完整 Host 事件任意交错，包括为新轮次或新步骤分配相同公开 ID，以及重启。旧审批和旧卡结果持续取消，父通知只能为空或 aborted。[停止与复用定理](../lean/model/Model/RetiredCall.lean)[会话语义](../lean/model/Model/Session.lean)
 
@@ -376,7 +376,7 @@ smh 锁定到 `dc11554`（与 `a2fdf59` 相比只改了文档和 skill，Lean �
 
 单元 3 的有效变异中，10 个因输出不同被检出，5 个因被测进程异常被检出。第 649 行改变可枚举性的变异仍存活，且运行到了该行；同一行删除整个绑定的变异仍被检出。
 
-单元 4 的 256 组扩展点输入单列基线。新版在已应用身份冻结修复的副本上，对原 19 个生成变异逐个重跑；排除修复新增的两行后，按原行号与替换内容配对。该行的 4/19 与存活项可达性可以逐个对照，但运行对象有别。两项手写补丁另用只读属性观测区分：一次检查 `name` 和 `arguments` 的属性描述符，一次检查参数对象的冻结状态。旧版的 170 条拒绝记录用于离线回放，旧版未加修复的完整 256 组动态改写路径仍属历史实测。[原输入域](../evidence/gate/unit4-args/domain.json) · [原版观测](../evidence/gate/unit4-args/baseline.json) · [单元报告](history/gate/unit4-args.md)
+单元 4 的 256 组扩展点输入单列基线。新版在已应用身份冻结修复的副本上，对原 19 个生成变异逐个重跑；排除修复新增的两行后，按原行号与替换内容配对。该行的 4/19 与存活项可达性可以逐个对照，但运行对象有别。两项手写补丁另用只读属性观测区分：一次检查 `name` 和 `arguments` 的属性描述符，一次检查参数对象的冻结状态。旧版的 170 条拒绝记录用于离线回放，当前 `check.sh` 在原版和修复版分别重跑全部 256 组并生成证书。[原输入域](../evidence/gate/unit4-args/domain.json) · [原版观测](../evidence/gate/unit4-args/baseline.json) · [单元报告](history/gate/unit4-args.md)
 
 ## 判据的读取方式
 
@@ -452,7 +452,7 @@ smh 锁定到 `dc11554`（与 `a2fdf59` 相比只改了文档和 skill，Lean �
 | 问题 | 模型能推出什么 | 本轮实际运行 |
 | --- | --- | --- |
 | #1 同批重复 ID（31①） | 对任意完成排列，原写入策略生成的批次可读当且仅当声明 ID 唯一。修复版先用 `admit` 判定；`rejectedBatchSteps` 从每个临时声明、流结束、轮结束和刷新推导观测。 | 1,600 对声明与完成序列送入真实 v4 读取器。单元 31 的 7 条 Chrome 回归包含拒绝路径和分步显示。读取器差分及 Web 阶段核对各自计数。[定理与状态转移](../lean/properties/agents/unit31-same-turn-calls/Unit31/Proofs.lean) |
-| #2 冷恢复吞输入（21） | 原策略清除未入账的领取，重试仍因已见 requestId 返回 accepted；修复按原目标恢复。下一步只取 next-step，下一轮也可取下一条 next-turn。定理覆盖任意长度的已领取记录、未领取队列及领取序列。恢复保留未入账消息在各自队列中的次序。此后无新消息入队时，普通消息按轮边界数取前缀。 | 7 组修复前缀、20 组真实修复器与 inbox 消费器差分、5 条 Host 冷恢复回归。模型给工具写入的位置由场景指定；磁盘上的写入与重启后的零重跑在系统屏障核对。[队列驱动](../evidence/shared/compare-cold-repair.mjs) · [RPC 去重入口](../upstream/packages/api/session-controller/src/commands.ts#L325) |
+| #2 冷恢复吞输入（21） | 原策略清除未入账的领取，重试仍因已见 requestId 返回 accepted；修复按原目标恢复。下一步只取 next-step，下一轮也可取下一条 next-turn。定理覆盖任意长度的已领取记录、未领取队列及领取序列。恢复保留未入账消息在各自队列中的次序。此后无新消息入队时，普通消息按轮边界数取前缀。 | 7 组修复前缀、20 组真实修复器与 inbox 消费器差分、5 条 Host 冷恢复回归。模型给工具写入的位置由场景指定；磁盘上的写入与重启后的零重跑在系统屏障核对。[队列驱动](../evidence/shared/compare-cold-repair.mjs) · [RPC 去重入口](https://github.com/VeriInfra-Lab/deepseek-harness-fork/blob/d707ac0e9a00b7f4f90edd5971917f59e1f4de05/packages/api/session-controller/src/commands.ts#L325) |
 | #3 未启动卡头（34） | 原策略只查启动，修复从同一步声明取卡头。fork 只继承切点以前的事件：即使父会话后来完成，子会话仍按自己继承的前缀补未启动。fork 专项定理直接比较同一前缀，只要它含声明且没有匹配的启动，原策略给出空卡头，修复策略给出该声明。 | 14 组冷修复切点。8 组生产 `buildForkSeed` 与卡片投影输入覆盖同／不同 ID 和四个切点，核对补记、来源和卡头，并检查父日志原样保留。fork 的实测在组件层；另有真实冷重启用例。[fork 驱动](../evidence/recovery/unit34-unstarted-step/compare-fork.mjs) |
 | #4 卡片串号（30、31②） | 按裸 ID 组装会把后一个结果贴到首张卡；按出现位置区分两个结果。单元 30 的通知预测、五个屏障和最终判据共用同一唤醒状态机。 | 单元 30 的 5 条及单元 31 的 7 条 Chrome 均通过。唤醒、真实工具返回和通知按阶段核对；共享卡片组装器另有逐次加页的组件差分。[唤醒模型](../lean/properties/agents/unit30-child-rewake/Unit30/Proofs.lean) · [卡片定理](../lean/properties/agents/unit31-same-turn-calls/Unit31/Proofs.lean) |
 | #5 工具参数及身份（4） | 将预期调用和实际访问按 callId、根 ID、agent、工具集和父引用绑定。身份判据检查各访问点与已记录调用的关系。另有分派定理：在给定的名字查找与参数校验下，若一个可接受输入的工具定义能被选到，所有实际工具体都与日志期望一致当且仅当它就是期望的定义。 | 普通 Native 和一层 PTC 子调用，干净基线与当前工作树各 16 组。核对策略、工具体、结果以及持久化日志。受信钩子运行中改写字段后的可达性仍单列。变异结果见[单元 4 报告](history/gate/unit4-args.md)。 |
@@ -485,12 +485,12 @@ smh 锁定到 `dc11554`（与 `a2fdf59` 相比只改了文档和 skill，Lean �
 | 单元 | 输入和验证结果 | 实现证据的边界 |
 | --- | --- | --- |
 | 9 | 断开后保留原审批卡，对它分别调用允许或拒绝。生产卡片拒绝二次结算，Host 待办未变；重连后原请求仍能处理。160 条序列、944 步匹配。[驱动](../evidence/approval/unit9-web-approval/compare-gateway.mjs) | 旧卡的客户端入口可调用，离线时没有发送新的网络请求。 |
-| 11 | 旧审核挂起时禁用插件，等到旧信号中止，在提供方返回前检查卸载仍未完成；返回后重载。新审核挂起时再次结算旧 Promise，只有新提供方能够完成新调用。共享 Web Host 的 22 条序列均通过。[驱动](../evidence/shared/review-traces.e2e.ts) | **模型边界**。旧审核第一次返回前卸载等待活跃审核。独立向新槽传入旧代际编号仍是抽象输入。[卸载路径](../upstream/packages/experimental/auto-review/src/index.ts) |
-| 18 | 流中断后重试，给同一次恢复成功的工具批次发两个 SSE 结束标记，比较请求历史、调用、结果、实际文件写入和终态。7 条 Chrome 均通过。[用例](../evidence/turns/unit18-model-stream-retry/model-stream-retry.e2e.ts) | **模型边界**。可重复的是提供方结束帧。Agent 对本步的已提交批次执行后直接返回；没有针对该次提交再调用一次内部 `runBatch` 的 Web 操作。[执行循环](../upstream/packages/core/agent-loop/src/agent.ts) |
+| 11 | 旧审核挂起时禁用插件，等到旧信号中止，在提供方返回前检查卸载仍未完成；返回后重载。新审核挂起时再次结算旧 Promise，只有新提供方能够完成新调用。共享 Web Host 的 22 条序列均通过。[驱动](../evidence/shared/review-traces.e2e.ts) | **模型边界**。旧审核第一次返回前卸载等待活跃审核。独立向新槽传入旧代际编号仍是抽象输入。[卸载路径](https://github.com/VeriInfra-Lab/deepseek-harness-fork/blob/d707ac0e9a00b7f4f90edd5971917f59e1f4de05/packages/experimental/auto-review/src/index.ts) |
+| 18 | 流中断后重试，给同一次恢复成功的工具批次发两个 SSE 结束标记，比较请求历史、调用、结果、实际文件写入和终态。7 条 Chrome 均通过。[用例](../evidence/turns/unit18-model-stream-retry/model-stream-retry.e2e.ts) | **模型边界**。可重复的是提供方结束帧。Agent 对本步的已提交批次执行后直接返回；没有针对该次提交再调用一次内部 `runBatch` 的 Web 操作。[执行循环](https://github.com/VeriInfra-Lab/deepseek-harness-fork/blob/d707ac0e9a00b7f4f90edd5971917f59e1f4de05/packages/core/agent-loop/src/agent.ts) |
 | 19 | 同一 Job 收到先成功后失败、先失败后取消等六种不同终态组合，两边 Job 交换角色。首个终态保持，兄弟任务未变。共 60 条注册表序列通过。[驱动](../evidence/recovery/unit19-tool-job-results/compare-jobs.mjs) | 从生产者的完成 Promise 或注册表 kill 入口操作，逐步读取真实注册表。 |
 | 20 | 打开两个有地址的生产 SessionEventStream，投递到另一流、投递重复和迟到序号、向前跳号、释放修复页并继续追加。6 条序列、48 步匹配。页回复前原窗口保持，回复后补齐连续记录。[驱动](../evidence/recovery/unit20-result-stream-recovery/compare-journal.mjs) | 地址位于 follow/page 调用，持久帧本身没有会话字段。这里检查两个真实客户端窗口及其修复请求，传输源由夹具提供。 |
 | 22 | 用同一份交付启动三个真实 Host。两次冷恢复后，A、B 的卡片和声明归属保持，A 能下载当前字节，持久公告仍在，原 Host 的变更摘要返回 404，两个冷启动均无模型请求。禁用插件用例也有分阶段预测。2/2 Chrome 通过。[用例](../evidence/delivery/unit22-file-delivery/file-delivery.e2e.ts) | 明确区分交付记录、工作区当前文件和进程内摘要。 |
-| 23 | 两项同一所有者的审批，单独改变事件 ID；重连后事件 ID 保持，再用退休流的旧回执回答。4 条序列中首次有效答复只结算对应项。[驱动](../evidence/approval/unit23-approval-host-crash/compare-windows.mjs) | **模型边界**。两条真实 Host 冷恢复回归本轮均通过。线上答复只带 clientId/eventId，不带独立可变的 Host 代际号。[Gateway](../upstream/packages/api/gateway/src/index.ts) |
+| 23 | 两项同一所有者的审批，单独改变事件 ID；重连后事件 ID 保持，再用退休流的旧回执回答。4 条序列中首次有效答复只结算对应项。[驱动](../evidence/approval/unit23-approval-host-crash/compare-windows.mjs) | **模型边界**。两条真实 Host 冷恢复回归本轮均通过。线上答复只带 clientId/eventId，不带独立可变的 Host 代际号。[Gateway](https://github.com/VeriInfra-Lab/deepseek-harness-fork/blob/d707ac0e9a00b7f4f90edd5971917f59e1f4de05/packages/api/gateway/src/index.ts) |
 | 24 | 缺交互能力的 owner、另一个 owner Peer、同一 Peer 的两项不同事件及重复答复，4 条组件序列通过；原 15 条组件序列及 4 条 Chrome 均通过。读者获准读共享时间线，答复后决定和执行次数均为零，七条文件请求都未交付内容。[组件](../evidence/isolation/unit24-web-identity/compare-approval.mjs) · [Chrome](../evidence/isolation/unit24-web-identity/web-identity.e2e.ts) | 被动 Peer 检查能力入口，两个活跃 owner Peer 的比较检查流归属。外部身份提供方签发凭据在本套件之外。 |
 | 30 | 5/5 Chrome 复跑。排空期间唤醒和排空后唤醒均观测到旧工具退出早于新工具启动。[用例](../evidence/agents/unit30-child-rewake/child-rewake.e2e.ts) | **模型边界**。更强的定理允许向已经运行的新工具槽投递旧轮返回；该顺序在当前 Host 的排空屏障处被排除。 |
 | 35–36 | 输入中分别改变同一步启动记录的工具名、参数或两者，保持声明和调用标识固定。正常结果与结果未知各测四种历史窗口。生产组装器在启动可见时选启动字段，仅有声明的恢复卡取本步声明。共享驱动共 172 组通过，35 的 2 条与 36 的 3 条 Chrome 回归也均通过。[驱动](../evidence/ui/unit35-paged-card/compare-windows.mjs) | 字段矛盾是组件的受控输入。“未启动”在真实崩溃轨迹中没有启动记录。 |
@@ -640,6 +640,7 @@ smh 锁定到 `dc11554`（与 `a2fdf59` 相比只改了文档和 skill，Lean �
 
 | 单元与证书 | 每个基线的完整输入域 | 证书核对的观测 |
 | --- | --- | --- |
+| 4 `ToolIdentity` 与 `ExecutionFields` | 两版各 256 组名称和参数动作，加 12 个槽位 × 16 种阶段组合。 | 第一组对照工具体、日志、观察者与结果。第二组逐阶段记录对同一槽位的同值写入，验证信号在结算前可写。漏掉后置替换或父 token 的触发条件均被内核拒绝。[规格](../evidence/shared/certificates/ToolIdentity.lean) |
 | 31 `originalWriter` / `patchedWriter`，`originalReader` / `patchedReader` | 三种 ID，批次长度 0–3，共 40 个真实 AgentLoop 批次。读取器独立取同一域的声明与结算两个序列，最多 6 个 ID 事件，40 × 40 = 1,600 对。 | 工具体进入、日志声明、结果的有序 ID，轮次终态及生产 v4 关系读取器能否读回。空批次也是输入。每版分别删除一个输入、改错一项读回结果，Lean 均拒绝。[探针](../evidence/shared/record-batch.mjs) · [规格](../evidence/shared/certificates/Batch.lean) |
 | 21 `originalRecovery` / `patchedRecovery` | 两种队列目标 × 三种崩溃位置 × 1–4 次重启。每次重启前任选是否重试，最后必重试一次。共 180 条，最长 12 步。 | 每步核对接受回执、新增行数、步队列、轮队列及用户日志中的 requestId 和 messageId。首次入队的实际 ID 是该次录制的输入。组件边界为生产命令控制器、inbox 和 closer。[规格](../evidence/shared/certificates/Recovery.lean) |
 | 23 `originalAudit` / `patchedAudit` | 两个审批各先问再答，六种保序交错，各取 0–4 步前缀；两条答复各自可允许、拒绝或取消，再重启一次或两次，最多 6 步。每版 540 组输入参数，切在早期的参数组合可产生相同前缀。 | 原决定及每次生产 closer 结束之后，按日志顺序核对完整的（审批 ID，决定）列表，能发现改写与重复取消。[探针](../evidence/shared/record-approval-audit.mjs) · [规格](../evidence/shared/certificates/ApprovalAudit.lean) |

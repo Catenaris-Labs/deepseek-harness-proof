@@ -16,6 +16,7 @@ from host_baseline import UPSTREAM, check_checkout, pinned_revision
 ROOT = Path(__file__).resolve().parents[2]
 SDK = ROOT / "evidence/approval/unit5-approval-binding"
 INBOX = ROOT / "evidence/turns/unit14-queue-claim"
+PRE_DISCARD = "f8448f2581ced8b5ca48bb1ac9782e8ad7587057"
 CRASH_LOGS = "crash-prefix-logs.ndjson"
 
 
@@ -426,7 +427,8 @@ def check_claim_crash(host, suite="claim-crash.e2e.ts", durable=False):
             shutil.copyfile(src, stage / src.name)
         subprocess.run([host / "node_modules/.bin/vitest", "run", "--config", "vitest.web.config.ts",
                         f"{stage.name}/{Path(suite).name}"], cwd=host, check=True,
-                       env={**os.environ, "DSH_SNAPSHOT": "replay", "DSH_DURABLE_DISCARD": str(int(durable))})
+                       env={**os.environ, "DSH_SNAPSHOT": "replay", "DSH_DURABLE_DISCARD": str(int(durable)),
+                            **({"DSH_SESSION_DUMP": str(host / CRASH_LOGS)} if durable else {})})
 
 
 def record_steer_recovery(host, patched):
@@ -528,10 +530,10 @@ def build_key(revision):
     return f"revision {revision}\nnode {node}\n"
 
 
-def build_host(directory, patched):
+def build_host(directory, patched, revision=None):
     """A clean, built checkout of the pinned revision. Cached builds are reused only when
     their recorded revision and Node version match and the checkout resets to a clean tree."""
-    revision = pinned_revision(patched)
+    revision = revision or pinned_revision(patched)
     cache = host_cache()
     if cache is None:
         host = directory / ("patched-host" if patched else "built-host")
@@ -715,8 +717,18 @@ def record_patched(smh, tmp, inputs, protocol):
                     "packages/client/ui-chat/tests/conversation-node-definitions.client.spec.ts"],
                    cwd=patched, check=True)
     print("queue move: Host projection, cold repair, submission receipts and Chat history passed", flush=True)
+    subprocess.run([patched / "node_modules/.bin/vitest", "run",
+                    "packages/core/tools/tests/tools.spec.ts", "packages/core/agent-loop/tests/cancel.spec.ts",
+                    "packages/core/agent/tests/archive-admission.spec.ts", "packages/subagent/subagent/tests/continuation.spec.ts",
+                    "packages/acp/acp/tests/turns.spec.ts", "-t",
+                    "PTC roots|replacement of .* before dispatch|while a discard flush|archive stop even|"
+                    "checkpoint is still pending|discard receipt rejects"], cwd=patched, check=True)
     check_job_crash(patched, "patched")
+    subprocess.run(["sh", ROOT / "evidence/gate/unit37-hook-identity/run.sh"], check=True,
+                   env={**os.environ, "DSH_UNIT37_UPSTREAM": str(patched)})
     check_claim_crash(patched)
+    subprocess.run([sys.executable, ROOT / "evidence/turns/unit17-stop-boundary/optional-discard/check.py",
+                    "--patched-host", patched], check=True)
     print("claim crash: only the missing lane was restored across two cold opens", flush=True)
     (tmp / "steer.json").write_text(json.dumps(record_steer_recovery(patched, True)))
     record_system(tmp, patched)
@@ -745,7 +757,7 @@ def main():
         record_original(smh, Path(sys.argv[2]), protocol)
         return
     inputs, protocol, smh = setup()
-    prune_host_cache({pinned_revision(False), pinned_revision(True)})
+    prune_host_cache({pinned_revision(False), pinned_revision(True), PRE_DISCARD})
     with tempfile.TemporaryDirectory(prefix="smh-recorded-") as name:
         tmp = Path(name).resolve()
         base = tmp / "original"

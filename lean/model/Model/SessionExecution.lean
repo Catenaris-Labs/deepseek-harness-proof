@@ -4,7 +4,7 @@ import Model.Session
 namespace Model
 
 /-- Change only the batch writer and execution-field policy. The recorded patch
-    stack uses (true,false); the separate Unit 4 patch freezes the fields. -/
+    fork rejects duplicate IDs and freezes execution identity. -/
 def executionMachine (checkIds freeze : Bool) : Smh.Machine SessionState SessionOp where
   init := {}
   step s e := match e with

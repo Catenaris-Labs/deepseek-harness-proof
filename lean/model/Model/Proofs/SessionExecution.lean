@@ -5,7 +5,7 @@ import Model.Proofs.Session
 namespace Model
 
 theorem stack_execution_step (s : SessionState) (e : SessionOp) :
-    (executionMachine true false).step s e = sessionStep s e := by cases e <;> rfl
+    (executionMachine true true).step s e = sessionStep s e := by cases e <;> rfl
 
 /-- Rejection leaves even the previous session history, pending calls and visits intact. -/
 theorem reject_entire_duplicate_batch (s : SessionState) (t n : Nat) (calls : List (ToolCallId × CallHead))

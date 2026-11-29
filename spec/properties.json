@@ -58,7 +58,7 @@
   {
     "id": "gate.args",
     "unit": 4,
-    "claim": "实际执行、会话日志与结果观察者看到的是同一个调用（名称与参数不可被插件改写）。",
+    "claim": "调用身份在实际执行、会话日志和结果观察中一致。执行对象封闭，包装层仅可临时替换 signal。",
     "rules": "spec/gate/unit4-args.md",
     "theorems": [
       "Unit4.ran_as_logged",
@@ -68,9 +68,10 @@
     "evidence": [
       "evidence/gate/unit4-args/smh.json",
       "evidence/gate/unit4-args/probe.ts",
-      "evidence/gate/unit4-args/bugs/fix-freeze-identity.diff"
+      "upstream/packages/core/tools/src/pipeline.ts",
+      "evidence/gate/unit37-hook-identity/hook-identity.e2e.ts"
     ],
-    "status": "fix-outside-baseline",
+    "status": "fixed",
     "findings": [
       5
     ]
@@ -922,9 +923,10 @@
       "Model.frozen_dispatch_agrees_with_journal"
     ],
     "evidence": [
-      "evidence/gate/unit4-args/bugs/fix-freeze-identity.diff"
+      "upstream/packages/core/tools/src/pipeline.ts",
+      "evidence/gate/unit37-hook-identity/hook-identity.e2e.ts"
     ],
-    "status": "fix-outside-baseline",
+    "status": "fixed",
     "findings": [
       5
     ],
@@ -1303,7 +1305,7 @@
   {
     "id": "regression.ui-commits",
     "unit": null,
-    "claim": "从原版到修复版逐个提交录制生产环境的工具卡组件（卡片 176 组、冷启动卡头 24 组、分页窗口 172 组）：第 3、4 处的两个修复提交各自只在自己的触发条件上改变结果，且都至少改变一组；其余七个提交完全不改变工具卡。",
+    "claim": "从原版到修复版逐个提交录制生产环境的工具卡组件（卡片 176 组、冷启动卡头 24 组、分页窗口 172 组）：第 3、4 处的两个修复提交各自只在自己的触发条件上改变结果，且都至少改变一组；其余八个提交完全不改变工具卡。",
     "rules": null,
     "theorems": [
       "Model.raw_rows_match_occurrence",
@@ -1312,6 +1314,39 @@
     "evidence": [
       "evidence/ui/unit35-paged-card/compare-windows.mjs",
       "evidence/shared/check-recorded-cases.py"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "regression.tool-identity",
+    "unit": 4,
+    "claim": "四阶段的名称和参数动作共 256 组。另对 12 个字段各枚举 16 种写入阶段组合，仅 signal 可写。未尝试受保护写入时两版观测相同，遗漏后置替换或 parent 写入的触发条件均被内核拒绝。",
+    "rules": null,
+    "theorems": [
+      "ToolIdentityCertificate.frame",
+      "ToolIdentityCertificate.fieldTraceFrame",
+      "ToolIdentityCertificate.fieldFrame"
+    ],
+    "evidence": [
+      "evidence/shared/certificates/ToolIdentity.lean",
+      "evidence/shared/runtime_certificates.py"
+    ],
+    "status": "holds"
+  },
+  {
+    "id": "regression.durable-discard",
+    "unit": 21,
+    "claim": "丢弃的原记录经过任意后续事件仍保留身份。中途未重新领取该消息 ID 时，重启前后该 ID 的队列条目相同，包括来源队列、相对顺序和份数。无丢弃事件的历史与既有恢复相同。",
+    "rules": null,
+    "theorems": [
+      "Model.recovery_without_discard",
+      "Model.discard_restart_does_not_enqueue",
+      "Model.discarded_claim_after_restart",
+      "Model.recovery_frame"
+    ],
+    "evidence": [
+      "evidence/turns/unit17-stop-boundary/optional-discard/check.py",
+      "evidence/shared/crash-prefix-sweep.ts"
     ],
     "status": "holds"
   }

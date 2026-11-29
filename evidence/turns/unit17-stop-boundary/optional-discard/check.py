@@ -1,10 +1,11 @@
-"""Compare the explicit-discard crash on the proof baseline and its optional overlay."""
+"""Compare the explicit-discard crash on the archived and pinned Hosts."""
+import argparse
 import os
-from pathlib import Path
 import runpy
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 
 def main():
@@ -12,20 +13,24 @@ def main():
     shared_dir = unit.parents[1] / "shared"
     sys.path.insert(0, str(shared_dir))
     shared = runpy.run_path(str(shared_dir / "check-recorded-cases.py"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--patched-host", type=Path)
+    args = parser.parse_args()
+    suite = "optional-discard/discard-crash.e2e.ts"
     with tempfile.TemporaryDirectory(prefix="claim-discard-") as directory:
-        host = shared["build_host"](Path(directory), True)
-        suite = "optional-discard/discard-crash.e2e.ts"
-        shared["check_claim_crash"](host, suite)
-        print("baseline: explicit discard before turn/end restored both claimed IDs", flush=True)
-        subprocess.run(["git", "apply", unit / "fix-durable-claim-discard.diff"], cwd=host, check=True)
-        bin_dir = host / "node_modules/.bin"
-        env = {**os.environ, "PATH": str(bin_dir) + os.pathsep + os.environ["PATH"]}
-        subprocess.run([bin_dir / "pnpm", "run", "build:artifacts"], cwd=host, env=env, check=True)
-        suites = ["packages/core/agent-loop", "packages/core/session", "packages/core/agent",
-                  "packages/acp", "packages/subagent", "packages/goal", "packages/api/session-controller"]
-        subprocess.run([bin_dir / "vitest", "run", "--no-cache", *suites], cwd=host, check=True)
-        shared["check_claim_crash"](host, suite, durable=True)
-        print("optional patch: no discarded ID restored across two cold opens or recorded decision prefixes")
+        # Match the full suite's lock order when a standalone run uses the same cache.
+        fixed = args.patched_host.resolve() if args.patched_host else shared["build_host"](Path(directory), True)
+        archive_dir = Path(directory) / "previous"
+        archive_dir.mkdir()
+        previous = shared["build_host"](archive_dir, True, shared["PRE_DISCARD"])
+        shared["check_claim_crash"](previous, suite)
+        print("explicit discard: pre-discard Host restored both IDs", flush=True)
+        shared["check_claim_crash"](fixed, suite, durable=True)
+        subprocess.run(["node", "--import", previous / "node_modules/tsx/dist/loader.mjs",
+                        unit / "optional-discard/legacy-reader.mjs", fixed / shared["CRASH_LOGS"]],
+                       cwd=previous, env={**os.environ, "TSX_TSCONFIG_PATH": str(previous / "tsconfig.json")},
+                       check=True)
+        print("explicit discard: two cold opens and partial repair prefixes kept both IDs discarded", flush=True)
 
 
 if __name__ == "__main__":

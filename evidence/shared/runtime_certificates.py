@@ -199,6 +199,73 @@ def certify_baseline(host, directory, patched):
         shutil.copyfile(ROOT / path, dest)
         return dest
 
+    tool = stage_probe("evidence/gate/unit4-args/probe.ts")
+    stage_probe("evidence/gate/unit4-args/package.json")
+    domain = json.loads((ROOT / "evidence/gate/unit4-args/domain.json").read_text())["fields"]
+    cases = [dict(zip(domain, edits)) for edits in itertools.product(*(v["enum"] for v in domain.values()))]
+    protocol = "".join(json.dumps({"id": i, "input": case}) + "\n" for i, case in enumerate(cases))
+    samples = probe(host, tool, stdin=protocol)
+    if [sample["id"] for sample in samples] != list(range(len(cases))):
+        raise ValueError("incomplete or reordered unit 4 probe responses")
+    rows = []
+    for case, sample in zip(cases, samples):
+        o = sample["output"]
+        def pair(stage):
+            return tup(string(o[stage + "Tool"]), string(o[stage + "Text"]))
+        body = "none" if o["executedTool"] is None and o["executedText"] is None else "some " + pair("executed")
+        optional = lambda v: "none" if v is None else "some " + string(v)
+        rows.append((tuple(map(ctor, case.values())),
+                     tup(body, pair("logged"), pair("observed"), optional(o["renderedText"]),
+                         boolean(o["isError"]), optional(o["code"]))))
+    check(4, "ToolIdentity", tag+"ToolIdentity", ["Action"]*4, "Observation", "execute "+flag, rows,
+          regression=fix(patched, "trigger x0 x1 x2 x3", "execute false", "frame x0 x1 x2 x3 h"))
+    if patched:
+        # Deliberately omit post-policy. Its write after body entry changes the returned result.
+        code = source("ToolIdentity", "fixedControl", ["Action"]*4, "Observation", "execute true", rows)
+        code += """namespace ToolIdentityCertificate
+def omitsPost (p g w _ : Action) := trigger p g w .keep
+example : omitsPost .keep .keep .keep .replaceArgs = false →
+    measured .keep .keep .keep .replaceArgs = execute false .keep .keep .keep .replaceArgs := by decide
+end ToolIdentityCertificate
+"""
+        project, = ROOT.glob("lean/properties/gate/unit4-*")
+        control = subprocess.run([LAKE, "env", "lean", "--stdin"], cwd=project, input=code,
+                                 text=True, capture_output=True)
+        if control.returncode != 1 or "is false" not in control.stdout or "fixedControl" not in control.stdout:
+            raise RuntimeError("unexpected wrong-trigger control: " + control.stdout[:1000])
+        print("Unit 4: kernel rejected the trigger omitting post-policy replacement", flush=True)
+
+    phases = ("pre", "guard", "wrapper", "post")
+    slots = ("name", "arguments", "callId", "rootCallId", "agent", "toolSet", "parent", "schema",
+             "token", "deferContext", "concludeTurn", "signal")
+    paths = list(itertools.product(slots, *[(False, True)] * len(phases)))
+    protocol = "".join(json.dumps({"id": i, "input": {"field": slot, "writes": dict(zip(phases, mask))}}) + "\n"
+                       for i, (slot, *mask) in enumerate(paths))
+    samples = probe(host, tool, stdin=protocol)
+    if [row["id"] for row in samples] != list(range(len(paths))):
+        raise ValueError("incomplete or reordered unit 4 field recordings")
+    field_rows = [(tuple(map(ctor, path)), seq(row["output"], lambda x: "none" if x is None else "some " + boolean(x)))
+                  for path, row in zip(paths, samples)]
+    check(4, "ToolIdentity", tag+"ExecutionFields", ["Field"]+["Bool"]*4, "List (Option Bool)",
+          "writes "+flag, field_rows, regression=fix(patched, "fieldTrigger x0 x1 x2 x3 x4",
+          "writes false", "fieldFrame x0 x1 x2 x3 x4 h"))
+
+    if patched:
+        # A predicate that exempts parent writes would certify the original writable slot here.
+        control_source = source("ToolIdentity", "fieldControl", ["Field"]+["Bool"]*4, "List (Option Bool)",
+                                "writes true", field_rows)
+        control_source += """namespace ToolIdentityCertificate
+def omitsParent (f : Field) (p g w t : Bool) := f != .parent && fieldTrigger f p g w t
+example : omitsParent .parent false false true false = false →
+    measured .parent false false true false = writes false .parent false false true false := by decide
+end ToolIdentityCertificate
+"""
+        control = subprocess.run([LAKE, "env", "lean", "--stdin"], cwd=project, input=control_source,
+                                 text=True, capture_output=True)
+        if control.returncode != 1 or "is false" not in control.stdout or "fieldControl" not in control.stdout:
+            raise RuntimeError("unexpected field-trigger control: " + control.stdout[:1000])
+        print("Unit 4: kernel rejected the trigger omitting parent writes", flush=True)
+
     writer = host / "packages/core/agent-loop/tests/certificate-batch.mjs"
     shutil.copyfile(SUPPORT / "record-batch.mjs", writer)
     rows = []

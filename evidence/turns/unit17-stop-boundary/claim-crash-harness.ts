@@ -68,7 +68,7 @@ export async function observeClaimCrash(mode: 'partial' | 'discard') {
       if (pass === 0) await cold.host.crash()
     }
     expect(new Set(children.map(h => h.pid)).size).toBe(3)
-    return {prefix, step, turn, coldOpens}
+    return {sessionId, prefix, step, turn, coldOpens}
   } finally {
     try { for (const child of children.reverse()) await child.close() }
     finally { await rm(world,{recursive:true,force:true}) }

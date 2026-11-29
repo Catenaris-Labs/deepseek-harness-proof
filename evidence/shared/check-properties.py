@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -97,7 +98,12 @@ def check(props, index):
 
 def table(props, index):
     def link(path, line=None):
-        rel = Path("../" + path).as_posix()
+        # A path inside the submodule only resolves on GitHub through the fork at the pinned commit.
+        if path.startswith("upstream/"):
+            pinned = subprocess.check_output(["git", "-C", str(ROOT / "upstream"), "rev-parse", "HEAD"], text=True).strip()
+            rel = f"https://github.com/VeriInfra-Lab/deepseek-harness-fork/blob/{pinned}/{path.removeprefix('upstream/')}"
+        else:
+            rel = Path("../" + path).as_posix()
         return f"{rel}#L{line}" if line else rel
 
     lines = ["# 性质追溯表", "",

@@ -240,7 +240,7 @@ footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--m
       <div class="card"><h4><span lang="zh">与真实代码对照（差分测试）</span><span lang="en">Compare with the real code (differential testing)</span></h4>
         <p><span lang="zh">给语义模型和真实代码同样的输入，比较结果；输入有限时就把所有情况都试一遍。用了四种方法：</span><span lang="en">The semantic model and the real code get the same inputs and their results are compared, covering every case where the inputs are finite. Four methods are used:</span></p>
         <ul class="plain small">
-          <li><span lang="zh"><b>逐个输入比较</b>：用 <a href="https://github.com/VeriInfra-Lab/semantic-modeling-harness">smh</a> 把每个输入分别交给两边，比较输出。</span><span lang="en"><b>Input by input</b>: <a href="https://github.com/VeriInfra-Lab/semantic-modeling-harness">smh</a> feeds each input to both sides and compares the outputs.</span></li>
+          <li><span lang="zh"><b>逐个输入比较</b>：用 smh 把每个输入分别交给两边，比较输出。</span><span lang="en"><b>Input by input</b>: smh feeds each input to both sides and compares the outputs.</span></li>
           <li><span lang="zh"><b>真实运行录制</b>：录下真实程序运行的每一步，交给语义模型重放。</span><span lang="en"><b>Recorded runs</b>: every step of a real run is recorded and replayed through the semantic model.</span></li>
           <li><span lang="zh"><b>内核证书</b>：把真实代码的全部输出写成 Lean 表格，由 Lean 逐条核验与语义模型相同。</span><span lang="en"><b>Kernel certificates</b>: all outputs of the real code are written as a Lean table, and Lean checks each entry against the semantic model.</span></li>
           <li><span lang="zh"><b>崩溃扫描</b>：假设程序在日志写到任意一处时崩溃，检查重启后的状态。</span><span lang="en"><b>Crash sweeps</b>: the program is assumed to crash after every possible log record, and the state after restart is checked.</span></li>

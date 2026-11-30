@@ -22,7 +22,7 @@ structure Frame where
   snapB : Option Names
   deriving Lean.FromJson
 
-structure Observation where
+structure VisibilityFrames where
   steps : List Frame
   deriving Lean.FromJson
 
@@ -127,7 +127,7 @@ private def frameMatches (v : Variant) (w : Witnesses) (f : Frame) : Bool :=
     f.snapA == w.snapshot.map (fun _ => ⟨none, none⟩) &&
     f.snapB == w.snapshot.map (fun saved => viewNames (saved.filter current.contains))
 
-def accepts (v : Variant) (i : VisibilityInput) (o : Observation) : Bool := Id.run do
+def accepts (v : Variant) (i : VisibilityInput) (o : VisibilityFrames) : Bool := Id.run do
   if i.steps.length != o.steps.length then return false
   let mut w : Witnesses := {}
   for ((op, frame), ix) in (i.steps.zip o.steps).zipIdx do

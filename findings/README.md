@@ -4,13 +4,13 @@
 
 | # | 应当成立的性质 | 严重度 | 状态 |
 | --- | --- | --- | --- |
-| [1](01-duplicate-batch-ids/README.md) | 同一批工具调用的日志总能读回 | 高 | 已修复：[1bcf574](https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/1bcf5741ba0fd42fc59a00ccf6f670df4ed31b1c) |
-| [2](02-claimed-prompt-lost-on-crash/README.md) | 已受理的消息在崩溃恢复后仍会交付 | 中 | 已修复：[b785391](https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/b7853914bc6649b5482f13c3ed0e908acbf95271) |
-| [3](03-unstarted-card-header/README.md) | 冷加载后，未启动的工具卡保留工具名和参数 | 中低 | 已修复：[d2edc18](https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/d2edc1866c2ba782bd4c21f76f1c9bc17629e5e6) |
-| [4](04-reused-id-merges-cards/README.md) | 每次调用对应一张独立的工具卡 | 中低 | 已修复：[2a290bb](https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/2a290bbcf84f7da916f085361f4e6241ff1c3a21) |
-| [5](05-plugin-rewrites-identity/README.md) | 实际执行、日志与观察者看到的是同一个调用 | 低 | 已修复：[ef64b7d](https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/ef64b7d0713a0c0f9c364b8251e287a6e9991d51) |
-| [6](06-pending-approval-undecided/README.md) | 崩溃时待定的审批会得到决定 | 低 | 已修复：[cd0b1a4](https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/cd0b1a47e4230d26e5d999bc41cf991f1c313d43) |
-| [7](07-stale-version-link/README.md) | 版本链接只返回该版本的内容 | 低 | 已修复：[975a622](https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/975a622b103bc39a740877c6625ccc3b69fe6ab6) |
-| [8](08-steer-split-loses-prompt/README.md) | 在任意崩溃前缀下，插话之后的消息仍在某个队列中 | 中低 | 已修复：[d0834c3](https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/d0834c3688644628698092d6e9947474def2b369) |
-| [9](09-unsettled-job-registration/README.md) | 每个任务登记都有对应的结算记录 | 低 | 已修复：[1ce6a92](https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/1ce6a92bf1ce1197c97e2dca75173b0ca0658ed9) |
-| [10](10-cancel-drops-claimed-prompt/README.md) | 普通 Web 停止保留已领取、未写入历史的输入 | 中 | 已修复：[46d0c6f](https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/46d0c6f9885ae50dee780fb3d1be5d637bd0afa0) |
+| [1](01-duplicate-batch-ids/README.md) | 同一批工具调用的日志总能读回 | 高 | 已修复：[2e2cda1](https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/2e2cda11a25a385e3bf01b2d722f95835ab2f4a5) |
+| [2](02-claimed-prompt-lost-on-crash/README.md) | 已受理的消息在崩溃恢复后仍会交付 | 中 | 已修复：[38ca760](https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/38ca7609ad658161f373859691af06b120e26b8b) |
+| [3](03-unstarted-card-header/README.md) | 冷加载后，未启动的工具卡保留工具名和参数 | 中低 | 已修复：[7cd1a52](https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/7cd1a52a6b71911bdb1e608848bbf605253eb5ff) |
+| [4](04-reused-id-merges-cards/README.md) | 每次调用对应一张独立的工具卡 | 中低 | 已修复：[f29dacf](https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/f29dacf65f1f3695d09a3f2e84ddacb3e5de8634) |
+| [5](05-plugin-rewrites-identity/README.md) | 实际执行、日志与观察者看到的是同一个调用 | 低 | 已修复：[254a15c](https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/254a15cc185759b71402aa765baff64036f6de95) |
+| [6](06-pending-approval-undecided/README.md) | 崩溃时待定的审批会得到决定 | 低 | 已修复：[02783d8](https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/02783d88dc10e455a475fed5969f58676218f721) |
+| [7](07-stale-version-link/README.md) | 版本链接只返回该版本的内容 | 低 | 已修复：[850bdfd](https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/850bdfde0fa181434897d921534262ddcaad65e6) |
+| [8](08-steer-split-loses-prompt/README.md) | 在任意崩溃前缀下，插话之后的消息仍在某个队列中 | 中低 | 已修复：[f7140ba](https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/f7140baced00e7dd4405ee1dc37df28d2f8ef77b) |
+| [9](09-unsettled-job-registration/README.md) | 每个任务登记都有对应的结算记录 | 低 | 已修复：[805a09f](https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/805a09f85acf79ac40b7bbd1b384f708ed65a084) |
+| [10](10-cancel-drops-claimed-prompt/README.md) | 普通 Web 停止保留已领取、未写入历史的输入 | 中 | 已修复：[d953755](https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/d9537550761820b5735c9bfa90ba1019dc0ef520) |

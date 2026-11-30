@@ -108,7 +108,7 @@ python3 triage.py report.json
 
 在干净的 `2e39e70` 源码及当前带修复的工作树上，用锁定的 smh `67df033` 各跑了相同的 16 组输入。输入交叉两种执行路径、两个根 callId 及四个实参值（空字符串、非 ASCII 文本、数字、null）。模型按实参的 JSON 类型推导能否通过定义校验，访问和审计保留原值。PTC 使用生产绑定与分派器，解释器由夹具提交一次子调用。[输入域](../../../evidence/gate/unit4-args/identity-domain.json) · [差分配置](../../../evidence/gate/unit4-args/identity.smh.json) · [实现探针](../../../evidence/gate/unit4-args/identity-probe.ts)
 
-Lean 从输入推导访问顺序、callId、根 ID、原 agent 与工具集的引用关系，以及父 token 是否匹配。Native 期望没有父引用；PTC 子调用期望父引用就是外层的 token。每次访问都与输入比对。Native 的持久化调用和 PTC 子分派的开始、结算日志分别核对；子记录同时核对 rootCallId、parentCallId 与 subCallId。日志中无法序列化的对象引用在进程内观测。有效参数进入用户工具体；非法参数在定义的校验层返回 `INVALID_ARGS`，策略和结果访问仍可见。[模型与定理](../../../lean/properties/gate/unit4-args/Unit4/Proofs.lean) · [定义校验入口](https://github.com/VeriInfra-Lab/deepseek-harness-fork/blob/ef64b7d0713a0c0f9c364b8251e287a6e9991d51/packages/core/tools/src/schema.ts#L599)
+Lean 从输入推导访问顺序、callId、根 ID、原 agent 与工具集的引用关系，以及父 token 是否匹配。Native 期望没有父引用；PTC 子调用期望父引用就是外层的 token。每次访问都与输入比对。Native 的持久化调用和 PTC 子分派的开始、结算日志分别核对；子记录同时核对 rootCallId、parentCallId 与 subCallId。日志中无法序列化的对象引用在进程内观测。有效参数进入用户工具体；非法参数在定义的校验层返回 `INVALID_ARGS`，策略和结果访问仍可见。[模型与定理](../../../lean/properties/gate/unit4-args/Unit4/Proofs.lean) · [定义校验入口](https://github.com/VeriInfra-Lab/deepseek-harness-fork/blob/254a15cc185759b71402aa765baff64036f6de95/packages/core/tools/src/schema.ts#L599)
 
 在隔离的原版源码副本上，用这个输入域重跑相同行列及替换文本的 19 个生成变异体。新域检出 **9/19**，含旧域已检出的全部 4 个，新增 5 个涉及父调用的执行器选择、agent、工具集、父引用及 schema 的传递。10 个存活，其中 6 个运行到了变异位置，4 个未到达。原 256 组的 4/19 是先前记录。这次没有把两批用例的分数相加，也没有重跑原域。
 

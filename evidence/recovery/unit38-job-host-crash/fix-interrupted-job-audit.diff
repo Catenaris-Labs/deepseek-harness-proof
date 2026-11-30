@@ -778,7 +778,7 @@ index 0000000000..6d274d5557
 +  }))
 +}
 diff --git a/packages/jobs/jobs-local/tests/jobs.spec.ts b/packages/jobs/jobs-local/tests/jobs.spec.ts
-index 731f2e2890..e6b0167808 100644
+index 731f2e2890..ab1714cfc0 100644
 --- a/packages/jobs/jobs-local/tests/jobs.spec.ts
 +++ b/packages/jobs/jobs-local/tests/jobs.spec.ts
 @@ -1,8 +1,8 @@
@@ -792,7 +792,7 @@ index 731f2e2890..e6b0167808 100644
  import type { ToolCallId } from '@deepseek-ai/dsh-llm/types'
  import { createUserMessage } from '@deepseek-ai/dsh-llm'
  import AgentRegistry from '@deepseek-ai/dsh-agent'
-@@ -1560,6 +1560,180 @@ describe('owned job Session lifecycle records', () => {
+@@ -1560,6 +1560,192 @@ describe('owned job Session lifecycle records', () => {
    beforeEach(async () => { ctx = await harness() })
    afterEach(async () => { await ctx.fiber.dispose() })
 
@@ -823,6 +823,18 @@ index 731f2e2890..e6b0167808 100644
 +      detachAgent()
 +      detachSession()
 +    }
++  })
++
++  it('leaves pending registrations untouched when a settlement has no matching registration', async () => {
++    await ctx.plugin(SessionStore)
++    const session = ctx.sessions.create(brandString<SessionId>('unmatched-settlement'))
++    const registered = { jobId: brandString<JobId>('pending'), owner: session.id, kind: 'bash', label: 'pending', startedAt: 1 }
++    session.append('job/registered', registered)
++    session.append('job/settled', {
++      ...registered, jobId: brandString<JobId>('other'), finishedAt: 2, status: 'completed', cause: 'producer', producerReported: true,
++    })
++    expect(ctx.sessionProjections.checkpoint(session).localJobAudit?.val)
++      .toEqual({ owner: session.id, pending: [registered] })
 +  })
 +
 +  it('settles only the child registration when a fork inherits a pending parent job', async () => {

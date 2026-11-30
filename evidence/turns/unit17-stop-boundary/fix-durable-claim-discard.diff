@@ -3242,13 +3242,38 @@ index eddd8855f7..c113029cd3 100644
 
  /** The appendable event-type keys of {@link SessionEventMap}, plugin-merged extensions included. */
 diff --git a/packages/core/session/tests/repair.spec.ts b/packages/core/session/tests/repair.spec.ts
-index a0bf48af75..28905e0565 100644
+index a0bf48af75..5634ef35be 100644
 --- a/packages/core/session/tests/repair.spec.ts
 +++ b/packages/core/session/tests/repair.spec.ts
-@@ -35,6 +35,39 @@ function openTurnClosers(events: readonly SessionEvent[], cause: OpenTurnCloseCa
+@@ -1,6 +1,6 @@
+ import { describe, expect, it } from 'vitest'
+ import { brandString } from '@deepseek-ai/dsh-brand'
+-import { type ToolCallId , createMessage, createToolResultMessage } from '@deepseek-ai/dsh-llm'
++import { type ToolCallId , createMessage, createToolResultMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
+ import { interruptedTurnClosers as repairInterruptedTurn, SessionSeq, TOOL_NOT_STARTED, TOOL_OUTCOME_UNKNOWN, ToolCallRecovery } from '../src/index.ts'
+ import { openTurnClosers as closeOpenTurn, type OpenTurnCloseCause } from '../src/repair.ts'
+ import type { SessionEvent as LogicalSessionEvent, SurfaceEvent } from '../src/index.ts'
+@@ -35,6 +35,56 @@ function openTurnClosers(events: readonly SessionEvent[], cause: OpenTurnCloseCa
  const userTurnStart = (turn: number, seq: number): SessionEvent =>
    ({ type: 'turn/start', seq, time: seq, data: { turn } })
 
++it('restores only the claimed messages omitted from a durable discard', () => {
++  const input = (text: string) => createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text }] })
++  const discarded = input('discard'), retained = input('retain')
++  const prefix = [
++    userTurnStart(1, 0),
++    { type: 'agent/inbox/spliced', seq: 1, time: 1,
++      data: { target: 'next-step', start: 0, inserted: [discarded, retained] } },
++    { type: 'agent/inbox/spliced', seq: 2, time: 2,
++      data: { target: 'next-step', start: 0, removedCount: 2, inserted: [] } },
++    { type: 'agent/inbox/claims-discarded', seq: 3, time: 3, data: { messageIds: [discarded.id] } },
++  ]
++  const closers = interruptedTurnClosers(prefix)
++  expect(closers.flatMap(event => event.type === 'agent/inbox/spliced' ? [event.data] : []))
++    .toEqual([{ target: 'next-step', start: 0, inserted: [retained] }])
++  expect(interruptedTurnClosers([...prefix, ...closers])).toEqual([])
++})
++
 +it('requeues only unadmitted claims and tolerates a partial recovery append', () => {
 +  const input = (text: string) => createMessage({
 +    role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text }],

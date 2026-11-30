@@ -64,7 +64,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 **阶段一：语义建模。**
 
 1. **把代码翻译成 Lean。** 逐个函数、逐个状态机，用可执行的 Lean 函数描述 TypeScript 代码实际怎么做，包括它的 bug。原版和修复版行为不同的地方，各有一份模型。
-2. **用真实代码核对模型。** 用 [semantic-modeling-harness](https://github.com/VeriInfra-Lab/semantic-modeling-harness/tree/dc1155493e2aaacd44895c37325fcb13c63eadbe)（smh）枚举输入，同一个输入分别交给 Lean 模型和真实代码（通过一个不含逻辑、只做翻译的 probe），比较输出。真实 Host 录制、Lean 内核证书和崩溃前缀扫描也以同样的方式比较模型和代码。输入空间尽量做成有限的，以便穷举。
+2. **用真实代码核对模型。** 用 [semantic-modeling-harness](https://github.com/VeriInfra-Lab/semantic-modeling-harness/tree/a1f8d719cf53933e5b08e1597c047beb44ab1e7e)（smh）枚举输入，同一个输入分别交给 Lean 模型和真实代码（通过一个不含逻辑、只做翻译的 probe），比较输出。真实 Host 录制、Lean 内核证书和崩溃前缀扫描也以同样的方式比较模型和代码。输入空间尽量做成有限的，以便穷举。
 3. **不一致就改模型。** 这一阶段的不一致说明模型写错了，要写明理由并改到与代码一致为止。我们故意改错模型、手写贴近现实的 bug 补丁、自动生成变异体，确认检查能发现差异；每个没被发现的变异体都要说明原因。
 
 **阶段二：证明。**

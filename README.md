@@ -137,7 +137,7 @@ A code comment shows this is intentional, but the documentation does not say so.
 
 #### Open questions for the authors
 
-**Q1. Should an unknown tool ever prompt for approval?** The documentation leaves the lookup order open. On both pinned versions, a policy that asks for approval can reach the approval responder for an unknown tool. The tool body never runs. The early-rejection reading rejects 600 of 21,000 inputs on each version. The dispatch-time reading accepts all 21,000. The probe measures delivery to the approval responder; the unit does not render a browser dialog.
+**Q1. Should an unknown tool ever prompt for approval?** The documentation leaves the lookup order open. On both pinned versions, a policy that asks for approval can reach the approval responder for an unknown tool. The tool body never runs. The early-rejection reading rejects 600 of 21,000 inputs on each version. The dispatch-time reading accepts all 21,000. The unit 1 probe records whether the approval responder receives a request. This test does not render a browser dialog.
 
 **Q2. Which takes precedence if approval is rejected during cancellation?** On each version, 240 inputs reached the approval responder during cancellation. The service recorded `cancelled` every time. No case reached the `rejected` branch that would distinguish the two priorities. The question remains open.
 

@@ -118,6 +118,12 @@ def sweep_crash_prefixes(host, patched):
     counts = summary["violations"]
     print(f"crash prefixes {summary['baseline']}: steer-split={counts.get('steer-split', 0)}, "
           f"job-unsettled={counts.get('job-unsettled', 0)}", flush=True)
+    if "jobAudit" in summary:
+        audit = summary["jobAudit"]
+        if audit["mismatches"]:
+            raise ValueError(f"job audit projection differs from the history scan on {audit['mismatches']} repairs")
+        print(f"job audit: projection equals the history scan on {audit['compared']} repairs "
+              f"({audit['nonempty']} with pending settlements)", flush=True)
 
 
 # What the cold-repair fixes add when a fixed Host opens a log written by the original Host.

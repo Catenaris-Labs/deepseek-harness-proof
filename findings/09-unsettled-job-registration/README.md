@@ -8,7 +8,7 @@
 
 **证据。** 原版前缀扫描有 10 次冷打开留下孤立登记。修复版在 187 份日志的 3,611 个记录前缀上做了 9,180 次冷打开（含部分补记），未出现孤立登记。单元 38 在生产者运行、正常完成、被终止以及大输出完成四种情况下分别杀掉 Host，检查只读历史、可写恢复和第二次重启。只有运行中的登记补记中断；已存的生产者结果保持原值。任务没有重跑，也没有补发完成通知。[双基线回归](../../evidence/recovery/unit38-job-host-crash/job-crash.e2e.ts) · [前缀扫描](../../evidence/shared/crash-prefix-sweep.ts)
 
-**可写恢复怎样读取登记。** 同时装载 `sessions` 与 `sessionProjections` 时，jobs-local 注册仅供 Host 使用的 `localJobAudit` 投影（状态版本 1）。投影按登记顺序保留本会话尚未结算的任务。fork 继承的登记属于父会话，按 owner 过滤后，与原先扫描 `ownEvents()` 得到的集合相同。恢复仍会查询实时注册表，再为每个缺失任务补记；成功追加的结算一起 flush。投影折叠及检查点重放本身只计算状态。对同一批 3,611 个真实前缀固定审计时钟，用迁移前的扫描与新投影逐字段核对结算及顺序，结果全部相同；其中 2 个前缀确实有待补的结算。新增测试覆盖子会话复用父 job ID，以及可用、缺失和版本不兼容三种检查点。
+**可写恢复怎样读取登记。** 同时装载 `sessions` 与 `sessionProjections` 时，jobs-local 注册仅供 Host 使用的 `localJobAudit` 投影（状态版本 1）。投影按登记顺序保留本会话尚未结算的任务。fork 继承的登记属于父会话，按 owner 过滤后，与原先扫描 `ownEvents()` 得到的集合相同。恢复仍会查询实时注册表，再为每个缺失任务补记；成功追加的结算一起 flush。投影折叠及检查点重放本身只计算状态。`./check.sh` 的前缀扫描固定审计时钟，在每次冷修复（3,611 个真实前缀及其部分补记，共 21,971 次）时都用迁移前的历史扫描逐字段核对新投影给出的结算及顺序，结果全部相同，其中 13 次确有待补的结算。[等价核对](../../evidence/shared/crash-prefix-sweep.ts)新增测试覆盖子会话复用父 job ID，以及可用、缺失和版本不兼容三种检查点。
 
 **同进程恢复对照。** `./check.sh` 在修复版的 `jobs-local` 测试中启动一个真实登记、由测试控制完成时间的任务，再触发其所属会话的 `resume`。恢复回调返回时，原 job ID 仍为 `running`，日志中有登记且结算数为 0。生产者正常完成后，同一 owner 和 job ID 恰有一条结算，内容为 `completed / producer / producerReported: true`。[永久回归](https://github.com/VeriInfra-Lab/deepseek-harness-fork/blob/254a15cc185759b71402aa765baff64036f6de95/packages/jobs/jobs-local/tests/jobs.spec.ts) · [检查入口](../../evidence/shared/check-recorded-cases.py)
 

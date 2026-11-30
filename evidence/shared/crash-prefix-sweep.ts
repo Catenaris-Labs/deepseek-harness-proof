@@ -33,8 +33,26 @@ function repair(events: Event[], owner: string): Event[] {
   const { localJobAudit, interruptedJobs } = jobRecovery
   const state = events.reduce((prior, event) => localJobAudit.apply(prior, event), localJobAudit.init({ id: owner }))
   const jobs = interruptedJobs(state.pending, () => false, 2000000000000)
+  const legacy = legacyJobAudit(events, owner)
+  audits.compared++
+  if (legacy.length > 0) audits.nonempty++
+  if (JSON.stringify(jobs) !== JSON.stringify(legacy)) audits.mismatches.push(`${owner}@${events.length}`)
   return [...turn, ...jobs.map((data: Event) => ({ type: 'job/settled', data }))]
 }
+
+/** The fix's pre-projection audit: scan the owner's history directly. Kept here only as the equivalence oracle. */
+function legacyJobAudit(events: Event[], owner: string): Event[] {
+  const pending = new Map<string, Event>()
+  for (const event of events) {
+    if (event.type === 'job/registered' && event.data.owner === owner) pending.set(event.data.jobId, event.data)
+    if (event.type === 'job/settled' && event.data.owner === owner) pending.delete(event.data.jobId)
+  }
+  return [...pending.values()].map(job => ({
+    ...job, status: 'failed', cause: 'interrupted', producerReported: false, finishedAt: 2000000000000,
+    detail: 'Host interrupted before a producer outcome was recorded',
+  }))
+}
+const audits = { compared: 0, nonempty: 0, mismatches: [] as string[] }
 const accepted = (m: Event) => (m.source?.kind === 'user' || m.source?.kind === 'retry') && 'rpcId' in m.source
 
 /** Replay the production inbox projection, reporting the messages each splice removed. */
@@ -186,8 +204,11 @@ for (const { source, sessionId, events: full } of logs) {
   }
 }
 const sources = new Set(logs.map(l => l.source.split(':').slice(0, 2).join(':')))
+for (const where of audits.mismatches.slice(0, 20)) unexpected.push(`${where}: job audit projection differs from the history scan`)
+if (jobRecovery && audits.nonempty === 0) unexpected.push('no prefix exercised a pending job audit')
 console.log(JSON.stringify({ baseline, logs: logs.length, scenarios: sources.size, prefixes, opens,
-  violations: Object.fromEntries(seen) }))
+  violations: Object.fromEntries(seen),
+  ...(jobRecovery ? { jobAudit: { compared: audits.compared, nonempty: audits.nonempty, mismatches: audits.mismatches.length } } : {}) }))
 for (const kind of allowed[baseline]!) {
   if (!seen.has(kind)) unexpected.push(`expected ${kind} on the ${baseline} baseline but none occurred`)
 }

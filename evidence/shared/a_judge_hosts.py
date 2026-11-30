@@ -15,9 +15,15 @@ def judge_hosts(directory):
         recording["lock"](cache / (revision + ".lock"))
     if stamp and stamp.is_file() and stamp.read_text() == recording["build_key"](revision):
         host = cache / revision
+        # The batch certificate copies this exact test into the cached checkout.
+        # A previous completed recording leaves it there for the next run.
+        extra = set(git(host, "ls-files", "--others", "--exclude-standard", "--", "packages", "vendor").splitlines())
+        writer = "packages/core/agent-loop/tests/certificate-batch.mjs"
+        if writer in extra and (host / writer).read_bytes() == (ROOT / "evidence/shared/record-batch.mjs").read_bytes():
+            extra.remove(writer)
         if (git(host, "rev-parse", "HEAD") != revision or
                 git(host, "diff", "--name-only", "HEAD") or
-                git(host, "ls-files", "--others", "--exclude-standard", "--", "packages", "vendor")):
+                extra):
             raise ValueError(f"Original production sources differ from {revision} in {host}")
     else:
         host = Path(directory) / "built-host"

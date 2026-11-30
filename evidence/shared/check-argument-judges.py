@@ -3,13 +3,13 @@ from collections import Counter
 import json
 from pathlib import Path
 import os
-import runpy
 import shlex
 import shutil
 import subprocess
 import tempfile
 
-from host_baseline import ROOT, UPSTREAM, check_checkout, pinned_revision
+from a_judge_hosts import judge_hosts
+from host_baseline import ROOT
 
 UNIT = Path("evidence/gate/unit4-args")
 
@@ -85,13 +85,8 @@ if __name__ == "__main__":
     # Compare individual inputs and observations after adjudication. smh runs
     # without --baseline so the full refusal set remains visible in the report.
     known = cases(json.loads((ROOT / UNIT / "baseline.json").read_text())["results"]["dsh-2e39e70"])
-    build = runpy.run_path(str(ROOT / "evidence/shared/check-recorded-cases.py"))["build_host"]
     with tempfile.TemporaryDirectory() as directory:
         tmp = Path(directory)
-        for patched in (False, True):
-            rev = pinned_revision(patched)
-            host = UPSTREAM if patched else build(tmp, False)
-            check_checkout(host, rev)
-            label = ("patched-" if patched else "original-") + rev[:7]
+        for patched, label, host in judge_hosts(tmp):
             check(tmp, host, label, patched, known)
             check_side(tmp, host, label)

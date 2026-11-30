@@ -1,14 +1,14 @@
 """Run A-tier rule predicates against real tools from each pinned checkout."""
 import json
 import os
-import runpy
 from pathlib import Path
 import shlex
 import shutil
 import subprocess
 import tempfile
 
-from host_baseline import ROOT, UPSTREAM, check_checkout, pinned_revision
+from a_judge_hosts import judge_hosts
+from host_baseline import ROOT
 
 
 def check_q1(stage, host, label):
@@ -56,14 +56,8 @@ def check_q1(stage, host, label):
 
 
 def main():
-    original = pinned_revision(False)
-    build_host = runpy.run_path(str(ROOT / "evidence/shared/check-recorded-cases.py"))["build_host"]
     with tempfile.TemporaryDirectory() as name:
-        original_host = build_host(Path(name), False)
-        for tag, revision, host in [("original", original, original_host),
-                                    ("patched", pinned_revision(True), UPSTREAM)]:
-            check_checkout(host, revision)
-            label = f"{tag}-{revision[:7]}"
+        for _, label, host in judge_hosts(Path(name)):
             check_q1(Path(name) / label, host, label)
 
 

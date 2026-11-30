@@ -8,7 +8,8 @@ import subprocess
 import sys
 import tempfile
 
-from host_baseline import ROOT, UPSTREAM, pinned_revision, check_checkout
+from a_judge_hosts import judge_hosts
+from host_baseline import ROOT
 
 SMH = Path(os.environ.get("SMH", ROOT.parent / "semantic-modeling-harness/bin/smh")).resolve()
 sys.path.insert(0, str(SMH.parents[1]))
@@ -85,12 +86,7 @@ def check(directory, host, label):
 
 
 if __name__ == "__main__":
-    import runpy
-    build = runpy.run_path(str(ROOT / "evidence/shared/check-recorded-cases.py"))["build_host"]
-    with tempfile.TemporaryDirectory() as tmp:
-        for patched in (False, True):
-            rev = pinned_revision(patched)
-            host = UPSTREAM if patched else build(Path(tmp), False)
-            check_checkout(host, rev)
-            label = ("patched-" if patched else "original-") + rev[:7]
+    with tempfile.TemporaryDirectory() as directory:
+        tmp = Path(directory)
+        for patched, label, host in judge_hosts(tmp):
             check(Path(tmp) / label, host, label)

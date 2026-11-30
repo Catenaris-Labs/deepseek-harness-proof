@@ -3,13 +3,13 @@ from collections import Counter
 import json
 import os
 from pathlib import Path
-import runpy
 import shlex
 import shutil
 import subprocess
 import tempfile
 
-from host_baseline import ROOT, UPSTREAM, check_checkout, pinned_revision
+from a_judge_hosts import judge_hosts
+from host_baseline import ROOT
 
 
 def category(row):
@@ -58,11 +58,7 @@ def check(tmp, host, label):
 
 
 if __name__ == "__main__":
-    build = runpy.run_path(str(ROOT / "evidence/shared/check-recorded-cases.py"))["build_host"]
     with tempfile.TemporaryDirectory() as directory:
         tmp = Path(directory)
-        for patched in (False, True):
-            rev = pinned_revision(patched)
-            host = UPSTREAM if patched else build(tmp, False)
-            check_checkout(host, rev)
-            check(tmp, host, ("patched-" if patched else "original-") + rev[:7])
+        for patched, label, host in judge_hosts(tmp):
+            check(tmp, host, label)

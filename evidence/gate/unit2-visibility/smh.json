@@ -2,7 +2,8 @@
   "domain": "domain.json",
   "semantics": "../../../lean/properties/gate/unit2-visibility/.lake/build/bin/unit2-semantics chain",
   "precondition": "../../../lean/properties/gate/unit2-visibility/.lake/build/bin/unit2-semantics precondition",
+  "judge": "../../../lean/properties/gate/unit2-visibility/.lake/build/bin/unit2-semantics judge-chain",
   "implementations": {
-    "dsh-2e39e70": "../../../upstream/node_modules/.bin/tsx --tsconfig ../../../upstream/tsconfig.json probe.ts"
+    "patched-254a15c": "../../../upstream/node_modules/.bin/tsx --tsconfig ../../../upstream/tsconfig.json probe.ts"
   }
 }

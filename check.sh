@@ -52,6 +52,7 @@ took "$t"
 echo "== unit 1: both documented readings of Q1 on both checkouts"
 t=$(date +%s)
 python3 evidence/shared/check-a-judges.py
+python3 evidence/shared/check-visibility-judges.py
 took "$t"
 
 # The Host recordings dominate the run. The remaining checks read the built Lean

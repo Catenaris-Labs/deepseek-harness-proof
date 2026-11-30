@@ -146,6 +146,8 @@ A code comment shows this is intentional, but the documentation does not say so.
 
 **Q1. Should an unknown tool ever prompt for approval?** The documentation leaves the lookup order open. On both pinned versions, a policy that asks for approval can reach the approval responder for an unknown tool. The tool body never runs. The early-rejection reading rejects 600 of 21,000 inputs on each version. The dispatch-time reading accepts all 21,000. The probe measures delivery to the approval responder; the unit does not render a browser dialog.
 
+**Q4 and Q5. Which restrictions does a child scope inherit?** Both checkouts accept all 89,063 histories under the scope-chain rules. The flat glossary reading rejects 12,320. Exempting the parent’s own registrations from the parent’s inherited filter rejects 542. With an empty parent allowlist, the parent still sees its own tool and the child does not. The flat and chain readings can require different exact views. Neither subsumes the other.
+
 ### 3.3 Limitations
 
 Units 1–4 establish the original gate and lookup results above. The following limits apply to those units. Later Host, PTC and concurrency checks are listed in the [specification inventory](docs/LEAN-MODEL-COVERAGE.md).

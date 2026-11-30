@@ -36,6 +36,8 @@ def check(tmp, host, label, patched, known):
     for reading in ("frozen", "transform"):
         cfg = directory / "smh.json"
         cfg.write_text(json.dumps({"domain": "domain.json", "implementations": {label: ts},
+                                   "semantics": shlex.join(["python3", str(ROOT / "evidence/shared/run-argument-model.py"),
+                                                           "patched" if patched else "original"]),
                                    "judge": shlex.join([str(binary), "judge-" + reading])}))
         report = directory / "report.json"
         run = subprocess.run([smh, "check", cfg, "--show", "1", "--report", report], cwd=directory)
@@ -44,7 +46,7 @@ def check(tmp, host, label, patched, known):
         rows = cases(r)
         expected = 0 if patched else (170 if reading == "frozen" else 39)
         if (run.returncode != int(expected > 0) or data["run"]["cases"] != 256 or r["truncated"]
-                or r["knownCount"] or len(rows) != expected or r["rejectionCount"] != expected
+                or r["mismatchCount"] or r["knownCount"] or len(rows) != expected or r["rejectionCount"] != expected
                 or any(known.get(k) != observation for k, observation in rows.items())):
             raise ValueError(f"{label} {reading}: unexpected execution or audit result")
         if not patched and reading == "transform":
@@ -52,7 +54,7 @@ def check(tmp, host, label, patched, known):
             expected_ids = [16, 17, 18, 19, 28, 29, 30, 31, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 208, 209, 210, 211, 220, 221, 222, 223]
             if sorted(rows) != expected_ids or guards != {"replaceName": 23, "replaceArgs": 16}:
                 raise ValueError(f"{label} transform: unexpected guard effects {guards}")
-        print(f"{label} Q3 {reading}: {len(rows)}/256 rejected", flush=True)
+        print(f"{label} Q3 {reading}: {len(rows)}/256 rejected, 0 model differences", flush=True)
 
 
 def check_side(tmp, host, label):

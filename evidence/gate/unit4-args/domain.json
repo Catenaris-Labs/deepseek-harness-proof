@@ -1,5 +1,6 @@
 {
   "compareErrors": true,
+  "observe": ["executedTool", "executedText", "loggedTool", "loggedText", "observedTool", "observedText", "renderedText", "isError", "code"],
   "fields": {
     "pre": {"enum": ["keep", "replaceArgs", "mutateArgs", "replaceName"]},
     "guard": {"enum": ["keep", "replaceArgs", "mutateArgs", "replaceName"]},

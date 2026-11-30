@@ -1,5 +1,6 @@
 {
   "domain": "domain.json",
+  "semantics": "python3 ../../shared/run-argument-model.py patched",
   "judge": "../../../lean/properties/gate/unit4-args/.lake/build/bin/unit4-judge judge-frozen",
   "implementations": {
     "patched-254a15c": "../../../upstream/node_modules/.bin/tsx --tsconfig ../../../upstream/tsconfig.json probe.ts"

@@ -405,6 +405,7 @@ theorem accepted_prompt_delivered (history : List ClaimRecoveryOp) :
   <section id="open-questions">
     <h2><span lang="zh">待问作者的问题</span><span lang="en">Open questions for the authors</span></h2>
     <p><span lang="zh">Q1 · 策略要求询问时，未知工具仍能触发审批，但工具体从不执行。文档未规定查找顺序。原版和修复版各 21,000 例，提前拒绝的读法各有 600 个反例，分派时查找的读法全部接受。</span><span lang="en">Q1 · A policy can request approval for an unknown tool. Its body never runs. The documentation leaves lookup order open. Of 21,000 cases per version, 600 contradict early rejection on both the original and the fixed checkout. All agree with dispatch-time lookup.</span></p>
+  <p><span lang="zh">Q3 · 原版 256 组中，不可改写的读法拒绝 170 组。即使允许三个 waterfall 改写，仍拒绝其中 39 组，涉及守卫替换参数 16 组、替换工具名 23 组。修复版两种读法均全部接受。守卫的违例归入已确认的 #5。</span><span lang="en">Q3 · In 256 cases on the original pipeline, the immutable-identity reading rejects 170. Even the reading that permits changes by three waterfalls rejects 39 of those cases. The guard changed the arguments in 16 and the tool name in 23. Both readings accept all 256 patched cases. The guard failures belong to issue #5.</span></p>
   <p><span lang="zh">Q4、Q5 · 子作用域继承父作用域的工具和限制。两版各 89,063 条历史，链式规则全部接受。扁平读法各拒绝 12,320 条，父工具豁免读法各拒绝 542 条。</span><span lang="en">Q4 and Q5 · A child inherits its parent's tools and restrictions. The chain rules accept all 89,063 histories per version. The flat reading rejects 12,320 on each version. Exempting the parent's own tools rejects 542.</span></p>
   </section>
 

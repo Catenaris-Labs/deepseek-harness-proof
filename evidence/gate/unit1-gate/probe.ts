@@ -43,6 +43,7 @@ interface Output {
   code: string | null
   name: string | null
   deniedBy: number | null
+  effectiveApproval?: ApprovalOutcome | null
 }
 
 function fakeAgent(): Agent {
@@ -129,11 +130,17 @@ async function runCase(input: Input): Promise<Output> {
   })
   const result = batch.results[0]?.result
   if (result === undefined) throw new Error('executor returned no result')
+  const decision = process.argv.includes('--approval-outcome')
+    ? agent?.session.ownEvents().find(event => event.type === 'approval/decided')
+    : undefined
   await ctx.fiber.dispose()
 
   const info = result.error?.info
   const match = /^guard (\d+)$/.exec(result.error?.message ?? '')
   return {
+    ...(process.argv.includes('--approval-outcome')
+      ? { effectiveApproval: decision?.type === 'approval/decided' ? decision.data.outcome : null }
+      : {}),
     runs,
     asked,
     guardsCalled,

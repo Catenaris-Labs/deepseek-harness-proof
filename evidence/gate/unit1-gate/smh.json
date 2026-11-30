@@ -1,7 +1,7 @@
 {
   "domain": "domain.json",
   "semantics": "../../../lean/properties/gate/unit1-gate/.lake/build/bin/unit1-semantics late",
-  "judge": "../../../lean/properties/gate/unit1-gate/.lake/build/bin/unit1-semantics judge-q1-late",
+  "judge": "../../../lean/properties/gate/unit1-gate/.lake/build/bin/unit1-semantics judge-rules",
   "implementations": {
     "patched-254a15c": "../../../upstream/node_modules/.bin/tsx --tsconfig ../../../upstream/tsconfig.json probe.ts"
   }

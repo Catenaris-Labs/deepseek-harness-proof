@@ -29,14 +29,14 @@ def check_q1(stage, host, label):
         raise ValueError(f"{label}: loaded {source} outside {host}")
     binary = str(ROOT / "lean/properties/gate/unit1-gate/.lake/build/bin/unit1-semantics")
     smh = os.environ.get("SMH", str(ROOT.parent / "semantic-modeling-harness/bin/smh"))
-    for reading, expected in [("late", 0), ("early", 600)]:
+    for reading, expected in [("q1-late", 0), ("q1-early", 600), ("rules", 0), ("q2-denial", 0), ("q2-cancel", 0)]:
         config = directory / "smh.json"
         report = directory / f"{reading}.json"
         config.write_text(json.dumps({
             "domain": "domain.json",
-            "implementations": {label: shlex.join([*tsx, "probe.ts"])},
+            "implementations": {label: shlex.join([*tsx, "probe.ts", *(["--approval-outcome"] if reading.startswith("q2") else [])])},
             "semantics": shlex.join([binary, "late"]),
-            "judge": shlex.join([binary, "judge-q1-" + reading]),
+            "judge": shlex.join([binary, "judge-" + reading]),
         }))
         run = subprocess.run([smh, "check", config, "--show", "1", "--report", report], cwd=directory)
         data = json.loads(report.read_text())
@@ -46,13 +46,13 @@ def check_q1(stage, host, label):
                 or result["mismatchCount"] or result["knownCount"] or result["truncated"]
                 or result["rejectionCount"] != expected or len(rows) != expected
                 or len({row["id"] for row in rows}) != expected):
-            raise ValueError(f"{label} Q1 {reading}: unexpected result ({result['mismatchCount']} "
+            raise ValueError(f"{label} gate {reading}: unexpected result ({result['mismatchCount']} "
                              f"model differences, {result['rejectionCount']} rejections)")
         for row in rows:
             i, o = row["input"], row["implementation"]
             if (i["tool"], i["pre"]) != ("ghost", "ask") or o["asked"] is not True or o["runs"] is not False:
-                raise ValueError(f"{label} Q1 {reading}: unexpected rejection {row}")
-        print(f"{label} Q1 {reading}: {expected}/21000 rejected, 0 model differences", flush=True)
+                raise ValueError(f"{label} gate {reading}: unexpected rejection {row}")
+        print(f"{label} gate {reading}: {expected}/21000 rejected, 0 model differences", flush=True)
 
 
 def main():

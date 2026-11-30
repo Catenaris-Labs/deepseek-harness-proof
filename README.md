@@ -59,18 +59,11 @@ Our question: **does the real code keep these promises?**
 
 ### 2.2 Method
 
-Proving theorems is not enough on its own. A theorem is about the semantic model, and if the model differs from the code, the proof says nothing about the code. So every unit has two phases: first build a Lean model that faithfully describes what the code does, then check that model against what the documentation says the code should do.
+The project started with hand-written Lean models of the TypeScript implementation. We organised the documentation into numbered specifications later. The following three parts explain what each kind of evidence establishes.
 
-**Phase 1: semantic modelling.**
-
-1. **Translate the code into Lean.** Function by function and state machine by state machine, we wrote executable Lean functions that describe what the TypeScript code actually does, bugs included. Where the original and the patched build differ, each has its own model.
-2. **Check the model against the code.** [semantic-modeling-harness](https://github.com/VeriInfra-Lab/semantic-modeling-harness/tree/a1f8d719cf53933e5b08e1597c047beb44ab1e7e) (smh) enumerates inputs and gives each one both to the Lean model and to the real code, through a probe that only translates and holds no logic, then compares the outputs. Real Host recordings, Lean kernel certificates and crash-prefix sweeps compare the model with the code in the same way. Input spaces are kept finite wherever possible so the check is exhaustive.
-3. **Fix the model on every mismatch.** In this phase a mismatch means the model is wrong. It is corrected, with the reason recorded, until it matches the code. We deliberately broke models, wrote realistic bug patches and generated mutants to confirm that the checks catch differences; every mutant that survives is explained.
-
-**Phase 2: proof.**
-
-4. **Write the specification from the docs.** We wrote numbered rules from the official docs, READMEs, JSDoc and design notes, each citing its source, stating what the code should do. Where the docs were ambiguous or contradicted each other, we recorded an open question and wrote one rule per reading.
-5. **Prove that the model meets the specification.** Theorems such as "no call runs if any guard denies it" and "a restriction only shrinks the visible set" are proved for every input. No proof uses `sorry`, and the function smh runs is the same function the theorems are about. Where a rule does not hold, a Lean theorem proves the counterexample on the model of the original code, for example `original_duplicate_breaks_readback`, and the counterexample is then reproduced on the real code; only a reproduced counterexample counts as a bug. The specification is never weakened to make a proof go through. A fix goes through both phases again, and a regression frame proves that it changes behaviour only where it is meant to.
+1. **Specify the behaviour.** Rules cite an upstream manual, README, JSDoc or design note. We keep a rule for each plausible reading. When one is more demanding we mark it. Incompatible readings and undocumented behaviour remain questions for the authors. Source traces pin both the rule text and the relevant code.
+2. **Check the accuracy of the model.** Give the same inputs to executable Lean and the production TypeScript probe and compare the observed fields. For larger systems, replay real events, certify finite domains and scan persisted prefixes. Mutation testing measures which deliberate changes the model comparison detects. The production models are hand translations. Neither LemmaScript nor Thales produced an executable translation of the production PTC cancellation predicate. [Translation trial](docs/SMH-TRANSLATION.md)
+3. **Check the specification.** Lean theorems quantify over model inputs. Independent executable predicates (judges) also check real outputs on the declared domains. A judge can accept several outcomes for the same input. Properties comparing two histories, such as guard monotonicity, still need a theorem or a paired test. The named ambiguity checks compare raw rejected inputs and observed results on both pinned versions. A finite run establishes exactly the cases it covered. [Rules](spec/) · [Mutation results](docs/SMH-MUTATIONS.md)
 
 ### 2.3 Scope
 
@@ -95,7 +88,7 @@ The real code under test includes the tool registry, scopes, the native and PTC 
 - Unit 3: in PTC mode only `run_code` is directly callable; every sub-call goes through the full pipeline; restricted tools have no binding in the program; a restriction or same-name replacement during a program takes effect immediately.
 - Side check: model-initiated calls carry a step snapshot, so any registry change after preparation makes the call fail instead of running a different definition.
 
-These properties are proved on the Lean models (35 theorems across units 1–4; units 1–52 and side-lookup now hold 733 hand-written theorems, and the shared model another 171), and the models agree with the code on every case, under the reading described in Issue 2 below. Of 25 hand-written bug patches, the check caught 22. The 3 that survived, one each in units 1, 2 and 3, are all explained: each is either unreachable from the real entry point or equivalent to the original code in the production configuration. The unit 4 fix patch removes every difference.
+These properties are proved on the Lean models (35 theorems across units 1–4; units 1–52 and side-lookup now hold 733 hand-written theorems, and the shared model another 171), and the scope-chain and dispatch-time models match the real outputs in the checked domains. Unit 4 compares each version with its own execution semantics. Its independent judge distinguishes the original and patched behaviour. The 2026-11-21 run with smh `67df033` detected 22 of 25 injected bugs. On the same 25 injected faults with smh `a1f8d71`, the model detects 22 and the independent judge detects 21. The combined check detects 22. The forward fix and the side probe are reported separately. [Mutation results](docs/SMH-MUTATIONS.md)
 
 ### 3.2 Issues found
 
@@ -150,7 +143,13 @@ A code comment shows this is intentional, but the documentation does not say so.
 
 **Q4 and Q5. Which restrictions does a child scope inherit?** Both checkouts accept all 89,063 histories under the scope-chain rules. The flat glossary reading rejects 12,320. Exempting the parent’s own registrations from the parent’s inherited filter rejects 542. With an empty parent allowlist, the parent still sees its own tool and the child does not. The flat and chain readings can require different exact views. Neither subsumes the other.
 
+**PTC lookup order.** On each version the early-rejection reading rejects 2,640 of 7,488 cases. A missing root name accounts for 2,496. A child tool restricted or replaced mid-program accounts for 144. Dispatch-time lookup accepts all cases.
+
+**Programmatic calls without a snapshot.** On each version, the documented rules accept all 32 cases. Extending prepared identity to calls without a snapshot rejects six. In each case the replacement both runs and renders the result.
+
 ### 3.3 Limitations
+
+Units 9–52 retain their previous rules and Lean proofs. This A-tier pass adds rule numbering, source traces and independent smh judges only within its stated scope. For units 9–52 the links to production TypeScript still come from recordings, kernel certificates, component comparisons and prefix scans.
 
 Units 1–4 establish the original gate and lookup results above. The following limits apply to those units. Later Host, PTC and concurrency checks are listed in the [specification inventory](docs/LEAN-MODEL-COVERAGE.md).
 

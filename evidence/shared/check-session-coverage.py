@@ -152,3 +152,11 @@ if __name__ == "__main__":
     elif old != current:
         sys.exit("Session inventory changed. Review it with evidence/shared/check-session-coverage.py --write")
     print(current.strip().splitlines()[0])
+    # The homepage counts written declarations. Lean's axiom audit also
+    # includes generated equation theorems, so it reports a different total.
+    written = []
+    for area in ("lean/properties", "lean/model"):
+        written.append(sum(d["kind"] in ("theorem", "lemma")
+                           for file in (ROOT / area).rglob("*.lean") if ".lake" not in file.parts
+                           for d in view.declarations(str(file))))
+    print(f"Hand-written Lean theorems: {written[0]} unit + {written[1]} shared = {sum(written)}")

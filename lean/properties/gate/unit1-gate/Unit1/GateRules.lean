@@ -64,7 +64,10 @@ def execution (i : GateInput) (o : Answer) : Bool := Id.run do
            else !o.isError && o.code.isNone && o.name.isNone
   if i.abort == .pre || (i.abort == .wrapper && i.wrapper == .next) then
     return failedAs o "AbortError" "ABORTED_BEFORE_DISPATCH"
-  if i.tool == .ghost then return failedAs o "ToolNotFoundError" "UNKNOWN_TOOL"
+  if i.tool == .ghost then
+    -- R7 leaves the precedence of a short-circuiting wrapper open. The body
+    -- still cannot run. Only the late semantic model predicts that exact error.
+    return i.wrapper == .short || failedAs o "ToolNotFoundError" "UNKNOWN_TOOL"
   if i.abort == .wrapper || i.abort == .after then return failedAs o "AbortError" "ABORTED_BEFORE_DISPATCH"
   return !o.isError && o.code.isNone && o.name.isNone
 

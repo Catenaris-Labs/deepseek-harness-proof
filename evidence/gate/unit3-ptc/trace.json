@@ -10,7 +10,10 @@
       "sha256": "be857104cabade95b38d4e9d9751205c009302834419dc1b815d260f02023be6",
       "firstLine": "Use this executor when models should call tools through `run_code` programs. Mount a compatible PTC runtime and tool registry first. Scoped restrictions determine the generated SDK; only `run_code` is directly callable. Configure the total tool-call limit per program and concurrency for parallel-safe subcalls.",
       "lastLine": "Use this executor when models should call tools through `run_code` programs. Mount a compatible PTC runtime and tool registry first. Scoped restrictions determine the generated SDK; only `run_code` is directly callable. Configure the total tool-call limit per program and concurrency for parallel-safe subcalls."
-    }
+    },
+    "model": [
+      "Unit3.semantics"
+    ]
   },
   {
     "semantics": "P7 (README)",
@@ -23,7 +26,11 @@
       "sha256": "81096280eddd0b7c6e3c313b15c8675bbb29001ab4b6455ab76874d379724a59",
       "firstLine": "When the caller cancels and the runtime reports `abort`, `run_code` waits for cleanup and returns the native tool cancellation result: `AbortError` / `ABORTED`, with `Error: tool call aborted` as its content. Retained runtimes append their cancellation diagnostic, including whether variables were preserved or cleared. The Agent records the specific cancellation cause in `turn/end`, including a hook's reason. Runtime failures retain `CODE_RUN_FAILED` and their diagnostics, even if the caller also cancels. A runtime rejection keeps a `PtcRuntimeError` code and otherwise becomes `CODE_RUN_FAILED` with the rejection as `cause`. A blank `description`, an invalid `timeoutMs`, or `timeoutMs` or `sandbox_permissions` on a runtime that does not support it fails as `ToolArgsError` with `INVALID_ARGS`; a call after executor disposal fails with `CODE_RUN_UNAVAILABLE`; and a missing runtime, `workingDirectory`, or `sandboxPolicy` fails as `ToolContextUnavailableError`. Cancellation can discard retained runtime state and does not undo completed tool effects.",
       "lastLine": "When the caller cancels and the runtime reports `abort`, `run_code` waits for cleanup and returns the native tool cancellation result: `AbortError` / `ABORTED`, with `Error: tool call aborted` as its content. Retained runtimes append their cancellation diagnostic, including whether variables were preserved or cleared. The Agent records the specific cancellation cause in `turn/end`, including a hook's reason. Runtime failures retain `CODE_RUN_FAILED` and their diagnostics, even if the caller also cancels. A runtime rejection keeps a `PtcRuntimeError` code and otherwise becomes `CODE_RUN_FAILED` with the rejection as `cause`. A blank `description`, an invalid `timeoutMs`, or `timeoutMs` or `sandbox_permissions` on a runtime that does not support it fails as `ToolArgsError` with `INVALID_ARGS`; a call after executor disposal fails with `CODE_RUN_UNAVAILABLE`; and a missing runtime, `workingDirectory`, or `sandboxPolicy` fails as `ToolContextUnavailableError`. Cancellation can discard retained runtime state and does not undo completed tool effects."
-    }
+    },
+    "model": [
+      "Unit3.sub",
+      "Unit3.semantics"
+    ]
   },
   {
     "semantics": "P4 (SDK visibility)",
@@ -36,7 +43,10 @@
       "sha256": "884f4abec18e2737b2516b19210e51b92c1667fa4b4ab710ac4c49acebae9aa5",
       "firstLine": "**SDK prompt section.** In `'ptc'`, the lazy `tools:sdk` section in the tool-guidance order band renders TypeScript declarations plus fixed usage instructions for the scope's visible capabilities. It shares lookup and execution visibility, excludes `run_code`, and sorts tools lexicographically for byte-stable output.",
       "lastLine": "**SDK prompt section.** In `'ptc'`, the lazy `tools:sdk` section in the tool-guidance order band renders TypeScript declarations plus fixed usage instructions for the scope's visible capabilities. It shares lookup and execution visibility, excludes `run_code`, and sorts tools lexicographically for byte-stable output."
-    }
+    },
+    "model": [
+      "Unit3.bound"
+    ]
   },
   {
     "semantics": "P2, P3 (full pipeline)",
@@ -49,7 +59,11 @@
       "sha256": "74f1bf8f2a38816bc71969a16275c407d0e321809980ee0570b55c0382923ea2",
       "firstLine": "Under `'ptc'` the registry owns `run_code` as a reserved presentation transport with two required parameters, `{ code: string; description: string }` (the description labels the call in UIs, the bash precedent). It is represented by a normal `ToolDefinition` for dispatch but stays outside the filterable capability layers, so restrictions cannot accidentally remove PTC mode's only entry point. Calls traverse the complete tool pipeline — `tools/pre-execute` → monotonic guards → `tools/execute` around dispatch → `tools/post-execute` → optional definition-owned `finalizeContent` → immutable `tools/result` notification — exactly like native calls; a permission plugin can inspect the program text before it runs, and final-result observers see the normalized outer outcome. Its `execute(args, exec)`:",
       "lastLine": "2. **Runs resolved inputs:** `ctx.ptcRuntime.run(ctx.ptcRuntime.resolve(request))`. The request carries the program, bindings, run-scoped signal, calling Session cwd and applicable resolved file policy. The run-scoped signal connects outer settlement to execution cancellation."
-    }
+    },
+    "model": [
+      "Unit3.sub",
+      "Unit3.semantics"
+    ]
   },
   {
     "semantics": "P3 (nested approval path)",
@@ -62,7 +76,10 @@
       "sha256": "431865bc2edb91f6494398b495af97816a2aa66fc1800c78c2a6c3bdb4e13f49",
       "firstLine": "The selected OS backend constrains direct Node effects under the same policy used by Bash. Nested tools retain their registry policy and approval path. Full or partial enforcement is reported separately, and an unavailable required backend fails closed. Cleanup inherits the subprocess provider's documented range; a process descriptor does not imply a stronger multi-tenant guarantee.",
       "lastLine": "The selected OS backend constrains direct Node effects under the same policy used by Bash. Nested tools retain their registry policy and approval path. Full or partial enforcement is reported separately, and an unavailable required backend fails closed. Cleanup inherits the subprocess provider's documented range; a process descriptor does not imply a stronger multi-tenant guarantee."
-    }
+    },
+    "model": [
+      "Unit3.sub"
+    ]
   },
   {
     "semantics": "P5 (snapshot for subcalls)",
@@ -75,7 +92,10 @@
       "sha256": "56b31b812d570cc29c70cf071a69b15ed5d9687e8d85a8566df51f92a395127d",
       "firstLine": "A registration may carry a `when` condition. AgentLoop calls `ctx.tools.resolve()` once per proposed step with the captured model selection; the returned set decides that step's tool declarations, executor sections, and every call in its batch, including PTC program subcalls. `ctx.tools.executable()` applies the set at execution and, without one, excludes conditional registrations. A same-name replacement or a new restriction stops unstarted calls from using an admitted registration, and the loop disposes the set once the step's batch settles.",
       "lastLine": "A registration may carry a `when` condition. AgentLoop calls `ctx.tools.resolve()` once per proposed step with the captured model selection; the returned set decides that step's tool declarations, executor sections, and every call in its batch, including PTC program subcalls. `ctx.tools.executable()` applies the set at execution and, without one, excludes conditional registrations. A same-name replacement or a new restriction stops unstarted calls from using an admitted registration, and the loop disposes the set once the step's batch settles."
-    }
+    },
+    "model": [
+      "Unit3.runProgram"
+    ]
   },
   {
     "semantics": "P6 (sub-dispatch log)",
@@ -88,7 +108,10 @@
       "sha256": "5e8083a64d36f9ed73b5726dc5542bd39db76f1f188f9fe3bee2c6acb5a2997b",
       "firstLine": "PTC bindings freeze their ToolSchema at construction and pass it through the scheduler into `ToolExecution.schema`; it is transient execution metadata. Before policy, each actually started sub-dispatch records only pairing ids, name, and normalized arguments. Neither start nor settle events serialize description, parameters, or schema. The bridge later exposes the settled call to the `tools/ptc-dispatch-log` waterfall, which may change the durable content copy while preserving the program value, model-visible outer result, and structured failure identity:",
       "lastLine": "PTC bindings freeze their ToolSchema at construction and pass it through the scheduler into `ToolExecution.schema`; it is transient execution metadata. Before policy, each actually started sub-dispatch records only pairing ids, name, and normalized arguments. Neither start nor settle events serialize description, parameters, or schema. The bridge later exposes the settled call to the `tools/ptc-dispatch-log` waterfall, which may change the durable content copy while preserving the program value, model-visible outer result, and structured failure identity:"
-    }
+    },
+    "model": [
+      "Unit3.sub"
+    ]
   },
   {
     "semantics": "P1 (prompt) and reject",
@@ -101,7 +124,10 @@
       "sha256": "4bcececd969ee1bf2e16d95d0a4c53ed27542675ace37d6376e41609237a1976",
       "firstLine": "const PTC_ONLY_INSTRUCTION = `\\`${RUN_CODE_NAME}\\` is the only tool you can call directly — a tool call naming any other tool fails. Reach every tool the SDK declares below from inside the program.`",
       "lastLine": "    })"
-    }
+    },
+    "model": [
+      "Unit3.semantics"
+    ]
   },
   {
     "semantics": "gate: reject only for visible names",
@@ -114,7 +140,10 @@
       "sha256": "3f4e9326ab8b7e26e8cce97d2124daf6f242791426d60dc3d700c95e81ed622a",
       "firstLine": "  private createExecution(exec: ToolExecutionInput): ScheduledToolPreparation | { kind: 'ready'; exec: MutableToolRunContext } {",
       "lastLine": "    const rejection = visible === undefined ? undefined : this.source.reject?.(name, parent !== undefined)"
-    }
+    },
+    "model": [
+      "Unit3.gate"
+    ]
   },
   {
     "semantics": "sub (binding, log, prepare)",
@@ -127,7 +156,10 @@
       "sha256": "0cc90ae6cfcd101cbad109970c3a7703175a67d19f925d8b9512e5eadd2fe23e",
       "firstLine": "        const binding = (schema: ToolSchema): PtcBindingFunction => async (rawArgs: unknown): Promise<PtcJsonValue> => {",
       "lastLine": "                this.settled = true"
-    }
+    },
+    "model": [
+      "Unit3.sub"
+    ]
   },
   {
     "semantics": "bound (SDK from visible schemas)",
@@ -140,7 +172,10 @@
       "sha256": "382113fb33c78145014171d7b38d0732928c90c5a9ae80e7c01bc05f884e746d",
       "firstLine": "        // own key (a plain-object assignment would hit the prototype setter,",
       "lastLine": "        }"
-    }
+    },
+    "model": [
+      "Unit3.bound"
+    ]
   },
   {
     "semantics": "P7 (abort mapping)",
@@ -153,6 +188,29 @@
       "sha256": "bebd44f3e7f0bd8484189066602d96ee5dc5374103cfb7e75862dcb50ba53613",
       "firstLine": "          const hasImages = result.output.some(block => block.type === 'image')",
       "lastLine": "            } else {"
-    }
+    },
+    "model": [
+      "Unit3.sub",
+      "Unit3.semantics"
+    ]
+  },
+  {
+    "semantics": "P1 P2 P7 P4 P5 P3 P6 — rules snapshot",
+    "source": {
+      "path": "proof/spec/gate/unit3-ptc.md",
+      "lines": [
+        1,
+        56
+      ],
+      "sha256": "4cfb3fb4fceb505ff13efe04a55fb82e49807021c667aa1334ce257a88835106",
+      "firstLine": "# 单元 3：代码模式（PTC）下的工具调用",
+      "lastLine": "运行时是一个按 `program` 依次调用绑定函数的替身，和上游 `ptc.spec.ts` 里的 `FakeRuntime` 同一个做法（同一个 `PtcRuntime` 服务定义）。它不含任何关卡逻辑：没有绑定就记 `unbound`；调用抛错就记 `error`；结束时如果运行信号已取消，就报告 `abort`，否则正常返回。"
+    },
+    "model": [
+      "Unit3.semantics",
+      "Unit3.bound",
+      "Unit3.runProgram",
+      "Unit3.sub"
+    ]
   }
 ]

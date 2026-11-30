@@ -134,7 +134,7 @@ def allAdmit (s : St) (sc : Sc) (n : Nm) : Bool :=
 def guardOpt (b : Bool) (o : Option Reg) : Option Reg := if b then o else none
 
 /-- V2, V3, V5, V7: the registration scope `sc` sees under name `n`. -/
-def visible (v : Variant) (s : St) : Sc → Nm → Option Reg
+def visible (v : Variant) (s : St) : Sc → Nm → Option Reg  -- V2 V3 V5 V7 Q4 Q5
   | .G, n => lookup s .G n
   | .A, n => (lookup s .A n).or (guardOpt (allAdmit s .A n) (lookup s .G n))
   | .B, n => (lookup s .B n).or <|
@@ -159,7 +159,7 @@ def allowList : AllowV → List Nm
 def allNames : List Nm := [.x, .y]
 
 /-- One step at index `i`: the new state and the step's error code. -/
-def step (v : Variant) (s : St) (i : Nat) : Op → St × Option String
+def step (v : Variant) (s : St) (i : Nat) : Op → St × Option String  -- V1 V4 V6
   | .reg sc n =>
     let s := { s with built := s.built ++ [(i, sc, n)] }
     if (lookup s sc n).isSome then (s, some "duplicate")
@@ -181,7 +181,7 @@ def step (v : Variant) (s : St) (i : Nat) : Op → St × Option String
   | .snap => ({ s with snap := some (allNames.filterMap fun n => (visible v s .B n).map (n, ·)), closed := false }, none)
 
 /-- V9: the snapshot's `view(B)`: admitted and still the same visible registration. -/
-def snapView (v : Variant) (s : St) (adm : List (Nm × Reg)) (n : Nm) : Option Reg :=
+def snapView (v : Variant) (s : St) (adm : List (Nm × Reg)) (n : Nm) : Option Reg :=  -- V9
   match adm.lookup n with
   | some r => if visible v s .B n == some r then some r else none
   | none => none
@@ -198,7 +198,7 @@ def nameMap (f : Nm → Option Reg) : Json :=
   Json.mkObj (allNames.map fun n => (n.str, labelJson (f n)))
 
 /-- V8: `get`, `executable` and `definitions` all read the visible set. -/
-def viewJson (v : Variant) (s : St) (sc : Sc) : Json :=
+def viewJson (v : Variant) (s : St) (sc : Sc) : Json :=  -- V8
   let defs := (allNames.filterMap (visible v s sc)).map Reg.label
   Json.mkObj [
     ("get", nameMap (visible v s sc)),

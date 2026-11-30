@@ -37,7 +37,7 @@ structure SandboxState where
 
 /-- A spawn records the executor's request, which can fail without starting a process.
 An external event supplies the runner result; the model only governs the executor. -/
-def step (mode : SandboxMode) (s : SandboxState) (event : CommandEvent) : SandboxState :=
+def step (mode : SandboxMode) (s : SandboxState) (event : CommandEvent) : SandboxState :=  -- S1 S2 S3
   match s.phase, event with
   | .ended _, _ => s
   | _, .cancel => { s with phase := .ended .cancelled }

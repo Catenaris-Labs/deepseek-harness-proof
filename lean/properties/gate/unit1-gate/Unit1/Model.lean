@@ -117,7 +117,7 @@ instance : ToJson GateOutput where
     ("deniedBy", toJson (o.err.bind Err.deniedBy))]
 
 /-- Index of the first denying guard (R5a). -/
-def firstDeny : List Bool → Option Nat
+def firstDeny : List Bool → Option Nat  -- R5 R5a R5b R5c
   | [] => none
   | true :: _ => some 0
   | false :: t => (firstDeny t).map (· + 1)
@@ -130,7 +130,7 @@ inductive Decision
   deriving DecidableEq, Repr
 
 /-- The decision, and whether the approval answerer was consulted. -/
-def decision (i : GateInput) : Decision × Bool :=
+def decision (i : GateInput) : Decision × Bool :=  -- R1 R2 R3 R4 R4a R4b R4c R8e
   match i.pre with
   | .next | .allow => (.allow, false)                      -- R1
   | .deny => (.deny .policyDenied, false)                  -- R2
@@ -151,7 +151,7 @@ def decision (i : GateInput) : Decision × Bool :=
         | .unavailable => (.deny (.approval .unavailable), true)
 
 /-- After policy, approval and guards allowed the call (R6, R7, R8). -/
-def dispatch (i : GateInput) : Bool × Option Err :=
+def dispatch (i : GateInput) : Bool × Option Err :=  -- R6 R7 R8
   match i.wrapper with
   | .next =>
     if i.abort = .wrapper then (false, some .abortedBeforeDispatch)          -- R8b
@@ -163,7 +163,7 @@ def dispatch (i : GateInput) : Bool × Option Err :=
     else if i.abort = .wrapper ∨ i.abort = .after then (false, some .abortedBeforeDispatch)  -- R8b
     else (false, none)
 
-def semantics (v : Model.LookupTiming) (i : GateInput) : GateOutput :=
+def semantics (v : Model.LookupTiming) (i : GateInput) : GateOutput :=  -- R8a R8b R8c R8d R8e Q1 Q2
   if i.abort = .entry then ⟨false, false, 0, some .abortedBeforeDispatch⟩   -- R8a
   else if v = .strict ∧ i.tool = .ghost then ⟨false, false, 0, some .unknownTool⟩  -- Q1 strict
   else

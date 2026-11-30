@@ -57,14 +57,14 @@ structure SessionGrants where
   grants : Grants := fun _ _ => false
   retained : List Policy := []
 
-def applyChange (s : SessionGrants) (c : Change) : SessionGrants :=
+def applyChange (s : SessionGrants) (c : Change) : SessionGrants :=  -- S2
   { s with grants := fun owner handle =>
       if owner = c.owner ∧ handle = c.handle then c.active else s.grants owner handle }
 
 def hasExtra (grants : Grants) (owner : Owner) : Bool :=
   grants owner .primary || grants owner .duplicate || grants owner .peer
 
-def resolve (s : SessionGrants) (restoredFrom : Owner) (subject : Subject) : Policy :=
+def resolve (s : SessionGrants) (restoredFrom : Owner) (subject : Subject) : Policy :=  -- S1
   let sessionId := match subject with
     | .a => ⟨"a"⟩
     | .b => ⟨"b"⟩
@@ -79,7 +79,7 @@ def resolve (s : SessionGrants) (restoredFrom : Owner) (subject : Subject) : Pol
     | none => [.shared]
   ⟨sessionId, workspace, extra, "workspace-write"⟩
 
-def capture (s : SessionGrants) (owner : Owner) : SessionGrants :=
+def capture (s : SessionGrants) (owner : Owner) : SessionGrants :=  -- S3
   { s with retained := s.retained ++ [resolve s owner owner.subject] }
 
 def writable (policy : Policy) (root : Root) : Bool :=
@@ -90,7 +90,7 @@ def replay (s : SessionGrants) : List Change → List SessionGrants
   | c :: rest => s :: replay (applyChange s c) rest
 
 /-- A denied target yields a structured denial and is left unchanged. -/
-def write (policy : Policy) (root : Root) (before : String) : String × String :=
+def write (policy : Policy) (root : Root) (before : String) : String × String :=  -- S4
   if writable policy root then ("ok", "written") else ("FS_SANDBOX_DENIED", before)
 
 inductive Plan | single | duplicate | overlap

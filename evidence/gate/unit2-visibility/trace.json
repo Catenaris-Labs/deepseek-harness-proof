@@ -10,7 +10,10 @@
       "sha256": "015f7398edef85cad10eb4db2a4542881178bfa7fcf9a85513475e2c5f0c0c9c",
       "firstLine": "`ToolRestriction` applies to the tools a scope inherits: the deployment-global layer plus every ancestor scope on its chain. The registry compiles readonly names into private sets, intersects multiple restrictions, then overlays the scope's OWN registrations, which stay exempt so a delegated child keeps the tools it answers through. A deny-only filter admits later unlisted inherited tools, while an allow-list excludes them.",
       "lastLine": "`ToolRestriction` applies to the tools a scope inherits: the deployment-global layer plus every ancestor scope on its chain. The registry compiles readonly names into private sets, intersects multiple restrictions, then overlays the scope's OWN registrations, which stay exempt so a delegated child keeps the tools it answers through. A deny-only filter admits later unlisted inherited tools, while an allow-list excludes them."
-    }
+    },
+    "model": [
+      "Unit2.visible"
+    ]
   },
   {
     "semantics": "V9 (step snapshot)",
@@ -23,7 +26,10 @@
       "sha256": "56b31b812d570cc29c70cf071a69b15ed5d9687e8d85a8566df51f92a395127d",
       "firstLine": "A registration may carry a `when` condition. AgentLoop calls `ctx.tools.resolve()` once per proposed step with the captured model selection; the returned set decides that step's tool declarations, executor sections, and every call in its batch, including PTC program subcalls. `ctx.tools.executable()` applies the set at execution and, without one, excludes conditional registrations. A same-name replacement or a new restriction stops unstarted calls from using an admitted registration, and the loop disposes the set once the step's batch settles.",
       "lastLine": "A registration may carry a `when` condition. AgentLoop calls `ctx.tools.resolve()` once per proposed step with the captured model selection; the returned set decides that step's tool declarations, executor sections, and every call in its batch, including PTC program subcalls. `ctx.tools.executable()` applies the set at execution and, without one, excludes conditional registrations. A same-name replacement or a new restriction stops unstarted calls from using an admitted registration, and the loop disposes the set once the step's batch settles."
-    }
+    },
+    "model": [
+      "Unit2.step"
+    ]
   },
   {
     "semantics": "V9 (ResolvedToolSet.view)",
@@ -36,7 +42,10 @@
       "sha256": "49ccb55a29292489393f15ad23f8c56b0aac8c87a7add6a3effb1b0fa19169ec",
       "firstLine": "/** One step's admitted registrations, also used by nested PTC calls. */",
       "lastLine": "  view(scope: ScopeKey | undefined): ReadonlyMap<string, ToolDefinition>"
-    }
+    },
+    "model": [
+      "Unit2.snapView"
+    ]
   },
   {
     "semantics": "Q4 (flat two-level scopes)",
@@ -49,7 +58,11 @@
       "sha256": "6009d2796278c1dfe4d0a9d4be1a17f17ff91059bf886029d20288a3c124d543",
       "firstLine": "- **scope** — the unit of per-agent registration: a contribution (tool, prompt section, variable, restriction, listener) is either *global* (visible to every agent) or *scoped* (owned by exactly one [scope key](#scope-key)). Two levels, flat: scoped registrations do not inherit down to subagents; subtree behavior is expressed with [lineage](#lineage) data, never scope structure.",
       "lastLine": "- **scope** — the unit of per-agent registration: a contribution (tool, prompt section, variable, restriction, listener) is either *global* (visible to every agent) or *scoped* (owned by exactly one [scope key](#scope-key)). Two levels, flat: scoped registrations do not inherit down to subagents; subtree behavior is expressed with [lineage](#lineage) data, never scope structure."
-    }
+    },
+    "model": [
+      "Unit2.Variant",
+      "Unit2.visible"
+    ]
   },
   {
     "semantics": "V2, Q4 (shadowing, restriction)",
@@ -62,7 +75,10 @@
       "sha256": "0bbf2fc99f1e5135b2009c697b20733b5c9d204309c4c634eae2a484a412fef0",
       "firstLine": "- **shadowing** — most-specific-wins name resolution: a scoped tool/section/variable replaces its same-named global twin for that scope alone. The per-agent persona and per-agent tool-variant mechanism.",
       "lastLine": "- **restriction / scope-local registration** — a restriction (`tools.restrict`) filters the GLOBAL tool set for one scope (compose by intersection); scope-local registrations are merged after that filter. A filtered-away global tool is absent from the prompt AND refuses execution, indistinguishably from a nonexistent one."
-    }
+    },
+    "model": [
+      "Unit2.visible"
+    ]
   },
   {
     "semantics": "V9 (README)",
@@ -75,7 +91,10 @@
       "sha256": "f1232f90c4dfc15f6146d753c88b564e57103bddfc3c55c9e98509eae1cff5fc",
       "firstLine": "`resolve({ agent, modelSelection, signal })` returns a step-owned `ResolvedToolSet`. Pass it as `toolSet` to prompt assembly and the step's `ctx.tools.execute()` batch, then dispose it after the batch settles; retries in the step reuse it. Executors apply the batch's set to every call, including PTC program subcalls. Registrations stay effect-owned; each selection admits only the original registration in its exact agent scope. Disposal, new restrictions, or same-name replacement prevent unstarted calls from using it; after cancellation, calls settle with the shared pipeline's cancellation results. Started operations retain their cooperative cancellation obligations. Conditional calls in a batch without a resolved set return `UNKNOWN_TOOL`.",
       "lastLine": "`resolve({ agent, modelSelection, signal })` returns a step-owned `ResolvedToolSet`. Pass it as `toolSet` to prompt assembly and the step's `ctx.tools.execute()` batch, then dispose it after the batch settles; retries in the step reuse it. Executors apply the batch's set to every call, including PTC program subcalls. Registrations stay effect-owned; each selection admits only the original registration in its exact agent scope. Disposal, new restrictions, or same-name replacement prevent unstarted calls from using it; after cancellation, calls settle with the shared pipeline's cancellation results. Started operations retain their cooperative cancellation obligations. Conditional calls in a batch without a resolved set return `UNKNOWN_TOOL`."
-    }
+    },
+    "model": [
+      "Unit2.snapView"
+    ]
   },
   {
     "semantics": "V5 (README)",
@@ -88,7 +107,10 @@
       "sha256": "0d6a3fc4eb246ef20caa4aefe5c55f076ab9c3226baaf9a047ed69230bdc0345",
       "firstLine": "`ctx.tools.restrict(filter)` applies an allow or deny mask to the global tools one agent inherits; masks intersect, scoped registrations stay visible, and the restriction lifts when disposed. `ctx.tools.get(name, scope)` resolves a tool as one scope sees it. A Host-local presenter consumer passes the calling agent when it must match the definition that executed. `ctx.tools.schemas(scope)` returns the visible schemas without the `execute` functions.",
       "lastLine": "`ctx.tools.restrict(filter)` applies an allow or deny mask to the global tools one agent inherits; masks intersect, scoped registrations stay visible, and the restriction lifts when disposed. `ctx.tools.get(name, scope)` resolves a tool as one scope sees it. A Host-local presenter consumer passes the calling agent when it must match the definition that executed. `ctx.tools.schemas(scope)` returns the visible schemas without the `execute` functions."
-    }
+    },
+    "model": [
+      "Unit2.visible"
+    ]
   },
   {
     "semantics": "Rst.admits",
@@ -101,7 +123,10 @@
       "sha256": "9daf49a190d51873055677cf36ae03aac74896ddeb8f1c277254b29500924ea6",
       "firstLine": "  /** Whether every compiled restriction in this layer admits a global tool name. */",
       "lastLine": ""
-    }
+    },
+    "model": [
+      "Unit2.Rst.admits"
+    ]
   },
   {
     "semantics": "V1 register",
@@ -114,7 +139,10 @@
       "sha256": "74701b917f1d9ffa3c537cd7b22cf4802e3787798f10d27eccb9171411c904e9",
       "firstLine": "  /**",
       "lastLine": "    )"
-    }
+    },
+    "model": [
+      "Unit2.step"
+    ]
   },
   {
     "semantics": "V4 restrict",
@@ -127,7 +155,10 @@
       "sha256": "b29fc7b3c0ed2a801395579bfa9998dccece1f72e86ce949bf77e3e519317ab3",
       "firstLine": "",
       "lastLine": "  }"
-    }
+    },
+    "model": [
+      "Unit2.restrictable"
+    ]
   },
   {
     "semantics": "visible",
@@ -140,7 +171,10 @@
       "sha256": "f7a0beac1bd8545f0359dfdeaf229b560452688f6e59c697eaa7cc12329dd694",
       "firstLine": "  /**",
       "lastLine": "  }"
-    }
+    },
+    "model": [
+      "Unit2.visible"
+    ]
   },
   {
     "semantics": "V8 get / executable",
@@ -153,7 +187,10 @@
       "sha256": "744f51c1bafb416ae3310de56fbe29f12db661773ec92583b179982c7ebc6c42",
       "firstLine": "  /**",
       "lastLine": "  }"
-    }
+    },
+    "model": [
+      "Unit2.viewJson"
+    ]
   },
   {
     "semantics": "V9 resolve / snapView",
@@ -166,7 +203,10 @@
       "sha256": "1783f4d7727d3762664a47db5ba7e7fb00af8659e00940958625b73429a25a47",
       "firstLine": "  /**",
       "lastLine": ""
-    }
+    },
+    "model": [
+      "Unit2.snapView"
+    ]
   },
   {
     "semantics": "scope chain order",
@@ -179,7 +219,10 @@
       "sha256": "01856d2ca472f1ae10d8359d478c1f1bed6bbfd7bf7bae93dc9e08452a4f03de",
       "firstLine": "  /**",
       "lastLine": ""
-    }
+    },
+    "model": [
+      "Unit2.visible"
+    ]
   },
   {
     "semantics": "production chain: preset -> agent",
@@ -192,6 +235,29 @@
       "sha256": "de88dacb3f16c11591dd411636f24e792a6ce08ae04575a2e10495b1f0518cc1",
       "firstLine": "  private join(ctx: Context, key: ScopeKey, generation: Generation): void {",
       "lastLine": ""
-    }
+    },
+    "model": [
+      "Unit2.Sc",
+      "Unit2.visible"
+    ]
+  },
+  {
+    "semantics": "V1 V4 V6 V2 V3 V5 V7 Q4 Q5 V8 V9 — rules snapshot",
+    "source": {
+      "path": "proof/spec/gate/unit2-visibility.md",
+      "lines": [
+        1,
+        72
+      ],
+      "sha256": "4fab4b9f36ea9f5d4f7324c27655fdf9b3b6fe39b9cd3b89dd422d00c907958a",
+      "firstLine": "# 单元 2：工具可见性（`index.ts` 的 `register`、`restrict`、`view`、`resolve`）",
+      "lastLine": "- **Q5**　祖先 `A` 的 `allow` 限制，要不要过滤 `A` 自己注册、再被 `B` 继承的工具？按代码，会过滤：`A` 自己看得到这个工具，它下面的 agent `B` 却看不到。"
+    },
+    "model": [
+      "Unit2.step",
+      "Unit2.visible",
+      "Unit2.viewJson",
+      "Unit2.snapView"
+    ]
   }
 ]

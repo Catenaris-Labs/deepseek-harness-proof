@@ -1,0 +1,51 @@
+[
+  {
+    "semantics": "S1 S3 restricted and unrestricted launch",
+    "source": {
+      "path": "packages/shell/bash-sandbox/src/index.ts",
+      "lines": [
+        89,
+        104
+      ],
+      "sha256": "2c042e2aefd42b07cd866a3fc873ce49df10353327aab28e90a98570425ffe5e",
+      "firstLine": "  override async execute(spec: ShellExecSpec): Promise<ShellExecution> {",
+      "lastLine": "    }, (process) => {"
+    },
+    "model": [
+      "Unit6.step"
+    ]
+  },
+  {
+    "semantics": "S1 S2 runner failures",
+    "source": {
+      "path": "packages/shell/bash-sandbox/src/index.ts",
+      "lines": [
+        115,
+        132
+      ],
+      "sha256": "906fca95855a4f5323a384515975713e5e3f38c079079426abfa841ef36b6526",
+      "firstLine": "    return SandboxBashExecutor.decorateResult(ex, (result) => {",
+      "lastLine": "    })"
+    },
+    "model": [
+      "Unit6.step",
+      "Unit6.settle"
+    ]
+  },
+  {
+    "semantics": "S1 S2 S3 — rules snapshot",
+    "source": {
+      "path": "proof/spec/isolation/unit6-sandbox-failure.md",
+      "lines": [
+        1,
+        11
+      ],
+      "sha256": "2f4cc4ac181db7519345b8a2b93edf8d2a97251b6fe878c2a6475eae49a44b0e",
+      "firstLine": "# 单元 6 · 沙箱不可用时拒绝执行",
+      "lastLine": "规格来源：[Bash 沙箱的故障与恢复](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/shell/bash-sandbox/README.md#failures-and-recovery)和[进程沙箱的模式与强制执行](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/docs/subsystems/sandbox.md#mode-and-enforcement)。"
+    },
+    "model": [
+      "Unit6.step"
+    ]
+  }
+]

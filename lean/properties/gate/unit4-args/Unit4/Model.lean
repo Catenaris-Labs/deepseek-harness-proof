@@ -58,7 +58,7 @@ def allKeep (i : ArgumentInput) : Bool :=
   i.pre == .keep && i.guard == .keep && i.wrapper == .keep && i.post == .keep
 
 /-- Each clause of A4 with the reason reported when it fails. -/
-def clauses (i : ArgumentInput) (o : ArgumentOutput) : List (Bool × String) := [
+def clauses (i : ArgumentInput) (o : ArgumentOutput) : List (Bool × String) := [  -- A1 A2 A3 A4 Q3
   (o.loggedTool == some sentTool && o.loggedText == some sentText,
     "the tool/call log does not record the call the model sent"),
   (o.executedTool.isNone || (o.executedTool == o.loggedTool && o.executedText == o.loggedText),

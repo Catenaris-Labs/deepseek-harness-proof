@@ -6,7 +6,7 @@ open Lean
 
 namespace Side
 
-def Spec (i : LookupInput) (o : LookupOutput) : Prop :=
+def Spec (i : LookupInput) (o : LookupOutput) : Prop :=  -- S1 S2 S3 S4 S5
   -- S1: nothing changed: v1 runs and renders.
   (i.change = "none" → o.ran = some "v1" ∧ o.isError = false ∧ o.renderedBy = some "v1")
   -- S2 (SUB 182, README 71): with the step snapshot, a same-name replacement,

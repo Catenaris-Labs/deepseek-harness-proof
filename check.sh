@@ -37,6 +37,11 @@ t=$(date +%s)
 python3 evidence/shared/host_baseline.py
 took "$t"
 
+echo "== A-tier rule and source traces (original and patched)"
+t=$(date +%s)
+python3 evidence/shared/check-a-traces.py
+took "$t"
+
 echo "== Lean build and theorem audit"
 t=$(date +%s)
 (cd lean/model && lake build Model model-replay)

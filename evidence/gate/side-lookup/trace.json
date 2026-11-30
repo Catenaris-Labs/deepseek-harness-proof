@@ -1,0 +1,52 @@
+[
+  {
+    "semantics": "S2 snapshot invalidation",
+    "source": {
+      "path": "docs/subsystems/tools.md",
+      "lines": [
+        182,
+        182
+      ],
+      "sha256": "56b31b812d570cc29c70cf071a69b15ed5d9687e8d85a8566df51f92a395127d",
+      "firstLine": "A registration may carry a `when` condition. AgentLoop calls `ctx.tools.resolve()` once per proposed step with the captured model selection; the returned set decides that step's tool declarations, executor sections, and every call in its batch, including PTC program subcalls. `ctx.tools.executable()` applies the set at execution and, without one, excludes conditional registrations. A same-name replacement or a new restriction stops unstarted calls from using an admitted registration, and the loop disposes the set once the step's batch settles.",
+      "lastLine": "A registration may carry a `when` condition. AgentLoop calls `ctx.tools.resolve()` once per proposed step with the captured model selection; the returned set decides that step's tool declarations, executor sections, and every call in its batch, including PTC program subcalls. `ctx.tools.executable()` applies the set at execution and, without one, excludes conditional registrations. A same-name replacement or a new restriction stops unstarted calls from using an admitted registration, and the loop disposes the set once the step's batch settles."
+    },
+    "model": [
+      "Side.Spec",
+      "Side.definitionStep"
+    ]
+  },
+  {
+    "semantics": "S1 S3 S4 S5 definition selected at body entry",
+    "source": {
+      "path": "packages/core/tools/src/pipeline.ts",
+      "lines": [
+        275,
+        284
+      ],
+      "sha256": "c305c42df06219694051f04335e784cb47c891324453f744d11a481cf014463d",
+      "firstLine": "    exec.signal = signal",
+      "lastLine": "        : result"
+    },
+    "model": [
+      "Side.beforeDispatch",
+      "Side.Spec"
+    ]
+  },
+  {
+    "semantics": "S1 S2 S3 S4 S5 — rules snapshot",
+    "source": {
+      "path": "proof/docs/history/gate/side-lookup.md",
+      "lines": [
+        1,
+        46
+      ],
+      "sha256": "5d0dc6276de6e251fb02041b442b815500ee0a0cbb3cc92c96d552c87c0905f4",
+      "firstLine": "# 附带检查：准备和执行之间注册表变了",
+      "lastLine": "```"
+    },
+    "model": [
+      "Side.Spec"
+    ]
+  }
+]

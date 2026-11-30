@@ -10,7 +10,12 @@
       "sha256": "a350bd285f28e34bb5ea8b3e4361eacd236b299b1d978e91c979c1cd620b0036",
       "firstLine": "```ts cordis-catalog",
       "lastLine": " *   relative or contains a NUL byte."
-    }
+    },
+    "model": [
+      "Unit7.resolve",
+      "Unit7.other_sessions_trace_unchanged",
+      "Unit7.retained_policy_unchanged"
+    ]
   },
   {
     "semantics": "non_live_no_grant, last_revocation_denies, other_registration_remains (S1, S2)",
@@ -23,7 +28,12 @@
       "sha256": "b66c76aa0ec6418efbe6bdbb11a152937359e8f8b81cb1340ca30561c8af951c",
       "firstLine": "/**",
       "lastLine": "registerWritableRoot(session: Session, directory: string): () => void"
-    }
+    },
+    "model": [
+      "Unit7.non_live_no_grant",
+      "Unit7.last_revocation_denies",
+      "Unit7.other_registration_remains"
+    ]
   },
   {
     "semantics": "resolve, capture (S1, S3)",
@@ -36,7 +46,11 @@
       "sha256": "5102330dfaaaa335284ffd1b1ed772e54f44add5cc83a17f298892fa1a9bf87e",
       "firstLine": "  resolve(request: SandboxPolicyRequest = {}): SandboxExecutionPolicy {",
       "lastLine": "    }"
-    }
+    },
+    "model": [
+      "Unit7.resolve",
+      "Unit7.capture"
+    ]
   },
   {
     "semantics": "applyChange (S2)",
@@ -49,7 +63,10 @@
       "sha256": "3f062fd41c8c3187b848cf2af4b421ca9ac9b455361f91ced24c00571fc4daa4",
       "firstLine": "  registerWritableRoot(session: Session, directory: string): () => void {",
       "lastLine": "    return dispose"
-    }
+    },
+    "model": [
+      "Unit7.applyChange"
+    ]
   },
   {
     "semantics": "write, denied_preserves_content (S4: real write tool passes per-call policy)",
@@ -62,7 +79,11 @@
       "sha256": "e3c29eca3021d7ac90f84859b6389f59f750d54529da7c7b88be0821515d828e",
       "firstLine": "      const input = parseWriteArgs(args)",
       "lastLine": "        // stable model-facing diagnostic; anything else passes through."
-    }
+    },
+    "model": [
+      "Unit7.write",
+      "Unit7.denied_preserves_content"
+    ]
   },
   {
     "semantics": "writable (S4: filesystem authorizes the target before the write)",
@@ -75,6 +96,28 @@
       "sha256": "4d5bdd6d2c4a95e8b19b08a7c77f993a92e56c10d9e92753a5a64c7e47abcd52",
       "firstLine": "  private async checkedTarget(target: FsTarget, sandboxPolicy?: SandboxExecutionPolicy): Promise<FsTarget> {",
       "lastLine": "    if (!contained) {"
-    }
+    },
+    "model": [
+      "Unit7.writable"
+    ]
+  },
+  {
+    "semantics": "S1 S2 S3 S4 — rules snapshot",
+    "source": {
+      "path": "proof/spec/isolation/unit7-session-isolation.md",
+      "lines": [
+        1,
+        10
+      ],
+      "sha256": "4e776a02e4b28c9106c778ed1b1b63360fd0f54594fe9dd65ca58ad8802f1477",
+      "firstLine": "# 单元 7 · 会话额外写权限隔离",
+      "lastLine": "出处：[逐调用策略与注册生命周期](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/docs/subsystems/sandbox.md#ctxsandboxpolicy--sandboxpolicyservice)和[文件系统沙箱](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/fs/fs-sandbox/README.md#how-the-fence-behaves)。实验目录位于自动可写的临时目录之外；模型的根目录标签表示彼此分离的物理目录。模型只给单个额外目录发放动态授权，部署共享目录始终存在。快照实验显式将先前取得的策略交给文件后端；真实工具调用始终现场解析。整个实验不需要 shell、网络或实际的会话持久化。"
+    },
+    "model": [
+      "Unit7.resolve",
+      "Unit7.applyChange",
+      "Unit7.capture",
+      "Unit7.write"
+    ]
   }
 ]

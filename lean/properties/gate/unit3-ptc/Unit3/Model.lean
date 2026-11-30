@@ -128,7 +128,7 @@ def PT.name : PT → String
   | .echo => "echo" | .secret => "secret" | .ghost => "ghost"
 
 /-- P4: the program has a binding for the tool (built when the program starts). -/
-def bound (i : PtcInput) : PT → Bool
+def bound (i : PtcInput) : PT → Bool  -- P4
   | .echo => true
   | .secret => !i.secretHidden
   | .ghost => false
@@ -140,7 +140,7 @@ structure Sub where
 
 /-- One program call, given whether `echo` was restricted and whether the run
 was aborted before it (P3-P7). -/
-def sub (v : Model.LookupTiming) (i : PtcInput) (echoHidden aborted : Bool) (p : PT) (t : PtcTrace) : Sub × PtcTrace :=
+def sub (v : Model.LookupTiming) (i : PtcInput) (echoHidden aborted : Bool) (p : PT) (t : PtcTrace) : Sub × PtcTrace :=  -- P3 P6
   if !bound i p then (⟨"unbound", false⟩, t)
   else if aborted then (⟨"error", false⟩, t)
   else
@@ -151,7 +151,7 @@ def sub (v : Model.LookupTiming) (i : PtcInput) (echoHidden aborted : Bool) (p :
     (if o == .ran then ⟨"ok", true⟩ else ⟨"error", false⟩, t)
 
 /-- Run the program; `midway` acts before the call at index 1. -/
-def runProgram (v : Model.LookupTiming) (i : PtcInput) : Nat → Bool → Bool → List PT → PtcTrace → List Sub × PtcTrace × Bool
+def runProgram (v : Model.LookupTiming) (i : PtcInput) : Nat → Bool → Bool → List PT → PtcTrace → List Sub × PtcTrace × Bool  -- P5
   | _, _, aborted, [], t => ([], t, aborted)
   | k, echoHidden, aborted, p :: rest, t =>
     -- P5: a restriction or a same-name replacement ends the admitted registration.
@@ -182,7 +182,7 @@ instance : ToJson PtcOutput where
 
 def failed (o : PtcGateOutcome) (t : PtcTrace) : PtcOutput := ⟨⟨true, o.code⟩, false, [], t⟩
 
-def semantics (v : Model.LookupTiming) (i : PtcInput) : PtcOutput :=
+def semantics (v : Model.LookupTiming) (i : PtcInput) : PtcOutput :=  -- P1 P2 P7
   match i.direct with
   -- P1: a visible tool other than `run_code` is refused by the executor before policy.
   | .echo => failed .unknownTool {}

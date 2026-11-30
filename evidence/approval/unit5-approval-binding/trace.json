@@ -10,7 +10,11 @@
       "sha256": "8eb1c242764ceab21b231d093222c8c0605d99c9db78c6fee603a8a8277efb3b",
       "firstLine": "```",
       "lastLine": "type ApprovalOutcome = 'allowed-once' | 'rejected' | 'cancelled' | 'unavailable'"
-    }
+    },
+    "model": [
+      "Unit5.step",
+      "Unit5.approval_origin"
+    ]
   },
   {
     "semantics": "cancelled_stays_cancelled and observeCall (A2, A3: withdrawal and audit pairs)",
@@ -23,7 +27,11 @@
       "sha256": "02082a540617bc89eda547b978478c6b0391802d2494b7d9a2bc8a5519598dcf",
       "firstLine": "  readonly toolName: string",
       "lastLine": ""
-    }
+    },
+    "model": [
+      "Unit5.cancelled_stays_cancelled",
+      "Unit5.observeCall"
+    ]
   },
   {
     "semantics": "request (A1: SDK delivery preserves session and call identity)",
@@ -36,7 +44,10 @@
       "sha256": "459592b4322b6aff991b67d488d2c2e83985a9d64f251007748d82145b51e89c",
       "firstLine": "    this.disposers.push(ctx.on('approval/request', async (request, next) => {",
       "lastLine": "      return result.outcome"
-    }
+    },
+    "model": [
+      "Unit5.request"
+    ]
   },
   {
     "semantics": "step_other (A1, A2: the transport maintains request-local resolution)",
@@ -49,7 +60,10 @@
       "sha256": "a58d96a77242ee30bff672ecb0055ff51db6cd45c766c04e50483d2893b1624c",
       "firstLine": "  request(method: string, params: object, signal?: AbortSignal): Promise<unknown> {",
       "lastLine": "      }"
-    }
+    },
+    "model": [
+      "Unit5.step_other"
+    ]
   },
   {
     "semantics": "step_terminal (A2: transport ignores responses without a pending request)",
@@ -62,7 +76,10 @@
       "sha256": "060f43b8f6045c2833577a03ea5ab674d4205a5b667e250397b9fdd578e54c8a",
       "firstLine": "  private handleIncomingResponse(id: JsonRpcId, frame: Record<string, unknown>): void {",
       "lastLine": "        typeof error.code === 'number' ? error.code : undefined,"
-    }
+    },
+    "model": [
+      "Unit5.step_terminal"
+    ]
   },
   {
     "semantics": "observeCall (A3: approval service appends the asked and decided pair)",
@@ -75,6 +92,26 @@
       "sha256": "ec5ec650d8ee2c0d9065b00074885907f90eb640a5d980084122bba8ca80b4ab",
       "firstLine": "  async request(req: ApprovalRequest): Promise<ApprovalOutcome> {",
       "lastLine": "    return outcome"
-    }
+    },
+    "model": [
+      "Unit5.observeCall"
+    ]
+  },
+  {
+    "semantics": "A1 A2 A3 — rules snapshot",
+    "source": {
+      "path": "proof/spec/approval/unit5-approval-binding.md",
+      "lines": [
+        1,
+        13
+      ],
+      "sha256": "95d0ac316646d61200794f2c5e56172c0ebf380b2a2523560961c7b910aa812a",
+      "firstLine": "# 单元 5 · 审批绑定与取消",
+      "lastLine": "两个同名工具调用都先进入等待状态；每次先执行一个可控动作，并等到该调用完成后才继续。动作包括给出批准或拒绝，或者取消调用。每次取消先完成的用例都会通过真实 JSON-RPC 送达原请求的迟到答复。每步观察审批结果、工具结果和工具本体记录。测试覆盖两个独立的原生工具批次在同一进程内重叠，包含同会话和跨会话。Web 审批界面、跨进程崩溃恢复、授权持久化、批准刚到但工具尚未分派时的竞争，以及两个操作同时发生的其他微任务交错均超出此实验。"
+    },
+    "model": [
+      "Unit5.step",
+      "Unit5.observeCall"
+    ]
   }
 ]

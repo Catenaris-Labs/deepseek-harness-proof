@@ -17,7 +17,7 @@ inductive Transport | tcp | udp
 structure TransportEndpoint extends Model.SocketEndpoint Address where
   transport : Transport
 
-def permits (ports : List Nat) (endpoint : TransportEndpoint) : Bool :=
+def permits (ports : List Nat) (endpoint : TransportEndpoint) : Bool :=  -- N1
   decide (endpoint.address = .loopback ∧ endpoint.transport = .tcp ∧
     0 < endpoint.port ∧ endpoint.port ≤ 65535 ∧ endpoint.port ∈ ports)
 
@@ -29,7 +29,7 @@ structure CommandRequest where
   hasOverride : Bool := false
   sandboxReady : Bool := true
 
-def admit (request : CommandRequest) : SandboxAdmission :=
+def admit (request : CommandRequest) : SandboxAdmission :=  -- N2 N3
   if request.fullAccess || request.hasOverride then .guardDenied
   else if request.sandboxReady then .seatbelt else .unavailable
 
@@ -42,7 +42,7 @@ structure NetworkObservation where
 
 /-- Both endpoints in the experiment are live. A request count is for a
 successfully exchanged test marker, in addition to the TCP connection count. -/
-def observe (request : CommandRequest) (ports : List Nat) (endpoint : TransportEndpoint) : NetworkObservation :=
+def observe (request : CommandRequest) (ports : List Nat) (endpoint : TransportEndpoint) : NetworkObservation :=  -- N4
   match admit request with
   | .guardDenied => ⟨"guardDenied", [], 0, 0⟩
   | .unavailable => ⟨"unavailable", [], 0, 0⟩

@@ -1,0 +1,182 @@
+[
+  {
+    "semantics": "A1 (clauses)",
+    "source": {
+      "path": "docs/subsystems/tools.md",
+      "lines": [
+        572,
+        572
+      ],
+      "sha256": "824087ff0ef8399e9047acd2378cd085723b8b64b2c3f37953d7f9b7fe2edd4e",
+      "firstLine": "Call `next()` for the default or return a decision to short-circuit. Pre-policy may deny or ask; only `allowed-once` proceeds, while a non-grant, missing approval channel or service, or agent-less request becomes a denial. A deny may attach structured identity and user-facing detail without changing its model-facing reason. Guards may still impose a final denial. Arguments cannot be rewritten because history, audit, UI, and execution must agree.",
+      "lastLine": "Call `next()` for the default or return a decision to short-circuit. Pre-policy may deny or ask; only `allowed-once` proceeds, while a non-grant, missing approval channel or service, or agent-less request becomes a denial. A deny may attach structured identity and user-facing detail without changing its model-facing reason. Guards may still impose a final denial. Arguments cannot be rewritten because history, audit, UI, and execution must agree."
+    },
+    "model": [
+      "Unit4.clauses"
+    ]
+  },
+  {
+    "semantics": "A1 (clauses)",
+    "source": {
+      "path": "packages/core/tools/README.md",
+      "lines": [
+        197,
+        197
+      ],
+      "sha256": "5bd4be29c28cb266dfe8a3e7b24e0614e694bfb80dcbc52eaefd36ef070a9c08",
+      "firstLine": "- **`tools/pre-execute` deliberately cannot rewrite `exec.arguments`** — logged and rendered args would desync from what ran; the rewrite design is [a proposed Agent Note](../../../.agents/notes/proposed/feature/2026-06-30-pre-tool-input-rewrite.md).",
+      "lastLine": "- **`tools/pre-execute` deliberately cannot rewrite `exec.arguments`** — logged and rendered args would desync from what ran; the rewrite design is [a proposed Agent Note](../../../.agents/notes/proposed/feature/2026-06-30-pre-tool-input-rewrite.md)."
+    },
+    "model": [
+      "Unit4.clauses"
+    ]
+  },
+  {
+    "semantics": "A2 (clauses)",
+    "source": {
+      "path": "docs/subsystems/tools.md",
+      "lines": [
+        456,
+        456
+      ],
+      "sha256": "21bf3458fead644ecaa806deafd4a0e9f569456a93b03b498de7342029b5d88a",
+      "firstLine": "`ToolExecutionToken` is an opaque runtime `Symbol` used only for identity comparison. Before policy, `execute()` materializes and freezes arguments, rejects non-JSON input, and assigns the token. Identity fields, the required caller signal, and the optional parent token remain readonly. A `ToolDispatchExecution` wrapper may replace but not remove the signal; the registry re-fuses the caller signal before invoking the body. Final observers receive the frozen execution identity.",
+      "lastLine": "`ToolExecutionToken` is an opaque runtime `Symbol` used only for identity comparison. Before policy, `execute()` materializes and freezes arguments, rejects non-JSON input, and assigns the token. Identity fields, the required caller signal, and the optional parent token remain readonly. A `ToolDispatchExecution` wrapper may replace but not remove the signal; the registry re-fuses the caller signal before invoking the body. Final observers receive the frozen execution identity."
+    },
+    "model": [
+      "Unit4.clauses"
+    ]
+  },
+  {
+    "semantics": "A2 (clauses)",
+    "source": {
+      "path": "docs/subsystems/tools.md",
+      "lines": [
+        783,
+        783
+      ],
+      "sha256": "0c1c6b4a17a0c2ab9f1d5dffc112663ba4d0d40af0942753e1517a44cace14ec",
+      "firstLine": "Around-dispatch waterfall for timeout, retry, or metrics. `next()` returns a normalized result; wrappers may change only `exec.signal`, while call identity remains immutable. The registry re-fuses the original caller signal before the body, so replacement cannot detach caller cancellation; wrappers must still restore their signal and reach quiescence. Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent's calls.",
+      "lastLine": "Around-dispatch waterfall for timeout, retry, or metrics. `next()` returns a normalized result; wrappers may change only `exec.signal`, while call identity remains immutable. The registry re-fuses the original caller signal before the body, so replacement cannot detach caller cancellation; wrappers must still restore their signal and reach quiescence. Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent's calls."
+    },
+    "model": [
+      "Unit4.clauses"
+    ]
+  },
+  {
+    "semantics": "A2 (clauses)",
+    "source": {
+      "path": ".agents/notes/implemented/architecture/2026-07-19-cooperative-tool-cancellation.md",
+      "lines": [
+        23,
+        27
+      ],
+      "sha256": "17c9d40ef85401c761c5aa0d900a5ce95394f63b7f0e0f1dd8ae88ab96d98010",
+      "firstLine": "### Mutability follows the pipeline stage",
+      "lastLine": "An around-dispatch wrapper may replace `exec.signal` for its delegated lifetime but cannot typefully delete it or assign `undefined`. The registry captures the required caller signal outside that mutable object, fuses every wrapper replacement with the caller signal immediately before body invocation, removes dispatch-scoped listeners after settlement, and restores the required upstream signal unconditionally."
+    },
+    "model": [
+      "Unit4.clauses"
+    ]
+  },
+  {
+    "semantics": "A3 (clauses)",
+    "source": {
+      "path": ".agents/notes/proposed/feature/2026-06-30-pre-tool-input-rewrite.md",
+      "lines": [
+        11,
+        19
+      ],
+      "sha256": "f83068c787bda696c70d658d216edca5c0dc7f0dfbf622d3ae32eeaa6589adf4",
+      "firstLine": "## The problem: three readers of pre-execution arguments",
+      "lastLine": "An execution-only rewrite would make the UI show one command while another ran and render the result against the wrong arguments. The registry prevents that failure mode: it structured-clones and deep-freezes `arguments`, makes the execution identity properties non-writable, and exposes no test shim or listener path that can replace them. The rewrite design must preserve that protected-identity boundary rather than weaken it."
+    },
+    "model": [
+      "Unit4.clauses"
+    ]
+  },
+  {
+    "semantics": "Q3 conflicting document reading; ArgumentEdit models the attempted write, clauses the identity contract",
+    "source": {
+      "path": "docs/tool-execution-pipeline.md",
+      "lines": [
+        6,
+        6
+      ],
+      "sha256": "ff36753e97c78898e08cb74e0e618b702846a1c00af707af09ab2bf0302c4572",
+      "firstLine": "Built-in executors own raw batch parsing, scheduling, cancellation, and Session call/result logging. This graph shows where their shared invocation pipeline applies policy, hooks, sandboxing, filesystem guards, result rewriting, final-outcome observation, and UI rendering without changing the loop. The `tools/pre-execute` waterfall runs first, monotonic guards run next, and the `tools/execute` and `tools/post-execute` waterfalls follow; the three waterfalls may transform a call. Definition-owned `projectContent` installs prepared content before post-execute; `finalizeContent` and `tools/result` run afterward.",
+      "lastLine": "Built-in executors own raw batch parsing, scheduling, cancellation, and Session call/result logging. This graph shows where their shared invocation pipeline applies policy, hooks, sandboxing, filesystem guards, result rewriting, final-outcome observation, and UI rendering without changing the loop. The `tools/pre-execute` waterfall runs first, monotonic guards run next, and the `tools/execute` and `tools/post-execute` waterfalls follow; the three waterfalls may transform a call. Definition-owned `projectContent` installs prepared content before post-execute; `finalizeContent` and `tools/result` run afterward."
+    },
+    "model": [
+      "Unit4.ArgumentEdit",
+      "Unit4.clauses"
+    ]
+  },
+  {
+    "semantics": "implementation: execution object creation",
+    "source": {
+      "path": "packages/core/tools/src/pipeline.ts",
+      "lines": [
+        117,
+        191
+      ],
+      "sha256": "8763084ccb67e5911067fb52fabe9d3cef6e40f29e4feae98d30a689c903f4fd",
+      "firstLine": "  private createExecution(exec: ToolExecutionInput): ScheduledToolPreparation | { kind: 'ready'; exec: MutableToolRunContext } {",
+      "lastLine": "  }"
+    },
+    "model": [
+      "ToolIdentityCertificate.execute",
+      "ToolIdentityCertificate.fieldWrites"
+    ]
+  },
+  {
+    "semantics": "implementation: observers receive exec",
+    "source": {
+      "path": "packages/core/tools/src/pipeline.ts",
+      "lines": [
+        427,
+        447
+      ],
+      "sha256": "364495c8177be771d4d4af3aa307f974949b71526f3b7936a6895568ef67a5be",
+      "firstLine": "  /** Notify observers without exposing a mutation or error channel into the outcome. */",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit4.ArgumentOutput",
+      "Unit4.clauses"
+    ]
+  },
+  {
+    "semantics": "implementation: tool/call log",
+    "source": {
+      "path": "packages/core/tools/src/batch.ts",
+      "lines": [
+        243,
+        250
+      ],
+      "sha256": "459d1f03d4a6704863afa40b7cc06e181c90b7efa0c7eb40a08ed894ff62d951",
+      "firstLine": "  start(block: ToolCallBlock): SessionSeq | undefined {",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit4.auditCall",
+      "Unit4.clauses"
+    ]
+  },
+  {
+    "semantics": "A1 A2 A3 A4 Q3 — rules snapshot",
+    "source": {
+      "path": "proof/spec/gate/unit4-args.md",
+      "lines": [
+        1,
+        58
+      ],
+      "sha256": "a88209f7ebc44ffa0536729377f6009134327b041619d14a8f285a8c6ea93c8f",
+      "firstLine": "# 单元 4：执行、日志和观察者看到的是不是同一个调用",
+      "lastLine": "- **Q3**　[PIPE] 说三个 waterfall 都可以“transform a call”，而 [SUB]、[README]、[REWRITE] 都说参数和身份不能被改写。哪一个是对的？"
+    },
+    "model": [
+      "Unit4.clauses"
+    ]
+  }
+]

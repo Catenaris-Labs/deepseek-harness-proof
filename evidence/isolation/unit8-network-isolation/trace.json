@@ -10,7 +10,10 @@
       "sha256": "567656b05baf3cfbb7a352a16acb7593a4f89ed94c6b6fd4371c5c44ee1b0fa4",
       "firstLine": "## Modes and enforcement",
       "lastLine": "Only the first two modes can be sent to a provider. A `danger-full-access` consumer spawns its original argv and does not call `ctx.sandbox`."
-    }
+    },
+    "model": [
+      "Unit8.admit"
+    ]
   },
   {
     "semantics": "admit (N2: base Seatbelt profile preserves the file policy)",
@@ -23,7 +26,10 @@
       "sha256": "512509886c31150e62db08b02cfbb3e3d956115d4d28ebeac728abe3c6deb759",
       "firstLine": "export function seatbeltProfileArgs(policy: SandboxPolicy): string[] {",
       "lastLine": "}"
-    }
+    },
+    "model": [
+      "Unit8.admit"
+    ]
   },
   {
     "semantics": "guard_blocks_wider_mode, unavailable_never_launches (N2, N3: Bash mode and runner handoff)",
@@ -36,7 +42,11 @@
       "sha256": "2c042e2aefd42b07cd866a3fc873ce49df10353327aab28e90a98570425ffe5e",
       "firstLine": "  override async execute(spec: ShellExecSpec): Promise<ShellExecution> {",
       "lastLine": "    }, (process) => {"
-    }
+    },
+    "model": [
+      "Unit8.guard_blocks_wider_mode",
+      "Unit8.unavailable_never_launches"
+    ]
   },
   {
     "semantics": "rejected_admission_never_spawns (N3: tool guard supplies final denial)",
@@ -49,6 +59,27 @@
       "sha256": "bcdb9d2325b9ce907903ab8387b7a54b31eb2482feef6e069b1e1f26846fb028",
       "firstLine": "  /**",
       "lastLine": "  }"
-    }
+    },
+    "model": [
+      "Unit8.rejected_admission_never_spawns"
+    ]
+  },
+  {
+    "semantics": "N1 N2 N3 N4 — rules snapshot",
+    "source": {
+      "path": "proof/spec/isolation/unit8-network-isolation.md",
+      "lines": [
+        1,
+        12
+      ],
+      "sha256": "f16e4524461958078d728d1c1abddc6fe8eefcdebe4a46457f68125ed0d3404d",
+      "firstLine": "# 单元 8 · macOS Bash 网络隔离部署规格",
+      "lastLine": "信任范围包括宿主进程、沙箱提供方、OS、处理端口配置的运维者以及允许的服务。测试只连接本机的合成服务。任意 Host 插件、自定义网络工具或 PTC、已继承的套接字、代理和转发、UDP、非回环与地址别名的实机表现都超出本实验。Lean 规格可以表达协议和地址类别；真实测试采样的是直接的回环 TCP。"
+    },
+    "model": [
+      "Unit8.permits",
+      "Unit8.admit",
+      "Unit8.observe"
+    ]
   }
 ]

@@ -58,7 +58,7 @@ def advance (status : SdkDecision) (event : ReplyCommand) : SdkDecision :=
   | none, .cancel => some .cancelled
   | some decision, _ => some decision
 
-def step (s : PendingApprovals) (action : Model.ApprovalSlot × ReplyCommand) : PendingApprovals :=
+def step (s : PendingApprovals) (action : Model.ApprovalSlot × ReplyCommand) : PendingApprovals :=  -- A1 A2
   fun slot => if slot = action.1 then advance (s slot) action.2 else s slot
 
 def replay (s : PendingApprovals) : List (Model.ApprovalSlot × ReplyCommand) → List PendingApprovals
@@ -85,7 +85,7 @@ structure SdkApprovalObservation where
   result : String
   deriving ToJson
 
-def observeCall : SdkDecision → SdkApprovalObservation
+def observeCall : SdkDecision → SdkApprovalObservation  -- A3
   | none => ⟨[], "pending"⟩
   | some .allowed => ⟨["allowed-once"], "ok"⟩
   | some .rejected => ⟨["rejected"], "APPROVAL_REJECTED"⟩

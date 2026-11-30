@@ -13,7 +13,8 @@
     },
     "model": [
       "Side.Spec",
-      "Side.definitionStep"
+      "Side.definitionStep",
+      "Side.lookupReplay"
     ]
   },
   {
@@ -30,7 +31,8 @@
     },
     "model": [
       "Side.beforeDispatch",
-      "Side.Spec"
+      "Side.Spec",
+      "Side.lookupReplay"
     ]
   },
   {
@@ -46,7 +48,8 @@
       "lastLine": "```"
     },
     "model": [
-      "Side.Spec"
+      "Side.Spec",
+      "Side.lookupReplay"
     ]
   }
 ]

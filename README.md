@@ -139,6 +139,8 @@ A code comment shows this is intentional, but the documentation does not say so.
 
 **Q1. Should an unknown tool ever prompt for approval?** The documentation leaves the lookup order open. On both pinned versions, a policy that asks for approval can reach the approval responder for an unknown tool. The tool body never runs. The early-rejection reading rejects 600 of 21,000 inputs on each version. The dispatch-time reading accepts all 21,000. The probe measures delivery to the approval responder; the unit does not render a browser dialog.
 
+**Q2. Which takes precedence if approval is rejected during cancellation?** On each version, 240 inputs reached the approval responder during cancellation. The service recorded `cancelled` every time. No case reached the `rejected` branch that would distinguish the two priorities. The question remains open.
+
 **Q3. May extensions change a call’s identity?** In 256 cases on the original pipeline, the immutable-identity reading rejects 170. Even the reading that permits changes by three waterfalls rejects 39 of those cases. The guard changed the arguments in 16 and the tool name in 23. Both readings accept all 256 patched cases. The guard failures belong to issue #5.
 
 **Q4 and Q5. Which restrictions does a child scope inherit?** Both checkouts accept all 89,063 histories under the scope-chain rules. The flat glossary reading rejects 12,320. Exempting the parent’s own registrations from the parent’s inherited filter rejects 542. With an empty parent allowlist, the parent still sees its own tool and the child does not. The flat and chain readings can require different exact views. Neither subsumes the other.

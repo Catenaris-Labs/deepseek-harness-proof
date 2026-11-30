@@ -1,11 +1,11 @@
 /** Observe real dsh Bash calls and the TCP connections received by two local services. */
+import { serveProbe } from '../../shared/probe-stream.mjs'
 import { execFile } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { Context } from '@deepseek-ai/cordis'
@@ -197,12 +197,4 @@ async function runCase(input: Input) {
   }
 }
 
-for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
-  if (!line.trim()) continue
-  const { id, input } = JSON.parse(line) as { id: number; input: Input }
-  try {
-    process.stdout.write(JSON.stringify({ id, output: await runCase(input) }) + '\n')
-  } catch (error) {
-    process.stdout.write(JSON.stringify({ id, error: String(error) }) + '\n')
-  }
-}
+void serveProbe(runCase)

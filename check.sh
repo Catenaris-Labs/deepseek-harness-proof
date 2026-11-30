@@ -40,6 +40,7 @@ took "$t"
 echo "== A-tier rule and source traces (original and patched)"
 t=$(date +%s)
 python3 evidence/shared/check-a-traces.py
+python3 evidence/shared/check-probe-stream.py
 took "$t"
 
 echo "== Lean build and theorem audit"

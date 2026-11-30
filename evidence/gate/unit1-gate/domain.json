@@ -1,4 +1,5 @@
 {
+  "compareErrors": true,
   "fields": {
     "tool": {"enum": ["echo", "ghost"]},
     "pre": {"enum": ["next", "allow", "deny", "cancel", "ask"]},

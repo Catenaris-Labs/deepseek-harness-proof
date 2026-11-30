@@ -1,4 +1,5 @@
 {
+  "compareErrors": true,
   "fields": {
     "allow": {"enum": ["empty", "first", "second", "both"]},
     "family": {"enum": ["ipv4", "ipv6"]},

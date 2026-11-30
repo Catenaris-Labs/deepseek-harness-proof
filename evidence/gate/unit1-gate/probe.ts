@@ -9,6 +9,7 @@
  * - `code` / `name`: `error.info.code` / `error.info.name`, or null when absent.
  * Each case builds a fresh Context, so cases do not share state.
  */
+import { serveProbe } from '../../shared/probe-stream.mjs'
 import { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import LlmRuntime, { type ToolCallId } from '@deepseek-ai/dsh-llm'
@@ -143,17 +144,4 @@ async function runCase(input: Input): Promise<Output> {
   }
 }
 
-let text = ''
-process.stdin.setEncoding('utf8')
-process.stdin.on('data', (chunk: string) => { text += chunk })
-process.stdin.on('end', async () => {
-  for (const line of text.split('\n')) {
-    if (!line.trim()) continue
-    const { id, input } = JSON.parse(line) as { id: number, input: Input }
-    try {
-      process.stdout.write(JSON.stringify({ id, output: await runCase(input) }) + '\n')
-    } catch (e) {
-      process.stdout.write(JSON.stringify({ id, error: `${(e as Error).name}: ${(e as Error).message}` }) + '\n')
-    }
-  }
-})
+void serveProbe(runCase)

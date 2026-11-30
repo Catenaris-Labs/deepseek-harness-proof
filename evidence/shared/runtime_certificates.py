@@ -199,6 +199,7 @@ def certify_baseline(host, directory, patched):
         shutil.copyfile(ROOT / path, dest)
         return dest
 
+    stage_probe("evidence/shared/probe-stream.mjs")
     tool = stage_probe("evidence/gate/unit4-args/probe.ts")
     stage_probe("evidence/gate/unit4-args/package.json")
     domain = json.loads((ROOT / "evidence/gate/unit4-args/domain.json").read_text())["fields"]

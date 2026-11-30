@@ -1,4 +1,5 @@
 {
+  "compareErrors": true,
     "fields": {
         "steps": {
             "list": {

@@ -720,3 +720,15 @@ sh evidence/shared/run-review-traces.sh --reporter verbose
 证明检查遍历各模块的已编译定理及其传递依赖，只接受 Lean 的 `propext`、`Classical.choice` 和 `Quot.sound`。真实系统的其他用例走各行的运行入口，单元 40 的浏览器用例另见[屏幕回归](../evidence/recovery/unit40-job-follow/run-screen.sh)，单元 47 的 SSH 依赖见[运行说明](history/delivery/unit47-helper-delivery.md)。
 
 模型定理可推广到各自行中指定的输入或事件序列。把定理用于某个部署，仍需该实现遵守模型的事件来源、身份、持久化和环境前提。系统用例覆盖列出的交错；生成式组件差分的穷举限于表中取值。原 Host 在可信插件实际改写身份后的工具体可达性、Windows Desktop 部署和异机 SSH 均未由本轮实验证实。
+
+### A 档探针协议（smh a1f8d71）
+
+九份域配置在修复版固定检出上各运行两次，分别位于探针调整前后。逐配置比较 smh 报告的输入数和完整 results 节，两次相同。单元 1 的 strict 模型仍有 8,820 个已登记差异，单元 3 的 strict 模型仍有 2,640 个。两者均使用既有 baseline。以下输入数只统计每份配置的一次运行。
+
+| 单元 | 1 | 2 | 3 | 4 扩展 | 4 身份 | 5 | 7 | 8 | side |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 有效输入 | 21,000 | 89,063 | 7,488 | 256 | 16 | 576 | 24 | 80 | 32 |
+
+异常只报类名。smh 要求域配置将 `compareErrors: true` 写在 domain 文件中，录制 cases 则写在配置顶层。单元 1 的 null 表示不挂载审批服务，缺少 agent 时省略该实参。单元 2 的 null 表示省略 allow 或 deny，显式空名单另计。单元 3、4、5、7、8 和 side 的域没有可省略的实参。单元 4 身份域的 null 是实际 JSON 参数值。单元 6 使用独立 Node 进程测试，没有 smh 域配置。
+
+九个探针入口共用逐行读写函数。每次应答等待 stdout 的写入回调后才进入下一个输入。总检查使用 smh 的 subject runner 验证第二例挂起时，第一例的 TypeError 已经收到。[实现](../evidence/shared/probe-stream.mjs) · [超时对照](../evidence/shared/check-probe-stream.py)

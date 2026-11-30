@@ -476,6 +476,8 @@ def check_recording(smh, directory, mode, expected_runs, expected_steps, previou
         "semantics": shlex.join([binary, mode]),
         "observe": ["steps"],
     }
+    if mode == "approvals":
+        subject["compareErrors"] = True
     config.write_text(json.dumps(subject))
     report = directory / f"{mode}-report.json"
     subprocess.run([smh, "check", config, "--report", report], check=True)
@@ -632,6 +634,7 @@ def reuses_card_id(schedule):
 
 
 ORIGINAL_COPIES = [
+    "evidence/shared/probe-stream.mjs",
     "evidence/shared/compare-predictions.mjs", "evidence/shared/record-inbox-recovery.mjs",
     "evidence/shared/record-session-cut.mjs", "evidence/turns/unit14-queue-claim/compare-claims.mjs",
     "evidence/approval/unit5-approval-binding/package.json", "evidence/approval/unit5-approval-binding/probe.ts",

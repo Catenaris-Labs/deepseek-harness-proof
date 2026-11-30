@@ -1,4 +1,5 @@
 {
+  "compareErrors": true,
   "fields": {
     "placement": {"enum": ["sameSession", "differentSessions", "sameCallId"]},
     "first": {"enum": ["a", "b"]},

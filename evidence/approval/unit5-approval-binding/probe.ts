@@ -4,8 +4,8 @@
  * The test client supplies only the user decisions. The echo tool records
  * invocations in memory, so a successful result cannot stand in for execution.
  */
+import { serveProbe } from '../../shared/probe-stream.mjs'
 import { once } from 'node:events'
-import { createInterface } from 'node:readline'
 import { PassThrough } from 'node:stream'
 import { setImmediate } from 'node:timers/promises'
 import { Context } from '@deepseek-ai/cordis'
@@ -253,14 +253,5 @@ async function runCase(input: Input, record: boolean) {
   }
 }
 
-for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
-  if (!line.trim()) continue
-  const { id, input } = JSON.parse(line) as { id: number, input: Input }
-  try {
-    const record = process.argv.includes('--record')
-    const output = await runCase(input, record)
-    process.stdout.write(JSON.stringify(record ? output : { id, output }) + '\n')
-  } catch (error) {
-    process.stdout.write(JSON.stringify({ id, error: String(error) }) + '\n')
-  }
-}
+const record = process.argv.includes('--record')
+void serveProbe((input: Input) => runCase(input, record), { record })

@@ -4,9 +4,9 @@
  * A second path calls the filesystem provider with deliberately retained
  * policy objects to check the per-call snapshot boundary.
  */
+import { serveProbe } from '../../shared/probe-stream.mjs'
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
@@ -214,12 +214,4 @@ async function runCase(input: Input) {
   }
 }
 
-for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
-  if (!line.trim()) continue
-  const { id, input } = JSON.parse(line) as { id: number; input: Input }
-  try {
-    process.stdout.write(JSON.stringify({ id, output: await runCase(input) }) + '\n')
-  } catch (error) {
-    process.stdout.write(JSON.stringify({ id, error: String(error) }) + '\n')
-  }
-}
+void serveProbe(runCase)

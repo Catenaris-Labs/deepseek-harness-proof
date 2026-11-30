@@ -1,4 +1,5 @@
 {
+  "compareErrors": true,
   "fields": {
     "pre": {"enum": ["keep", "replaceArgs", "mutateArgs", "replaceName"]},
     "guard": {"enum": ["keep", "replaceArgs", "mutateArgs", "replaceName"]},

@@ -19,6 +19,7 @@
  *   `reg`), in the same scope, as a plugin reload does; it keeps step k's label;
  * - `close` disposes the last snapshot.
  */
+import { serveProbe } from '../../shared/probe-stream.mjs'
 import { Context } from '@deepseek-ai/cordis'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
@@ -136,17 +137,4 @@ async function runCase(steps: Step[]): Promise<unknown[]> {
   return out
 }
 
-let text = ''
-process.stdin.setEncoding('utf8')
-process.stdin.on('data', (chunk: string) => { text += chunk })
-process.stdin.on('end', async () => {
-  for (const line of text.split('\n')) {
-    if (!line.trim()) continue
-    const { id, input } = JSON.parse(line) as { id: number, input: { steps: Step[] } }
-    try {
-      process.stdout.write(JSON.stringify({ id, output: { steps: await runCase(input.steps) } }) + '\n')
-    } catch (e) {
-      process.stdout.write(JSON.stringify({ id, error: `${(e as Error).name}: ${(e as Error).message}` }) + '\n')
-    }
-  }
-})
+void serveProbe(async ({ steps }: { steps: Step[] }) => ({ steps: await runCase(steps) }))

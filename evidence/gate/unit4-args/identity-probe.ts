@@ -1,5 +1,6 @@
 // Observe ordinary calls only. PTC uses the production binding bridge and a
 // scripted evaluator to submit the selected argument object.
+import { serveProbe } from '../../shared/probe-stream.mjs'
 import { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import LlmRuntime, { type ToolCallId } from '@deepseek-ai/dsh-llm'
@@ -13,7 +14,6 @@ import { NativeToolExecutor } from '@deepseek-ai/dsh-tool-executor-native'
 import { PtcExecutor } from '@deepseek-ai/dsh-tool-executor-ptc'
 import { PtcRuntime, type PtcRunRequest, type PtcRunResult, type PtcRunSpec } from '@deepseek-ai/dsh-ptc-runtime'
 import { provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
-import { createInterface } from 'node:readline'
 
 type Input = { nested: boolean; callId: string; argument: string | number | null }
 class ScriptRuntime extends PtcRuntime {
@@ -119,11 +119,5 @@ async function observe(i: Input) {
     return { visits, audit, auditLineage, success, errorCode }
   } finally { await ctx.fiber.dispose() }
 }
-for await (const line of createInterface({ input: process.stdin })) {
-  const { id, input } = JSON.parse(line)
-  try {
-    process.stdout.write(JSON.stringify({ id, output: await observe(input) }) + '\n')
-  } catch (error) {
-    process.stdout.write(JSON.stringify({ id, error: String(error) }) + '\n')
-  }
-}
+
+void serveProbe(observe)

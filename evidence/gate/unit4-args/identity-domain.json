@@ -1,4 +1,5 @@
 {
+  "compareErrors": true,
   "observe": [
     "visits",
     "audit",

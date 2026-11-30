@@ -1,4 +1,5 @@
 {
+  "compareErrors": true,
   "fields": {
     "withToolSet": {"bool": true},
     "change": {"enum": ["none", "replace", "shadow", "remove"]},

@@ -19,7 +19,7 @@
 
 负向对照在临时副本中将写入端的 `discardRemoved &&` 改为 `!discardRemoved &&` 并重新生成。生成的 Lean 模块仍可编译，原证明在 `registers_iff` 失败。具体反例是主动删除一条消息、插入列表为空：翻转后的写入端省略取消标记，读取端将其判为领取。
 
-## 整个恢复函数的提取结果
+## 整个恢复函数直接使用原生 LemmaScript 的结果
 
 在 `interruptedInboxRestores` 入口加上 LemmaScript 的 `//@ verify` 注释，对该文件运行 `lsc gen --backend=lean`，0.6.16 报告的首个错误为：
 
@@ -30,6 +30,25 @@ Unsupported statement at line 46: type Splice = SessionEventMap['agent/inbox/spl
 在临时副本里仅把这个类型别名移到函数外，再次生成时编译器报告 `Unsupported expression: ...inserted`。这段实参展开用于 `pending[target].splice(start, removedCount, ...inserted)`。两次尝试都在生成完整函数之前退出。
 
 另试过用泛型数组参数直接包装读取条件。0.6.16 能生成纯函数，但其生成的 Velvet 方法编译时报 `Unknown identifier T`。当前案例使用具体的 ID 数组，并在组合定理中证明该投影保留本性质。
+
+## 整个函数的适配实验
+
+同一个检查脚本还会从子模块的 `interruptedInboxRestores` 和 `queuedMoveSource` 重新生成 [RecoveryProgram.ts](full/RecoveryProgram.ts)，交给 LemmaScript 生成 Lean，检查[整个恢复过程的定理](full/RecoveryProofs.lean)，然后逐条与 Node 中执行的原 TypeScript 对照。
+
+[适配器](full/lower.cjs) 识别这两个固定函数中用到的 TypeScript 语句，将 switch 标签、贯穿的 case、每个分支的操作顺序、输出队列顺序和移动校验条件提取出来。未识别的操作会报错。生成的 [Lean 定义](full/RecoveryProgram.types.lean) 在[执行器](full/Recovery.lean)中运行。执行器手工实现数组 splice、按插入顺序迭代的 Map、日志折叠和结果组装。Map 更新已有 ID 时保留位置，删除后重新加入时排到末尾。这个前端专用于当前函数；操作模板到 Lean 语义的保真性仍依赖审阅和运行对照。
+
+| Lean 定理 | 保证 |
+|---|---|
+| `batch_restored_in_order` | 从空状态将任意数量、ID 各异的消息插入同一队列，随后整批领取。若日志停在这里，返回同一队列的恢复记录，消息内容和顺序逐项相等；空批次没有恢复记录。 |
+| `admitted_absent` | 对任意历史，末尾再写一条某 ID 的 `user/message`，每个成功返回的恢复队列都不含该 ID。 |
+| `step_end_clears` | 任意可成功重放的历史，末尾写入 `step/end` 后恢复列表为空。 |
+| `two_claimed_one_admitted` | 两条不同 ID 的消息一起领取，第一条写入历史，恢复列表恰好包含第二条的原消息。 |
+
+[对照驱动](full/fixtures.cjs) 从生产文件读取并执行这两个完整函数，使用 Node 自身的 Array 和 Map。比较内容包含两个队列的输出顺序、每条 splice 的起始位置、完整消息负载，以及移动校验是否失败。用例包括 13 条针对顺序、更新、删除后重插和越界的历史，以及从空状态和已有待恢复消息的状态各枚举十种操作、最多三步。共 2,235 条，其中 1,698 条返回列表，537 条拒绝无效移动。
+
+负向对照只在临时副本中对调两个输出队列的顺序。重新提取时，生成的 `targetOrder` 同步翻转；让改过的 TypeScript 与原 Lean 模型对照时，第一条双队列历史就报告返回顺序不同。
+
+输入是已解码的日志字段、两个合法队列、整数索引与计数，事件携带的消息按字符串 ID 和不透明 JSON 负载表示。空缺删除数量取零，空缺 outcome 取 none。比较异常时观察拒绝这一结果，异常文本和堆栈不在性质内。Host 生成日志的并发时序、磁盘是否持久化了该前缀，均在此函数之外。
 
 ## 复现
 

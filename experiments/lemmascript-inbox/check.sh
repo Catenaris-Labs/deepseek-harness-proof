@@ -17,11 +17,19 @@ for file in inbox.ts inbox.ir.json inbox.types.lean inbox.def.lean; do
   diff -u "$here/$file" "$work/$file"
 done
 cp "$here/inbox.proof.lean" "$work/"
+node "$here/full/lower.cjs" "$lsc_root" "$upstream" "$work"
+node "$lsc_root/tools/dist/lsc.js" gen --backend=lean RecoveryProgram.ts
+for file in RecoveryProgram.ts RecoveryProgram.types.lean RecoveryProgram.def.lean; do
+  diff -u "$here/full/$file" "$work/$file"
+done
+cp "$here/full/Recovery.lean" "$here/full/RecoveryProofs.lean" "$here/full/Compare.lean" "$work/"
+node "$here/full/fixtures.cjs" "$lsc_root" "$upstream" > "$work/fixtures.jsonl"
 cd "$lsc_root"
 lake build LemmaScript
 lake env sh -eu -c '
   export LEAN_PATH="$1:$LEAN_PATH"
-  for module in inbox.types inbox.def inbox.proof; do
+  for module in inbox.types inbox.def inbox.proof RecoveryProgram.types RecoveryProgram.def Recovery RecoveryProofs; do
     lean -DwarningAsError=true --root="$1" -o "$1/$module.olean" "$1/$module.lean"
   done
+  lean -DwarningAsError=true --root="$1" --run "$1/Compare.lean" < "$1/fixtures.jsonl"
 ' sh "$work"

@@ -142,6 +142,10 @@ A code comment shows this is intentional, but the documentation does not say so.
 
 **Observation: programmatic calls without a snapshot.** A call made outside AgentLoop without a step snapshot runs the new definition if the tool is replaced under the same name after policy has allowed it. The documentation makes no promise for such calls. Upstream currently makes them only from the experimental `cua-mcp` package.
 
+#### Open questions for the authors
+
+**Q1. Should an unknown tool ever prompt for approval?** The documentation leaves the lookup order open. On both pinned versions, a policy that asks for approval can reach the approval responder for an unknown tool. The tool body never runs. The early-rejection reading rejects 600 of 21,000 inputs on each version. The dispatch-time reading accepts all 21,000. The probe measures delivery to the approval responder; the unit does not render a browser dialog.
+
 ### 3.3 Limitations
 
 Units 1–4 establish the original gate and lookup results above. The following limits apply to those units. Later Host, PTC and concurrency checks are listed in the [specification inventory](docs/LEAN-MODEL-COVERAGE.md).

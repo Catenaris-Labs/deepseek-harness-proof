@@ -143,7 +143,7 @@ A code comment shows this is intentional, but the documentation does not say so.
 
 **Q3. May extensions change a call’s identity?** In 256 cases on the original pipeline, the immutable-identity reading rejects 170. Even the reading that permits changes by three waterfalls rejects 39 of those cases. The guard changed the arguments in 16 and the tool name in 23. Both readings accept all 256 patched cases. The guard failures belong to issue #5.
 
-**Q4 and Q5. Which restrictions does a child scope inherit?** Both checkouts accept all 89,063 histories under the scope-chain rules. The flat glossary reading rejects 12,320. Exempting the parent’s own registrations from the parent’s inherited filter rejects 542. With an empty parent allowlist, the parent still sees its own tool and the child does not. The flat and chain readings can require different exact views. Neither subsumes the other.
+**Q4 and Q5. What can a child scope inherit from its parent?** Suppose a parent registers a tool and then sets an empty allowlist. The parent can still see its own tool. The child inherits the parent's restriction, so the child cannot see that tool. On each version, the scope-chain reading accepts all 89,063 histories. The glossary's flat reading rejects 12,320. A reading that lets the child inherit the parent's exemption for its own tools rejects 542. The flat and chain readings can require different visible tool sets, so neither implies the other.
 
 **PTC lookup order.** On each version the early-rejection reading rejects 2,640 of 7,488 cases. A missing root name accounts for 2,496. A child tool restricted or replaced mid-program accounts for 144. Dispatch-time lookup accepts all cases.
 

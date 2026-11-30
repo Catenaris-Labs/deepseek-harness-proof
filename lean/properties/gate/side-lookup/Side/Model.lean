@@ -43,4 +43,14 @@ def definitionEvent (k : Model.CardOccurrence) (name : String) : DefinitionEvent
   | .capture => .signal k (.snapshot true)
   | .close => .signal k (.snapshot false)
 
+/-- Execute the registry lookup fixture. A step snapshot admits only the
+prepared registration. A live lookup selects the current registration. -/
+def lookupReplay (i : LookupInput) : Json := Id.run do
+  let current := if i.when == "body" || i.change == "none" then some "v1"
+                 else if i.change == "remove" then none else some "v2"
+  let body := if i.withToolSet && current != some "v1" then none else current
+  let code : Option String := if body.isNone then some "UNKNOWN_TOOL" else none
+  return Json.mkObj [("ran", toJson body), ("renderedBy", toJson body),
+    ("isError", toJson body.isNone), ("code", toJson code)]
+
 end Side

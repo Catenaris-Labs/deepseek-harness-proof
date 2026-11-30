@@ -1,7 +1,8 @@
 {
   "domain": "domain.json",
-  "judge": "../../../lean/properties/gate/side-lookup/.lake/build/bin/side-judge",
+  "judge": "../../../lean/properties/gate/side-lookup/.lake/build/bin/side-judge judge-documented",
   "implementations": {
-    "dsh-2e39e70": "../../../upstream/node_modules/.bin/tsx --tsconfig ../../../upstream/tsconfig.json probe.ts"
-  }
+    "patched-254a15c": "../../../upstream/node_modules/.bin/tsx --tsconfig ../../../upstream/tsconfig.json probe.ts"
+  },
+  "semantics": "../../../lean/properties/gate/side-lookup/.lake/build/bin/side-judge semantics"
 }

@@ -18,17 +18,21 @@ def cases(report):
     return {row["id"]: (row["input"], row["implementation"]) for row in report["rejections"]}
 
 
-def check(tmp, host, label, patched, known):
-    directory = tmp / label / UNIT
+def stage(tmp, host, label, unit):
+    directory = tmp / label / unit
     directory.mkdir(parents=True)
     for file in ("package.json", "domain.json", "probe.ts"):
-        shutil.copy(ROOT / UNIT / file, directory)
+        shutil.copy(ROOT / unit / file, directory)
     helper = Path("evidence/shared/probe-stream.mjs")
-    (tmp / label / helper.parent).mkdir()
+    (tmp / label / helper.parent).mkdir(exist_ok=True)
     shutil.copy(ROOT / helper, tmp / label / helper)
+    return directory, shlex.join([str(host / "node_modules/.bin/tsx"), "--tsconfig", str(host / "tsconfig.json"), "probe.ts"])
+
+
+def check(tmp, host, label, patched, known):
+    directory, ts = stage(tmp, host, label, UNIT)
     binary = ROOT / "lean/properties/gate/unit4-args/.lake/build/bin/unit4-judge"
     smh = Path(os.environ.get("SMH", ROOT.parent / "semantic-modeling-harness/bin/smh")).resolve()
-    ts = shlex.join([str(host / "node_modules/.bin/tsx"), "--tsconfig", str(host / "tsconfig.json"), "probe.ts"])
     for reading in ("frozen", "transform"):
         cfg = directory / "smh.json"
         cfg.write_text(json.dumps({"domain": "domain.json", "implementations": {label: ts},
@@ -51,6 +55,32 @@ def check(tmp, host, label, patched, known):
         print(f"{label} Q3 {reading}: {len(rows)}/256 rejected", flush=True)
 
 
+def check_side(tmp, host, label):
+    directory, ts = stage(tmp, host, label, Path("evidence/gate/side-lookup"))
+    binary = ROOT / "lean/properties/gate/side-lookup/.lake/build/bin/side-judge"
+    smh = Path(os.environ.get("SMH", ROOT.parent / "semantic-modeling-harness/bin/smh")).resolve()
+    for reading in ("documented", "prepared"):
+        cfg = directory / "smh.json"
+        cfg.write_text(json.dumps({"domain": "domain.json", "implementations": {label: ts},
+                                   "semantics": shlex.join([str(binary), "semantics"]),
+                                   "judge": shlex.join([str(binary), "judge-" + reading])}))
+        report = directory / "report.json"
+        run = subprocess.run([smh, "check", cfg, "--show", "1", "--report", report], cwd=directory)
+        data = json.loads(report.read_text())
+        r = data["results"][label]
+        observed = set()
+        for row in r["rejections"]:
+            i, o = row["input"], row["implementation"]
+            if i["withToolSet"] or o != {"ran": "v2", "renderedBy": "v2", "code": None, "isError": False}:
+                raise ValueError(f"{label} unexpected side-lookup observation {row}")
+            observed.add((i["change"], i["when"]))
+        expected = {(c,t) for c in ("replace","shadow") for t in ("pre","guard","wrapper")} if reading == "prepared" else set()
+        if (run.returncode != int(bool(expected)) or data["run"]["cases"] != 32 or r["truncated"]
+                or r["mismatchCount"] or r["knownCount"] or observed != expected or r["rejectionCount"] != len(expected)):
+            raise ValueError(f"{label} unexpected side-lookup {reading}: {observed}")
+        print(f"{label} side-lookup {reading}: {len(expected)}/32 rejected, 0 model differences", flush=True)
+
+
 if __name__ == "__main__":
     # Compare individual inputs and observations after adjudication. smh runs
     # without --baseline so the full refusal set remains visible in the report.
@@ -62,4 +92,6 @@ if __name__ == "__main__":
             rev = pinned_revision(patched)
             host = UPSTREAM if patched else build(tmp, False)
             check_checkout(host, rev)
-            check(tmp, host, ("patched-" if patched else "original-") + rev[:7], patched, known)
+            label = ("patched-" if patched else "original-") + rev[:7]
+            check(tmp, host, label, patched, known)
+            check_side(tmp, host, label)

@@ -1,5 +1,6 @@
 {
   "compareErrors": true,
+  "observe": ["ran", "renderedBy", "isError", "code"],
   "fields": {
     "withToolSet": {"bool": true},
     "change": {"enum": ["none", "replace", "shadow", "remove"]},

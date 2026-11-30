@@ -1,89 +1,89 @@
 diff --git a/packages/core/agent-loop/src/agent.ts b/packages/core/agent-loop/src/agent.ts
-index 3915740625..db04170c5c 100644
+index 6774ab1169..7bd195d204 100644
 --- a/packages/core/agent-loop/src/agent.ts
 +++ b/packages/core/agent-loop/src/agent.ts
-@@ -115,10 +115,6 @@ export class ReactLoopAgent implements Agent {
+@@ -115,6 +115,10 @@ export class ReactLoopAgent implements Agent {
    readonly model: AgentModel
    readonly inbox: ReactLoopInbox
    private readonly unadmitted: Claims = new Map()
--  // Clear only the discard generation acknowledged by the storage checkpoint.
--  private readonly discardedClaims = new Set<UserMessage['id']>()
--  private discardGeneration = 0
--  private durableDiscard = 0
++  // Clear only the discard generation acknowledged by the storage checkpoint.
++  private readonly discardedClaims = new Set<UserMessage['id']>()
++  private discardGeneration = 0
++  private durableDiscard = 0
    private phase: Phase
    private activityDone: Promise<void> = Promise.resolve()
- 
-@@ -213,8 +209,6 @@ export class ReactLoopAgent implements Agent {
+
+@@ -209,6 +213,8 @@ export class ReactLoopAgent implements Agent {
      const discardClaims = !options.keepInbox
      try {
        if (discardClaims) {
--        if (this.unadmitted.size > 0 || this.inbox.hasPending) this.discardGeneration++
--        for (const id of this.unadmitted.keys()) this.discardedClaims.add(id)
++        if (this.unadmitted.size > 0 || this.inbox.hasPending) this.discardGeneration++
++        for (const id of this.unadmitted.keys()) this.discardedClaims.add(id)
          this.unadmitted.clear()
        }
        if (!options.keepInbox) this.inbox.clear()
-@@ -226,25 +220,6 @@ export class ReactLoopAgent implements Agent {
+@@ -220,6 +226,25 @@ export class ReactLoopAgent implements Agent {
          this.phase.abort.abort(cause)
        }
      }
--    if (discardClaims && this.durableDiscard < this.discardGeneration) {
--      const generation = this.discardGeneration
--      // Cancellation may run from session/event, where a nested append is forbidden.
--      // Drain the captured IDs after publication; failed writes stay eligible for retry.
--      const checkpoint = Promise.resolve().then(async () => {
--        if (this.discardedClaims.size > 0) {
--          const messageIds = [...this.discardedClaims]
--          this.session.append('agent/inbox/claims-discarded', { messageIds })
--          for (const id of messageIds) this.discardedClaims.delete(id)
--        }
--        await this.loopCtx.sessions.flush(this.session)
--        this.durableDiscard = Math.max(this.durableDiscard, generation)
--      })
--      // The driver reports a failed checkpoint once. Callers that do not acknowledge persistence ignore the receipt.
--      void checkpoint.catch((error: unknown) => {
--        this.loopCtx.logger.warn(`inbox discard checkpoint failed for "${this.id}": ${errorChain(error)}`)
--      })
--      return checkpoint
--    }
++    if (discardClaims && this.durableDiscard < this.discardGeneration) {
++      const generation = this.discardGeneration
++      // Cancellation may run from session/event, where a nested append is forbidden.
++      // Drain the captured IDs after publication; failed writes stay eligible for retry.
++      const checkpoint = Promise.resolve().then(async () => {
++        if (this.discardedClaims.size > 0) {
++          const messageIds = [...this.discardedClaims]
++          this.session.append('agent/inbox/claims-discarded', { messageIds })
++          for (const id of messageIds) this.discardedClaims.delete(id)
++        }
++        await this.loopCtx.sessions.flush(this.session)
++        this.durableDiscard = Math.max(this.durableDiscard, generation)
++      })
++      // The driver reports a failed checkpoint once. Callers that do not acknowledge persistence ignore the receipt.
++      void checkpoint.catch((error: unknown) => {
++        this.loopCtx.logger.warn(`inbox discard checkpoint failed for "${this.id}": ${errorChain(error)}`)
++      })
++      return checkpoint
++    }
    }
- 
+
    runMaintenance<T>(job: (signal: AbortSignal) => Promise<T>): Promise<T> {
 diff --git a/packages/core/session/src/known-event-types.ts b/packages/core/session/src/known-event-types.ts
-index 81860930f7..d4a261a2df 100644
+index d4a261a2df..81860930f7 100644
 --- a/packages/core/session/src/known-event-types.ts
 +++ b/packages/core/session/src/known-event-types.ts
-@@ -21,7 +21,6 @@
+@@ -21,6 +21,7 @@
   */
  export const KNOWN_SESSION_EVENT_TYPES: ReadonlySet<string> = new Set([
    'agent-preset/selected',
--  'agent/inbox/claims-discarded',
++  'agent/inbox/claims-discarded',
    'agent/inbox/moved',
    'agent/inbox/spliced',
    'approval/asked',
 diff --git a/packages/core/session/src/repair.ts b/packages/core/session/src/repair.ts
-index a12d99dbed..5b9b7c36ee 100644
+index 5b9b7c36ee..a12d99dbed 100644
 --- a/packages/core/session/src/repair.ts
 +++ b/packages/core/session/src/repair.ts
-@@ -64,9 +64,6 @@ function interruptedInboxRestores(events: readonly SessionEvent[]): SessionEvent
+@@ -64,6 +64,9 @@ function interruptedInboxRestores(events: readonly SessionEvent[]): SessionEvent
          for (const message of inserted) claimed.delete(message.id)
          break
        }
--      case 'agent/inbox/claims-discarded':
--        for (const id of event.data.messageIds) claimed.delete(id)
--        break
++      case 'agent/inbox/claims-discarded':
++        for (const id of event.data.messageIds) claimed.delete(id)
++        break
        case 'user/message':
          claimed.delete(event.data.id)
          break
 diff --git a/packages/core/session/src/types.ts b/packages/core/session/src/types.ts
-index 3e128efb33..e028a9068d 100644
+index 466b28cd81..eb6bbdf4b8 100644
 --- a/packages/core/session/src/types.ts
 +++ b/packages/core/session/src/types.ts
-@@ -494,8 +494,6 @@ export interface SessionEventMap {
+@@ -496,6 +496,8 @@ export interface SessionEventMap {
     * so tolerating concurrent writers needs a signal beyond the log.
     */
    'session/end-seed': { inherited?: true }
--  /** Explicit discard of unadmitted claims. Cold repair must not requeue these message IDs. */
--  'agent/inbox/claims-discarded': { messageIds: UserMessage['id'][] }
++  /** Explicit discard of unadmitted claims. Cold repair must not requeue these message IDs. */
++  'agent/inbox/claims-discarded': { messageIds: UserMessage['id'][] }
  }
- 
+
  /** The appendable event-type keys of {@link SessionEventMap}, plugin-merged extensions included. */

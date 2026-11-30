@@ -22,14 +22,17 @@ const [baseline, dumpPath] = process.argv.slice(2)
 if (baseline !== 'patched' && baseline !== 'original') throw new Error('baseline must be patched or original')
 const logs: { source: string, sessionId: string, events: Event[] }[] = readFileSync(dumpPath!, 'utf8').trimEnd().split('\n').map(l => JSON.parse(l))
 
-const recoverJobs = baseline === 'patched'
-  ? (await import(new URL('../../../../packages/jobs/jobs-local/src/recovery.ts', import.meta.url).href)).interruptedJobs
+const jobRecovery = baseline === 'patched'
+  ? await import(new URL('../../../../packages/jobs/jobs-local/src/recovery.ts', import.meta.url).href)
   : undefined
 
 function repair(events: Event[], owner: string): Event[] {
   const turn = openTurnClosers(events, { kind: 'interrupted' })
   // A cold process has an empty registry. Freeze the audit clock for idempotence comparisons.
-  const jobs = recoverJobs?.(owner, events, () => false, 2000000000000) ?? []
+  if (!jobRecovery) return turn
+  const { localJobAudit, interruptedJobs } = jobRecovery
+  const state = events.reduce((prior, event) => localJobAudit.apply(prior, event), localJobAudit.init({ id: owner }))
+  const jobs = interruptedJobs(state.pending, () => false, 2000000000000)
   return [...turn, ...jobs.map((data: Event) => ({ type: 'job/settled', data }))]
 }
 const accepted = (m: Event) => (m.source?.kind === 'user' || m.source?.kind === 'retry') && 'rpcId' in m.source

@@ -17,7 +17,7 @@ from host_baseline import UPSTREAM, check_checkout, pinned_revision
 ROOT = Path(__file__).resolve().parents[2]
 SDK = ROOT / "evidence/approval/unit5-approval-binding"
 INBOX = ROOT / "evidence/turns/unit14-queue-claim"
-# The control Host is the pinned fix baseline with only the durable discard record removed.
+# The control Host is the pinned fix baseline with the durable discard patch applied in reverse.
 WITHOUT_DISCARD = ROOT / "evidence/turns/unit17-stop-boundary/optional-discard/without-discard.diff"
 CRASH_LOGS = "crash-prefix-logs.ndjson"
 
@@ -516,7 +516,7 @@ def install_and_build(host, revision, patch=None):
     subprocess.run(["git", "clone", "--quiet", "--local", "--no-checkout", UPSTREAM, host], check=True)
     subprocess.run(["git", "checkout", "--quiet", "--detach", revision], cwd=host, check=True)
     if patch is not None:
-        subprocess.run(["git", "apply", patch], cwd=host, check=True)
+        subprocess.run(["git", "apply", "--reverse", patch], cwd=host, check=True)
     workspace_bin = UPSTREAM / "node_modules/.bin"
     pnpm = workspace_bin / "pnpm"
     if not os.access(pnpm, os.X_OK):
@@ -541,7 +541,7 @@ def host_name(revision, patch=None):
 
 
 def build_host(directory, patched, revision=None, patch=None):
-    """A clean, built checkout of the pinned revision, optionally with `patch` applied. Cached builds
+    """A clean, built checkout of the pinned revision, optionally with `patch` reversed for the no-discard control. Cached builds
     are reused only when their recorded revision, patch and Node version match and the checkout
     resets to a clean tree."""
     revision = revision or pinned_revision(patched)
@@ -561,7 +561,7 @@ def build_host(directory, patched, revision=None, patch=None):
         subprocess.run(["git", "checkout", "--quiet", "--detach", "--force", revision], cwd=host, check=True)
         subprocess.run(["git", "clean", "-fdq"], cwd=host, check=True)
         if patch is not None:
-            subprocess.run(["git", "apply", patch], cwd=host, check=True)
+            subprocess.run(["git", "apply", "--reverse", patch], cwd=host, check=True)
         check_checkout(host, revision, patch)
         print(f"build: reused cached Host {name[:25]} from {cache}", flush=True)
         return host

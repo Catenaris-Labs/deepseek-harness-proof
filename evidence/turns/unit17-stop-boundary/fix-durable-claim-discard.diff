@@ -1,35 +1,82 @@
-diff --git a/docs/architecture.i18n.yaml b/docs/architecture.i18n.yaml
-index c4549ec197..007278cdcc 100644
---- a/docs/architecture.i18n.yaml
-+++ b/docs/architecture.i18n.yaml
-@@ -33,5 +33,5 @@
-   en: 1d425c445bfcc931
-   zh: 834d486f88e68edf
- /deepseek-harness-architecture/where-new-behavior-goes:
--  en: 9242b0a1f24e7894
--  zh: 88cfd6e67f6637c5
-+  en: dc085ba6abeaa647
-+  zh: 59d84916ff03082d
-diff --git a/docs/architecture.md b/docs/architecture.md
-index 9661ac7ad6..b8eea00f68 100644
---- a/docs/architecture.md
-+++ b/docs/architecture.md
-@@ -169,3 +169,5 @@ New behavior attaches to a documented extension point. Changing the loop itself
- | Scope a registration to one agent | use that agent's `agent.ctx` |
- 
- The [extension cookbook](cookbook/extension-cookbook.md) maps features to capabilities and indexes the step-by-step guides for [packages](cookbook/adding-a-package.md), [tools](cookbook/adding-a-tool.md), [LLM adapters](cookbook/adding-an-llm-adapter.md), and [settings pages](cookbook/adding-a-settings-card.md). The [Conversation subsystem](subsystems/conversation.md) owns Chat-node assembly.
-+
-+Explicit cancellation checkpoints discarded claims before acknowledging the request.
-diff --git a/docs/architecture.zh.md b/docs/architecture.zh.md
-index 41595f1bbb..f756cda530 100644
---- a/docs/architecture.zh.md
-+++ b/docs/architecture.zh.md
-@@ -173,3 +173,5 @@ seam 正是替换一个提供方就能改变整个产品的原因。文件系统
- | 将注册项限定到单个 agent | 使用该 agent 的 `agent.ctx` |
- 
- [扩展实操手册](cookbook/extension-cookbook.zh.md)将功能映射到能力，并索引[包](cookbook/adding-a-package.zh.md)、[工具](cookbook/adding-a-tool.zh.md)、[LLM（大语言模型）适配器](cookbook/adding-an-llm-adapter.zh.md)和[设置页](cookbook/adding-a-settings-card.zh.md)的分步指南。[Conversation 子系统](subsystems/conversation.zh.md)负责 Chat node 组装。
-+
-+显式取消在确认请求前持久化已丢弃的领取记录。
+diff --git a/apps/web/tests/sidebar-subagent-activity.e2e.ts b/apps/web/tests/sidebar-subagent-activity.e2e.ts
+index fbc6b4d512..42df66eca6 100644
+--- a/apps/web/tests/sidebar-subagent-activity.e2e.ts
++++ b/apps/web/tests/sidebar-subagent-activity.e2e.ts
+@@ -123,7 +123,7 @@ describe('web e2e: sidebar subagent activity', () => {
+     const failures: unknown[] = []
+     const child = childId === undefined ? undefined : scaffold?.ctx.agents.get(childId)
+     if (child !== undefined) {
+-      child.cancel({ kind: 'user' })
++      void child.cancel({ kind: 'user' })
+       await child.whenIdle().catch((error: unknown) => failures.push(error))
+     }
+     await browser?.close().catch((error: unknown) => failures.push(error))
+diff --git a/docs/event-producer-consumer.md b/docs/event-producer-consumer.md
+index b46d76e280..6785cf1af7 100644
+--- a/docs/event-producer-consumer.md
++++ b/docs/event-producer-consumer.md
+@@ -12,17 +12,17 @@ Application listeners are outside this package matrix. Desktop Host subscribes t
+ | --- | --- | --- | --- | --- |
+ | `agent-loop/config-start-failed` | `emit` | [`packages/core/agent-loop/src/index.ts:198`](../packages/core/agent-loop/src/index.ts) | [`agent-loop`](../packages/core/agent-loop) (`events.dispatch`) | - |
+ | `agent-preset/selected` | `emit` | [`packages/preset/agent-preset-registry/src/types.ts:90`](../packages/preset/agent-preset-registry/src/types.ts) | [`agent-preset-registry`](../packages/preset/agent-preset-registry) (`emit`) | [`cua`](../packages/experimental/cua), `remotes` |
+-| `agent/assistant-stream` | `emit` | [`packages/core/agent/src/runtime-types.ts:400`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`headless`](../packages/bundle/headless), `session-controller` |
+-| `agent/created` | `serial` | [`packages/core/agent/src/runtime-types.ts:291`](../packages/core/agent/src/runtime-types.ts) | [`agent`](../packages/core/agent) (`serial`) | [`agent-team`](../packages/team/agent-team), `browser-use-runtime`, `claude-code-mods`, [`creation-recommendations`](../packages/experimental/creation-recommendations), [`cua`](../packages/experimental/cua), [`file-reference-local`](../packages/context/file-reference-local), [`goal`](../packages/goal/goal), [`goal-round-driver`](../packages/goal/goal-round-driver), [`hooks-claude-code`](../packages/experimental/hooks-claude-code), [`hooks-codex`](../packages/experimental/hooks-codex), `liveshare`, [`loader-smoke`](../packages/test-support/loader-smoke), [`permission-presets`](../packages/interaction/permission-presets), `session-controller`, [`timeline`](../packages/experimental/timeline) |
+-| `agent/disposed` | `emit` | [`packages/core/agent/src/runtime-types.ts:300`](../packages/core/agent/src/runtime-types.ts) | [`agent`](../packages/core/agent) (`events.dispatch`) | [`agent-loop`](../packages/core/agent-loop), `claude-code-mods`, [`creation-recommendations`](../packages/experimental/creation-recommendations), [`file-reference-local`](../packages/context/file-reference-local), [`goal-round-driver`](../packages/goal/goal-round-driver), [`mcp-client`](../packages/mcp/mcp-client), `server`, `session-controller`, [`subagent`](../packages/subagent/subagent), [`timeline`](../packages/experimental/timeline), [`tool-office`](../packages/document/tool-office), [`tool-subagent-control`](../packages/subagent/tool-subagent-control) |
+-| `agent/error` | `emit` | [`packages/core/agent/src/runtime-types.ts:430`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`acp`](../packages/acp/acp), [`goal-round-driver`](../packages/goal/goal-round-driver), [`headless`](../packages/bundle/headless), [`llm-deepseek-account`](../packages/llm/llm-deepseek-account), `server`, `session-controller`, [`session-telemetry`](../packages/session/session-telemetry), [`subagent`](../packages/subagent/subagent) |
+-| `agent/inbox/claimed` | `emit` | [`packages/core/agent/src/runtime-types.ts:329`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`acp`](../packages/acp/acp), [`goal-round-driver`](../packages/goal/goal-round-driver), [`subagent`](../packages/subagent/subagent), [`tool-jobs`](../packages/jobs/tool-jobs), [`user-questions`](../packages/interaction/user-questions) |
+-| `agent/inbox/discarded` | `emit` | [`packages/core/agent/src/runtime-types.ts:337`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`goal-round-driver`](../packages/goal/goal-round-driver), [`subagent`](../packages/subagent/subagent), [`user-questions`](../packages/interaction/user-questions) |
+-| `agent/inbox/inserted` | `emit` | [`packages/core/agent/src/runtime-types.ts:318`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | `client-ui-forge`, [`goal-round-driver`](../packages/goal/goal-round-driver), [`subagent`](../packages/subagent/subagent), [`tool-jobs`](../packages/jobs/tool-jobs), [`tool-subagent-control`](../packages/subagent/tool-subagent-control) |
+-| `agent/pre-step` | `waterfall` | [`packages/core/agent/src/runtime-types.ts:351`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`waterfall`) | [`action-cards`](../packages/experimental/action-cards), [`agent`](../packages/core/agent), [`agent-instructions`](../packages/context/agent-instructions), `claude-code-mods`, `client-ui-forge`, [`compaction-basic`](../packages/compaction/compaction-basic), [`goal-round-driver`](../packages/goal/goal-round-driver), [`hooks-claude-code`](../packages/experimental/hooks-claude-code), [`hooks-codex`](../packages/experimental/hooks-codex), `liveshare`, [`plan-mode`](../packages/plan/plan-mode), [`repeat-tool-reminder`](../packages/guard/repeat-tool-reminder), [`session-checkpoint-policy`](../packages/session/session-checkpoint-policy), `session-controller`, [`session-reference`](../packages/context/session-reference), [`subagent`](../packages/subagent/subagent), [`time-context`](../packages/context/time-context), [`tmux-context`](../packages/context/tmux-context), [`tool-skill`](../packages/skill/tool-skill) |
+-| `agent/request-error` | `waterfall` | [`packages/core/agent/src/runtime-types.ts:390`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`waterfall`) | [`compaction-basic`](../packages/compaction/compaction-basic), [`compaction-image-offload`](../packages/compaction/compaction-image-offload), [`llm-retry`](../packages/llm/llm-retry) |
+-| `agent/status` | `emit` | [`packages/core/agent/src/runtime-types.ts:310`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`acp`](../packages/acp/acp), [`compaction-basic`](../packages/compaction/compaction-basic), [`goal-round-driver`](../packages/goal/goal-round-driver), `server`, `session-controller`, [`timeline`](../packages/experimental/timeline) |
+-| `agent/turn-stopping` | `serial` | [`packages/core/agent/src/runtime-types.ts:418`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`serial`) | [`hooks-claude-code`](../packages/experimental/hooks-claude-code), [`hooks-codex`](../packages/experimental/hooks-codex), [`workspace-changes`](../packages/deliverables/workspace-changes) |
++| `agent/assistant-stream` | `emit` | [`packages/core/agent/src/runtime-types.ts:404`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`headless`](../packages/bundle/headless), `session-controller` |
++| `agent/created` | `serial` | [`packages/core/agent/src/runtime-types.ts:295`](../packages/core/agent/src/runtime-types.ts) | [`agent`](../packages/core/agent) (`serial`) | [`agent-team`](../packages/team/agent-team), `browser-use-runtime`, `claude-code-mods`, [`creation-recommendations`](../packages/experimental/creation-recommendations), [`cua`](../packages/experimental/cua), [`file-reference-local`](../packages/context/file-reference-local), [`goal`](../packages/goal/goal), [`goal-round-driver`](../packages/goal/goal-round-driver), [`hooks-claude-code`](../packages/experimental/hooks-claude-code), [`hooks-codex`](../packages/experimental/hooks-codex), `liveshare`, [`loader-smoke`](../packages/test-support/loader-smoke), [`permission-presets`](../packages/interaction/permission-presets), `session-controller`, [`timeline`](../packages/experimental/timeline) |
++| `agent/disposed` | `emit` | [`packages/core/agent/src/runtime-types.ts:304`](../packages/core/agent/src/runtime-types.ts) | [`agent`](../packages/core/agent) (`events.dispatch`) | [`agent-loop`](../packages/core/agent-loop), `claude-code-mods`, [`creation-recommendations`](../packages/experimental/creation-recommendations), [`file-reference-local`](../packages/context/file-reference-local), [`goal-round-driver`](../packages/goal/goal-round-driver), [`mcp-client`](../packages/mcp/mcp-client), `server`, `session-controller`, [`subagent`](../packages/subagent/subagent), [`timeline`](../packages/experimental/timeline), [`tool-office`](../packages/document/tool-office), [`tool-subagent-control`](../packages/subagent/tool-subagent-control) |
++| `agent/error` | `emit` | [`packages/core/agent/src/runtime-types.ts:434`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`acp`](../packages/acp/acp), [`goal-round-driver`](../packages/goal/goal-round-driver), [`headless`](../packages/bundle/headless), [`llm-deepseek-account`](../packages/llm/llm-deepseek-account), `server`, `session-controller`, [`session-telemetry`](../packages/session/session-telemetry), [`subagent`](../packages/subagent/subagent) |
++| `agent/inbox/claimed` | `emit` | [`packages/core/agent/src/runtime-types.ts:333`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`acp`](../packages/acp/acp), [`goal-round-driver`](../packages/goal/goal-round-driver), [`subagent`](../packages/subagent/subagent), [`tool-jobs`](../packages/jobs/tool-jobs), [`user-questions`](../packages/interaction/user-questions) |
++| `agent/inbox/discarded` | `emit` | [`packages/core/agent/src/runtime-types.ts:341`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`goal-round-driver`](../packages/goal/goal-round-driver), [`subagent`](../packages/subagent/subagent), [`user-questions`](../packages/interaction/user-questions) |
++| `agent/inbox/inserted` | `emit` | [`packages/core/agent/src/runtime-types.ts:322`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | `client-ui-forge`, [`goal-round-driver`](../packages/goal/goal-round-driver), [`subagent`](../packages/subagent/subagent), [`tool-jobs`](../packages/jobs/tool-jobs), [`tool-subagent-control`](../packages/subagent/tool-subagent-control) |
++| `agent/pre-step` | `waterfall` | [`packages/core/agent/src/runtime-types.ts:355`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`waterfall`) | [`action-cards`](../packages/experimental/action-cards), [`agent`](../packages/core/agent), [`agent-instructions`](../packages/context/agent-instructions), `claude-code-mods`, `client-ui-forge`, [`compaction-basic`](../packages/compaction/compaction-basic), [`goal-round-driver`](../packages/goal/goal-round-driver), [`hooks-claude-code`](../packages/experimental/hooks-claude-code), [`hooks-codex`](../packages/experimental/hooks-codex), `liveshare`, [`plan-mode`](../packages/plan/plan-mode), [`repeat-tool-reminder`](../packages/guard/repeat-tool-reminder), [`session-checkpoint-policy`](../packages/session/session-checkpoint-policy), `session-controller`, [`session-reference`](../packages/context/session-reference), [`subagent`](../packages/subagent/subagent), [`time-context`](../packages/context/time-context), [`tmux-context`](../packages/context/tmux-context), [`tool-skill`](../packages/skill/tool-skill) |
++| `agent/request-error` | `waterfall` | [`packages/core/agent/src/runtime-types.ts:394`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`waterfall`) | [`compaction-basic`](../packages/compaction/compaction-basic), [`compaction-image-offload`](../packages/compaction/compaction-image-offload), [`llm-retry`](../packages/llm/llm-retry) |
++| `agent/status` | `emit` | [`packages/core/agent/src/runtime-types.ts:314`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`acp`](../packages/acp/acp), [`compaction-basic`](../packages/compaction/compaction-basic), [`goal-round-driver`](../packages/goal/goal-round-driver), `server`, `session-controller`, [`timeline`](../packages/experimental/timeline) |
++| `agent/turn-stopping` | `serial` | [`packages/core/agent/src/runtime-types.ts:422`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`serial`) | [`hooks-claude-code`](../packages/experimental/hooks-claude-code), [`hooks-codex`](../packages/experimental/hooks-codex), [`workspace-changes`](../packages/deliverables/workspace-changes) |
+ | `api-session/activity` | `emit` | [`packages/api/session-controller/src/types.ts:697`](../packages/api/session-controller/src/types.ts) | `session-controller` (`emit`) | `remotes` |
+ | `api-session/added` | `emit` | [`packages/api/session-controller/src/types.ts:677`](../packages/api/session-controller/src/types.ts) | `session-controller` (`emit`) | `remotes` |
+ | `api-session/error` | `emit` | [`packages/api/session-controller/src/types.ts:704`](../packages/api/session-controller/src/types.ts) | `session-controller` (`emit`) | `remotes` |
+diff --git a/docs/event-producer-consumer.zh.md b/docs/event-producer-consumer.zh.md
+index ae5a1bd11f..a2fa7be697 100644
+--- a/docs/event-producer-consumer.zh.md
++++ b/docs/event-producer-consumer.zh.md
+@@ -14,17 +14,17 @@
+ | --- | --- | --- | --- | --- |
+ | `agent-loop/config-start-failed` | `emit` | [`packages/core/agent-loop/src/index.ts:198`](../packages/core/agent-loop/src/index.ts) | [`agent-loop`](../packages/core/agent-loop) (`events.dispatch`) | - |
+ | `agent-preset/selected` | `emit` | [`packages/preset/agent-preset-registry/src/types.ts:90`](../packages/preset/agent-preset-registry/src/types.ts) | [`agent-preset-registry`](../packages/preset/agent-preset-registry) (`emit`) | [`cua`](../packages/experimental/cua), `remotes` |
+-| `agent/assistant-stream` | `emit` | [`packages/core/agent/src/runtime-types.ts:400`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`headless`](../packages/bundle/headless), `session-controller` |
+-| `agent/created` | `serial` | [`packages/core/agent/src/runtime-types.ts:291`](../packages/core/agent/src/runtime-types.ts) | [`agent`](../packages/core/agent) (`serial`) | [`agent-team`](../packages/team/agent-team), `browser-use-runtime`, `claude-code-mods`, [`creation-recommendations`](../packages/experimental/creation-recommendations), [`cua`](../packages/experimental/cua), [`file-reference-local`](../packages/context/file-reference-local), [`goal`](../packages/goal/goal), [`goal-round-driver`](../packages/goal/goal-round-driver), [`hooks-claude-code`](../packages/experimental/hooks-claude-code), [`hooks-codex`](../packages/experimental/hooks-codex), `liveshare`, [`loader-smoke`](../packages/test-support/loader-smoke), [`permission-presets`](../packages/interaction/permission-presets), `session-controller`, [`timeline`](../packages/experimental/timeline) |
+-| `agent/disposed` | `emit` | [`packages/core/agent/src/runtime-types.ts:300`](../packages/core/agent/src/runtime-types.ts) | [`agent`](../packages/core/agent) (`events.dispatch`) | [`agent-loop`](../packages/core/agent-loop), `claude-code-mods`, [`creation-recommendations`](../packages/experimental/creation-recommendations), [`file-reference-local`](../packages/context/file-reference-local), [`goal-round-driver`](../packages/goal/goal-round-driver), [`mcp-client`](../packages/mcp/mcp-client), `server`, `session-controller`, [`subagent`](../packages/subagent/subagent), [`timeline`](../packages/experimental/timeline), [`tool-office`](../packages/document/tool-office), [`tool-subagent-control`](../packages/subagent/tool-subagent-control) |
+-| `agent/error` | `emit` | [`packages/core/agent/src/runtime-types.ts:430`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`acp`](../packages/acp/acp), [`goal-round-driver`](../packages/goal/goal-round-driver), [`headless`](../packages/bundle/headless), [`llm-deepseek-account`](../packages/llm/llm-deepseek-account), `server`, `session-controller`, [`session-telemetry`](../packages/session/session-telemetry), [`subagent`](../packages/subagent/subagent) |
+-| `agent/inbox/claimed` | `emit` | [`packages/core/agent/src/runtime-types.ts:329`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`acp`](../packages/acp/acp), [`goal-round-driver`](../packages/goal/goal-round-driver), [`subagent`](../packages/subagent/subagent), [`tool-jobs`](../packages/jobs/tool-jobs), [`user-questions`](../packages/interaction/user-questions) |
+-| `agent/inbox/discarded` | `emit` | [`packages/core/agent/src/runtime-types.ts:337`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`goal-round-driver`](../packages/goal/goal-round-driver), [`subagent`](../packages/subagent/subagent), [`user-questions`](../packages/interaction/user-questions) |
+-| `agent/inbox/inserted` | `emit` | [`packages/core/agent/src/runtime-types.ts:318`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | `client-ui-forge`, [`goal-round-driver`](../packages/goal/goal-round-driver), [`subagent`](../packages/subagent/subagent), [`tool-jobs`](../packages/jobs/tool-jobs), [`tool-subagent-control`](../packages/subagent/tool-subagent-control) |
+-| `agent/pre-step` | `waterfall` | [`packages/core/agent/src/runtime-types.ts:351`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`waterfall`) | [`action-cards`](../packages/experimental/action-cards), [`agent`](../packages/core/agent), [`agent-instructions`](../packages/context/agent-instructions), `claude-code-mods`, `client-ui-forge`, [`compaction-basic`](../packages/compaction/compaction-basic), [`goal-round-driver`](../packages/goal/goal-round-driver), [`hooks-claude-code`](../packages/experimental/hooks-claude-code), [`hooks-codex`](../packages/experimental/hooks-codex), `liveshare`, [`plan-mode`](../packages/plan/plan-mode), [`repeat-tool-reminder`](../packages/guard/repeat-tool-reminder), [`session-checkpoint-policy`](../packages/session/session-checkpoint-policy), `session-controller`, [`session-reference`](../packages/context/session-reference), [`subagent`](../packages/subagent/subagent), [`time-context`](../packages/context/time-context), [`tmux-context`](../packages/context/tmux-context), [`tool-skill`](../packages/skill/tool-skill) |
+-| `agent/request-error` | `waterfall` | [`packages/core/agent/src/runtime-types.ts:390`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`waterfall`) | [`compaction-basic`](../packages/compaction/compaction-basic), [`compaction-image-offload`](../packages/compaction/compaction-image-offload), [`llm-retry`](../packages/llm/llm-retry) |
+-| `agent/status` | `emit` | [`packages/core/agent/src/runtime-types.ts:310`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`acp`](../packages/acp/acp), [`compaction-basic`](../packages/compaction/compaction-basic), [`goal-round-driver`](../packages/goal/goal-round-driver), `server`, `session-controller`, [`timeline`](../packages/experimental/timeline) |
+-| `agent/turn-stopping` | `serial` | [`packages/core/agent/src/runtime-types.ts:418`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`serial`) | [`hooks-claude-code`](../packages/experimental/hooks-claude-code), [`hooks-codex`](../packages/experimental/hooks-codex), [`workspace-changes`](../packages/deliverables/workspace-changes) |
++| `agent/assistant-stream` | `emit` | [`packages/core/agent/src/runtime-types.ts:404`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`headless`](../packages/bundle/headless), `session-controller` |
++| `agent/created` | `serial` | [`packages/core/agent/src/runtime-types.ts:295`](../packages/core/agent/src/runtime-types.ts) | [`agent`](../packages/core/agent) (`serial`) | [`agent-team`](../packages/team/agent-team), `browser-use-runtime`, `claude-code-mods`, [`creation-recommendations`](../packages/experimental/creation-recommendations), [`cua`](../packages/experimental/cua), [`file-reference-local`](../packages/context/file-reference-local), [`goal`](../packages/goal/goal), [`goal-round-driver`](../packages/goal/goal-round-driver), [`hooks-claude-code`](../packages/experimental/hooks-claude-code), [`hooks-codex`](../packages/experimental/hooks-codex), `liveshare`, [`loader-smoke`](../packages/test-support/loader-smoke), [`permission-presets`](../packages/interaction/permission-presets), `session-controller`, [`timeline`](../packages/experimental/timeline) |
++| `agent/disposed` | `emit` | [`packages/core/agent/src/runtime-types.ts:304`](../packages/core/agent/src/runtime-types.ts) | [`agent`](../packages/core/agent) (`events.dispatch`) | [`agent-loop`](../packages/core/agent-loop), `claude-code-mods`, [`creation-recommendations`](../packages/experimental/creation-recommendations), [`file-reference-local`](../packages/context/file-reference-local), [`goal-round-driver`](../packages/goal/goal-round-driver), [`mcp-client`](../packages/mcp/mcp-client), `server`, `session-controller`, [`subagent`](../packages/subagent/subagent), [`timeline`](../packages/experimental/timeline), [`tool-office`](../packages/document/tool-office), [`tool-subagent-control`](../packages/subagent/tool-subagent-control) |
++| `agent/error` | `emit` | [`packages/core/agent/src/runtime-types.ts:434`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`acp`](../packages/acp/acp), [`goal-round-driver`](../packages/goal/goal-round-driver), [`headless`](../packages/bundle/headless), [`llm-deepseek-account`](../packages/llm/llm-deepseek-account), `server`, `session-controller`, [`session-telemetry`](../packages/session/session-telemetry), [`subagent`](../packages/subagent/subagent) |
++| `agent/inbox/claimed` | `emit` | [`packages/core/agent/src/runtime-types.ts:333`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`acp`](../packages/acp/acp), [`goal-round-driver`](../packages/goal/goal-round-driver), [`subagent`](../packages/subagent/subagent), [`tool-jobs`](../packages/jobs/tool-jobs), [`user-questions`](../packages/interaction/user-questions) |
++| `agent/inbox/discarded` | `emit` | [`packages/core/agent/src/runtime-types.ts:341`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`goal-round-driver`](../packages/goal/goal-round-driver), [`subagent`](../packages/subagent/subagent), [`user-questions`](../packages/interaction/user-questions) |
++| `agent/inbox/inserted` | `emit` | [`packages/core/agent/src/runtime-types.ts:322`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | `client-ui-forge`, [`goal-round-driver`](../packages/goal/goal-round-driver), [`subagent`](../packages/subagent/subagent), [`tool-jobs`](../packages/jobs/tool-jobs), [`tool-subagent-control`](../packages/subagent/tool-subagent-control) |
++| `agent/pre-step` | `waterfall` | [`packages/core/agent/src/runtime-types.ts:355`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`waterfall`) | [`action-cards`](../packages/experimental/action-cards), [`agent`](../packages/core/agent), [`agent-instructions`](../packages/context/agent-instructions), `claude-code-mods`, `client-ui-forge`, [`compaction-basic`](../packages/compaction/compaction-basic), [`goal-round-driver`](../packages/goal/goal-round-driver), [`hooks-claude-code`](../packages/experimental/hooks-claude-code), [`hooks-codex`](../packages/experimental/hooks-codex), `liveshare`, [`plan-mode`](../packages/plan/plan-mode), [`repeat-tool-reminder`](../packages/guard/repeat-tool-reminder), [`session-checkpoint-policy`](../packages/session/session-checkpoint-policy), `session-controller`, [`session-reference`](../packages/context/session-reference), [`subagent`](../packages/subagent/subagent), [`time-context`](../packages/context/time-context), [`tmux-context`](../packages/context/tmux-context), [`tool-skill`](../packages/skill/tool-skill) |
++| `agent/request-error` | `waterfall` | [`packages/core/agent/src/runtime-types.ts:394`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`waterfall`) | [`compaction-basic`](../packages/compaction/compaction-basic), [`compaction-image-offload`](../packages/compaction/compaction-image-offload), [`llm-retry`](../packages/llm/llm-retry) |
++| `agent/status` | `emit` | [`packages/core/agent/src/runtime-types.ts:314`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`acp`](../packages/acp/acp), [`compaction-basic`](../packages/compaction/compaction-basic), [`goal-round-driver`](../packages/goal/goal-round-driver), `server`, `session-controller`, [`timeline`](../packages/experimental/timeline) |
++| `agent/turn-stopping` | `serial` | [`packages/core/agent/src/runtime-types.ts:422`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`serial`) | [`hooks-claude-code`](../packages/experimental/hooks-claude-code), [`hooks-codex`](../packages/experimental/hooks-codex), [`workspace-changes`](../packages/deliverables/workspace-changes) |
+ | `api-session/activity` | `emit` | [`packages/api/session-controller/src/types.ts:697`](../packages/api/session-controller/src/types.ts) | `session-controller` (`emit`) | `remotes` |
+ | `api-session/added` | `emit` | [`packages/api/session-controller/src/types.ts:677`](../packages/api/session-controller/src/types.ts) | `session-controller` (`emit`) | `remotes` |
+ | `api-session/error` | `emit` | [`packages/api/session-controller/src/types.ts:704`](../packages/api/session-controller/src/types.ts) | `session-controller` (`emit`) | `remotes` |
 diff --git a/docs/persistence-catalog.i18n.yaml b/docs/persistence-catalog.i18n.yaml
 index 73ca9368d8..b497d99858 100644
 --- a/docs/persistence-catalog.i18n.yaml
@@ -419,14 +466,14 @@ index ea4be01ac2..a77ecff36c 100644
 @@ -162,24 +163,31 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  }[T]
  ```
- 
+
 -Sources: [`packages/core/session/src/types.ts:443`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:451`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:474`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:510`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:453`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:461`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:484`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:520`](../packages/core/session/src/types.ts)
- 
+
  ## Events
- 
+
  ### `agent/*`
- 
+
 +<a id="agentinboxclaims-discarded--log-only"></a>
 +
 +#### `agent/inbox/claims-discarded` — log-only
@@ -439,9 +486,9 @@ index ea4be01ac2..a77ecff36c 100644
 +Source: [`packages/core/session/src/types.ts:449`](../packages/core/session/src/types.ts)
 +
  <a id="agentinboxspliced--log-only"></a>
- 
+
  #### `agent/inbox/spliced` — log-only
- 
+
  ```ts persistence-catalog
 -/**
 - * One normalized mutation of an agent's durable pending-message lists.
@@ -458,151 +505,151 @@ index ea4be01ac2..a77ecff36c 100644
 @@ -187,7 +195,7 @@ Sources: [`packages/core/session/src/types.ts:443`](../packages/core/session/src
  }
  ```
- 
+
 -Source: [`packages/core/agent/src/types.ts:110`](../packages/core/agent/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:293`](../packages/core/session/src/types.ts)
- 
+
  ### `agent-preset/*`
- 
+
 @@ -291,7 +299,7 @@ Source: [`packages/interaction/user-approval/src/index.ts:41`](../packages/inter
  'assistant/attempt': { turn: number; step: number; stream: AssistantStreamRecord[] }
  ```
- 
+
 -Source: [`packages/core/session/src/types.ts:367`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:375`](../packages/core/session/src/types.ts)
- 
+
  <a id="assistantmessage--surface"></a>
- 
+
 @@ -321,7 +329,7 @@ Source: [`packages/core/session/src/types.ts:367`](../packages/core/session/src/
- 
+
  Types: [TokenUsage](subsystems/llm-streaming.md)
- 
+
 -Source: [`packages/core/session/src/types.ts:353`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:361`](../packages/core/session/src/types.ts)
- 
+
  ### `command/*`
- 
+
 @@ -509,7 +517,7 @@ Source: [`packages/deliverables/tool-present/src/types.ts:15`](../packages/deliv
  }
  ```
- 
+
 -Source: [`packages/core/session/src/types.ts:321`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:329`](../packages/core/session/src/types.ts)
- 
+
  ### `feedback/*`
- 
+
 @@ -701,7 +709,7 @@ Source: [`packages/llm/llm-retry/src/types.ts:11`](../packages/llm/llm-retry/src
  'model/selection': ModelSelection
  ```
- 
+
 -Source: [`packages/core/agent/src/types.ts:121`](../packages/core/agent/src/types.ts)
 +Source: [`packages/core/agent/src/types.ts:109`](../packages/core/agent/src/types.ts)
- 
+
  ### `permission/*`
- 
+
 @@ -754,7 +762,7 @@ Source: [`packages/plan/plan-mode/src/index.ts:55`](../packages/plan/plan-mode/s
  'request/context': RequestContext
  ```
- 
+
 -Source: [`packages/core/session/src/types.ts:414`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:422`](../packages/core/session/src/types.ts)
- 
+
  <a id="requestheader--log-only"></a>
- 
+
 @@ -773,7 +781,7 @@ Source: [`packages/core/session/src/types.ts:414`](../packages/core/session/src/
  }
  ```
- 
+
 -Source: [`packages/core/session/src/types.ts:402`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:410`](../packages/core/session/src/types.ts)
- 
+
  ### `sandbox/*`
- 
+
 @@ -850,7 +858,7 @@ Source: [`packages/schedule/schedule/src/types.ts:625`](../packages/schedule/sch
  'session/end-seed': { inherited?: true }
  ```
- 
+
 -Source: [`packages/core/session/src/types.ts:439`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:447`](../packages/core/session/src/types.ts)
- 
+
  <a id="sessiontitle--log-only"></a>
- 
+
 @@ -912,7 +920,7 @@ Source: [`packages/session/session-log-deepseek/src/types.ts:96`](../packages/se
  'step/end': { turn: number; step: number }
  ```
- 
+
 -Source: [`packages/core/session/src/types.ts:311`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:319`](../packages/core/session/src/types.ts)
- 
+
  <a id="stepstart--log-only"></a>
- 
+
 @@ -923,7 +931,7 @@ Source: [`packages/core/session/src/types.ts:311`](../packages/core/session/src/
  'step/start': { turn: number; step: number }
  ```
- 
+
 -Source: [`packages/core/session/src/types.ts:309`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:317`](../packages/core/session/src/types.ts)
- 
+
  ### `subagent/*`
- 
+
 @@ -1000,7 +1008,7 @@ Source: [`packages/subagent/tool-subagent/src/model-selection-state.ts:12`](../p
  'system/message': { turn: number; step: number; message: SystemMessage }
  ```
- 
+
 -Source: [`packages/core/session/src/types.ts:342`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:350`](../packages/core/session/src/types.ts)
- 
+
  ### `team/*`
- 
+
 @@ -1104,7 +1112,7 @@ Source: [`packages/todo/tool-todo/src/types.ts:33`](../packages/todo/tool-todo/s
- 
+
  Types: [ToolCallId](subsystems/core.md)
- 
+
 -Source: [`packages/core/session/src/types.ts:373`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:381`](../packages/core/session/src/types.ts)
- 
+
  <a id="toolptc-dispatch--log-only"></a>
- 
+
 @@ -1185,7 +1193,7 @@ Source: [`packages/core/tool-executor-ptc/src/types.ts:45`](../packages/core/too
  }
  ```
- 
+
 -Source: [`packages/core/session/src/types.ts:387`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:395`](../packages/core/session/src/types.ts)
- 
+
  ### `tool-workflow/*`
- 
+
 @@ -1265,7 +1273,7 @@ Source: [`packages/workflow/tool-workflow/src/types.ts:47`](../packages/workflow
- 
+
  Types: [TurnEndReason](subsystems/session.md)
- 
+
 -Source: [`packages/core/session/src/types.ts:307`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:315`](../packages/core/session/src/types.ts)
- 
+
  <a id="turnstart--log-only"></a>
- 
+
 @@ -1281,7 +1289,7 @@ Source: [`packages/core/session/src/types.ts:307`](../packages/core/session/src/
  'turn/start': { turn: number }
  ```
- 
+
 -Source: [`packages/core/session/src/types.ts:298`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:306`](../packages/core/session/src/types.ts)
- 
+
  ### `user/*`
- 
+
 @@ -1300,7 +1308,7 @@ Source: [`packages/core/session/src/types.ts:298`](../packages/core/session/src/
  'user/message': UserMessage
  ```
- 
+
 -Source: [`packages/core/session/src/types.ts:319`](../packages/core/session/src/types.ts)
 +Source: [`packages/core/session/src/types.ts:327`](../packages/core/session/src/types.ts)
- 
+
  ### `web/*`
- 
+
 @@ -1430,6 +1438,14 @@ SHA-256: `557e148d30b79ee48645850832b30c717d7c3b64641deb5d6133b8b4e91ee0b8`
- 
+
  `"agent-preset/selected"`
- 
+
 +<a id="persistence-type-sha256-ae6df4f1435fe5216b295b754a12f751a03c78b99ec5592d9b33507c33e3e697"></a>
 +
 +### `"agent/inbox/claims-discarded"`
@@ -612,12 +659,12 @@ index ea4be01ac2..a77ecff36c 100644
 +`"agent/inbox/claims-discarded"`
 +
  <a id="persistence-type-sha256-829a2fb3be6efd4ba36aef8ed2d381a4c6fb2a0aaf50c823a6f3f8290786b809"></a>
- 
+
  ### `"agent/inbox/spliced"`
 @@ -3877,23 +3893,6 @@ SHA-256: `9e2c06d8653585b33d72d5c1a80da79c8a24a88c284409bca15cc0f0ead5ebfb`
- 
+
  Array of [`ImageOffloadTarget`](#persistence-type-sha256-1cde1bedde79c5e8a56aee9c05c8e0a579cf5bc611deb85b93fa331a16ca978f).
- 
+
 -<a id="persistence-type-sha256-96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c"></a>
 -
 -<a id="persistence-type-inboxtarget"></a>
@@ -636,21 +683,21 @@ index ea4be01ac2..a77ecff36c 100644
 -- `"next-turn"`
 -
  <a id="persistence-type-sha256-e3056e0dda3a379e895386e368c3ce42131460ea65e410e1d091cca98a347305"></a>
- 
+
  <a id="persistence-type-jobregistereddata"></a>
 @@ -4999,7 +4998,7 @@ Sources: [`packages/subagent/subagent/src/continuation-messages.ts:29`](../packa
- 
+
  SHA-256: `335e242de1fcc17b6ca920fc420d71bec2d76e53e37955c00948b65ab77f05c5`
- 
+
 -Sources: [`packages/core/session/src/types.ts:474`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:484`](../packages/core/session/src/types.ts)
- 
+
  One of:
- 
+
 @@ -5779,6 +5778,17 @@ SHA-256: `824a4aad44a54e245c67196817d67946734a2dc0eee0b0b6834a5b2a6ef352ce`
  | `owner` | not declared | none | [`{ kind: "owner" }`](#persistence-type-sha256-deebfc7c62177ea840f23c6362b8615bc78ffa93377dd5d243c04e541c413af5) |
  | `share-viewer` | not declared | `actor`: [`{ displayName?, providerId, subjectId, tenantId }`](#persistence-type-sha256-0a92c5bdfa06c2e2615b777728f3aa95f408d43b9012e7b754568311251db623); `shareId`: `string` | [`ShareViewerPrincipal`](#persistence-type-sha256-4d60dddaa65d3da8d4cd014d85ce3d2c2875664dd0433e331d8e9d395289686b) |
- 
+
 +<a id="persistence-type-sha256-96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c"></a>
 +
 +### `union (2 variants)`
@@ -663,78 +710,78 @@ index ea4be01ac2..a77ecff36c 100644
 +- `"next-turn"`
 +
  <a id="persistence-type-sha256-9947aa5938fe19a895298da412917acbf9ffb5093a73ab8baa257e6ae9e63a07"></a>
- 
+
  ### `union (2 variants)`
 @@ -5958,7 +5968,7 @@ Sources: [`packages/interaction/commands/src/types.ts:105`](../packages/interact
- 
+
  SHA-256: `e4c18e294232c3ba6c9f1999f168263cc55956147cfe4121720899be8e52edd1`
- 
+
 -Sources: [`packages/core/session/src/types.ts:373`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:381`](../packages/core/session/src/types.ts)
- 
+
  | Property | Presence | Type |
  |---|---|---|
 @@ -6147,7 +6157,7 @@ SHA-256: `cbbe8377ee744964537dbafd83607219e58ba79a13f6db0d0645c7ad3d5e8a09`
- 
+
  SHA-256: `a81059ca06999da1e712414520c2c65e491d052fcf9640fae20aa38f0a5dc735`
- 
+
 -Sources: [`packages/core/session/src/types.ts:395`](../packages/core/session/src/types.ts) · [`packages/core/tool-executor-ptc/src/types.ts:27`](../packages/core/tool-executor-ptc/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:403`](../packages/core/session/src/types.ts) · [`packages/core/tool-executor-ptc/src/types.ts:27`](../packages/core/tool-executor-ptc/src/types.ts)
- 
+
  | Property | Presence | Type |
  |---|---|---|
 @@ -6394,7 +6404,7 @@ Sources: [`packages/compaction/compaction/src/types.ts:38`](../packages/compacti
- 
+
  SHA-256: `bcf0caf62d964b2fcf5404bd5c909cfa9a21c3f3c96e6b7e36d9e33565223825`
- 
+
 -Sources: [`packages/core/session/src/types.ts:476`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:486`](../packages/core/session/src/types.ts)
- 
+
  | Property | Presence | Type |
  |---|---|---|
 @@ -6421,7 +6431,7 @@ Sources: [`packages/core/session/src/types.ts:222`](../packages/core/session/src
- 
+
  SHA-256: `5302e763151277614b97e77f00e3b326694c6c1247b916a20503c344dc970777`
- 
+
 -Sources: [`packages/core/session/src/types.ts:387`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:395`](../packages/core/session/src/types.ts)
- 
+
  | Property | Presence | Type |
  |---|---|---|
 @@ -6463,7 +6473,7 @@ Sources: [`packages/llm/llm/src/types.ts:168`](../packages/llm/llm/src/types.ts)
- 
+
  SHA-256: `ad0c38a0adb82a94c925456df41586d9b5f9202fca18593eae2213d4445b4585`
- 
+
 -Sources: [`packages/core/session/src/types.ts:402`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:410`](../packages/core/session/src/types.ts)
- 
+
  | Property | Presence | Type |
  |---|---|---|
 @@ -6477,7 +6487,7 @@ Sources: [`packages/core/session/src/types.ts:402`](../packages/core/session/src
- 
+
  SHA-256: `129f610271310df606674a5ce5c28b444bbf42c231b0f48ad26a0104ffeb6fde`
- 
+
 -Sources: [`packages/core/session/src/types.ts:321`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:329`](../packages/core/session/src/types.ts)
- 
+
  | Property | Presence | Type |
  |---|---|---|
 @@ -6560,7 +6570,7 @@ SHA-256: `e3e77b26f0148755a505f5b8ea843a3be117827d4703bb5754d9dc8ddbef521f`
- 
+
  SHA-256: `17d1afb770d9941936130996da00dc86782cfef731d8d6526162c301256a4ac3`
- 
+
 -Sources: [`packages/core/session/src/types.ts:439`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:447`](../packages/core/session/src/types.ts)
- 
+
  | Property | Presence | Type |
  |---|---|---|
 @@ -6572,7 +6582,7 @@ Sources: [`packages/core/session/src/types.ts:439`](../packages/core/session/src
- 
+
  SHA-256: `261128de68865c1f92f2bfa2ccd21f362d6e624cb00fc0cf5558d9d7b82302c5`
- 
+
 -Sources: [`packages/core/agent/src/types.ts:110`](../packages/core/agent/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:293`](../packages/core/session/src/types.ts)
- 
+
  | Property | Presence | Type |
  |---|---|---|
 @@ -6580,7 +6590,7 @@ Sources: [`packages/core/agent/src/types.ts:110`](../packages/core/agent/src/typ
@@ -743,31 +790,31 @@ index ea4be01ac2..a77ecff36c 100644
  | `start` | required | `number` |
 -| `target` | required | [`InboxTarget`](#persistence-type-sha256-96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c) |
 +| `target` | required | [`union (2 variants)`](#persistence-type-sha256-96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c) |
- 
+
  <a id="persistence-type-sha256-1ccb56061942f5ccb0d30c9e4f2883b9d115ff906560029de637b61d3cde896d"></a>
- 
+
 @@ -6588,7 +6598,7 @@ Sources: [`packages/core/agent/src/types.ts:110`](../packages/core/agent/src/typ
- 
+
  SHA-256: `1ccb56061942f5ccb0d30c9e4f2883b9d115ff906560029de637b61d3cde896d`
- 
+
 -Sources: [`packages/core/session/src/types.ts:353`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:361`](../packages/core/session/src/types.ts)
- 
+
  | Property | Presence | Type |
  |---|---|---|
 @@ -8042,7 +8052,7 @@ Sources: [`packages/team/agent-team/src/types.ts:179`](../packages/team/agent-te
- 
+
  SHA-256: `6bc8e51124d0874bc89e1d0ceff381a9c3cd0fc240667d69f841ce4f60f65fe5`
- 
+
 -Sources: [`packages/core/session/src/types.ts:342`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:350`](../packages/core/session/src/types.ts)
- 
+
  | Property | Presence | Type |
  |---|---|---|
 @@ -8079,6 +8089,18 @@ Sources: [`packages/team/agent-team/src/types.ts:185`](../packages/team/agent-te
  | `teamId` | required | `string` |
  | `version` | required | `2` |
- 
+
 +<a id="persistence-type-sha256-f1b49adb6d115dcfb6ebba2864f95946e7880c8bb0f3cace6d3b3a0a21e2cbc3"></a>
 +
 +### `{ messageIds }`
@@ -781,48 +828,48 @@ index ea4be01ac2..a77ecff36c 100644
 +| `messageIds` | required | [`string[]`](#persistence-type-sha256-93c33d9687613293f8c95d46c4d922fe9ceae83b84c384beff5c3315abe005f2) |
 +
  <a id="persistence-type-sha256-9890113e97dd3541787bfe6704f2b223d3a890b5325ca0acae2b0398909b413e"></a>
- 
+
  ### `{ mode, source? }`
 @@ -8123,7 +8145,7 @@ Sources: [`packages/interaction/permission-presets/src/index.ts:61`](../packages
- 
+
  SHA-256: `e481c46af3813e0010558e93f578b2986acd658404cec2d1679e3ac2a6c48654`
- 
+
 -Sources: [`packages/core/session/src/types.ts:307`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:315`](../packages/core/session/src/types.ts)
- 
+
  | Property | Presence | Type |
  |---|---|---|
 @@ -8177,7 +8199,7 @@ Sources: [`packages/compaction/compaction/src/types.ts:82`](../packages/compacti
- 
+
  SHA-256: `54f9276a1617d7c12594722c89cfe864bcbe4517e9a6f9c98bab14f199a135e0`
- 
+
 -Sources: [`packages/core/session/src/types.ts:367`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:375`](../packages/core/session/src/types.ts)
- 
+
  | Property | Presence | Type |
  |---|---|---|
 @@ -8191,7 +8213,7 @@ Sources: [`packages/core/session/src/types.ts:367`](../packages/core/session/src
- 
+
  SHA-256: `ef11a3b7fa2033ae4279545ff8a8a2ee4e301b9b73e5b91654c48e6d08283545`
- 
+
 -Sources: [`packages/core/session/src/types.ts:309`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:311`](../packages/core/session/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:317`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:319`](../packages/core/session/src/types.ts)
- 
+
  | Property | Presence | Type |
  |---|---|---|
 @@ -8242,7 +8264,7 @@ Sources: [`packages/todo/tool-todo/src/types.ts:33`](../packages/todo/tool-todo/
- 
+
  SHA-256: `f90eb4ab2d3897bc20c521a038e3119d581f791ec974b1a0004f63a8ab9e232d`
- 
+
 -Sources: [`packages/core/session/src/types.ts:298`](../packages/core/session/src/types.ts) · [`packages/deliverables/workspace-changes/src/types.ts:106`](../packages/deliverables/workspace-changes/src/types.ts)
 +Sources: [`packages/core/session/src/types.ts:306`](../packages/core/session/src/types.ts) · [`packages/deliverables/workspace-changes/src/types.ts:106`](../packages/deliverables/workspace-changes/src/types.ts)
- 
+
  | Property | Presence | Type |
  |---|---|---|
 @@ -8264,6 +8286,22 @@ SHA-256: `a10c17474eaf2ddab7095a099e0fe3d046fc18e56c3e344fc8894c05ff9ef97b`
  | `time` | required | `number` |
  | `type` | required | `"agent-preset/selected"` |
- 
+
 +<a id="persistence-type-sha256-da1e20a244fcb5ab5fed8b5d2b90308c688946c1e7e9ad088612145de8a56248"></a>
 +
 +<a id="persistence-type-eventagentinboxclaims-discarded"></a>
@@ -840,7 +887,7 @@ index ea4be01ac2..a77ecff36c 100644
 +| `type` | required | `"agent/inbox/claims-discarded"` |
 +
  <a id="persistence-type-sha256-f5d843edb0eeef61c9f5328599d5f92b61112b7710b0310b043196b15b390d64"></a>
- 
+
  <a id="persistence-type-eventagentinboxspliced"></a>
 diff --git a/docs/persistence-catalog.zh.md b/docs/persistence-catalog.zh.md
 index aa7a5f1a29..cafad4a33f 100644
@@ -857,14 +904,14 @@ index aa7a5f1a29..cafad4a33f 100644
 @@ -164,24 +165,31 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  }[T]
  ```
- 
+
 -来源：[`packages/core/session/src/types.ts:443`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:451`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:474`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:510`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:453`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:461`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:484`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:520`](../packages/core/session/src/types.ts)
- 
+
  ## 事件
- 
+
  ### `agent/*`
- 
+
 +<a id="agentinboxclaims-discarded--log-only"></a>
 +
 +#### `agent/inbox/claims-discarded` — log-only
@@ -877,9 +924,9 @@ index aa7a5f1a29..cafad4a33f 100644
 +来源：[`packages/core/session/src/types.ts:449`](../packages/core/session/src/types.ts)
 +
  <a id="agentinboxspliced--log-only"></a>
- 
+
  #### `agent/inbox/spliced` — log-only
- 
+
  ```ts persistence-catalog
 -/**
 - * One normalized mutation of an agent's durable pending-message lists.
@@ -896,151 +943,151 @@ index aa7a5f1a29..cafad4a33f 100644
 @@ -189,7 +197,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  }
  ```
- 
+
 -来源：[`packages/core/agent/src/types.ts:110`](../packages/core/agent/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:293`](../packages/core/session/src/types.ts)
- 
+
  ### `agent-preset/*`
- 
+
 @@ -293,7 +301,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  'assistant/attempt': { turn: number; step: number; stream: AssistantStreamRecord[] }
  ```
- 
+
 -来源：[`packages/core/session/src/types.ts:367`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:375`](../packages/core/session/src/types.ts)
- 
+
  <a id="assistantmessage--surface"></a>
- 
+
 @@ -323,7 +331,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
- 
+
  类型：[TokenUsage](subsystems/llm-streaming.zh.md)
- 
+
 -来源：[`packages/core/session/src/types.ts:353`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:361`](../packages/core/session/src/types.ts)
- 
+
  ### `command/*`
- 
+
 @@ -511,7 +519,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  }
  ```
- 
+
 -来源：[`packages/core/session/src/types.ts:321`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:329`](../packages/core/session/src/types.ts)
- 
+
  ### `feedback/*`
- 
+
 @@ -703,7 +711,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  'model/selection': ModelSelection
  ```
- 
+
 -来源：[`packages/core/agent/src/types.ts:121`](../packages/core/agent/src/types.ts)
 +来源：[`packages/core/agent/src/types.ts:109`](../packages/core/agent/src/types.ts)
- 
+
  ### `permission/*`
- 
+
 @@ -756,7 +764,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  'request/context': RequestContext
  ```
- 
+
 -来源：[`packages/core/session/src/types.ts:414`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:422`](../packages/core/session/src/types.ts)
- 
+
  <a id="requestheader--log-only"></a>
- 
+
 @@ -775,7 +783,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  }
  ```
- 
+
 -来源：[`packages/core/session/src/types.ts:402`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:410`](../packages/core/session/src/types.ts)
- 
+
  ### `sandbox/*`
- 
+
 @@ -852,7 +860,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  'session/end-seed': { inherited?: true }
  ```
- 
+
 -来源：[`packages/core/session/src/types.ts:439`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:447`](../packages/core/session/src/types.ts)
- 
+
  <a id="sessiontitle--log-only"></a>
- 
+
 @@ -914,7 +922,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  'step/end': { turn: number; step: number }
  ```
- 
+
 -来源：[`packages/core/session/src/types.ts:311`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:319`](../packages/core/session/src/types.ts)
- 
+
  <a id="stepstart--log-only"></a>
- 
+
 @@ -925,7 +933,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  'step/start': { turn: number; step: number }
  ```
- 
+
 -来源：[`packages/core/session/src/types.ts:309`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:317`](../packages/core/session/src/types.ts)
- 
+
  ### `subagent/*`
- 
+
 @@ -1002,7 +1010,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  'system/message': { turn: number; step: number; message: SystemMessage }
  ```
- 
+
 -来源：[`packages/core/session/src/types.ts:342`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:350`](../packages/core/session/src/types.ts)
- 
+
  ### `team/*`
- 
+
 @@ -1106,7 +1114,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
- 
+
  类型：[ToolCallId](subsystems/core.zh.md)
- 
+
 -来源：[`packages/core/session/src/types.ts:373`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:381`](../packages/core/session/src/types.ts)
- 
+
  <a id="toolptc-dispatch--log-only"></a>
- 
+
 @@ -1187,7 +1195,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  }
  ```
- 
+
 -来源：[`packages/core/session/src/types.ts:387`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:395`](../packages/core/session/src/types.ts)
- 
+
  ### `tool-workflow/*`
- 
+
 @@ -1267,7 +1275,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
- 
+
  类型：[TurnEndReason](subsystems/session.zh.md)
- 
+
 -来源：[`packages/core/session/src/types.ts:307`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:315`](../packages/core/session/src/types.ts)
- 
+
  <a id="turnstart--log-only"></a>
- 
+
 @@ -1283,7 +1291,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  'turn/start': { turn: number }
  ```
- 
+
 -来源：[`packages/core/session/src/types.ts:298`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:306`](../packages/core/session/src/types.ts)
- 
+
  ### `user/*`
- 
+
 @@ -1302,7 +1310,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
  'user/message': UserMessage
  ```
- 
+
 -来源：[`packages/core/session/src/types.ts:319`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:327`](../packages/core/session/src/types.ts)
- 
+
  ### `web/*`
- 
+
 @@ -1432,6 +1440,14 @@ SHA-256: `557e148d30b79ee48645850832b30c717d7c3b64641deb5d6133b8b4e91ee0b8`
- 
+
  `"agent-preset/selected"`
- 
+
 +<a id="persistence-type-sha256-ae6df4f1435fe5216b295b754a12f751a03c78b99ec5592d9b33507c33e3e697"></a>
 +
 +### `"agent/inbox/claims-discarded"`
@@ -1050,12 +1097,12 @@ index aa7a5f1a29..cafad4a33f 100644
 +`"agent/inbox/claims-discarded"`
 +
  <a id="persistence-type-sha256-829a2fb3be6efd4ba36aef8ed2d381a4c6fb2a0aaf50c823a6f3f8290786b809"></a>
- 
+
  ### `"agent/inbox/spliced"`
 @@ -3879,23 +3895,6 @@ SHA-256: `9e2c06d8653585b33d72d5c1a80da79c8a24a88c284409bca15cc0f0ead5ebfb`
- 
+
  [`ImageOffloadTarget`](#persistence-type-sha256-1cde1bedde79c5e8a56aee9c05c8e0a579cf5bc611deb85b93fa331a16ca978f) 的数组。
- 
+
 -<a id="persistence-type-sha256-96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c"></a>
 -
 -<a id="persistence-type-inboxtarget"></a>
@@ -1074,21 +1121,21 @@ index aa7a5f1a29..cafad4a33f 100644
 -- `"next-turn"`
 -
  <a id="persistence-type-sha256-e3056e0dda3a379e895386e368c3ce42131460ea65e410e1d091cca98a347305"></a>
- 
+
  <a id="persistence-type-jobregistereddata"></a>
 @@ -5001,7 +5000,7 @@ SHA-256: `848639f8787f035b480ec53cb5686850897c5e8006d87ca231cd8a9ee8634936`
- 
+
  SHA-256: `335e242de1fcc17b6ca920fc420d71bec2d76e53e37955c00948b65ab77f05c5`
- 
+
 -来源：[`packages/core/session/src/types.ts:474`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:484`](../packages/core/session/src/types.ts)
- 
+
  以下类型之一：
- 
+
 @@ -5781,6 +5780,17 @@ SHA-256: `824a4aad44a54e245c67196817d67946734a2dc0eee0b0b6834a5b2a6ef352ce`
  | `owner` | 未声明 | 无 | [`{ kind: "owner" }`](#persistence-type-sha256-deebfc7c62177ea840f23c6362b8615bc78ffa93377dd5d243c04e541c413af5) |
  | `share-viewer` | 未声明 | `actor`: [`{ displayName?, providerId, subjectId, tenantId }`](#persistence-type-sha256-0a92c5bdfa06c2e2615b777728f3aa95f408d43b9012e7b754568311251db623); `shareId`: `string` | [`ShareViewerPrincipal`](#persistence-type-sha256-4d60dddaa65d3da8d4cd014d85ce3d2c2875664dd0433e331d8e9d395289686b) |
- 
+
 +<a id="persistence-type-sha256-96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c"></a>
 +
 +### `union (2 variants)`
@@ -1101,78 +1148,78 @@ index aa7a5f1a29..cafad4a33f 100644
 +- `"next-turn"`
 +
  <a id="persistence-type-sha256-9947aa5938fe19a895298da412917acbf9ffb5093a73ab8baa257e6ae9e63a07"></a>
- 
+
  ### `union (2 variants)`
 @@ -5960,7 +5970,7 @@ SHA-256: `a853902cfab417b8f08aa51ad6855fea46f34ed4588a74e47403035111d0fb86`
- 
+
  SHA-256: `e4c18e294232c3ba6c9f1999f168263cc55956147cfe4121720899be8e52edd1`
- 
+
 -来源：[`packages/core/session/src/types.ts:373`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:381`](../packages/core/session/src/types.ts)
- 
+
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -6149,7 +6159,7 @@ SHA-256: `cbbe8377ee744964537dbafd83607219e58ba79a13f6db0d0645c7ad3d5e8a09`
- 
+
  SHA-256: `a81059ca06999da1e712414520c2c65e491d052fcf9640fae20aa38f0a5dc735`
- 
+
 -来源：[`packages/core/session/src/types.ts:395`](../packages/core/session/src/types.ts) · [`packages/core/tool-executor-ptc/src/types.ts:27`](../packages/core/tool-executor-ptc/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:403`](../packages/core/session/src/types.ts) · [`packages/core/tool-executor-ptc/src/types.ts:27`](../packages/core/tool-executor-ptc/src/types.ts)
- 
+
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -6396,7 +6406,7 @@ SHA-256: `9e41386b3a0c9572b0d63078492ebb3997da7d3a830d44e0259418bd02f4bcb2`
- 
+
  SHA-256: `bcf0caf62d964b2fcf5404bd5c909cfa9a21c3f3c96e6b7e36d9e33565223825`
- 
+
 -来源：[`packages/core/session/src/types.ts:476`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:486`](../packages/core/session/src/types.ts)
- 
+
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -6423,7 +6433,7 @@ SHA-256: `79650cfa10aa3c52440328d85e8a25f0ffadc8d7efd784e3c0819d8bb74a1985`
- 
+
  SHA-256: `5302e763151277614b97e77f00e3b326694c6c1247b916a20503c344dc970777`
- 
+
 -来源：[`packages/core/session/src/types.ts:387`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:395`](../packages/core/session/src/types.ts)
- 
+
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -6465,7 +6475,7 @@ SHA-256: `693f4952fb5565da96c06bace8924b098ac2fbc915fde0ff8019701183abc057`
- 
+
  SHA-256: `ad0c38a0adb82a94c925456df41586d9b5f9202fca18593eae2213d4445b4585`
- 
+
 -来源：[`packages/core/session/src/types.ts:402`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:410`](../packages/core/session/src/types.ts)
- 
+
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -6479,7 +6489,7 @@ SHA-256: `ad0c38a0adb82a94c925456df41586d9b5f9202fca18593eae2213d4445b4585`
- 
+
  SHA-256: `129f610271310df606674a5ce5c28b444bbf42c231b0f48ad26a0104ffeb6fde`
- 
+
 -来源：[`packages/core/session/src/types.ts:321`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:329`](../packages/core/session/src/types.ts)
- 
+
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -6562,7 +6572,7 @@ SHA-256: `e3e77b26f0148755a505f5b8ea843a3be117827d4703bb5754d9dc8ddbef521f`
- 
+
  SHA-256: `17d1afb770d9941936130996da00dc86782cfef731d8d6526162c301256a4ac3`
- 
+
 -来源：[`packages/core/session/src/types.ts:439`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:447`](../packages/core/session/src/types.ts)
- 
+
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -6574,7 +6584,7 @@ SHA-256: `17d1afb770d9941936130996da00dc86782cfef731d8d6526162c301256a4ac3`
- 
+
  SHA-256: `261128de68865c1f92f2bfa2ccd21f362d6e624cb00fc0cf5558d9d7b82302c5`
- 
+
 -来源：[`packages/core/agent/src/types.ts:110`](../packages/core/agent/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:293`](../packages/core/session/src/types.ts)
- 
+
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -6582,7 +6592,7 @@ SHA-256: `261128de68865c1f92f2bfa2ccd21f362d6e624cb00fc0cf5558d9d7b82302c5`
@@ -1181,31 +1228,31 @@ index aa7a5f1a29..cafad4a33f 100644
  | `start` | 必需 | `number` |
 -| `target` | 必需 | [`InboxTarget`](#persistence-type-sha256-96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c) |
 +| `target` | 必需 | [`union (2 variants)`](#persistence-type-sha256-96f4a9c81fc0f940ef71528a8cc66731ae4cf1f40d79680c5fe3c39f96d7723c) |
- 
+
  <a id="persistence-type-sha256-1ccb56061942f5ccb0d30c9e4f2883b9d115ff906560029de637b61d3cde896d"></a>
- 
+
 @@ -6590,7 +6600,7 @@ SHA-256: `261128de68865c1f92f2bfa2ccd21f362d6e624cb00fc0cf5558d9d7b82302c5`
- 
+
  SHA-256: `1ccb56061942f5ccb0d30c9e4f2883b9d115ff906560029de637b61d3cde896d`
- 
+
 -来源：[`packages/core/session/src/types.ts:353`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:361`](../packages/core/session/src/types.ts)
- 
+
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -8044,7 +8054,7 @@ SHA-256: `b1ebd5cda47d90d980bb05bffc3f970c51537b9aff15b3bc3d639811727741b1`
- 
+
  SHA-256: `6bc8e51124d0874bc89e1d0ceff381a9c3cd0fc240667d69f841ce4f60f65fe5`
- 
+
 -来源：[`packages/core/session/src/types.ts:342`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:350`](../packages/core/session/src/types.ts)
- 
+
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -8081,6 +8091,18 @@ SHA-256: `0bcfaf5566d271028429ac7b562cb59053c9d78b8ae14708c35fac835108d1b1`
  | `teamId` | 必需 | `string` |
  | `version` | 必需 | `2` |
- 
+
 +<a id="persistence-type-sha256-f1b49adb6d115dcfb6ebba2864f95946e7880c8bb0f3cace6d3b3a0a21e2cbc3"></a>
 +
 +### `{ messageIds }`
@@ -1219,48 +1266,48 @@ index aa7a5f1a29..cafad4a33f 100644
 +| `messageIds` | 必需 | [`string[]`](#persistence-type-sha256-93c33d9687613293f8c95d46c4d922fe9ceae83b84c384beff5c3315abe005f2) |
 +
  <a id="persistence-type-sha256-9890113e97dd3541787bfe6704f2b223d3a890b5325ca0acae2b0398909b413e"></a>
- 
+
  ### `{ mode, source? }`
 @@ -8125,7 +8147,7 @@ SHA-256: `8a9c990773f798eac10ca8878e6bcc531ee080bc589cac956730e462cc6a09ad`
- 
+
  SHA-256: `e481c46af3813e0010558e93f578b2986acd658404cec2d1679e3ac2a6c48654`
- 
+
 -来源：[`packages/core/session/src/types.ts:307`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:315`](../packages/core/session/src/types.ts)
- 
+
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -8179,7 +8201,7 @@ SHA-256: `5dd766ccd1702a1142ad8b4bd44f2242f8e8a6752669ad3de0a5d224329b1438`
- 
+
  SHA-256: `54f9276a1617d7c12594722c89cfe864bcbe4517e9a6f9c98bab14f199a135e0`
- 
+
 -来源：[`packages/core/session/src/types.ts:367`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:375`](../packages/core/session/src/types.ts)
- 
+
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -8193,7 +8215,7 @@ SHA-256: `54f9276a1617d7c12594722c89cfe864bcbe4517e9a6f9c98bab14f199a135e0`
- 
+
  SHA-256: `ef11a3b7fa2033ae4279545ff8a8a2ee4e301b9b73e5b91654c48e6d08283545`
- 
+
 -来源：[`packages/core/session/src/types.ts:309`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:311`](../packages/core/session/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:317`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:319`](../packages/core/session/src/types.ts)
- 
+
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -8244,7 +8266,7 @@ SHA-256: `79ddc907312f97cf9553d4841e8b3fc937097bd8d97900a790efad3c05255e99`
- 
+
  SHA-256: `f90eb4ab2d3897bc20c521a038e3119d581f791ec974b1a0004f63a8ab9e232d`
- 
+
 -来源：[`packages/core/session/src/types.ts:298`](../packages/core/session/src/types.ts) · [`packages/deliverables/workspace-changes/src/types.ts:106`](../packages/deliverables/workspace-changes/src/types.ts)
 +来源：[`packages/core/session/src/types.ts:306`](../packages/core/session/src/types.ts) · [`packages/deliverables/workspace-changes/src/types.ts:106`](../packages/deliverables/workspace-changes/src/types.ts)
- 
+
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 @@ -8266,6 +8288,22 @@ SHA-256: `a10c17474eaf2ddab7095a099e0fe3d046fc18e56c3e344fc8894c05ff9ef97b`
  | `time` | 必需 | `number` |
  | `type` | 必需 | `"agent-preset/selected"` |
- 
+
 +<a id="persistence-type-sha256-da1e20a244fcb5ab5fed8b5d2b90308c688946c1e7e9ad088612145de8a56248"></a>
 +
 +<a id="persistence-type-eventagentinboxclaims-discarded"></a>
@@ -1278,7 +1325,7 @@ index aa7a5f1a29..cafad4a33f 100644
 +| `type` | 必需 | `"agent/inbox/claims-discarded"` |
 +
  <a id="persistence-type-sha256-f5d843edb0eeef61c9f5328599d5f92b61112b7710b0310b043196b15b390d64"></a>
- 
+
  <a id="persistence-type-eventagentinboxspliced"></a>
 diff --git a/docs/persistence-changes/2026-11-29-durable-claim-discard.i18n.yaml b/docs/persistence-changes/2026-11-29-durable-claim-discard.i18n.yaml
 new file mode 100644
@@ -1444,6 +1491,47 @@ index 0000000000..745def4080
 +## 开发备注
 +
 +无。
+diff --git a/docs/persistence-changes/historical-formats/README.i18n.yaml b/docs/persistence-changes/historical-formats/README.i18n.yaml
+index ae9ee0c4b5..12f0a1d4f2 100644
+--- a/docs/persistence-changes/historical-formats/README.i18n.yaml
++++ b/docs/persistence-changes/historical-formats/README.i18n.yaml
+@@ -15,8 +15,8 @@
+   en: 14c57f30e676f6e3
+   zh: b1a0ccf26fab3727
+ /session-persistence-formats/format-references:
+-  en: d0b94efc6bce9073
+-  zh: 0bc584a91a013c98
++  en: 96f28f8878461abd
++  zh: a54964b7c57d9fb7
+ /session-persistence-formats/scope-and-evidence:
+   en: 44ba17a168ec63ac
+   zh: c80a44bdbf17a174
+diff --git a/docs/persistence-changes/historical-formats/README.md b/docs/persistence-changes/historical-formats/README.md
+index d54fdb1d18..721535419c 100644
+--- a/docs/persistence-changes/historical-formats/README.md
++++ b/docs/persistence-changes/historical-formats/README.md
+@@ -32,7 +32,7 @@ The index is generated from validated snapshots and the current writer constant.
+ | 1 | PR #3349 | [V1](v1.md) | [JSON](v1.schema.json) | 54 / 415 |
+ | 2 | `dsh-v0.1.3-alpha.2` | [V2](v2.md) | [JSON](v2.schema.json) | 56 / 435 |
+ | 3 | PR #4320 | [V3](v3.md) | [JSON](v3.schema.json) | 60 / 467 |
+-| 4 | Current checkout | [Current catalog](../../persistence-catalog.md) | [JSON](../../persistence-schema.json) | 67 / 640 |
++| 4 | Current checkout | [Current catalog](../../persistence-catalog.md) | [JSON](../../persistence-schema.json) | 68 / 643 |
+
+ <!-- persistence-format-index:end -->
+
+diff --git a/docs/persistence-changes/historical-formats/README.zh.md b/docs/persistence-changes/historical-formats/README.zh.md
+index 1becff2660..a03678893d 100644
+--- a/docs/persistence-changes/historical-formats/README.zh.md
++++ b/docs/persistence-changes/historical-formats/README.zh.md
+@@ -32,7 +32,7 @@ description: "查找从 V0 到工作区写入器版本的每个 Session 格式
+ | 1 | PR #3349 | [V1](v1.zh.md) | [JSON](v1.schema.json) | 54 / 415 |
+ | 2 | `dsh-v0.1.3-alpha.2` | [V2](v2.zh.md) | [JSON](v2.schema.json) | 56 / 435 |
+ | 3 | PR #4320 | [V3](v3.zh.md) | [JSON](v3.schema.json) | 60 / 467 |
+-| 4 | 当前工作树 | [当前目录](../../persistence-catalog.zh.md) | [JSON](../../persistence-schema.json) | 67 / 640 |
++| 4 | 当前工作树 | [当前目录](../../persistence-catalog.zh.md) | [JSON](../../persistence-schema.json) | 68 / 643 |
+
+ <!-- persistence-format-index:end -->
+
 diff --git a/docs/persistence-schema.json b/docs/persistence-schema.json
 index cc446efccb..7d58c60bd8 100644
 --- a/docs/persistence-schema.json
@@ -1636,31 +1724,79 @@ index cc446efccb..7d58c60bd8 100644
      "f29d63336e8266d8": {"kind":"object","properties":[{"name":"kind","type":"d9edf1862e4471d6","optional":false}],"indices":[]},
      "f2da0f27c1e6add5": {"kind":"object","properties":[{"name":"attachment","type":"f19bee84bf3d2090","optional":false},{"name":"type","type":"277b61f9c6f81704","optional":false}],"indices":[]},
 diff --git a/docs/subsystems/core.md b/docs/subsystems/core.md
-index a316daaba9..b14a7902b5 100644
+index a316daaba9..78e7420a73 100644
 --- a/docs/subsystems/core.md
 +++ b/docs/subsystems/core.md
-@@ -82,7 +82,7 @@ interface Agent {
+@@ -42,6 +42,9 @@ Source: [`packages/core/agent/src/index.ts`](../../packages/core/agent/src/index
+  */
+ interface AgentHandle {
+   agent: Agent
++  /** Request cancellation and release resources after the activity is idle.
++   * The loop logs discard-checkpoint failures in the background. Its final
++   * persistence-handle close and other teardown failures still reject disposal. */
+   dispose(): Promise<void>
+ }
+ ```
+@@ -81,8 +84,12 @@ interface Agent {
+    * Queue-write failures still abort the activity and propagate to the caller.
     * @param cause - the stable caller intent carried by the active operation signal.
     * @param options - cancellation options; `keepInbox` preserves pending work.
++   * @returns a durability checkpoint when the driver discards input. Await it to
++   * acknowledge persistence. The driver logs a rejected checkpoint itself, so
++   * teardown, archive stop and protocol notifications may ignore the receipt and
++   * continue to their own quiescence barriers.
     */
 -  cancel(cause: AgentCancelCause, options?: CancelOptions): void
 +  cancel(cause: AgentCancelCause, options?: CancelOptions): void | Promise<void>
- 
+
    /**
     * Resolve after the current whole-agent activity reaches quiescence. This
+@@ -338,7 +345,7 @@ interface Inbox {
+
+ ```ts type-equiv
+ /** One of the two ordered pending-message lists owned by an agent. */
+-type InboxTarget = 'next-turn' | 'next-step'
++type InboxTarget = SessionEventMap['agent/inbox/spliced']['target']
+ ```
+
+ Every pending occurrence is its `UserMessage`; `MessageId` is the sole identity. The structural `Inbox` methods record normalized durable `agent/inbox/spliced` mutations and reject duplicate pending ids. `replace(messageId, newMessage)` and `remove(messageId)` locate the pending message across both lists; replacement may change identity and emits the old message as discarded followed by the new message as inserted. Ordinary removals and `clear()` are cancellations. At a step boundary, dsh-agent-loop's package-internal `ReactLoopInbox` removes the proposed batch — all `next-step` input plus, at a turn boundary, one `next-turn` message — through pure deletion splices without discarded notifications, then emits per-message claimed notifications. Loop-only pending detection and claiming are not part of `Agent.inbox`. The `AgentLoop` service registers the standard `inbox` projection before publishing its factory; its cell is the sole live state, and the same fold serves cold consumers even when no Agent exists. The fold rejects unsafe or out-of-range splice coordinates and duplicate identities across both lists, identifying malformed durable history by event seq. Consumers following one message use the exact `agent/inbox/inserted`, `claimed`, and `discarded` notifications.
 diff --git a/docs/subsystems/core.zh.md b/docs/subsystems/core.zh.md
-index 9d8d401f85..496933de84 100644
+index 9d8d401f85..1cd64cfdf8 100644
 --- a/docs/subsystems/core.zh.md
 +++ b/docs/subsystems/core.zh.md
-@@ -86,7 +86,7 @@ interface Agent {
+@@ -44,6 +44,9 @@
+  */
+ interface AgentHandle {
+   agent: Agent
++  /** Request cancellation and release resources after the activity is idle.
++   * The loop logs discard-checkpoint failures in the background. Its final
++   * persistence-handle close and other teardown failures still reject disposal. */
+   dispose(): Promise<void>
+ }
+ ```
+@@ -85,8 +88,12 @@ interface Agent {
+    * Queue-write failures still abort the activity and propagate to the caller.
     * @param cause - the stable caller intent carried by the active operation signal.
     * @param options - cancellation options; `keepInbox` preserves pending work.
++   * @returns a durability checkpoint when the driver discards input. Await it to
++   * acknowledge persistence. The driver logs a rejected checkpoint itself, so
++   * teardown, archive stop and protocol notifications may ignore the receipt and
++   * continue to their own quiescence barriers.
     */
 -  cancel(cause: AgentCancelCause, options?: CancelOptions): void
 +  cancel(cause: AgentCancelCause, options?: CancelOptions): void | Promise<void>
- 
+
    /**
     * Resolve after the current whole-agent activity reaches quiescence. This
+@@ -342,7 +349,7 @@ interface Inbox {
+
+ ```ts type-equiv
+ /** One of the two ordered pending-message lists owned by an agent. */
+-type InboxTarget = 'next-turn' | 'next-step'
++type InboxTarget = SessionEventMap['agent/inbox/spliced']['target']
+ ```
+
+ 每个待处理入队项就是其 `UserMessage`；`MessageId` 是唯一标识。结构化 `Inbox` 方法会记录规范化的持久 `agent/inbox/spliced` 变更，并拒绝重复的待处理 id。`replace(messageId, newMessage)` 与 `remove(messageId)` 通过 `MessageId` 跨两份列表定位待处理消息；替换可以改变标识，并先将旧消息作为 discarded 发布，再将新消息作为 inserted 发布。普通删除和 `clear()` 都表示取消。在步骤边界，dsh-agent-loop 包内部的 `ReactLoopInbox` 会通过纯删除 splice 移除拟进入步骤的批次——全部 `next-step` 输入，外加轮次边界上的一条 `next-turn` 消息——且不发出 discarded 通知，随后逐条发出 claimed 通知。仅供循环使用的待处理检测与领取操作不属于 `Agent.inbox`。`AgentLoop` 服务在发布工厂之前注册标准 `inbox` 投影；其 cell 是唯一 live 状态，同一份折叠在没有 Agent 时也服务于冷消费方。该 fold 会拒绝不安全或越界的 splice 坐标，以及跨两份列表重复的标识，并通过事件 seq 指出格式错误的持久历史。跟踪单条消息的消费方使用精确的 `agent/inbox/inserted`、`claimed` 与 `discarded` 通知。
 diff --git a/docs/subsystems/persistence.i18n.yaml b/docs/subsystems/persistence.i18n.yaml
 index a8345dc761..fa61d8913b 100644
 --- a/docs/subsystems/persistence.i18n.yaml
@@ -1684,39 +1820,113 @@ index a8345dc761..fa61d8913b 100644
 +  en: 6ca27880f2178700
 +  zh: 2a8c20029e515b19
 diff --git a/docs/subsystems/persistence.md b/docs/subsystems/persistence.md
-index 8b8bed8209..63301e0ece 100644
+index 9affc8b2c2..63301e0ece 100644
 --- a/docs/subsystems/persistence.md
 +++ b/docs/subsystems/persistence.md
-@@ -459,3 +459,5 @@ Types: [SessionId](core.md)
- 
+@@ -109,6 +109,8 @@ A created session is observable in this process from the moment `create` resolve
+
+ A log crashed mid-turn ends with an open `turn/start` and no `turn/end`. Persistence does **not** truncate or repair it — a single turn can be huge in a long-horizon task (many steps, large tool output), and those events were durably appended before the crash. It returns the physically valid contiguous log; only the incomplete fragment of a torn physical tail, belonging to an append that never resolved, is discarded — complete records recovered from it (the JSONL backend partially decodes a torn Zstandard frame) are durably rewritten by the write path before the handle's first new append. Repair is the reader's job: resume (agent-loop) reads the stored log through its write handle, computes `interruptedTurnClosers` — missing tool errors, any open `step/end`, and a synthetic `turn/end { reason: { kind: 'interrupted' } }` — and appends them through the same handle as an ordinary batch before publishing the Session. `interrupted` is the one `TurnEndReason` no loop emits (see [session.md](session.md#why-a-turn-ended-turnendreasonmap)).
+
++Crash repair also returns input from the unfinished step to the front of its original inbox when a claim removed it before its `user/message` was committed. The restored message keeps its identity and original request metadata. Explicitly canceled input and input already admitted to the conversation are excluded. This is a queue repair. It does not start a turn or rerun a tool.
++
+ Repair therefore writes only under write ownership: a live session's write handle is held by its lifecycle owner, so a concurrent `open(id, 'write')` rejects with `SessionAlreadyOwnedError` instead of racing repair against a live turn. Read-only observers (session-query) balance an interrupted cold log with the same closers in memory only, writing nothing back.
+
+ Read-only observation is `open(id, 'read')`: the handle serves validated contiguous prefix slices, never a torn tail, and repeated reads on one handle never observe an older state than a prior read. There is no persistence-side prepared-Session cache: session-query owns its cold-read cache, keying one balanced cold Session per id on the `stat().revision` change token and re-reading only when the token changes. The [handle-based persistence Agent Note](../../.agents/notes/implemented/architecture/2026-08-27-handle-based-session-persistence.md) owns this lifecycle; the archived [Session preparation record](../../.agents/notes/archived/architecture/2026-08-05-session-preparation.md) documents the original publication-boundary `SessionPreparation` decision.
+@@ -457,3 +459,5 @@ Types: [SessionId](core.md)
+
  Source: [`packages/session/session-persistence/src/index.ts`](../../packages/session/session-persistence/src/index.ts)
  <!-- END GENERATED cordis-surface -->
 +
 +A required v4 `agent/inbox/claims-discarded` record excludes its message IDs from cold restoration. Readers without discard support reject that record.
 diff --git a/docs/subsystems/persistence.zh.md b/docs/subsystems/persistence.zh.md
-index 9565c5988f..43c8d99cef 100644
+index f2a78a97d9..43c8d99cef 100644
 --- a/docs/subsystems/persistence.zh.md
 +++ b/docs/subsystems/persistence.zh.md
-@@ -459,3 +459,5 @@ Types: [SessionId](core.zh.md)
- 
+@@ -109,6 +109,8 @@ interface SessionHandle extends AsyncDisposable {
+
+ 一个在轮次中途崩溃的日志以打开的 `turn/start` 而无 `turn/end` 结束。持久化**不会**截断或修复它：在长周期任务中，单个轮次可能非常庞大（许多步骤、大量工具输出），而这些事件在崩溃前已被持久追加。它返回物理上有效的连续日志；只有撕裂物理尾部——属于一次从未完成的 append——中不完整的碎片会被丢弃：从中恢复的完整记录（JSONL 后端会部分解码撕裂的 Zstandard 帧）由写路径在句柄的第一次新 append 之前持久重写。修复是读方的职责：resume（agent-loop）通过其写句柄读取已存储的日志，计算 `interruptedTurnClosers`——缺失的工具错误、任何未闭合的 `step/end`，以及一个合成的 `turn/end { reason: { kind: 'interrupted' } }`——并在发布 Session 之前把它们作为普通批次通过同一句柄追加。`interrupted` 是唯一一个不由循环发出的 `TurnEndReason`（见 [session.md](session.zh.md#why-a-turn-ended-turnendreasonmap)）。
+
++崩溃修复也会把未完成步骤已领取、但尚未持久化为 `user/message` 的输入放回原收件队列的开头。恢复的消息保留原身份和请求元数据。显式取消的输入和已经录入会话的输入均不会恢复到队列。这一步只修复队列，不启动轮次或重跑工具。
++
+ 因此修复只在写所有权之下写入：活跃会话的写句柄由其生命周期所有者持有，故并发的 `open(id, 'write')` 会以 `SessionAlreadyOwnedError` 拒绝，而不是让修复与活跃轮次竞速。只读观察方（session-query）仅在内存中用同样的闭合事件配平被中断的冷日志，不回写任何内容。
+
+ 只读观察即 `open(id, 'read')`：句柄提供经过验证的连续前缀切片，绝不返回撕裂尾部，且同一句柄上的重复读取绝不会观察到比先前读取更旧的状态。持久化侧不存在已准备 Session 缓存：session-query 拥有自己的冷读缓存，按 `stat().revision` 变更令牌为每个 id 缓存一个已配平的冷 Session，仅在令牌变化时重新读取。该生命周期由[基于句柄的持久化 Agent Note](../../.agents/notes/implemented/architecture/2026-08-27-handle-based-session-persistence.zh.md)定义；已归档的 [Session 准备阶段记录](../../.agents/notes/archived/architecture/2026-08-05-session-preparation.md)记载了发布边界 `SessionPreparation` 最初的决策。
+@@ -457,3 +459,5 @@ Types: [SessionId](core.zh.md)
+
  Source: [`packages/session/session-persistence/src/index.ts`](../../packages/session/session-persistence/src/index.ts)
  <!-- END GENERATED cordis-surface -->
 +
 +v4 必需记录 `agent/inbox/claims-discarded` 明确列出冷恢复应排除的消息 ID。不支持此事件的读取器遇到它会拒绝打开。
+diff --git a/docs/subsystems/session.md b/docs/subsystems/session.md
+index b718e7ca82..da4154908f 100644
+--- a/docs/subsystems/session.md
++++ b/docs/subsystems/session.md
+@@ -25,6 +25,14 @@ interface UserMessage extends MessageBase {
+  * compact raw streams so persistence stores one durable settlement per attempt.
+  */
+ interface SessionEventMap {
++  /** One normalized inbox mutation. A deletion without an outcome claims input. */
++  'agent/inbox/spliced': {
++    target: 'next-turn' | 'next-step'
++    start: number
++    removedCount?: number
++    inserted: UserMessage[]
++    outcome?: 'canceled'
++  }
+   /**
+    * Opens turn `turn` before the loop claims queued input or runs pre-step.
+    * Rejection, empty input, cancellation, or failure may close it with no
+@@ -173,6 +181,8 @@ interface SessionEventMap {
+    * so tolerating concurrent writers needs a signal beyond the log.
+    */
+   'session/end-seed': { inherited?: true }
++  /** Explicit discard of unadmitted claims. Cold repair must not requeue these message IDs. */
++  'agent/inbox/claims-discarded': { messageIds: UserMessage['id'][] }
+ }
+ ```
+
+diff --git a/docs/subsystems/session.zh.md b/docs/subsystems/session.zh.md
+index 03ba6e1e10..22c52dc62d 100644
+--- a/docs/subsystems/session.zh.md
++++ b/docs/subsystems/session.zh.md
+@@ -25,6 +25,14 @@ interface UserMessage extends MessageBase {
+  * compact raw streams so persistence stores one durable settlement per attempt.
+  */
+ interface SessionEventMap {
++  /** One normalized inbox mutation. A deletion without an outcome claims input. */
++  'agent/inbox/spliced': {
++    target: 'next-turn' | 'next-step'
++    start: number
++    removedCount?: number
++    inserted: UserMessage[]
++    outcome?: 'canceled'
++  }
+   /**
+    * Opens turn `turn` before the loop claims queued input or runs pre-step.
+    * Rejection, empty input, cancellation, or failure may close it with no
+@@ -173,6 +181,8 @@ interface SessionEventMap {
+    * so tolerating concurrent writers needs a signal beyond the log.
+    */
+   'session/end-seed': { inherited?: true }
++  /** Explicit discard of unadmitted claims. Cold repair must not requeue these message IDs. */
++  'agent/inbox/claims-discarded': { messageIds: UserMessage['id'][] }
+ }
+ ```
+
 diff --git a/packages/acp/acp/src/index.ts b/packages/acp/acp/src/index.ts
 index 792ec6a424..2357b7c780 100644
 --- a/packages/acp/acp/src/index.ts
 +++ b/packages/acp/acp/src/index.ts
 @@ -365,8 +365,7 @@ export function apply(ctx: Context, config: AcpConfig): void {
      },
- 
+
      cancel(params: CancelNotification): Promise<void> {
 -      sessions.get(brandString<SessionId>(params.sessionId))?.cancel()
 -      return Promise.resolve()
 +      return Promise.resolve(sessions.get(brandString<SessionId>(params.sessionId))?.cancel())
      },
    }
- 
+
 diff --git a/packages/acp/acp/src/session.ts b/packages/acp/acp/src/session.ts
 index b0ec319e9f..b837d0d480 100644
 --- a/packages/acp/acp/src/session.ts
@@ -1724,7 +1934,7 @@ index b0ec319e9f..b837d0d480 100644
 @@ -309,11 +309,11 @@ export class AcpSession {
      }
    }
- 
+
 -  /** Cancel the active prompt, or autonomous work when no ACP prompt exists. */
 +  /** Deliver a one-way stop. A rejected storage receipt is logged locally; the active prompt
 +   * settles through normal quiescence and the notification has no protocol error response. */
@@ -1735,7 +1945,7 @@ index b0ec319e9f..b837d0d480 100644
 +    if (this.inflight === undefined) this.cancelAgent()
 +    else this.cancelPrompt('ACP prompt cancelled')
    }
- 
+
    /**
 @@ -421,7 +421,7 @@ export class AcpSession {
        const failures: unknown[] = []
@@ -1749,7 +1959,7 @@ index b0ec319e9f..b837d0d480 100644
 @@ -460,6 +460,10 @@ export class AcpSession {
      if (this.closing !== undefined) throw invalidParams(`session is closing: ${this.agent.session.id}`)
    }
- 
+
 +  private cancelAgent(): void {
 +    void this.agent.cancel({ kind: 'user' })
 +  }
@@ -1777,7 +1987,7 @@ index 9ee0912839..5585369577 100644
 -      cancel(...args)
 +      void cancel(...args)
      })
- 
+
      const disposal = harness.acpFiber.dispose()
 diff --git a/packages/acp/acp/tests/turns.spec.ts b/packages/acp/acp/tests/turns.spec.ts
 index c212ef1c0f..bd29d1febc 100644
@@ -1786,7 +1996,7 @@ index c212ef1c0f..bd29d1febc 100644
 @@ -262,6 +262,28 @@ describe('ACP prompt lifecycle', () => {
      await vi.waitFor(() => { expect(messageText(harness!)).toBe('real answer') })
    })
- 
+
 +  it('settles a cancelled prompt without waiting for the driver-owned discard receipt', async () => {
 +    harness = await makeBridgeHarness({ script: ['hang'] })
 +    const sessionId = await newSession(harness)
@@ -1820,7 +2030,7 @@ index c212ef1c0f..bd29d1febc 100644
 +    void agent.cancel({ kind: 'hook', reason: 'test cleanup' })
      await agent.whenIdle()
    })
- 
+
 @@ -523,7 +545,7 @@ describe('ACP prompt lifecycle', () => {
      await vi.waitFor(() => { expect(agent.status).toBe('running') })
      // A hook or another owner cancels the agent: the ACP client never called
@@ -1829,7 +2039,7 @@ index c212ef1c0f..bd29d1febc 100644
 +    void agent.cancel({ kind: 'hook', reason: 'owner intervention' })
      await expect(prompt).resolves.toEqual({ stopReason: 'end_turn' })
    })
- 
+
 @@ -665,7 +687,7 @@ describe('ACP prompt lifecycle', () => {
      const cancel = parent.cancel.bind(parent)
      let delivered = false
@@ -1851,7 +2061,7 @@ index d97ffc8532..5f2cad04d5 100644
 +    void agent.cancel({ kind: 'user' }, { keepInbox: true })
      return { accepted: true }
    }
- 
+
 diff --git a/packages/compaction/compaction-image-offload/tests/image-offload.spec.ts b/packages/compaction/compaction-image-offload/tests/image-offload.spec.ts
 index 4063b7c63c..a6ab80d10d 100644
 --- a/packages/compaction/compaction-image-offload/tests/image-offload.spec.ts
@@ -1894,7 +2104,7 @@ index dd102c50c3..556e637046 100644
 @@ -45,7 +45,7 @@ describe('time-context activation', () => {
      agent.followup(createUserMessage({ content: [{ type: 'text', text: 'what time is it?' }], source: { kind: 'user' } }))
      await preparing.promise
- 
+
 -    if (outcome === 'cancelled') agent.cancel({ kind: 'user' })
 +    if (outcome === 'cancelled') void agent.cancel({ kind: 'user' })
      const disposal = outcome === 'disposed' ? fiber.dispose() : undefined
@@ -1941,11 +2151,11 @@ index 7ec43dd132..abab8c44a2 100644
 +  private durableDiscard = 0
    private phase: Phase
    private activityDone: Promise<void> = Promise.resolve()
- 
+
 @@ -189,9 +194,15 @@ export class ReactLoopAgent implements Agent {
      this.send(input, 'next-step', false)
    }
- 
+
 -  cancel(cause: AgentCancelCause, options: CancelOptions = {}): void {
 +  cancel(cause: AgentCancelCause, options: CancelOptions = {}): void | Promise<void> {
 +    const discardClaims = !options.keepInbox
@@ -1984,7 +2194,7 @@ index 7ec43dd132..abab8c44a2 100644
 +      return checkpoint
 +    }
    }
- 
+
    runMaintenance<T>(job: (signal: AbortSignal) => Promise<T>): Promise<T> {
 @@ -290,7 +320,7 @@ export class ReactLoopAgent implements Agent {
      /* v8 ignore next -- private callers establish the running phase before proposing a step */
@@ -2105,7 +2315,7 @@ index ce4c9874c1..b62f2dfe65 100644
 @@ -158,7 +158,7 @@ describe('Agent', () => {
      await Promise.resolve()
      expect(settled).toBe(false)
- 
+
 -    agent.cancel({ kind: 'user' })
 +    void agent.cancel({ kind: 'user' })
      await idle
@@ -2118,7 +2328,7 @@ index 8bb705719e..b78ed9b704 100644
 @@ -10,7 +10,7 @@ import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
  import { brandString } from '@deepseek-ai/dsh-brand'
  import { type ToolCallId, createUserMessage, expandAssistantStream } from '@deepseek-ai/dsh-llm'
- 
+
 -import { describe, expect, it } from 'vitest'
 +import { describe, expect, it, vi } from 'vitest'
  import { Context } from '@deepseek-ai/cordis'
@@ -2126,7 +2336,7 @@ index 8bb705719e..b78ed9b704 100644
  import SessionStore, { Session, type SessionId, SessionLogOffset, TurnEndReason } from '@deepseek-ai/dsh-session'
 @@ -62,6 +62,49 @@ function userTexts(agent: Agent): string[] {
  }
- 
+
  describe('Agent.cancel()', () => {
 +  it('explicit discard wins a repeated cancel and waits for a successful checkpoint', async () => {
 +    const ctx = await harness(new MockAdapter([]))
@@ -2184,12 +2394,12 @@ index 8bb705719e..b78ed9b704 100644
          return next()
        })
 @@ -155,7 +198,7 @@ describe('Agent.cancel()', () => {
- 
+
      // The loop is parked at the idle wait with nothing queued. A cancel here must
      // NOT arm the marker — otherwise the next legitimate prompt would be dropped.
 -    agent.cancel({ kind: 'user' })
 +    void agent.cancel({ kind: 'user' })
- 
+
      send(agent, 'real prompt')
      await waitForIdle(ctx, agent)
 @@ -176,7 +219,7 @@ describe('Agent.cancel()', () => {
@@ -2208,19 +2418,19 @@ index 8bb705719e..b78ed9b704 100644
 -    agent.cancel({ kind: 'user' }, { keepInbox: true })
 +    void agent.cancel({ kind: 'user' }, { keepInbox: true })
      await agent.whenIdle()
- 
+
      expect(userTexts(agent)).toEqual(['active'])
 @@ -229,7 +272,7 @@ describe('Agent.cancel()', () => {
- 
+
      // The abort signal is set but the driver has not converged to idle yet:
      // the waking send must be latched, not parked until another wake.
 -    agent.cancel({ kind: 'user' }, { keepInbox: true })
 +    void agent.cancel({ kind: 'user' }, { keepInbox: true })
      send(agent, 'B')
- 
+
      await agent.whenIdle()
 @@ -251,9 +294,9 @@ describe('Agent.cancel()', () => {
- 
+
      send(agent, 'active')
      await new Promise(resolve => setTimeout(resolve, 30))
 -    agent.cancel({ kind: 'user' }, { keepInbox: true })
@@ -2229,12 +2439,12 @@ index 8bb705719e..b78ed9b704 100644
 -    agent.cancel({ kind: 'user' }) // drops the inbox and the latch with it
 +    void agent.cancel({ kind: 'user' }) // drops the inbox and the latch with it
      await agent.whenIdle()
- 
+
      expect(userTexts(agent)).toEqual(['active'])
 @@ -274,7 +317,7 @@ describe('Agent.cancel()', () => {
      send(agent, 'active')
      await new Promise(resolve => setTimeout(resolve, 30))
- 
+
 -    agent.cancel({ kind: 'user' }, { keepInbox: true })
 +    void agent.cancel({ kind: 'user' }, { keepInbox: true })
      const steer = createUserMessage({ content: [{ type: 'text', text: 'steer me' }], source: { kind: 'user' } })
@@ -2243,16 +2453,16 @@ index 8bb705719e..b78ed9b704 100644
 @@ -301,7 +344,7 @@ describe('Agent.cancel()', () => {
      send(agent, 'A')
      await new Promise(resolve => setTimeout(resolve, 30))
- 
+
 -    agent.cancel({ kind: 'user' }, { keepInbox: true })
 +    void agent.cancel({ kind: 'user' }, { keepInbox: true })
      await new Promise(resolve => setTimeout(resolve, 10))
      send(agent, 'B')
- 
+
 @@ -311,6 +354,29 @@ describe('Agent.cancel()', () => {
      expect(agent.inbox.nextTurn).toHaveLength(0)
    })
- 
+
 +  it.each(['pending', 'rejected'])('disposes while a discard flush is %s', async (outcome) => {
 +    const ctx = await harness(new MockAdapter([]))
 +    const disk = Promise.withResolvers<boolean>()
@@ -2280,21 +2490,21 @@ index 8bb705719e..b78ed9b704 100644
      const adapter = new MockAdapter(['hang-slow', textResponse('late reply')])
      const ctx = await harness(adapter)
 @@ -372,7 +438,7 @@ describe('Agent.cancel()', () => {
- 
+
      send(agent, 'drop me first')
      send(agent, 'drop me second')
 -    agent.cancel({ kind: 'user' })
 +    void agent.cancel({ kind: 'user' })
- 
+
      await new Promise(r => setTimeout(r, 30))
- 
+
 @@ -422,7 +488,7 @@ describe('Agent.cancel()', () => {
      // drops the turn before it runs; the skip path must settle it directly.
      send(agent, 'q')
      const idle = agent.whenIdle()
 -    agent.cancel({ kind: 'user' })
 +    void agent.cancel({ kind: 'user' })
- 
+
      // Must resolve (not hang). A timeout makes the failure a clear test failure.
      await Promise.race([
 @@ -447,7 +513,7 @@ describe('Agent.cancel()', () => {
@@ -2305,7 +2515,7 @@ index 8bb705719e..b78ed9b704 100644
 +      void agent.cancel({ kind: 'user' })
        replacementRegistered.resolve(undefined)
      })
- 
+
 @@ -481,7 +547,7 @@ describe('Agent.cancel()', () => {
      ctx.on('agent/status', ({ agent: subject, status }) => {
        if (subject !== agent || status !== 'idle' || replacementIdle !== undefined) return
@@ -2322,7 +2532,7 @@ index 8bb705719e..b78ed9b704 100644
 -    agent.cancel({ kind: 'user' })
 +    void agent.cancel({ kind: 'user' })
      await waitForIdle(ctx, agent)
- 
+
      expect(reasons).toEqual([{ kind: 'aborted', reason: { kind: 'user' } }])
 @@ -545,7 +611,7 @@ describe('Agent.cancel()', () => {
      const agent = await ctx.agentLoop.create(brandString<SessionId>('cancel-after-assistant-message'), { provider: 'mock', model: 'mock' })
@@ -2332,7 +2542,7 @@ index 8bb705719e..b78ed9b704 100644
 +        void agent.cancel({ kind: 'user' })
        }
      })
- 
+
 @@ -589,7 +655,7 @@ describe('Agent.cancel()', () => {
      // First turn hangs; cancel it mid-step.
      send(agent, 'first')
@@ -2340,16 +2550,16 @@ index 8bb705719e..b78ed9b704 100644
 -    agent.cancel({ kind: 'user' })
 +    void agent.cancel({ kind: 'user' })
      await waitForIdle(ctx, agent)
- 
+
      // The marker must have been reset after the cancelled turn — a fresh prompt
 @@ -610,7 +676,7 @@ describe('Agent.cancel()', () => {
- 
+
      send(agent, 'go')
      await new Promise(r => setTimeout(r, 30))
 -    agent.cancel({ kind: 'user' })
 +    void agent.cancel({ kind: 'user' })
      await waitForIdle(ctx, agent)
- 
+
      // The prefix the user watched stream is committed as the step's message,
 @@ -652,7 +718,7 @@ describe('Agent.cancel()', () => {
      })
@@ -2359,24 +2569,24 @@ index 8bb705719e..b78ed9b704 100644
 +        void agent.cancel({ kind: 'user' })
        }
      })
- 
+
 @@ -685,7 +751,7 @@ describe('Agent.cancel()', () => {
- 
+
      send(agent, 'go')
      await new Promise(r => setTimeout(r, 30))
 -    agent.cancel({ kind: 'user' })
 +    void agent.cancel({ kind: 'user' })
      await waitForIdle(ctx, agent)
- 
+
      const message = agent.session.snapshotEvents().find(e => e.type === 'assistant/message')
 @@ -711,7 +777,7 @@ describe('Agent.cancel()', () => {
- 
+
      send(agent, 'go')
      await new Promise(r => setTimeout(r, 30))
 -    agent.cancel({ kind: 'user' })
 +    void agent.cancel({ kind: 'user' })
      await waitForIdle(ctx, agent)
- 
+
      // The undispatched call is dropped whole — no dangling tool_use to pair.
 @@ -732,7 +798,7 @@ describe('Agent.cancel()', () => {
      // Cancellation lands while agent/request-error is in flight — the window
@@ -2385,16 +2595,16 @@ index 8bb705719e..b78ed9b704 100644
 -      if (subject === agent) subject.cancel({ kind: 'user' })
 +      if (subject === agent) void subject.cancel({ kind: 'user' })
      })
- 
+
      send(agent, 'go')
 @@ -819,7 +885,7 @@ describe('Agent.cancel()', () => {
- 
+
      send(agent, 'go')
      await new Promise(r => setTimeout(r, 30))
 -    agent.cancel({ kind: 'user' })
 +    void agent.cancel({ kind: 'user' })
      await waitForIdle(ctx, agent)
- 
+
      expect(agent.session.snapshotEvents().some(e => e.type === 'assistant/message')).toBe(false)
 @@ -837,7 +903,7 @@ describe('Agent.cancel()', () => {
      let streamed = false
@@ -2403,7 +2613,7 @@ index 8bb705719e..b78ed9b704 100644
 -      if (session === agent.session && event.type === 'step/start') agent.cancel({ kind: 'user' })
 +      if (session === agent.session && event.type === 'step/start') void agent.cancel({ kind: 'user' })
      })
- 
+
      const reasons: TurnEndReason[] = []
 @@ -908,7 +974,7 @@ describe('Agent.cancel()', () => {
      ctx.on('agent/turn-stopping', ({ agent: subject }) => {
@@ -2413,7 +2623,7 @@ index 8bb705719e..b78ed9b704 100644
 +        void agent.cancel({ kind: 'user' })
        }
      })
- 
+
 @@ -931,7 +997,7 @@ describe('Agent.cancel()', () => {
      let streamed = false
      ctx.on('agent/assistant-stream', ({ frame }) => { if (frame.type === 'chunk') streamed = true })
@@ -2421,7 +2631,7 @@ index 8bb705719e..b78ed9b704 100644
 -      if (subject === agent && status === 'running') agent.cancel({ kind: 'user' })
 +      if (subject === agent && status === 'running') void agent.cancel({ kind: 'user' })
      })
- 
+
      send(agent, 'go')
 @@ -953,7 +1019,7 @@ describe('Agent.cancel()', () => {
      const dispose = ctx.on('agent/status', ({ agent: subject, status }) => {
@@ -2431,15 +2641,15 @@ index 8bb705719e..b78ed9b704 100644
 +      void agent.cancel({ kind: 'user' })
        send(agent, 'B')
      })
- 
+
 @@ -982,7 +1048,7 @@ describe('Agent.cancel()', () => {
- 
+
      send(agent, 'A')
      const idle = agent.whenIdle()
 -    agent.cancel({ kind: 'user' })
 +    void agent.cancel({ kind: 'user' })
      send(agent, 'B')
- 
+
      await idle
 @@ -1009,7 +1075,7 @@ describe('Agent.cancel()', () => {
      // Steer (joins the running turn's steering FIFO), then cancel: the steering
@@ -2448,7 +2658,7 @@ index 8bb705719e..b78ed9b704 100644
 -    agent.cancel({ kind: 'user' })
 +    void agent.cancel({ kind: 'user' })
      await waitForIdle(ctx, agent)
- 
+
      // After the cancelled turn settles, the agent is idle with NO follow-up turn
 @@ -1041,7 +1107,7 @@ describe('Agent.cancel()', () => {
      if (signal === undefined) throw new Error('model request omitted its turn signal')
@@ -2460,7 +2670,7 @@ index 8bb705719e..b78ed9b704 100644
        idle,
        new Promise((_resolve, reject) => {
 @@ -1081,8 +1147,8 @@ describe('Agent.cancel()', () => {
- 
+
      send(agent, 'go')
      await expect.poll(() => adapter.requests.length).toBe(1)
 -    agent.cancel(supplied)
@@ -2468,16 +2678,16 @@ index 8bb705719e..b78ed9b704 100644
 +    void agent.cancel(supplied)
 +    void agent.cancel({ kind: 'user' })
      await waitForIdle(ctx, agent)
- 
+
      const runtimeReason: unknown = adapter.requests[0]?.signal?.reason
 @@ -1106,7 +1172,7 @@ describe('Agent.cancel()', () => {
- 
+
      send(agent, 'go')
      await expect.poll(() => adapter.requests.length).toBe(1)
 -    agent.cancel({ kind: 'user' })
 +    void agent.cancel({ kind: 'user' })
      await handle.dispose()
- 
+
      const turnEnd = agent.session.snapshotEvents().findLast(event => event.type === 'turn/end')
 @@ -1178,7 +1244,7 @@ describe('Agent.cancel()', () => {
      send(agent, 'go')
@@ -2520,21 +2730,21 @@ index d467ed3e2a..37a4fd28c7 100644
        },
      }))
 @@ -1368,7 +1368,7 @@ describe('disposal and cancellation during pre-step assembly', () => {
- 
+
      send(agent, 'go')
      await new Promise(r => setTimeout(r, 50))
 -    agent.cancel({ kind: 'user' })
 +    void agent.cancel({ kind: 'user' })
- 
+
      releaseAssemble()
      await waitForIdle(ctx, agent)
 @@ -1466,7 +1466,7 @@ describe('disposal and cancellation during pre-step assembly', () => {
- 
+
      send(agent, 'go')
      await new Promise(r => setTimeout(r, 30))
 -    agent.cancel({ kind: 'user' })
 +    void agent.cancel({ kind: 'user' })
- 
+
      releasePreStep()
      await waitForIdle(ctx, agent)
 diff --git a/packages/core/agent-loop/tests/coverage-edges.spec.ts b/packages/core/agent-loop/tests/coverage-edges.spec.ts
@@ -2549,7 +2759,7 @@ index be14b88515..1990bf5032 100644
 +      void subject.cancel({ kind: 'user' })
        return { kind: 'retry' }
      })
- 
+
 @@ -286,7 +286,7 @@ describe('request-error action edges', () => {
      const agent = await ctx.agentLoop.create(brandString<SessionId>('retry-raced'), { provider: 'mock', model: 'mock' })
      ctx.on('agent/request-error', async ({ agent: subject, signal }, next) => {
@@ -2594,12 +2804,12 @@ index 9ec80e1fbf..a9a1254b1b 100644
 +++ b/packages/core/agent-loop/tests/loop.spec.ts
 @@ -369,7 +369,7 @@ describe('agent loop', () => {
      await started.promise
- 
+
      send(agent, 'discard this wakeup') // latched behind the live maintenance task
 -    agent.cancel({ kind: 'user' }) // drops the queue and the latch, aborts maintenance
 +    void agent.cancel({ kind: 'user' }) // drops the queue and the latch, aborts maintenance
      send(agent, 'park after cancellation') // newer intent: re-latched, replays at convergence
- 
+
      await expect(maintenance).rejects.toThrow('maintenance aborted')
 @@ -851,7 +851,7 @@ describe('agent loop', () => {
        const agent = await ctx.agentLoop.create(brandString<SessionId>('context-canceled-at-admission'), { provider: 'mock', model: 'mock' })
@@ -2617,7 +2827,7 @@ index 9ec80e1fbf..a9a1254b1b 100644
 -    agent.cancel({ kind: 'user' })
 +    void agent.cancel({ kind: 'user' })
      await waitForIdle(ctx, agent)
- 
+
      expect(reasons).toEqual([{ kind: 'aborted', reason: { kind: 'user' } }])
 diff --git a/packages/core/agent-loop/tests/request-error.spec.ts b/packages/core/agent-loop/tests/request-error.spec.ts
 index 7782b45448..7ecc55630d 100644
@@ -2631,7 +2841,7 @@ index 7782b45448..7ecc55630d 100644
 +      void subject.cancel({ kind: 'user' })
        return { kind: 'retry' }
      })
- 
+
 diff --git a/packages/core/agent-loop/tests/request-freeze.spec.ts b/packages/core/agent-loop/tests/request-freeze.spec.ts
 index 6c4d737141..89b274d9d8 100644
 --- a/packages/core/agent-loop/tests/request-freeze.spec.ts
@@ -2708,7 +2918,7 @@ index 23d33b92d0..fdf4d8c6a0 100644
 +      expect(() => { void agent.cancel({ kind: 'user' }) }).not.toThrow()
        order.push('agent/created')
      })
- 
+
 diff --git a/packages/core/agent-loop/tests/system-prompt-admission.spec.ts b/packages/core/agent-loop/tests/system-prompt-admission.spec.ts
 index ea2cb29594..a3e629e5ef 100644
 --- a/packages/core/agent-loop/tests/system-prompt-admission.spec.ts
@@ -2734,7 +2944,7 @@ index 9eb52254f2..96939093a9 100644
 +        void agent.cancel({ kind: 'user' })
        }
      })
- 
+
 @@ -548,7 +548,7 @@ describe('tool-call scheduler: abort handling', () => {
      const agent = await ctx.agentLoop.create(brandString<SessionId>('a1'), { provider: 'mock', model: 'mock' })
      ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {
@@ -2745,7 +2955,7 @@ index 9eb52254f2..96939093a9 100644
        return next()
      })
 @@ -587,7 +587,7 @@ describe('tool-call scheduler: abort handling', () => {
- 
+
      agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
      await until(() => gated.started.length === 2)
 -    agent.cancel({ kind: 'user' })
@@ -2754,7 +2964,7 @@ index 9eb52254f2..96939093a9 100644
      gated.release('2')
      await waitForIdle(ctx, agent)
 @@ -660,7 +660,7 @@ describe('tool-call scheduler: abort handling', () => {
- 
+
      agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
      await until(() => gated.started.length === 2)
 -    agent.cancel({ kind: 'user' })
@@ -2811,7 +3021,7 @@ index 433ee9b167..e1792d1317 100644
 +   * persistence-handle close and other teardown failures still reject disposal. */
    dispose(): Promise<void>
  }
- 
+
 diff --git a/packages/core/agent/src/runtime-types.ts b/packages/core/agent/src/runtime-types.ts
 index 7012dfdf50..5529e32d3c 100644
 --- a/packages/core/agent/src/runtime-types.ts
@@ -2827,9 +3037,50 @@ index 7012dfdf50..5529e32d3c 100644
     */
 -    cancel(cause: AgentCancelCause, options?: CancelOptions): void
 +    cancel(cause: AgentCancelCause, options?: CancelOptions): void | Promise<void>
- 
+
      /**
     * Resolve after the current whole-agent activity reaches quiescence. This
+diff --git a/packages/core/agent/src/types.ts b/packages/core/agent/src/types.ts
+index 703b843c7f..3e2ab46bad 100644
+--- a/packages/core/agent/src/types.ts
++++ b/packages/core/agent/src/types.ts
+@@ -8,7 +8,7 @@ import type { ReasoningEffortId } from '@deepseek-ai/dsh-llm/types'
+ import type { UserMessage } from '@deepseek-ai/dsh-llm/types'
+ // Type-only: the Workspace registry's archive-admission family map this registry merges `turn` into.
+ import type {} from '@deepseek-ai/dsh-workspace/types'
+-import type { OptionalSessionSeq, SessionId, SessionSeq } from '@deepseek-ai/dsh-session/types'
++import type { OptionalSessionSeq, SessionEventMap, SessionId, SessionSeq } from '@deepseek-ai/dsh-session/types'
+ import type { TypertContext, TypertLookup } from '@deepseek-ai/dsh-typert-protocol'
+ import type { JsonValue } from '@deepseek-ai/dsh-util-values'
+
+@@ -37,7 +37,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
+ }
+
+ /** One of the two ordered pending-message lists owned by an agent. */
+-export type InboxTarget = 'next-turn' | 'next-step'
++export type InboxTarget = SessionEventMap['agent/inbox/spliced']['target']
+
+ /** Complete pending Inbox value reconstructed from durable splices. */
+ export interface InboxState {
+@@ -102,18 +102,6 @@ declare module '@deepseek-ai/dsh-session-projection/types' {
+
+ declare module '@deepseek-ai/dsh-session/types' {
+   interface SessionEventMap {
+-    /**
+-     * One normalized mutation of an agent's durable pending-message lists.
+-     * The session-projection registry applies the committed event before
+-     * `Session.append()` returns; Inbox live notifications follow that commit.
+-     */
+-    'agent/inbox/spliced': {
+-      target: InboxTarget
+-      start: number
+-      removedCount?: number
+-      inserted: UserMessage[]
+-      outcome?: 'canceled'
+-    }
+     /**
+      * Complete model selection that applies from the next model step until a
+      * later selection. Log-only: it never enters derived model history.
 diff --git a/packages/core/agent/tests/archive-admission.spec.ts b/packages/core/agent/tests/archive-admission.spec.ts
 index 522f510e02..012c169743 100644
 --- a/packages/core/agent/tests/archive-admission.spec.ts
@@ -2845,7 +3096,7 @@ index 522f510e02..012c169743 100644
 @@ -78,6 +78,28 @@ describe('Turn archive admission', () => {
      expect(idle.cancels).toEqual([])
    })
- 
+
 +  it('accepts an archive stop without waiting for the driver-owned discard receipt', async () => {
 +    const ctx = new Context()
 +    await ctx.plugin(SessionProjectionRegistry)
@@ -2884,32 +3135,156 @@ index 400939e80c..b92abe6af7 100644
    'approval/asked',
    'approval/decided',
 diff --git a/packages/core/session/src/repair.ts b/packages/core/session/src/repair.ts
-index 246cde9f49..3f037ce1ac 100644
+index bb32f01ca0..3f037ce1ac 100644
 --- a/packages/core/session/src/repair.ts
 +++ b/packages/core/session/src/repair.ts
-@@ -57,6 +57,9 @@ function interruptedInboxRestores(events: readonly SessionEvent[]): SessionEvent
-         for (const message of inserted) claimed.delete(message.id)
-         break
-       }
+@@ -6,10 +6,10 @@
+  */
+
+ import { brandString } from '@deepseek-ai/dsh-brand'
+-import type { MessageId, ToolCallId, ToolResultMessage } from '@deepseek-ai/dsh-llm'
++import type { MessageId, ToolCallId, ToolResultMessage, UserMessage } from '@deepseek-ai/dsh-llm'
+ import { deepFreeze } from '@deepseek-ai/dsh-util-values'
+ import { SessionSeq } from './types.ts'
+-import type { SessionEvent, SessionSeq as SessionSeqType } from './types.ts'
++import type { SessionEvent, SessionEventMap, SessionSeq as SessionSeqType } from './types.ts'
+
+ /** Recovery code for an assistant tool request that never reached a recorded call start. */
+ export const TOOL_NOT_STARTED = 'TOOL_NOT_STARTED'
+@@ -40,6 +40,46 @@ const CLOSER_TEXT = {
+   },
+ } as const
+
++/** Find input claimed by the unfinished step and still absent from the conversation. */
++function interruptedInboxRestores(events: readonly SessionEvent[]): SessionEventMap['agent/inbox/spliced'][] {
++  type Splice = SessionEventMap['agent/inbox/spliced']
++  const targets = ['next-step', 'next-turn'] as const
++  const pending: Record<Splice['target'], UserMessage[]> = { 'next-step': [], 'next-turn': [] }
++  const claimed = new Map<MessageId, { message: UserMessage; target: Splice['target'] }>()
++  for (const event of events) {
++    switch (event.type) {
++      case 'agent/inbox/spliced': {
++        const { target, start, removedCount = 0, inserted, outcome } = event.data
++        const removed = pending[target].splice(start, removedCount, ...inserted)
++        if (outcome === undefined && inserted.length === 0) {
++          for (const message of removed) claimed.set(message.id, { message, target })
++        }
++        for (const message of inserted) claimed.delete(message.id)
++        break
++      }
 +      case 'agent/inbox/claims-discarded':
 +        for (const id of event.data.messageIds) claimed.delete(id)
 +        break
-       case 'user/message':
-         claimed.delete(event.data.id)
-         break
++      case 'user/message':
++        claimed.delete(event.data.id)
++        break
++      case 'turn/start':
++      case 'step/end':
++      case 'turn/end':
++        claimed.clear()
++        break
++      default:
++        break
++    }
++  }
++  const restores: Splice[] = []
++  for (const target of targets) {
++    const inserted = [...claimed.values()].filter(claim => claim.target === target).map(claim => claim.message)
++    if (inserted.length !== 0) restores.push({ target, start: 0, inserted })
++  }
++  return restores
++}
++
+ /**
+  * Return deterministic synthetic events that close an open tail turn. Unmatched
+  * calls receive error results first, followed by an open `step/end` and a
+@@ -89,6 +129,14 @@ export function openTurnClosers(events: readonly SessionEvent[], cause: OpenTurn
+   let seq = last.seq + closers.length + 1
+   const time = last.time
+
++  // Requeue unadmitted claims before closing the step. If a crash interrupts
++  // this append, replaying the inserted IDs removes them from the outstanding claims.
++  if (cause.kind === 'interrupted') {
++    for (const splice of interruptedInboxRestores(events)) {
++      closers.push({ type: 'agent/inbox/spliced', seq: SessionSeq(seq++), time, data: splice })
++    }
++  }
++
+   // Close an open step before its turn.
+   if (openStep !== null) {
+     closers.push({ type: 'step/end', seq: SessionSeq(seq++), time, data: { turn: openTurn, step: openStep } })
 diff --git a/packages/core/session/src/types.ts b/packages/core/session/src/types.ts
-index 31b7023c57..c113029cd3 100644
+index eddd8855f7..c113029cd3 100644
 --- a/packages/core/session/src/types.ts
 +++ b/packages/core/session/src/types.ts
-@@ -445,6 +445,8 @@ export interface SessionEventMap {
+@@ -289,6 +289,14 @@ export type RequestHeaderReason = 'initial' | 'resume' | 'change' | 'series'
+  * compact raw streams so persistence stores one durable settlement per attempt.
+  */
+ export interface SessionEventMap {
++  /** One normalized inbox mutation. A deletion without an outcome claims input. */
++  'agent/inbox/spliced': {
++    target: 'next-turn' | 'next-step'
++    start: number
++    removedCount?: number
++    inserted: UserMessage[]
++    outcome?: 'canceled'
++  }
+   /**
+    * Opens turn `turn` before the loop claims queued input or runs pre-step.
+    * Rejection, empty input, cancellation, or failure may close it with no
+@@ -437,6 +445,8 @@ export interface SessionEventMap {
     * so tolerating concurrent writers needs a signal beyond the log.
     */
    'session/end-seed': { inherited?: true }
 +  /** Explicit discard of unadmitted claims. Cold repair must not requeue these message IDs. */
 +  'agent/inbox/claims-discarded': { messageIds: UserMessage['id'][] }
  }
- 
+
  /** The appendable event-type keys of {@link SessionEventMap}, plugin-merged extensions included. */
+diff --git a/packages/core/session/tests/repair.spec.ts b/packages/core/session/tests/repair.spec.ts
+index a0bf48af75..28905e0565 100644
+--- a/packages/core/session/tests/repair.spec.ts
++++ b/packages/core/session/tests/repair.spec.ts
+@@ -35,6 +35,39 @@ function openTurnClosers(events: readonly SessionEvent[], cause: OpenTurnCloseCa
+ const userTurnStart = (turn: number, seq: number): SessionEvent =>
+   ({ type: 'turn/start', seq, time: seq, data: { turn } })
+
++it('requeues only unadmitted claims and tolerates a partial recovery append', () => {
++  const input = (text: string) => createMessage({
++    role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text }],
++  })
++  const admitted = input('admitted')
++  const interruptedSteer = input('interrupted steer')
++  const interruptedPrompt = input('interrupted prompt')
++  const canceled = input('canceled')
++  const pending = input('still pending')
++  const splice = (seq: number, target: 'next-step' | 'next-turn', data: object): SessionEvent =>
++    ({ type: 'agent/inbox/spliced', seq, time: seq, data: { target, start: 0, inserted: [], ...data } })
++  const prefix = [
++    splice(0, 'next-step', { inserted: [admitted, interruptedSteer] }),
++    splice(1, 'next-turn', { inserted: [interruptedPrompt, canceled, pending] }),
++    userTurnStart(1, 2),
++    splice(3, 'next-step', { removedCount: 2 }),
++    splice(4, 'next-turn', { removedCount: 1 }),
++    splice(5, 'next-turn', { removedCount: 1, outcome: 'canceled' }),
++    { type: 'step/start', seq: 6, time: 6, data: { turn: 1, step: 1 } },
++    { type: 'user/message', seq: 7, time: 7, surfaceOp: 'append', data: admitted },
++  ]
++  const restored = [
++    { ...splice(8, 'next-step', { inserted: [interruptedSteer] }), time: 7 },
++    { ...splice(9, 'next-turn', { inserted: [interruptedPrompt] }), time: 7 },
++  ]
++  const recovery = interruptedTurnClosers(prefix)
++  expect(recovery.slice(0, 2)).toEqual(restored)
++  expect(recovery.slice(2).map(event => event.type)).toEqual(['step/end', 'turn/end'])
++  expect(interruptedTurnClosers([...prefix, ...recovery.slice(0, 1)])).toEqual(recovery.slice(1))
++  expect(interruptedTurnClosers([...prefix, ...recovery])).toEqual([])
++  expect(openTurnClosers(prefix, { kind: 'forked' }).map(event => event.type)).toEqual(['step/end', 'turn/end'])
++})
++
+ function liveToolRequests(): LogicalSessionEvent<'assistant/message'> {
+   return {
+     type: 'assistant/message', seq: SessionSeq(21), time: 110, surfaceOp: 'append',
 diff --git a/packages/experimental/browser-use-runtime/tests/agent-disposal.spec.ts b/packages/experimental/browser-use-runtime/tests/agent-disposal.spec.ts
 index 72ca42a6cf..9715af95f9 100644
 --- a/packages/experimental/browser-use-runtime/tests/agent-disposal.spec.ts
@@ -2968,13 +3343,13 @@ index afb90c250e..86e10b4938 100644
 +++ b/packages/experimental/client-ui-forge/tests/controller.host.spec.ts
 @@ -1440,7 +1440,7 @@ describe('forgePanel worktree creation while a message waits', () => {
      await follower.until(state => state.worktree.failure !== null)
- 
+
      const ending = follower.next(state => state.worktree.waiting === null)
 -    opened.agent.cancel({ kind: 'user' })
 +    void opened.agent.cancel({ kind: 'user' })
      await opened.agent.whenIdle()
      const ended = await ending
- 
+
 diff --git a/packages/experimental/cua-mcp/src/server.ts b/packages/experimental/cua-mcp/src/server.ts
 index 6d173e7478..b99498f6e3 100644
 --- a/packages/experimental/cua-mcp/src/server.ts
@@ -2994,12 +3369,12 @@ index 0e60539dd9..b863003c9d 100644
 +++ b/packages/experimental/hooks-codex/tests/bridge.spec.ts
 @@ -176,7 +176,7 @@ describe('hooks-codex bridge', () => {
      const pid = Number(readFileSync(pidFile, 'utf8').trim())
- 
+
      const idle = agent.whenIdle()
 -    agent.cancel({ kind: 'user' })
 +    void agent.cancel({ kind: 'user' })
      await idle
- 
+
      expect(() => process.kill(pid, 0)).toThrow()
 diff --git a/packages/experimental/liveshare/src/host/source-access.ts b/packages/experimental/liveshare/src/host/source-access.ts
 index d608fb1d40..ea03f0397e 100644
@@ -3013,7 +3388,7 @@ index d608fb1d40..ea03f0397e 100644
 +      void agents?.get(child.childSessionId as SessionId)?.cancel({ kind: 'user' })
      }
    }
- 
+
 diff --git a/packages/experimental/timeline/tests/fixture.ts b/packages/experimental/timeline/tests/fixture.ts
 index e00a5e01fe..b6fb21c243 100644
 --- a/packages/experimental/timeline/tests/fixture.ts
@@ -3027,6 +3402,30 @@ index e00a5e01fe..b6fb21c243 100644
      await Promise.all(ctx.agents.list().map(current => current.whenIdle()))
      await ctx.fiber.dispose()
      await handle.close()
+diff --git a/packages/extensions/tool-cordis/src/api-catalog.ts b/packages/extensions/tool-cordis/src/api-catalog.ts
+index d1794b0ece..67d764b783 100644
+--- a/packages/extensions/tool-cordis/src/api-catalog.ts
++++ b/packages/extensions/tool-cordis/src/api-catalog.ts
+@@ -9370,10 +9370,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
+     name: 'RequestErrorAction',
+     declaration: 'export type RequestErrorAction = {\n    kind: \'retry\';\n} | undefined;',
+   },
+-  {
+-    name: 'RequestHeaderReason',
+-    declaration: 'export type RequestHeaderReason = \'initial\' | \'resume\' | \'change\' | \'series\';',
+-  },
+   {
+     name: 'RequestImageAttachment',
+     declaration: 'export interface RequestImageAttachment {\n    variantId: ImageVariantId;\n    attachment: ImageAttachmentRef;\n    data: Uint8Array;\n    mediaType: ImageMediaType;\n    bytes: number;\n    width: number;\n    height: number;\n    depth: \'uchar\';\n    space: \'srgb\';\n    hasAlpha: boolean;\n}',
+@@ -9760,7 +9756,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
+   },
+   {
+     name: 'SessionEventMap',
+-    declaration: 'export interface SessionEventMap {\n    \'turn/start\': {\n        turn: number;\n    };\n    \'turn/end\': {\n        turn: number;\n        reason: TurnEndReason;\n    };\n    \'step/start\': {\n        turn: number;\n        step: number;\n    };\n    \'step/end\': {\n        turn: number;\n        step: number;\n    };\n    \'user/message\': UserMessage;\n    \'developer/message\': {\n        turn: number;\n        step: number;\n        message: DeveloperMessage;\n        headerSeq?: SessionSeq;\n    };\n    \'system/message\': {\n        turn: number;\n        step: number;\n        message: SystemMessage;\n    };\n    \'assistant/message\': {\n        turn: number;\n        step: number;\n        message: AssistantMessage;\n        stream: AssistantStreamRecord[];\n        usage?: TokenUsage;\n        interrupted?: true;\n    };\n    \'assistant/attempt\': {\n        turn: number;\n        step: number;\n        stream: AssistantStreamRecord[];\n    };\n    \'tool/call\': {\n        turn: number;\n        step: number;\n        callId: ToolCallId;\n        name: string;\n        arguments: string;\n    };\n    \'tool/result\': {\n        turn: number;\n        step: number;\n        message: ToolResultMessage;\n        error?: {\n            name: string;\n            code: string;\n            reason?: string;\n        };\n        meta?: JsonValue;\n    };\n    \'request/header\': {\n        header: EpochHeader;\n        reason: RequestHeaderReason;\n        startsSeries?: true;\n    };\n    \'request/context\': RequestContext;\n    \'session/end-seed\': {\n   /* …truncated — full shape in source */',
++    declaration: 'export interface SessionEventMap {\n    \'agent/inbox/spliced\': {\n        target: \'next-turn\' | \'next-step\';\n        start: number;\n        removedCount?: number;\n        inserted: UserMessage[];\n        outcome?: \'canceled\';\n    };\n    \'turn/start\': {\n        turn: number;\n    };\n    \'turn/end\': {\n        turn: number;\n        reason: TurnEndReason;\n    };\n    \'step/start\': {\n        turn: number;\n        step: number;\n    };\n    \'step/end\': {\n        turn: number;\n        step: number;\n    };\n    \'user/message\': UserMessage;\n    \'developer/message\': {\n        turn: number;\n        step: number;\n        message: DeveloperMessage;\n        headerSeq?: SessionSeq;\n    };\n    \'system/message\': {\n        turn: number;\n        step: number;\n        message: SystemMessage;\n    };\n    \'assistant/message\': {\n        turn: number;\n        step: number;\n        message: AssistantMessage;\n        stream: AssistantStreamRecord[];\n        usage?: TokenUsage;\n        interrupted?: true;\n    };\n    \'assistant/attempt\': {\n        turn: number;\n        step: number;\n        stream: AssistantStreamRecord[];\n    };\n    \'tool/call\': {\n        turn: number;\n        step: number;\n        callId: ToolCallId;\n        name: string;\n        arguments: string;\n    };\n    \'tool/result\': {\n        turn: number;\n        step: number;\n        message: ToolResultMessage;\n        error?: {\n            name: string;\n            code: string;\n            reason?: string;\n        };\n        meta?: JsonValue;\n     /* …truncated — full shape in source */',
+   },
+   {
+     name: 'SessionEventMetadataFilter',
 diff --git a/packages/goal/goal-round-driver/src/index.ts b/packages/goal/goal-round-driver/src/index.ts
 index d3ddfda4cc..c5bd37d387 100644
 --- a/packages/goal/goal-round-driver/src/index.ts
@@ -3073,7 +3472,7 @@ index db0ac86c6b..9311db210d 100644
      test.ctx.goals.resume(test.agent, { id: paused!.id, revision: paused!.revision })
      await waitForRequests(test.adapter, 2)
      expect(test.agent.inbox.nextTurn.map(message => message.source.kind)).toEqual(['goal'])
- 
+
 -    test.agent.cancel({ kind: 'user' }, { keepInbox: true })
 +    void test.agent.cancel({ kind: 'user' }, { keepInbox: true })
      await test.agent.whenIdle()
@@ -3082,12 +3481,12 @@ index db0ac86c6b..9311db210d 100644
 @@ -349,7 +349,7 @@ describe('same-session goal driving', () => {
      test.ctx.goals.create(test.agent, { objective: 'stop in flight' })
      await waitForRequests(test.adapter, 1)
- 
+
 -    test.agent.cancel({ kind: 'user' })
 +    void test.agent.cancel({ kind: 'user' })
      await test.agent.whenIdle()
      const goal = await waitForGoal(test.ctx, test.agent, current => current?.phase === 'paused')
- 
+
 @@ -669,7 +669,7 @@ describe('same-session goal driving', () => {
      test.ctx.on('agent/pre-step', async ({ agent, messages }, next) => {
        if (messages[0]?.source.kind === 'goal' && !fired) {
@@ -3104,16 +3503,16 @@ index db0ac86c6b..9311db210d 100644
 -    test.agent.cancel({ kind: 'user' })
 +    void test.agent.cancel({ kind: 'user' })
      await test.agent.whenIdle()
- 
+
      expect(test.ctx.goals.get(test.agent)).toBeUndefined()
 @@ -890,7 +890,7 @@ describe('same-session goal driving', () => {
      await waitForRequests(test.adapter, 1)
      const created = test.ctx.goals.create(test.agent, { objective: 'continue after inspection' })
- 
+
 -    test.agent.cancel({ kind: 'user' })
 +    void test.agent.cancel({ kind: 'user' })
      await test.agent.whenIdle()
- 
+
      expect(test.ctx.goals.get(test.agent)).toMatchObject({
 @@ -910,7 +910,7 @@ describe('same-session goal driving', () => {
        vi.spyOn(test.ctx.goals, 'pause').mockImplementationOnce(() => {
@@ -3123,7 +3522,7 @@ index db0ac86c6b..9311db210d 100644
 +      void test.agent.cancel({ kind: 'user' })
      })
      test.ctx.goals.create(test.agent, { objective: 'fail closed after cancellation' })
- 
+
 @@ -926,7 +926,7 @@ describe('same-session goal driving', () => {
      test.ctx.on('agent/pre-step', ({ agent, messages }, next) => {
        if (messages[0]?.source.kind === 'goal' && !cancelled) {
@@ -3136,12 +3535,12 @@ index db0ac86c6b..9311db210d 100644
 @@ -1222,7 +1222,7 @@ describe('same-session goal driving', () => {
      test.ctx.goals.create(test.agent, { objective: 'pause then inspect' })
      await waitForRequests(test.adapter, 1)
- 
+
 -    test.agent.cancel({ kind: 'user' })
 +    void test.agent.cancel({ kind: 'user' })
      await waitForRequests(test.adapter, 2)
      await test.agent.whenIdle()
- 
+
 @@ -1240,7 +1240,7 @@ describe('same-session goal driving', () => {
      test.ctx.on('agent/pre-step', ({ agent, messages }, next) => {
        if (messages[0]?.source.kind === 'goal' && !vetoed) {
@@ -3216,7 +3615,7 @@ index e99290ef96..978471d19a 100644
 +  void parent.cancel({ kind: 'user' })
    await parent.whenIdle()
  })
- 
+
 diff --git a/packages/llm/llm-retry/tests/initialization.spec.ts b/packages/llm/llm-retry/tests/initialization.spec.ts
 index 20cf6e43e8..ec5e8eedae 100644
 --- a/packages/llm/llm-retry/tests/initialization.spec.ts
@@ -3224,7 +3623,7 @@ index 20cf6e43e8..ec5e8eedae 100644
 @@ -58,7 +58,7 @@ describe('retry activation', () => {
      agent.followup(createUserMessage({ content: [{ type: 'text', text: 'recover this request' }], source: { kind: 'user' } }))
      await recovering.promise
- 
+
 -    if (outcome === 'cancelled') agent.cancel({ kind: 'user' })
 +    if (outcome === 'cancelled') void agent.cancel({ kind: 'user' })
      const disposal = outcome === 'disposed' ? fiber.dispose() : undefined
@@ -3237,7 +3636,7 @@ index 06511588f7..3ff58a4284 100644
 @@ -890,7 +890,7 @@ describe('provider-routed retry policy', () => {
      agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
      await entered.promise
- 
+
 -    agent.cancel({ kind: 'user' })
 +    void agent.cancel({ kind: 'user' })
      let timer: ReturnType<typeof setTimeout> | undefined
@@ -3259,7 +3658,7 @@ index 06511588f7..3ff58a4284 100644
 -    agent.cancel({ kind: 'user' })
 +    void agent.cancel({ kind: 'user' })
      await idle
- 
+
      expect(adapter.requests).toHaveLength(1)
 @@ -1016,7 +1016,7 @@ describe('provider-routed retry policy', () => {
      ])
@@ -3278,7 +3677,7 @@ index 06511588f7..3ff58a4284 100644
 +      if (session === agent.session && event.type === 'llm/retry') void agent.cancel({ kind: 'user' })
      })
      const idle = waitForIdle(context, agent)
- 
+
 diff --git a/packages/schedule/schedule/tests/delivery.spec.ts b/packages/schedule/schedule/tests/delivery.spec.ts
 index 2507df7ee2..d6a303fd4d 100644
 --- a/packages/schedule/schedule/tests/delivery.spec.ts
@@ -3338,12 +3737,12 @@ index e76903f93e..8757339646 100644
 @@ -143,7 +143,7 @@ describe('dsh-subagent-fork-in-process', () => {
      // 1 from the seeded parent turn + 1 from the child's own completed turn.
      expect(seedTurnEnds.length).toBe(2)
- 
+
 -    parent.cancel({ kind: 'user' })
 +    void parent.cancel({ kind: 'user' })
      await run.dispose()
    })
- 
+
 diff --git a/packages/subagent/subagent/src/archive-admission.ts b/packages/subagent/subagent/src/archive-admission.ts
 index 62fda5eee8..058ca29303 100644
 --- a/packages/subagent/subagent/src/archive-admission.ts
@@ -3399,7 +3798,7 @@ index cd5c745594..8bcaa1c2d4 100644
 +    void cancel(cause, options)
    })
  }
- 
+
 @@ -2231,7 +2231,7 @@ describe('continuable review regressions', () => {
      ctx.on('agent/status', ({ agent, status }) => {
        if (agent === parent || status !== 'idle' || !failed) return
@@ -3430,7 +3829,7 @@ index cd5c745594..8bcaa1c2d4 100644
 @@ -3310,6 +3310,69 @@ describe('continuable settlement delivery', () => {
      )
    })
- 
+
 +  it('finishes a stopped child while its discard checkpoint is still pending', async () => {
 +    const { ctx, parent } = await setupWith(new GatedAdapter([]))
 +    const entered = Promise.withResolvers<undefined>()

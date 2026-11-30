@@ -1,3 +1,55 @@
+diff --git a/docs/config-catalog.md b/docs/config-catalog.md
+index ae27c25c42..df21423074 100644
+--- a/docs/config-catalog.md
++++ b/docs/config-catalog.md
+@@ -2090,7 +2090,7 @@ export interface TlsConfig {
+
+ ## `@deepseek-ai/dsh-jobs-local`
+
+-- `source`: [`packages/jobs/jobs-local/src/index.ts:47`](../packages/jobs/jobs-local/src/index.ts)
++- `source`: [`packages/jobs/jobs-local/src/index.ts:48`](../packages/jobs/jobs-local/src/index.ts)
+
+ ```ts config-catalog
+ /** Configuration for the process-local job registry. */
+diff --git a/docs/config-catalog.zh.md b/docs/config-catalog.zh.md
+index 9b55044abe..5c4521888f 100644
+--- a/docs/config-catalog.zh.md
++++ b/docs/config-catalog.zh.md
+@@ -2092,7 +2092,7 @@ export interface TlsConfig {
+
+ ## `@deepseek-ai/dsh-jobs-local`
+
+-- `source`: [`packages/jobs/jobs-local/src/index.ts:47`](../packages/jobs/jobs-local/src/index.ts)
++- `source`: [`packages/jobs/jobs-local/src/index.ts:48`](../packages/jobs/jobs-local/src/index.ts)
+
+ ```ts config-catalog
+ /** Configuration for the process-local job registry. */
+diff --git a/docs/event-producer-consumer.md b/docs/event-producer-consumer.md
+index b46d76e280..69020b83d1 100644
+--- a/docs/event-producer-consumer.md
++++ b/docs/event-producer-consumer.md
+@@ -13,7 +13,7 @@ Application listeners are outside this package matrix. Desktop Host subscribes t
+ | `agent-loop/config-start-failed` | `emit` | [`packages/core/agent-loop/src/index.ts:198`](../packages/core/agent-loop/src/index.ts) | [`agent-loop`](../packages/core/agent-loop) (`events.dispatch`) | - |
+ | `agent-preset/selected` | `emit` | [`packages/preset/agent-preset-registry/src/types.ts:90`](../packages/preset/agent-preset-registry/src/types.ts) | [`agent-preset-registry`](../packages/preset/agent-preset-registry) (`emit`) | [`cua`](../packages/experimental/cua), `remotes` |
+ | `agent/assistant-stream` | `emit` | [`packages/core/agent/src/runtime-types.ts:400`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`headless`](../packages/bundle/headless), `session-controller` |
+-| `agent/created` | `serial` | [`packages/core/agent/src/runtime-types.ts:291`](../packages/core/agent/src/runtime-types.ts) | [`agent`](../packages/core/agent) (`serial`) | [`agent-team`](../packages/team/agent-team), `browser-use-runtime`, `claude-code-mods`, [`creation-recommendations`](../packages/experimental/creation-recommendations), [`cua`](../packages/experimental/cua), [`file-reference-local`](../packages/context/file-reference-local), [`goal`](../packages/goal/goal), [`goal-round-driver`](../packages/goal/goal-round-driver), [`hooks-claude-code`](../packages/experimental/hooks-claude-code), [`hooks-codex`](../packages/experimental/hooks-codex), `liveshare`, [`loader-smoke`](../packages/test-support/loader-smoke), [`permission-presets`](../packages/interaction/permission-presets), `session-controller`, [`timeline`](../packages/experimental/timeline) |
++| `agent/created` | `serial` | [`packages/core/agent/src/runtime-types.ts:291`](../packages/core/agent/src/runtime-types.ts) | [`agent`](../packages/core/agent) (`serial`) | [`agent-team`](../packages/team/agent-team), `browser-use-runtime`, `claude-code-mods`, [`creation-recommendations`](../packages/experimental/creation-recommendations), [`cua`](../packages/experimental/cua), [`file-reference-local`](../packages/context/file-reference-local), [`goal`](../packages/goal/goal), [`goal-round-driver`](../packages/goal/goal-round-driver), [`hooks-claude-code`](../packages/experimental/hooks-claude-code), [`hooks-codex`](../packages/experimental/hooks-codex), [`jobs-local`](../packages/jobs/jobs-local), `liveshare`, [`loader-smoke`](../packages/test-support/loader-smoke), [`permission-presets`](../packages/interaction/permission-presets), `session-controller`, [`timeline`](../packages/experimental/timeline) |
+ | `agent/disposed` | `emit` | [`packages/core/agent/src/runtime-types.ts:300`](../packages/core/agent/src/runtime-types.ts) | [`agent`](../packages/core/agent) (`events.dispatch`) | [`agent-loop`](../packages/core/agent-loop), `claude-code-mods`, [`creation-recommendations`](../packages/experimental/creation-recommendations), [`file-reference-local`](../packages/context/file-reference-local), [`goal-round-driver`](../packages/goal/goal-round-driver), [`mcp-client`](../packages/mcp/mcp-client), `server`, `session-controller`, [`subagent`](../packages/subagent/subagent), [`timeline`](../packages/experimental/timeline), [`tool-office`](../packages/document/tool-office), [`tool-subagent-control`](../packages/subagent/tool-subagent-control) |
+ | `agent/error` | `emit` | [`packages/core/agent/src/runtime-types.ts:430`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`acp`](../packages/acp/acp), [`goal-round-driver`](../packages/goal/goal-round-driver), [`headless`](../packages/bundle/headless), [`llm-deepseek-account`](../packages/llm/llm-deepseek-account), `server`, `session-controller`, [`session-telemetry`](../packages/session/session-telemetry), [`subagent`](../packages/subagent/subagent) |
+ | `agent/inbox/claimed` | `emit` | [`packages/core/agent/src/runtime-types.ts:329`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`acp`](../packages/acp/acp), [`goal-round-driver`](../packages/goal/goal-round-driver), [`subagent`](../packages/subagent/subagent), [`tool-jobs`](../packages/jobs/tool-jobs), [`user-questions`](../packages/interaction/user-questions) |
+diff --git a/docs/event-producer-consumer.zh.md b/docs/event-producer-consumer.zh.md
+index ae5a1bd11f..8fa9a733cb 100644
+--- a/docs/event-producer-consumer.zh.md
++++ b/docs/event-producer-consumer.zh.md
+@@ -15,7 +15,7 @@
+ | `agent-loop/config-start-failed` | `emit` | [`packages/core/agent-loop/src/index.ts:198`](../packages/core/agent-loop/src/index.ts) | [`agent-loop`](../packages/core/agent-loop) (`events.dispatch`) | - |
+ | `agent-preset/selected` | `emit` | [`packages/preset/agent-preset-registry/src/types.ts:90`](../packages/preset/agent-preset-registry/src/types.ts) | [`agent-preset-registry`](../packages/preset/agent-preset-registry) (`emit`) | [`cua`](../packages/experimental/cua), `remotes` |
+ | `agent/assistant-stream` | `emit` | [`packages/core/agent/src/runtime-types.ts:400`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`headless`](../packages/bundle/headless), `session-controller` |
+-| `agent/created` | `serial` | [`packages/core/agent/src/runtime-types.ts:291`](../packages/core/agent/src/runtime-types.ts) | [`agent`](../packages/core/agent) (`serial`) | [`agent-team`](../packages/team/agent-team), `browser-use-runtime`, `claude-code-mods`, [`creation-recommendations`](../packages/experimental/creation-recommendations), [`cua`](../packages/experimental/cua), [`file-reference-local`](../packages/context/file-reference-local), [`goal`](../packages/goal/goal), [`goal-round-driver`](../packages/goal/goal-round-driver), [`hooks-claude-code`](../packages/experimental/hooks-claude-code), [`hooks-codex`](../packages/experimental/hooks-codex), `liveshare`, [`loader-smoke`](../packages/test-support/loader-smoke), [`permission-presets`](../packages/interaction/permission-presets), `session-controller`, [`timeline`](../packages/experimental/timeline) |
++| `agent/created` | `serial` | [`packages/core/agent/src/runtime-types.ts:291`](../packages/core/agent/src/runtime-types.ts) | [`agent`](../packages/core/agent) (`serial`) | [`agent-team`](../packages/team/agent-team), `browser-use-runtime`, `claude-code-mods`, [`creation-recommendations`](../packages/experimental/creation-recommendations), [`cua`](../packages/experimental/cua), [`file-reference-local`](../packages/context/file-reference-local), [`goal`](../packages/goal/goal), [`goal-round-driver`](../packages/goal/goal-round-driver), [`hooks-claude-code`](../packages/experimental/hooks-claude-code), [`hooks-codex`](../packages/experimental/hooks-codex), [`jobs-local`](../packages/jobs/jobs-local), `liveshare`, [`loader-smoke`](../packages/test-support/loader-smoke), [`permission-presets`](../packages/interaction/permission-presets), `session-controller`, [`timeline`](../packages/experimental/timeline) |
+ | `agent/disposed` | `emit` | [`packages/core/agent/src/runtime-types.ts:300`](../packages/core/agent/src/runtime-types.ts) | [`agent`](../packages/core/agent) (`events.dispatch`) | [`agent-loop`](../packages/core/agent-loop), `claude-code-mods`, [`creation-recommendations`](../packages/experimental/creation-recommendations), [`file-reference-local`](../packages/context/file-reference-local), [`goal-round-driver`](../packages/goal/goal-round-driver), [`mcp-client`](../packages/mcp/mcp-client), `server`, `session-controller`, [`subagent`](../packages/subagent/subagent), [`timeline`](../packages/experimental/timeline), [`tool-office`](../packages/document/tool-office), [`tool-subagent-control`](../packages/subagent/tool-subagent-control) |
+ | `agent/error` | `emit` | [`packages/core/agent/src/runtime-types.ts:430`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`acp`](../packages/acp/acp), [`goal-round-driver`](../packages/goal/goal-round-driver), [`headless`](../packages/bundle/headless), [`llm-deepseek-account`](../packages/llm/llm-deepseek-account), `server`, `session-controller`, [`session-telemetry`](../packages/session/session-telemetry), [`subagent`](../packages/subagent/subagent) |
+ | `agent/inbox/claimed` | `emit` | [`packages/core/agent/src/runtime-types.ts:329`](../packages/core/agent/src/runtime-types.ts) | [`agent-loop`](../packages/core/agent-loop) (`emit`) | [`acp`](../packages/acp/acp), [`goal-round-driver`](../packages/goal/goal-round-driver), [`subagent`](../packages/subagent/subagent), [`tool-jobs`](../packages/jobs/tool-jobs), [`user-questions`](../packages/interaction/user-questions) |
 diff --git a/docs/persistence-catalog.i18n.yaml b/docs/persistence-catalog.i18n.yaml
 index 73ca9368d8..8d01863e83 100644
 --- a/docs/persistence-catalog.i18n.yaml
@@ -78,7 +130,7 @@ index ea4be01ac2..c117746ea0 100644
 @@ -3915,25 +3915,7 @@ Sources: [`packages/jobs/jobs/src/types.ts:24`](../packages/jobs/jobs/src/types.
  | `startedAt` | required | `number` |
  | `toolCall` | optional | [`JobToolCall`](#persistence-type-sha256-39cf2d3ff8bac81c62d49ac2ba38a095b18e80f3ad700819fa1f650a4e60197f) |
- 
+
 -<a id="persistence-type-sha256-750a2b129d67704df675c06823c20c80b65cbae89d5aaa914fd5a72e3df395b5"></a>
 -
 -<a id="persistence-type-jobsettlecause"></a>
@@ -99,18 +151,18 @@ index ea4be01ac2..c117746ea0 100644
 -
 -<a id="persistence-type-sha256-611d82d2dc50df706cf08a0fc04bc8eaf78083391fe6f10313de943e615dd2da"></a>
 +<a id="persistence-type-sha256-37c10494186c31285c65f5e7bcac5a81ef70841279d13c8cf51d16e488f7aff5"></a>
- 
+
  <a id="persistence-type-jobsettleddata"></a>
- 
+
 @@ -3941,13 +3923,13 @@ One of:
- 
+
  ### `JobSettledData`
- 
+
 -SHA-256: `611d82d2dc50df706cf08a0fc04bc8eaf78083391fe6f10313de943e615dd2da`
 +SHA-256: `37c10494186c31285c65f5e7bcac5a81ef70841279d13c8cf51d16e488f7aff5`
- 
+
  Sources: [`packages/jobs/jobs/src/types.ts:40`](../packages/jobs/jobs/src/types.ts)
- 
+
  | Property | Presence | Type |
  |---|---|---|
 -| `cause` | required | [`JobSettleCause`](#persistence-type-sha256-750a2b129d67704df675c06823c20c80b65cbae89d5aaa914fd5a72e3df395b5) |
@@ -121,7 +173,7 @@ index ea4be01ac2..c117746ea0 100644
 @@ -5840,6 +5822,19 @@ One of:
  - `"in_progress"`
  - `"pending"`
- 
+
 +<a id="persistence-type-sha256-4c82004551ad7fdda850e8d6b3b4b78a6d047ea2173497692c8623bfb80a8375"></a>
 +
 +### `union (4 variants)`
@@ -136,22 +188,22 @@ index ea4be01ac2..c117746ea0 100644
 +- `"teardown"`
 +
  <a id="persistence-type-sha256-866f7b2dbdc5b421eab3e629312d1c839b75c259633b4b43b50d23bac44d92a0"></a>
- 
+
  ### `union (5 variants)`
 @@ -8687,17 +8682,17 @@ SHA-256: `f5520c1d261ca86ea03735799c311a0a9ede8babb588cf0a65422576d2ee0ad1`
  | `time` | required | `number` |
  | `type` | required | `"job/registered"` |
- 
+
 -<a id="persistence-type-sha256-edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf"></a>
 +<a id="persistence-type-sha256-4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40"></a>
- 
+
  <a id="persistence-type-eventjobsettled"></a>
- 
+
  ### `{ type: "job/settled" }`
- 
+
 -SHA-256: `edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf`
 +SHA-256: `4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40`
- 
+
  | Property | Presence | Type |
  |---|---|---|
 -| `data` | required | [`JobSettledData`](#persistence-type-sha256-611d82d2dc50df706cf08a0fc04bc8eaf78083391fe6f10313de943e615dd2da) |
@@ -175,7 +227,7 @@ index aa7a5f1a29..9444867923 100644
 @@ -3917,25 +3917,7 @@ SHA-256: `e3056e0dda3a379e895386e368c3ce42131460ea65e410e1d091cca98a347305`
  | `startedAt` | 必需 | `number` |
  | `toolCall` | 可选 | [`JobToolCall`](#persistence-type-sha256-39cf2d3ff8bac81c62d49ac2ba38a095b18e80f3ad700819fa1f650a4e60197f) |
- 
+
 -<a id="persistence-type-sha256-750a2b129d67704df675c06823c20c80b65cbae89d5aaa914fd5a72e3df395b5"></a>
 -
 -<a id="persistence-type-jobsettlecause"></a>
@@ -196,18 +248,18 @@ index aa7a5f1a29..9444867923 100644
 -
 -<a id="persistence-type-sha256-611d82d2dc50df706cf08a0fc04bc8eaf78083391fe6f10313de943e615dd2da"></a>
 +<a id="persistence-type-sha256-37c10494186c31285c65f5e7bcac5a81ef70841279d13c8cf51d16e488f7aff5"></a>
- 
+
  <a id="persistence-type-jobsettleddata"></a>
- 
+
 @@ -3943,13 +3925,13 @@ SHA-256: `750a2b129d67704df675c06823c20c80b65cbae89d5aaa914fd5a72e3df395b5`
- 
+
  ### `JobSettledData`
- 
+
 -SHA-256: `611d82d2dc50df706cf08a0fc04bc8eaf78083391fe6f10313de943e615dd2da`
 +SHA-256: `37c10494186c31285c65f5e7bcac5a81ef70841279d13c8cf51d16e488f7aff5`
- 
+
  来源：[`packages/jobs/jobs/src/types.ts:40`](../packages/jobs/jobs/src/types.ts)
- 
+
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 -| `cause` | 必需 | [`JobSettleCause`](#persistence-type-sha256-750a2b129d67704df675c06823c20c80b65cbae89d5aaa914fd5a72e3df395b5) |
@@ -218,7 +270,7 @@ index aa7a5f1a29..9444867923 100644
 @@ -5842,6 +5824,19 @@ SHA-256: `fd0d91a1f9dd2efb8959bdf5e07f8f0a98b1cdfa38ce8d4732ebde0b44c3abd4`
  - `"in_progress"`
  - `"pending"`
- 
+
 +<a id="persistence-type-sha256-4c82004551ad7fdda850e8d6b3b4b78a6d047ea2173497692c8623bfb80a8375"></a>
 +
 +### `union (4 variants)`
@@ -233,22 +285,22 @@ index aa7a5f1a29..9444867923 100644
 +- `"teardown"`
 +
  <a id="persistence-type-sha256-866f7b2dbdc5b421eab3e629312d1c839b75c259633b4b43b50d23bac44d92a0"></a>
- 
+
  ### `union (5 variants)`
 @@ -8689,17 +8684,17 @@ SHA-256: `f5520c1d261ca86ea03735799c311a0a9ede8babb588cf0a65422576d2ee0ad1`
  | `time` | 必需 | `number` |
  | `type` | 必需 | `"job/registered"` |
- 
+
 -<a id="persistence-type-sha256-edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf"></a>
 +<a id="persistence-type-sha256-4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40"></a>
- 
+
  <a id="persistence-type-eventjobsettled"></a>
- 
+
  ### `{ type: "job/settled" }`
- 
+
 -SHA-256: `edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf`
 +SHA-256: `4ba6e3d1b15e8c9281f30c162bce75fd00c29a0a0ebb9ebe0d8ded59e8d3cf40`
- 
+
  | 属性 | 存在性 | 类型 |
  |---|---|---|
 -| `data` | 必需 | [`JobSettledData`](#persistence-type-sha256-611d82d2dc50df706cf08a0fc04bc8eaf78083391fe6f10313de943e615dd2da) |
@@ -558,7 +610,7 @@ index b2c767bbee..0c420ab1d1 100644
    readonly producerReported: boolean
    /** Terminal reason, including a recorded kill reason when applicable. */
 diff --git a/packages/jobs/jobs-local/README.i18n.yaml b/packages/jobs/jobs-local/README.i18n.yaml
-index 746d8cbf72..f71600df4d 100644
+index 746d8cbf72..04f7df4d58 100644
 --- a/packages/jobs/jobs-local/README.i18n.yaml
 +++ b/packages/jobs/jobs-local/README.i18n.yaml
 @@ -9,8 +9,8 @@
@@ -567,57 +619,83 @@ index 746d8cbf72..f71600df4d 100644
  /deepseek-ai-dsh-jobs-local/summary:
 -  en: b76227a7ed290b11
 -  zh: 866fd04f48303a89
-+  en: 4564f2456d5c0721
-+  zh: 42bbe82dad7bccfa
++  en: 1faa34eb184dc477
++  zh: 1ab89c0a8c4fd250
  /deepseek-ai-dsh-jobs-local/table-of-contents:
    en: d152484eb41ac6b4
    zh: 09388d293f9be9cb
 diff --git a/packages/jobs/jobs-local/README.md b/packages/jobs/jobs-local/README.md
-index 7f7b5b1401..ec21c455b0 100644
+index 7f7b5b1401..c129704e78 100644
 --- a/packages/jobs/jobs-local/README.md
 +++ b/packages/jobs/jobs-local/README.md
 @@ -11,6 +11,8 @@ English | [中文](README.zh.md)
- 
+
  `dsh-jobs-local` runs background jobs inside the harness process while the agent continues. The owning agent can read, wait on, list, and cancel its jobs; mounting `dsh-tool-jobs` also delivers completion notices in-session. Configurable concurrency and output-retention limits bound resource use. Producers can supply output for periodic reading or append it directly; users can observe retained output without consuming the agent's unread output. Jobs end when their owner or the harness shuts down.
- 
-+On writable resume, jobs-local appends an interrupted audit settlement for each owned registration without a recorded outcome or retained job. Read-only queries show the recorded history. Recovery never starts a producer or publishes a live completion notice.
+
++Writable resume records interruption for unsettled owned jobs absent from the registry. Read-only queries show history. Recovery starts no producer and sends no completion notice.
 +
  ## Table of Contents
- 
+
  - [Use this package](#use-this-package)
 diff --git a/packages/jobs/jobs-local/README.zh.md b/packages/jobs/jobs-local/README.zh.md
-index ee2ff3c879..57ab4f6570 100644
+index ee2ff3c879..7f2b00438a 100644
 --- a/packages/jobs/jobs-local/README.zh.md
 +++ b/packages/jobs/jobs-local/README.zh.md
 @@ -11,6 +11,8 @@ kind: "package-reference"
- 
+
  `dsh-jobs-local` 在 agent（智能体）继续推进时，于 harness 进程内运行后台任务。拥有任务的 agent 可以读取、等待、列出和取消任务；同时挂载 `dsh-tool-jobs` 时，还会收到会话内完成通知。可配置的并发与输出保留上限约束资源使用。生产方可以提供供定期读取的输出，也可以直接追加；用户可以观察保留的输出，而不消耗 agent 尚未读取的内容。任务在拥有者或 harness 关闭时结束。
- 
-+持有写权限恢复会话时，jobs-local 会为本会话中缺少结算且注册表不再保留的任务补记中断。只读查询显示已记录的历史。恢复不会启动生产者或发送实时完成通知。
+
++可写恢复为本会话已从注册表移除且未结算的任务补记中断。只读查询显示已记录的历史。恢复不会启动生产者或发送实时完成通知。
 +
  ## 目录
- 
+
  - [使用本包](#use-this-package)
+diff --git a/packages/jobs/jobs-local/package.json b/packages/jobs/jobs-local/package.json
+index 8ee615321b..db6a9972e4 100644
+--- a/packages/jobs/jobs-local/package.json
++++ b/packages/jobs/jobs-local/package.json
+@@ -40,7 +40,8 @@
+   },
+   "dependencies": {
+     "@deepseek-ai/dsh-brand": "workspace:*",
+-    "@deepseek-ai/schemastery": "workspace:~"
++    "@deepseek-ai/schemastery": "workspace:~",
++    "zod": "4.6.6"
+   },
+   "devDependencies": {
+     "@deepseek-ai/cordis-plugin-include": "workspace:~",
+@@ -51,6 +52,7 @@
+     "@deepseek-ai/dsh-session": "workspace:*",
+     "@deepseek-ai/dsh-jobs": "workspace:*",
+     "@deepseek-ai/dsh-timeout": "workspace:*",
+-    "@deepseek-ai/cordis": "workspace:~"
++    "@deepseek-ai/cordis": "workspace:~",
++    "@deepseek-ai/dsh-session-projection": "workspace:*"
+   }
+ }
 diff --git a/packages/jobs/jobs-local/src/index.ts b/packages/jobs/jobs-local/src/index.ts
-index 39e487861e..0a19ff1122 100644
+index 39e487861e..ede92309a3 100644
 --- a/packages/jobs/jobs-local/src/index.ts
 +++ b/packages/jobs/jobs-local/src/index.ts
 @@ -25,6 +25,7 @@ import type {
  import { JobEventHub, JobLayer } from './events.ts'
  import { startPump } from './pump.ts'
  import type { PumpHandle } from './pump.ts'
-+import { interruptedJobs } from './recovery.ts'
++import { interruptedJobs, localJobAudit } from './recovery.ts'
  import { OutputRing } from './ring.ts'
  import { brandString } from '@deepseek-ai/dsh-brand'
- 
-@@ -200,6 +201,28 @@ export class LocalJobRegistry extends JobRegistry {
+
+@@ -200,6 +201,32 @@ export class LocalJobRegistry extends JobRegistry {
      this.pumpPollMs = resolved.pumpPollMs
      this.selfCtx = ctx
      this.hub = new JobEventHub(this.layers, (message) => { ctx.logger.warn(message) })
-+    ctx.inject(['sessions'], (scope) => {
++    ctx.inject(['sessions', 'sessionProjections'], async (scope) => {
++      const ready = scope.sessionProjections.register(localJobAudit)
 +      scope.on('agent/created', async ({ agent, source }) => {
 +        if (source !== 'resume') return
-+        const audit = interruptedJobs(agent.id, agent.session.ownEvents(), id => this.store.has(id), Date.now())
++        const handle = await ready
++        const { pending } = handle.readerFor(agent.session)()
++        const audit = interruptedJobs(pending, id => this.store.has(id), Date.now())
 +        const appended: JobId[] = []
 +        for (const data of audit) {
 +          try {
@@ -635,40 +713,72 @@ index 39e487861e..0a19ff1122 100644
 +          scope.logger.warn(`jobs: failed to flush interrupted settlements for session ${agent.id}, jobs ${appended.join(', ')}: ${String(error)}`)
 +        }
 +      })
++      await ready
 +    })
      ctx.effect(() => () => this.disposeAll(), 'jobs teardown')
    }
- 
+
 diff --git a/packages/jobs/jobs-local/src/recovery.ts b/packages/jobs/jobs-local/src/recovery.ts
 new file mode 100644
-index 0000000000..b2823c6e62
+index 0000000000..6d274d5557
 --- /dev/null
 +++ b/packages/jobs/jobs-local/src/recovery.ts
-@@ -0,0 +1,22 @@
-+import type { SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
-+import type { JobId, JobRegisteredData, JobSettledData } from '@deepseek-ai/dsh-jobs'
+@@ -0,0 +1,53 @@
++import { z } from 'zod'
++import { brandString } from '@deepseek-ai/dsh-brand'
++import type { SessionId } from '@deepseek-ai/dsh-session'
++import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
++import type { JobId, JobRegisteredData, JobSettledData, JobToolCall } from '@deepseek-ai/dsh-jobs'
 +
-+/** Audit local registrations whose owner resumed without a surviving registry entry.
-+ * @param owner - session that holds write ownership.
-+ * @param events - its journal in sequence order.
-+ * @param retained - whether this process still owns the job record.
++const ownerId = z.string().transform(brandString<SessionId>)
++const callId = z.string().transform(brandString<JobToolCall['callId']>)
++const registration = z.object({
++  jobId: z.string().transform(brandString<JobId>),
++  owner: ownerId,
++  kind: z.string(),
++  label: z.string(),
++  startedAt: z.number(),
++  toolCall: z.object({ callId, rootCallId: callId }).exactOptional(),
++})
++
++interface PendingJobs {
++  owner: SessionId
++  pending: JobRegisteredData[]
++}
++
++/** Owned, unsettled jobs in registration order. Only active registrations occupy checkpoint space. */
++export const localJobAudit: ProjectionDefinition<'localJobAudit', PendingJobs> = {
++  key: 'localJobAudit',
++  stateVersion: 1,
++  stateSchema: z.object({ owner: ownerId, pending: z.array(registration) }),
++  init: header => ({ owner: header.id, pending: [] }),
++  apply(state, event) {
++    if (event.type !== 'job/registered' && event.type !== 'job/settled') return state
++    if (event.data.owner !== state.owner) return state
++    const index = state.pending.findIndex(job => job.jobId === event.data.jobId)
++    if (event.type === 'job/settled') {
++      return index < 0 ? state : { ...state, pending: state.pending.toSpliced(index, 1) }
++    }
++    const pending = index < 0 ? [...state.pending, event.data] : state.pending.toSpliced(index, 1, event.data)
++    return { ...state, pending }
++  },
++}
++
++/** Construct audit settlements for registrations with no surviving registry entry.
++ * @param pending - unsettled jobs owned by the resumed session, in registration order.
++ * @param retained - whether this process still holds the job.
 + * @param now - registry recovery time in Unix milliseconds.
 + * @returns terminal audit records in registration order.
 + */
-+export function interruptedJobs(owner: SessionId, events: readonly SessionEvent[],
++export function interruptedJobs(pending: readonly JobRegisteredData[],
 +  retained: (id: JobId) => boolean, now: number): JobSettledData[] {
-+  const pending = new Map<JobId, JobRegisteredData>()
-+  for (const event of events) {
-+    if (event.type === 'job/registered' && event.data.owner === owner) pending.set(event.data.jobId, event.data)
-+    if (event.type === 'job/settled' && event.data.owner === owner) pending.delete(event.data.jobId)
-+  }
-+  return [...pending.values()].filter(job => !retained(job.jobId)).map(job => ({
++  return pending.filter(job => !retained(job.jobId)).map(job => ({
 +    ...job, status: 'failed', cause: 'interrupted', producerReported: false, finishedAt: now,
 +    detail: 'Host interrupted before a producer outcome was recorded',
 +  }))
 +}
 diff --git a/packages/jobs/jobs-local/tests/jobs.spec.ts b/packages/jobs/jobs-local/tests/jobs.spec.ts
-index 731f2e2890..0477a3f1d1 100644
+index 731f2e2890..e6b0167808 100644
 --- a/packages/jobs/jobs-local/tests/jobs.spec.ts
 +++ b/packages/jobs/jobs-local/tests/jobs.spec.ts
 @@ -1,8 +1,8 @@
@@ -682,10 +792,10 @@ index 731f2e2890..0477a3f1d1 100644
  import type { ToolCallId } from '@deepseek-ai/dsh-llm/types'
  import { createUserMessage } from '@deepseek-ai/dsh-llm'
  import AgentRegistry from '@deepseek-ai/dsh-agent'
-@@ -1560,6 +1560,126 @@ describe('owned job Session lifecycle records', () => {
+@@ -1560,6 +1560,180 @@ describe('owned job Session lifecycle records', () => {
    beforeEach(async () => { ctx = await harness() })
    afterEach(async () => { await ctx.fiber.dispose() })
- 
+
 +  it('preserves a live job across same-process resume and records only its producer settlement', async () => {
 +    await ctx.plugin(SessionStore)
 +    const owner = stubAgent(ctx, 'resumed-live-job')
@@ -694,7 +804,7 @@ index 731f2e2890..0477a3f1d1 100644
 +    const detachAgent = ctx.agents.enter(owner)
 +    try {
 +      ctx.sessions.announce(session)
-+      const live = producer({ owner, cancel: () => live.settle({ status: 'killed' }) })
++      const live = producer({ owner, cancel: () => { live.settle({ status: 'killed' }) } })
 +      const id = ctx.jobs.start(live.spec)
 +      const settlements = () => session.snapshotEvents().filter(event => event.type === 'job/settled')
 +      expect(session.snapshotEvents().filter(event => event.type === 'job/registered').map(event => event.data))
@@ -715,10 +825,64 @@ index 731f2e2890..0477a3f1d1 100644
 +    }
 +  })
 +
++  it('settles only the child registration when a fork inherits a pending parent job', async () => {
++    await ctx.plugin(SessionStore)
++    const parent = ctx.sessions.create(brandString<SessionId>('job-parent'))
++    const owner = stubAgent(ctx, 'job-child')
++    const registration = {
++      jobId: brandString<JobId>('shared-job'), owner: parent.id, kind: 'bash', label: 'parent', startedAt: 1,
++    }
++    parent.append('job/registered', registration)
++    const child = ctx.sessions.fork(parent, undefined, owner.id)
++    expect(child.inheritedEventCount).toBe(parent.seq)
++    child.append('job/registered', { ...registration, owner: child.id, label: 'child' })
++    const agent = { ...owner, session: child }
++    const detach = ctx.agents.enter(agent)
++    try {
++      await ctx.agents.announce(agent, 'resume')
++      expect(child.ownEvents().filter(e => e.type === 'job/settled').map(e => e.data)).toMatchObject([
++        { jobId: registration.jobId, owner: child.id, label: 'child', cause: 'interrupted' },
++      ])
++      expect(parent.snapshotEvents().filter(e => e.type === 'job/settled')).toEqual([])
++    } finally { detach() }
++  })
++
++  it.each(['usable', 'missing', 'incompatible'] as const)(
++    'restores a %s local audit checkpoint with the same settlement order as full replay', async (mode) => {
++      await ctx.plugin(SessionStore)
++      const session = ctx.sessions.create(brandString<SessionId>('audit-checkpoint'))
++      const job = (id: string) => ({
++        jobId: brandString<JobId>(id), kind: 'bash', label: id, owner: session.id, startedAt: 1,
++        toolCall: { callId: brandString<ToolCallId>('call'), rootCallId: brandString<ToolCallId>('root') },
++      })
++      session.append('job/registered', job('a'))
++      session.append('job/registered', job('b'))
++      const cut = session.seq
++      const rows = structuredClone(ctx.sessionProjections.checkpoint(session))
++      const row = rows.localJobAudit!
++      expect(row).toEqual({ ver: 1, seq: cut - 1, val: { owner: session.id, pending: [job('a'), job('b')] } })
++      session.append('job/settled', {
++        ...job('a'), finishedAt: 2, status: 'completed', cause: 'producer', producerReported: true,
++      })
++      session.append('job/registered', job('c'))
++      session.append('job/registered', { ...job('b'), label: 'updated' })
++      session.append('job/registered', { ...job('b'), owner: brandString<SessionId>('other') })
++      const input = mode === 'missing' ? {} : mode === 'usable' ? rows
++        : { ...rows, localJobAudit: { ...row, ver: 0, val: null } }
++      const start = mode === 'usable' ? cut : SessionLogOffset(0)
++      const replay = ctx.sessionProjections.restore(input, session.snapshotEvents(start), start,
++        session.header, session.inheritedEventCount)
++      expect(replay.checkpoint.localJobAudit).toEqual(ctx.sessionProjections.checkpoint(session).localJobAudit)
++      expect(replay.checkpoint.localJobAudit?.val).toEqual({
++        owner: session.id, pending: [{ ...job('b'), label: 'updated' }, job('c')],
++      })
++      expect(session.snapshotEvents().filter(e => e.type === 'job/settled')).toHaveLength(1)
++    })
++
 +  it('repairs only missing local settlements when a writer resumes a closed turn or a partial repair', async () => {
 +    await ctx.plugin(SessionStore)
 +    for (const partial of [0, 1, 2]) {
-+      const owner = stubAgent(ctx, 'repair-' + partial)
++      const owner = stubAgent(ctx, `repair-${partial}`)
 +      const session = owner.session
 +      const detach = ctx.sessions.enter(session)
 +      ctx.sessions.announce(session)
@@ -743,7 +907,7 @@ index 731f2e2890..0477a3f1d1 100644
 +      expect(suffix.map(e => e.type)).toEqual(jobs.slice(partial).map(() => 'job/settled'))
 +      expect(suffix.map(e => e.data)).toEqual(jobs.slice(partial).map(job => ({
 +        ...job, cause: 'interrupted', status: 'failed', producerReported: false,
-+        finishedAt: expect.any(Number), detail: expect.stringContaining('before a producer outcome'),
++        finishedAt: expect.any(Number) as unknown, detail: expect.stringContaining('before a producer outcome') as unknown,
 +      })))
 +      detach()
 +    }
@@ -809,6 +973,20 @@ index 731f2e2890..0477a3f1d1 100644
    it('records lifecycle commits before synchronous hub reactions', async () => {
      const owner = await liveAgent(ctx, 'ordered-owner')
      const p = producer({ owner, cancel: () => { p.settle({ status: 'killed' }) } })
+diff --git a/packages/jobs/jobs-local/tsconfig.json b/packages/jobs/jobs-local/tsconfig.json
+index ee981645bd..c57aa7ba8d 100644
+--- a/packages/jobs/jobs-local/tsconfig.json
++++ b/packages/jobs/jobs-local/tsconfig.json
+@@ -31,6 +31,9 @@
+     },
+     {
+       "path": "../jobs"
++    },
++    {
++      "path": "../../session/session-projection"
+     }
+   ]
+ }
 diff --git a/packages/jobs/jobs/src/types.ts b/packages/jobs/jobs/src/types.ts
 index 633b224da6..d115cab22c 100644
 --- a/packages/jobs/jobs/src/types.ts
@@ -824,3 +1002,27 @@ index 633b224da6..d115cab22c 100644
    /** True when done fulfilled; false for rejection or forced failure. Does not certify resource release. */
    readonly producerReported: boolean
    /** Terminal reason, including a recorded kill reason when applicable. */
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+index 276549276a..0ad3e4bbb3 100644
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -14571,6 +14571,9 @@ importers:
+       '@deepseek-ai/schemastery':
+         specifier: link:../../../vendor/schemastery
+         version: link:../../../vendor/schemastery
++      zod:
++        specifier: 4.6.6
++        version: 4.6.6
+     devDependencies:
+       '@deepseek-ai/cordis':
+         specifier: workspace:~
+@@ -14596,6 +14599,9 @@ importers:
+       '@deepseek-ai/dsh-session':
+         specifier: workspace:*
+         version: link:../../core/session
++      '@deepseek-ai/dsh-session-projection':
++        specifier: workspace:*
++        version: link:../../session/session-projection
+       '@deepseek-ai/dsh-timeout':
+         specifier: workspace:*
+         version: link:../../util/timeout

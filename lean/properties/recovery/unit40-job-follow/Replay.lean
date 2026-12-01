@@ -1,6 +1,8 @@
 import Smh
 import Unit40
 import Unit40.Rules
+import Unit40.Observe
+import Unit40.FollowRules
 
 private structure RingInput where
   cap : Model.ByteCount
@@ -27,5 +29,7 @@ def main (args : List String) : IO Unit :=
   | [] => Smh.serveJudge Unit40.judge
   | ["--ring"] => Smh.serve predict
   | ["--follow"] => Smh.serve Unit40.followStages
+  | ["--observe"] => Smh.serve Unit40.observe
+  | ["judge-observe"] => Smh.serveSpec Unit40.FollowRules.Spec
   | ["judge-ring"] => Smh.serveSpec Unit40.Rules.Spec
   | _ => throw (IO.userError "usage: unit40-judge [--ring]")

@@ -1,5 +1,23 @@
 [
   {
+    "semantics": "C1 each child session records its own calls and results",
+    "source": {
+      "path": "packages/subagent/subagent/README.md",
+      "lines": [
+        26,
+        82
+      ],
+      "sha256": "7c0fa81137a263aae02f7e88fc0003414295d506d3cb584c46b9859136f50263",
+      "firstLine": "## Use this package",
+      "lastLine": "Every `SubagentError` carries one code from the closed `SubagentErrorCode` union in [`src/error.ts`](src/error.ts), which documents each condition. Starting without the `agents` service rejects with `CONTINUATION_UNAVAILABLE`; an available runtime rejects a missing or replaced parent with `UNAUTHORIZED`. Providers implementing neither execution method are rejected at registration with `UNSUPPORTED_CAPABILITY`; unsupported requested capabilities reject creation with the same code. If a provider is removed or replaced while directory resolution is pending, creation rejects with `PROVIDER_CHANGED` before invoking either provider; retry the delegation against the current registration. Every creation failure below is a `SubagentError`: a child beyond the requested depth rejects with the `SubagentDepthError` subclass and `DEPTH_EXCEEDED`, an invalid runtime `subagentDepth` with `INVALID_DEPTH`, a selected preset without the preset service with `PRESET_UNAVAILABLE` (an unknown or unloadable selected preset keeps the registry's `RemoteError` code), a local child without the working-directory service with `WORKING_DIRECTORY_UNAVAILABLE`, and an out-of-process child whose cwd is relative or not enterable with `INVALID_CWD`. A cold target whose persisted descriptor is corrupt rejects with `NOT_RESUMABLE`, and `structured_output` called while input is pending fails with `STRUCTURED_OUTPUT_PENDING_INPUT`. The caller signal cancels only unpublished work; after publication, `dispose()` cancels the exact activation and waits for its resource cleanup. Creation descendants continue independently; hosts must await `drainDescendants([root])` before disposing the root handle to stop all members and await pending startup. `result` settles after teardown and notifications, carrying output, optional structured data, and a stop reason; capture failures reject it after teardown. Cleanup failures reject `dispose()` and mark the lifecycle end as failed; the result promise and parent notification retain the captured execution result."
+    },
+    "model": [
+      "Unit28.expected",
+      "Unit28.observe",
+      "Unit28.SiblingRules.c1"
+    ]
+  },
+  {
     "semantics": "C2 C3 completion notices, actual senders and captured results",
     "source": {
       "path": "packages/subagent/subagent/README.md",
@@ -12,8 +30,10 @@
       "lastLine": "Every `SubagentError` carries one code from the closed `SubagentErrorCode` union in [`src/error.ts`](src/error.ts), which documents each condition. Starting without the `agents` service rejects with `CONTINUATION_UNAVAILABLE`; an available runtime rejects a missing or replaced parent with `UNAUTHORIZED`. Providers implementing neither execution method are rejected at registration with `UNSUPPORTED_CAPABILITY`; unsupported requested capabilities reject creation with the same code. If a provider is removed or replaced while directory resolution is pending, creation rejects with `PROVIDER_CHANGED` before invoking either provider; retry the delegation against the current registration. Every creation failure below is a `SubagentError`: a child beyond the requested depth rejects with the `SubagentDepthError` subclass and `DEPTH_EXCEEDED`, an invalid runtime `subagentDepth` with `INVALID_DEPTH`, a selected preset without the preset service with `PRESET_UNAVAILABLE` (an unknown or unloadable selected preset keeps the registry's `RemoteError` code), a local child without the working-directory service with `WORKING_DIRECTORY_UNAVAILABLE`, and an out-of-process child whose cwd is relative or not enterable with `INVALID_CWD`. A cold target whose persisted descriptor is corrupt rejects with `NOT_RESUMABLE`, and `structured_output` called while input is pending fails with `STRUCTURED_OUTPUT_PENDING_INPUT`. The caller signal cancels only unpublished work; after publication, `dispose()` cancels the exact activation and waits for its resource cleanup. Creation descendants continue independently; hosts must await `drainDescendants([root])` before disposing the root handle to stop all members and await pending startup. `result` settles after teardown and notifications, carrying output, optional structured data, and a stop reason; capture failures reject it after teardown. Cleanup failures reject `dispose()` and mark the lifecycle end as failed; the result promise and parent notification retain the captured execution result."
     },
     "model": [
+      "Unit28.Rules.Spec",
+      "Unit28.SiblingRules.c23",
       "Unit28.noticesAfter",
-      "Unit28.Rules.Spec"
+      "Unit28.observe"
     ]
   },
   {
@@ -57,13 +77,14 @@
         1,
         9
       ],
-      "sha256": "5e85873ee17c445c08dd237e323e07a003bc9d63b89e5069375d72be3c16ac38",
+      "sha256": "85fc95793ccb85df7d44c2a474c18d4dfd8bb948cf234ba6486216fcee7ac047",
       "firstLine": "# 单元 28 · 同一父 agent 下的子调用归属",
-      "lastLine": "组件比较从已结算的子日志生成父通知，覆盖 C2 和 C3。C1 由真实 Chrome 用例和 Lean 定理检查。"
+      "lastLine": "组件比较从已结算的子日志生成父通知，覆盖 C2 和 C3。C1 由真实 Chrome 用例观察，与模型预测比较，并由独立 judge 判定；Lean 定理另行证明。"
     },
     "model": [
       "Unit28.judge",
-      "Unit28.Rules.Spec"
+      "Unit28.Rules.Spec",
+      "Unit28.SiblingRules.Spec"
     ]
   }
 ]

@@ -6,4 +6,4 @@
 - **H2 策略拒绝跳过执行阶段。** 前置策略拒绝的调用不经过守卫、执行包装器和工具体，后置处理和结果事件仍然运行。[工具调用管线](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/core/tools/README.md#use-this-package)
 - **H3 Hook 不改变身份。** 包装器可以替换取消信号，后置逻辑可以调整结果，但都不改变调用身份。[单元 49 规则 K3](unit49-tool-contract.md)
 
-组件比较驱动生产工具管线，覆盖 H1、H2；H3 的信号替换由真实用例检查。
+组件比较驱动生产工具管线，覆盖 H1、H2；H3 的信号替换由真实 Web 审批用例观察，与模型预测比较，并由独立 judge 判定 H1–H3。

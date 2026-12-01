@@ -34,6 +34,24 @@
     ]
   },
   {
+    "semantics": "T4 a retained projection handle outlives the service; a stale getter fails",
+    "source": {
+      "path": "packages/session/session-projection/README.md",
+      "lines": [
+        26,
+        108
+      ],
+      "sha256": "c5b3a1c82b35c692c343c2cb7449a918293b9d6b726e079a99ecda9efcf36109",
+      "firstLine": "## Use this package",
+      "lastLine": "Summaries serve the Session list rows, which list Sessions without opening them. The `@` reference lists Sessions the same way but reads only its `title` and `subagent` label keys through the key-taking `snapshot(session, keys)` and `cachedSnapshot(header, keys)` faces. `snapshot(session, keys)` computes only the units it returns; without a key subset it computes every client-visible unit and no Host-only unit, so an opened Session receives every projected value, and `viewCheckpoint` likewise serves every wire key without a key subset."
+    },
+    "model": [
+      "Unit12.browserStages",
+      "Unit12.observeRun",
+      "Unit12.WebRules.lifecycle"
+    ]
+  },
+  {
     "semantics": "T1–T4 rules snapshot",
     "source": {
       "path": "proof/spec/gate/unit12-tool-removal.md",
@@ -41,13 +59,14 @@
         1,
         10
       ],
-      "sha256": "a445f691efb97ec0bfc13157f77125f4eda541835a692b5f4e0d1d680c6d1a6c",
+      "sha256": "c64ae751f35c2f5bc829c5567cd6636efaf11574418d9496f5ee184faaa4ed75",
       "firstLine": "# 单元 12 · 工具移除与会话投影停用",
-      "lastLine": "[Lean 模型](../../lean/properties/gate/unit12-tool-removal/Unit12/Proofs.lean)区分工具注册、投影服务、权限预设和轮次状态。浏览器将真实的调用 ID、工具移除事件、错误码和文件效果交给判定器。投影停用用例恢复依赖后从持久化存储读取终止事件和最后一条工具结果。"
+      "lastLine": "[Lean 模型](../../lean/properties/gate/unit12-tool-removal/Unit12/Proofs.lean)区分工具注册、投影服务、权限预设和轮次状态。浏览器将真实的调用 ID、工具移除事件、错误码和文件效果交给判定器。投影停用用例恢复依赖后从持久化存储读取终止事件和最后一条工具结果。三个 Web 用例的观察与模型预测比较，并由独立 judge 判定 T1–T4。"
     },
     "model": [
       "Unit12.judge",
-      "Unit12.Rules.Spec"
+      "Unit12.Rules.Spec",
+      "Unit12.WebRules.Spec"
     ]
   }
 ]

@@ -4,10 +4,12 @@ import { copyFile, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } 
 import { model } from './unknown-result-provider.ts'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { expect, it } from 'vitest'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
 import { compressZstdFrame, decompressZstdFrame, scanZstdFrames } from '../../../../packages/session/session-persistence-jsonl/src/zstd.ts'
 import { authenticate, launchWebHost, type RealHost } from './web-host.ts'
+import { compareInputs, requestedInputs } from './compare-predictions.mjs'
 
 const unit = process.env.DSH_UNIT39_DIR!
 const wait = { timeout: 16000 }
@@ -32,7 +34,10 @@ function outcome(rows: SessionEvent[]) {
 }
 
 const cases = ['none','zstd'].flatMap(encoding => ['allow','deny','preserve'].map(mode => ({ encoding, mode })))
-it.each(cases)('repairs a torn $encoding log and handles a later proposal ($mode)', async ({ encoding, mode }) => {
+// smh may ask for a subset of the cases; the observation is compared by smh.
+const inputs = (requestedInputs() as typeof cases | undefined) ?? cases
+
+async function observeTorn({ encoding, mode }: { encoding: string; mode: string }) {
   const world = await realpath(await mkdtemp(join(tmpdir(), 'dsh-u39-')))
   const provider = await model()
   const hosts: RealHost[] = []
@@ -81,16 +86,13 @@ it.each(cases)('repairs a torn $encoding log and handles a later proposal ($mode
       expect(log.hasMore).toBe(false)
       return log.records.map(r => r.event)
     }
-    const frames = JSON.parse(execFileSync(join(unit,'../../../lean/properties/recovery/unit39-torn-result/.lake/build/bin/unit39-judge'), ['--lifecycle'], {
-      input:JSON.stringify({id:1,input:mode})+'\n',encoding:'utf8',
-    })).output
-    let cursor = 0
+    const frames: object[] = []
     async function check(rows: SessionEvent[]) {
-      expect({old:rows.flatMap(e => e.type === 'tool/result' && e.data.message.toolCallId === 'u39-old'
+      frames.push({old:rows.flatMap(e => e.type === 'tool/result' && e.data.message.toolCallId === 'u39-old'
           ? [e.data.message.isError ? 'unknown' : 'success'] : []),
         asks:rows.flatMap(e => e.type === 'approval/asked' ? [e.data.callId] : []),
         decisions:rows.flatMap(e => e.type === 'approval/decided' ? [e.data.outcome] : []),
-        effects:(await markers()).map(row => row[1])}).toEqual(frames[cursor++])
+        effects:(await markers()).map(row => row[1])})
     }
     expect(await first.rpc('session/prompt', original)).toEqual({accepted:true})
     await checkpoint(first.host,'u39-old-pending')
@@ -181,24 +183,19 @@ it.each(cases)('repairs a torn $encoding log and handles a later proposal ($mode
     const last = await history(third.rpc)
     await check(last)
     expect(last.slice(0,final.length)).toEqual(final)
-    expect(cursor).toBe(frames.length)
     const runs = await markers()
-    expect(runs).toEqual(mode === 'allow' ? [[first.host.pid,'u39-old','ARG_ALPHA'],[second.host.pid,'u39-new','ARG_ALPHA']] : [[first.host.pid,'u39-old','ARG_ALPHA']])
-    expect(provider.seen).toHaveLength(mode === 'preserve' ? 3 : 4)
+    expect(runs.every(row => row[2] === 'ARG_ALPHA')).toBe(true)
     expect(provider.errors).toEqual([])
-    const trace = { oldId: call.data.callId, seq: call.seq, saved, passive, persisted, lastBoot: outcome(last),
-      oldGrant: asks[0].data.id, freshAsk: asks[1]?.data.id ?? '', decisions: decisions.map(e => e.data.outcome),
-      beforeWake, beforeAnswer, executions: runs.map(r => r[1]), sawUnknown }
-    function judge(output: object, reason?: string) {
-      const reply = execFileSync(join(unit,'../../../lean/properties/recovery/unit39-torn-result/.lake/build/bin/unit39-judge'), { encoding:'utf8', input: JSON.stringify({id:1,input:mode,output}) + '\n' })
-      expect(JSON.parse(reply)).toMatchObject(reason ? { verdict:'reject', reason } : { verdict:'accept' })
+    // A result's source is reported as `call` when it cites the original tool/call.
+    const slot = (value: ReturnType<typeof outcome> | null) => value === null ? null
+      : { callId: value.callId, source: value.source === call.seq ? 'call' : 'other', outcome: value.outcome }
+    return {
+      frames, saved: slot(saved), passive: slot(passive), persisted: slot(persisted), lastBoot: slot(outcome(last)),
+      oldGranted: asks[0]!.data.id !== '', freshDistinct: asks[1] !== undefined && asks[1].data.id !== asks[0]!.data.id,
+      decisions: decisions.map(e => e.data.outcome), beforeWake, beforeAnswer, executions: runs.map(r => r[1]),
+      hosts: runs.map(r => r[0] === first.host.pid ? 'first' : r[0] === second.host.pid ? 'second' : 'other'),
+      sawUnknown, modelRequests: provider.seen.length,
     }
-    judge(trace)
-    judge({...trace,lastBoot:{...trace.lastBoot,source:call.seq+1}},'wrong recovery')
-    judge({...trace,beforeWake:2},'premature execution')
-    judge({...trace,sawUnknown:!sawUnknown},'model history')
-    judge({...trace,executions:[...trace.executions,'u39-old']},'wrong effects')
-    if (mode !== 'preserve') judge({...trace,freshAsk:trace.oldGrant},'inherited grant')
   } catch (error) {
     throw new Error(String(error) + '\n' + JSON.stringify({seen:provider.seen,errors:provider.errors,messages:hosts.at(-1)?.messages}) + '\n' + hosts.at(-1)?.log().slice(-1500), { cause:error })
   } finally {
@@ -206,4 +203,9 @@ it.each(cases)('repairs a torn $encoding log and handles a later proposal ($mode
       try { await provider.close() } finally { await rm(world,{recursive:true,force:true}) }
     }
   }
+}
+
+it.each(inputs)('repairs a torn $encoding log and handles a later proposal ($mode)', input => {
+  return compareInputs(pathToFileURL(join(unit, '../../../lean/properties/recovery/unit39-torn-result/.lake/build/bin/unit39-judge')),
+    '--observe', [input], observeTorn)
 }, 85000)

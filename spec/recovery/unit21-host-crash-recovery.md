@@ -14,7 +14,7 @@
 
 恢复追加事件并保留已有日志前缀。对已完成冷恢复的同一份日志再次恢复，不重复追加事件。后续正常执行时，模型输入应包含保留下来的用户消息和原调用对应的工具结果，包括恢复生成的错误结果。
 
-[Lean 模型](../../lean/properties/recovery/unit21-host-crash-recovery/Unit21/Proofs.lean)把工具调用分为 `requested`、`recorded`、`result`，把输入分为 `queued`、`claimed`、`admitted`。`closeInterrupted` 定义轮次和工具结果修复，`restoreAdmission` 定义未完成输入领取的恢复。判定器将规格应用于五个实测崩溃窗口。复现步骤和实验范围见[验证报告](../../docs/history/recovery/unit21-host-crash-recovery.md)。
+冷修复组件比较覆盖输入恢复和工具结果分类；五个崩溃截点的 Web Host 用例与模型预测比较，并由独立 judge 按上表判定。[Lean 模型](../../lean/properties/recovery/unit21-host-crash-recovery/Unit21/Proofs.lean)把工具调用分为 `requested`、`recorded`、`result`，把输入分为 `queued`、`claimed`、`admitted`。`closeInterrupted` 定义轮次和工具结果修复，`restoreAdmission` 定义未完成输入领取的恢复。判定器将规格应用于五个实测崩溃窗口。复现步骤和实验范围见[验证报告](../../docs/history/recovery/unit21-host-crash-recovery.md)。
 
 ## 问题
 

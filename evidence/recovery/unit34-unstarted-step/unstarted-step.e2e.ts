@@ -1,7 +1,19 @@
+import { pathToFileURL } from 'node:url'
 import { expect, it } from 'vitest'
-import { judge, runStepCrash } from './step-crash.ts'
+import { judge, observeStepCrash, runStepCrash } from './step-crash.ts'
+import { compareInputs, requestedInputs } from './compare-predictions.mjs'
 
-it('recovers a second declaration with no start event and no tool execution', async () => {
+// The smh observation of the cut where the second call is declared but never started.
+const scenarios = [{ boundary: 'declared-before-start' as const }]
+const inputs = (requestedInputs() as typeof scenarios | undefined) ?? scenarios
+const observing = process.env.SMH_MODE !== undefined || process.env.SMH_FLAG === '--observe'
+it.each(inputs)('recovers an unstarted declaration without running it ($boundary)', input => {
+  const unit = process.env.DSH_UNIT34_DIR!
+  return compareInputs(pathToFileURL(`${unit}/../../../lean/properties/recovery/unit34-unstarted-step/.lake/build/bin/unit34-judge`),
+    '--observe', [input], ({ boundary }) => observeStepCrash({ number: 34, unit, boundary }))
+}, 120_000)
+
+it.skipIf(observing)('recovers a second declaration with no start event and no tool execution', async () => {
   const unit = process.env.DSH_UNIT34_DIR!
   const id = 'u34-reused'
   const out = await runStepCrash({

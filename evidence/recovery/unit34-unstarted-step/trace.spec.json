@@ -2,15 +2,53 @@
   "unit": "evidence/recovery/unit34-unstarted-step",
   "rules": "spec/recovery/unit34-unstarted-step.md",
   "rulesSemantics": "F1–F4 rules snapshot",
-  "rulesModel": ["Unit34.judge", "Unit34.Rules.Spec"],
+  "rulesModel": [
+    "Unit34.judge",
+    "Unit34.Rules.Spec",
+    "Unit34.StepRules.Spec"
+  ],
   "entries": [
-    {"semantics": "F1 F2 the fork seed copies the prefix, marks it and closes its open tail", "path": "packages/core/session/src/fork.ts",
-     "from": " * Copy an inclusive event prefix", "until": "}",
-     "model": ["Unit34.forkView", "Unit34.Rules.Spec"]},
-    {"semantics": "F2 recovery codes and sources for started and unstarted calls", "path": "packages/core/session/src/repair.ts",
-     "from": "export function openTurnClosers(", "until": "}",
-     "model": ["Unit34.repairedRows", "Unit34.forkView"]},
-    {"semantics": "F2 F4 cold recovery closes interrupted turns", "path": "packages/core/agent-loop/README.md",
-     "section": "### Failure and cancellation", "model": ["Unit34.repairedRows", "Unit34.Rules.Spec"]}
+    {
+      "semantics": "F1 F2 the fork seed copies the prefix, marks it and closes its open tail",
+      "path": "packages/core/session/src/fork.ts",
+      "from": " * Copy an inclusive event prefix",
+      "until": "}",
+      "model": [
+        "Unit34.forkView",
+        "Unit34.Rules.Spec"
+      ]
+    },
+    {
+      "semantics": "F2 recovery codes and sources for started and unstarted calls",
+      "path": "packages/core/session/src/repair.ts",
+      "from": "export function openTurnClosers(",
+      "until": "}",
+      "model": [
+        "Unit34.StepRules.f2",
+        "Unit34.forkView",
+        "Unit34.repairedRows"
+      ]
+    },
+    {
+      "semantics": "F2 F4 cold recovery closes interrupted turns",
+      "path": "packages/core/agent-loop/README.md",
+      "section": "### Failure and cancellation",
+      "model": [
+        "Unit34.Rules.Spec",
+        "Unit34.StepRules.f4",
+        "Unit34.observe",
+        "Unit34.repairedRows"
+      ]
+    },
+    {
+      "semantics": "F3 the Web assembles one card per result from its step's declaration",
+      "path": "packages/client/ui-conversation/README.md",
+      "section": "## Conversation assembly",
+      "model": [
+        "Unit34.scriptedCards",
+        "Unit34.observe",
+        "Unit34.StepRules.f3"
+      ]
+    }
   ]
 }

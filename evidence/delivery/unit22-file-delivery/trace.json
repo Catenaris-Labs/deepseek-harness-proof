@@ -34,6 +34,42 @@
     ]
   },
   {
+    "semantics": "D3 a missing file fails the present call and declares nothing",
+    "source": {
+      "path": "packages/deliverables/tool-present/README.md",
+      "lines": [
+        26,
+        46
+      ],
+      "sha256": "44db036a28611c2901e1e4c0deaf566054211c1a2e08c6f4e54afe3b48f8a33b",
+      "firstLine": "## Use this package",
+      "lastLine": "The file-count limit is validated at mount. The tool requires an agent Session with a workspace and an open turn. Delivery belongs to the calling Session; a parent must call `present` itself to declare files created by a subagent."
+    },
+    "model": [
+      "Unit22.declare",
+      "Unit22.observe",
+      "Unit22.WebRules.d3"
+    ]
+  },
+  {
+    "semantics": "D4 declarations are durable Session events that the Web reads back",
+    "source": {
+      "path": "packages/deliverables/tool-present/README.md",
+      "lines": [
+        51,
+        60
+      ],
+      "sha256": "0b91f066aaf8c9a2f3da8feb9bba0c83b062bf62a73a3dee2214ddc33522d5e4",
+      "firstLine": "## Understand the implementation",
+      "lastLine": "</details>"
+    },
+    "model": [
+      "Unit22.restart",
+      "Unit22.cards",
+      "Unit22.WebRules.d4"
+    ]
+  },
+  {
     "semantics": "D1–D4 rules snapshot",
     "source": {
       "path": "proof/spec/delivery/unit22-file-delivery.md",
@@ -41,13 +77,14 @@
         1,
         18
       ],
-      "sha256": "b5068d006def9117bb7e17deef05033dd1660eae4cb41fcbb001b63e44852e5c",
+      "sha256": "007595ca19e1c789cff4462e336cff5835ef9c4b38c86b705fef900cea1d0c9d",
       "firstLine": "# 单元 22 · 文件交付规格",
-      "lastLine": "组件比较在两个独立工作区上直接读取，覆盖 D1、D2。D3、D4 由真实 Web 测试检查。"
+      "lastLine": "组件比较在两个独立工作区上直接读取，覆盖 D1、D2。D3、D4 由真实 Web 用例观察，与模型预测比较，并由独立 judge 判定。"
     },
     "model": [
       "Unit22.judgeDelivery",
-      "Unit22.Rules.Spec"
+      "Unit22.Rules.Spec",
+      "Unit22.WebRules.Spec"
     ]
   }
 ]

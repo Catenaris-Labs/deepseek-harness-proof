@@ -50,6 +50,24 @@
     ]
   },
   {
+    "semantics": "I3 approval requests, call records and audit events name the same call",
+    "source": {
+      "path": "docs/subsystems/approval.md",
+      "lines": [
+        84,
+        90
+      ],
+      "sha256": "3903c2cbc07269e138419910ef6c1e11e650f32e552d762acafffa31e0a7cdf3",
+      "firstLine": "## Dispatch and audit",
+      "lastLine": "<!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->"
+    },
+    "model": [
+      "Unit26.callPlan",
+      "Unit26.observe",
+      "Unit26.CallRules.rowOk"
+    ]
+  },
+  {
     "semantics": "rules snapshot",
     "source": {
       "path": "proof/spec/gate/unit26-call-identity.md",
@@ -57,12 +75,13 @@
         1,
         9
       ],
-      "sha256": "e28f81ac4d4629cf8f648fb4af1564c6214d282cd3830145a3b6ab71e7341e2c",
+      "sha256": "8ab972b89cb421628face42a02d59eaf1f0317d26752a12b5d6375e368d7e373",
       "firstLine": "# 单元 26 · 工具调用各阶段的身份",
-      "lastLine": "组件比较驱动生产工具管线，覆盖 I1、I2。I3 由真实 Web 用例检查。"
+      "lastLine": "组件比较驱动生产工具管线，覆盖 I1、I2。I3 由真实 Web 用例观察，与模型预测比较，并由独立 judge 判定。"
     },
     "model": [
-      "Unit26.Rules.Spec"
+      "Unit26.Rules.Spec",
+      "Unit26.CallRules.Spec"
     ]
   }
 ]

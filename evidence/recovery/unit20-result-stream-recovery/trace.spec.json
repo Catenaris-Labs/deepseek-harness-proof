@@ -2,15 +2,56 @@
   "unit": "evidence/recovery/unit20-result-stream-recovery",
   "rules": "spec/recovery/unit20-result-stream-recovery.md",
   "rulesSemantics": "R1–R5 rules snapshot",
-  "rulesModel": ["Unit20.judge", "Unit20.Rules.JournalSpec", "Unit20.Rules.FramesSpec"],
+  "rulesModel": [
+    "Unit20.judge",
+    "Unit20.Rules.JournalSpec",
+    "Unit20.Rules.FramesSpec",
+    "Unit20.Rules.FramesStrictSpec",
+    "Unit20.WebRules.Spec"
+  ],
   "entries": [
-    {"semantics": "R1 R3 session follow, snapshot and ordered live records", "path": "packages/api/session-controller/README.md",
-     "section": "## Use this package", "model": ["Unit20.durableSteps", "Unit20.Rules.JournalSpec"]},
-    {"semantics": "R1 snapshot-first opening, ordered delivery and gap repair", "path": "packages/api/gateway/src/client/journal-stream.ts",
-     "from": "  private async acceptEntry(", "to": "    this.options.publish({ type: 'append', entry })",
-     "model": ["Unit20.durableSteps", "Unit20.Rules.JournalSpec"]},
-    {"semantics": "R2 R5 transient rows retire at settlement or at the owning step end", "path": "packages/api/session-controller/src/client/sessions/assistant-stream.ts",
-     "from": "   * Fold one dense transient frame and release its named durable settlement.", "before": "  private attemptForSettlement(",
-     "model": ["Unit20.frameOutputs", "Unit20.Rules.FramesSpec"]}
+    {
+      "semantics": "R1 R3 session follow, snapshot and ordered live records",
+      "path": "packages/api/session-controller/README.md",
+      "section": "## Use this package",
+      "model": [
+        "Unit20.Rules.JournalSpec",
+        "Unit20.WebRules.a",
+        "Unit20.durableSteps",
+        "Unit20.observe"
+      ]
+    },
+    {
+      "semantics": "R1 snapshot-first opening, ordered delivery and gap repair",
+      "path": "packages/api/gateway/src/client/journal-stream.ts",
+      "from": "  private async acceptEntry(",
+      "to": "    this.options.publish({ type: 'append', entry })",
+      "model": [
+        "Unit20.durableSteps",
+        "Unit20.Rules.JournalSpec"
+      ]
+    },
+    {
+      "semantics": "R2 R5 transient rows retire at settlement or at the owning step end",
+      "path": "packages/api/session-controller/src/client/sessions/assistant-stream.ts",
+      "from": "   * Fold one dense transient frame and release its named durable settlement.",
+      "before": "  private attemptForSettlement(",
+      "model": [
+        "Unit20.Rules.FramesSpec",
+        "Unit20.Rules.strictRetired",
+        "Unit20.WebRules.conversation",
+        "Unit20.frameOutputs"
+      ]
+    },
+    {
+      "semantics": "R4 one follow per Session; switching shows only the selected Session",
+      "path": "packages/api/session-controller/src/web/controller.ts",
+      "from": "async *follow(request: SessionFollowRequest, signal: AbortSignal)",
+      "to": "using listener = new EventListener(this.ctx, sessionId, signal, queue)",
+      "model": [
+        "Unit20.observe",
+        "Unit20.WebRules.b"
+      ]
+    }
   ]
 }

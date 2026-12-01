@@ -7,7 +7,7 @@
 - **M3 重试有明确终点。** 超出配置的重试预算时，轮次保留最终供应商错误并终止。停止发生在等待重试期间时，重试不会启动；停止发生在流仍打开时，应关闭供应商连接，仅保留已经交付的可用文本。[重试等待与预算](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/llm/llm-retry/src/index.ts#L152) · [中断消息结算](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/core/agent-loop/src/agent.ts#L497)
 - **M4 输出上限只留下已输出文本。** 供应商返回 `max_tokens` 时，连同一尝试中已经完整的工具块也不能派发。不完整的参数不能成为后续请求的历史。轮次记录 `max-tokens`，界面保留截断前的文本并给出原因。[组装器舍弃工具块](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/llm/llm/src/assembler.ts#L134) · [轮次终态](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/core/agent-loop/src/agent.ts#L579)
 
-Lean 模型区分暂存工具参数、成功结算的调用批次和已执行历史。Web 验收用实际 HTTP 消息、持久化事件、界面和 Bash 文件行交叉核对。已结束轮次之后的新用户提交，以及新的成功响应主动提出的重复操作，属于不同场景。
+Lean 模型区分暂存工具参数、成功结算的调用批次和已执行历史。Web 验收用实际 HTTP 消息、持久化事件、界面和 Bash 文件行交叉核对。已结束轮次之后的新用户提交，以及新的成功响应主动提出的重复操作，属于不同场景。组件比较覆盖 M3；七个 Web 用例的观察与模型预测比较，并由独立 judge 判定 M1–M4。
 
 ## 问题
 

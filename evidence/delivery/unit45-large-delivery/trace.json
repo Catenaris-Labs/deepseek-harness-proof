@@ -33,6 +33,24 @@
     ]
   },
   {
+    "semantics": "L3 delivery cards download through the Session's workspace files",
+    "source": {
+      "path": "packages/api/workspace-files/README.md",
+      "lines": [
+        26,
+        98
+      ],
+      "sha256": "a2258664962a787fe697b4e5e79ab032e5a57eec7ff50bf802f784aa1c1dbc1a",
+      "firstLine": "## Use this package",
+      "lastLine": "One supervised `changes` stream serves each Session and requested path; consumers of that target share it. Followers match absolute paths with backslashes normalized to slashes. Carrier loss reconnects through the Gateway supervisor and a new ready frame triggers stat again; a Host-ended or terminally failed feed ends its followers and leaves their last metadata readable until reopened. The last follower leaving disposes the stream, a successor waits for that disposal, and plugin teardown awaits all pending closes. The provider declares `ResourceProtocolMap.file`; the text preview declares its Sidebar line-navigation parameters."
+    },
+    "model": [
+      "Unit45.browserTransfer",
+      "Unit45.observe",
+      "Unit45.CardRules.Spec"
+    ]
+  },
+  {
     "semantics": "L1–L3 rules snapshot",
     "source": {
       "path": "proof/spec/delivery/unit45-large-delivery.md",
@@ -40,12 +58,13 @@
         1,
         9
       ],
-      "sha256": "2717740732986495bb25f29787b4921c1b2689fc9a2aff0e956be415779cb73f",
+      "sha256": "1364e750f124101fb193645e747edf5e00a6b8e2fae6ba0ac3cd8a35e0a9c98f",
       "firstLine": "# 单元 45 · 大文件交付的整文件读取边界",
-      "lastLine": "组件比较对每个上限和文件内容直接调用生产 `readBytes`，覆盖 L1、L2。L3 由真实 Chrome 用例检查。"
+      "lastLine": "组件比较对每个上限和文件内容直接调用生产 `readBytes`，覆盖 L1、L2。L3 由真实 Chrome 用例观察，与模型预测比较，并由独立 judge 判定 L1–L3。"
     },
     "model": [
-      "Unit45.Rules.Spec"
+      "Unit45.Rules.Spec",
+      "Unit45.CardRules.Spec"
     ]
   }
 ]

@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { chromium, type Browser, type Page } from 'playwright'
 import { expect, it } from 'vitest'
 import { brandString } from '@deepseek-ai/dsh-brand'
@@ -10,8 +11,9 @@ import { LlmAdapter, type GenerateOptions, type StreamChunk, type ToolCallId } f
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import { defineTool, type ToolExecution } from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-tool-executor-ptc/types'
-import { launchWebScaffold, readPersistedEvents, type WebScaffold } from './scaffold.ts'
-import { connectFreshWorkspace, newEnglishPage } from './support.ts'
+import { launchWebScaffold, readPersistedEvents, type WebScaffold } from '../scaffold.ts'
+import { connectFreshWorkspace, newEnglishPage } from '../support.ts'
+import { compareInputs, requestedInputs } from './compare-predictions.mjs'
 
 const provider = 'unit26-scripted'
 const model = 'unit26-model'
@@ -129,10 +131,11 @@ const refusal = 'UNIT26_GUARD_DENIED'
 const code = `inspect(await tools.probe_allowed({}));
 try { await tools.probe_denied({}) } catch (error) { inspect(String(error)) }`
 
-it.each(['native', 'ptc'] as const)('%s binds policy, body and durable call identity', async mode => {
-  const plan = JSON.parse(execFileSync(process.env.DSH_CALL_IDENTITY_LEAN!, ['--plan'], {
-    input: JSON.stringify({id: 1, input: mode}) + '\n', encoding: 'utf8',
-  })).output
+// smh may ask for one mode; the identity observation is compared by smh.
+const inputs = (requestedInputs() as { mode: Mode }[] | undefined) ?? [{ mode: 'native' }, { mode: 'ptc' }]
+
+/** Binds policy, body and durable call identity. */
+async function observeIdentity({ mode }: { mode: Mode }) {
   const fixture = await mkdtemp(join(tmpdir(), 'dsh-call-identity-'))
   let host: WebScaffold | undefined
   let browser: Browser | undefined
@@ -232,8 +235,6 @@ it.each(['native', 'ptc'] as const)('%s binds policy, body and durable call iden
         token: token(i.token), parent: i.parent === null ? null : token(i.parent),
       }})),
     }))
-    expect(normalized).toEqual(plan)
-    checkLean(mode, { session, rows })
 
     // Corrupt copies of the observation only after the Host and its log have been read.
     const misfiled = structuredClone(rows)
@@ -246,9 +247,16 @@ it.each(['native', 'ptc'] as const)('%s binds policy, body and durable call iden
       body.identity[field] = (body.identity[field] ?? 0) + 1000
       checkLean(mode, { session, rows: altered }, 'reject')
     }
+    return { rows: normalized }
   } finally {
     try { await browser?.close() } finally {
       try { await host?.close() } finally { await rm(fixture, { recursive: true, force: true }) }
     }
   }
+}
+
+it.each(inputs)('$mode binds policy, body and durable call identity', input => {
+  const binary = process.env.DSH_CALL_IDENTITY_LEAN
+  if (!binary) throw new Error('Run this suite through evidence/gate/unit26-call-identity/run.sh')
+  return compareInputs(pathToFileURL(binary), '--observe', [input], observeIdentity)
 }, 75_000)

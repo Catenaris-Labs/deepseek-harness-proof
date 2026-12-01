@@ -1,6 +1,8 @@
 import Smh
 import Unit44
 import Unit44.Rules
+import Unit44.Observe
+import Unit44.RuntimeRules
 
 private structure LedgerInput where
   cap : Model.ByteCount
@@ -20,5 +22,7 @@ def main (args : List String) : IO Unit :=
   | [] => Smh.serveJudge Unit44.judge
   | ["--configured"] => Smh.serveJudge Unit44.judgeConfigured
   | ["--ledger"] => Smh.serve predict
+  | ["--observe"] => Smh.serve Unit44.observe
+  | ["judge-observe"] => Smh.serveSpec Unit44.RuntimeRules.Spec
   | ["judge-entries"] => Smh.serveSpec Unit44.Rules.Spec
   | _ => throw (IO.userError "usage: unit44-judge [--ledger|--configured]")

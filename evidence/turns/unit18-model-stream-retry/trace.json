@@ -68,6 +68,59 @@
     ]
   },
   {
+    "semantics": "M2 a retry re-requests the same step with the settled history",
+    "source": {
+      "path": "packages/core/agent-loop/README.md",
+      "lines": [
+        120,
+        126
+      ],
+      "sha256": "ac40eaf355cbaba51a4190bbed69c392f41ae3c233be93d1d8b9b014bca2ce32",
+      "firstLine": "### Turn and step flow",
+      "lastLine": "The runtime-context projection compares the ordered names and text in committed `source.sections`, independently of reminder wording. Uncommitted proposals do not advance its state. Closing `system-reminder` tags, including case and trailing-whitespace variants, are escaped in message text while recorded sections retain their original text; this framing is a formatting convention, not a security boundary."
+    },
+    "model": [
+      "Unit18.trace",
+      "Unit18.StreamRules.m2"
+    ]
+  },
+  {
+    "semantics": "M1 a model attempt streams and settles before its tool calls dispatch",
+    "source": {
+      "path": "packages/core/agent-loop/src/agent.ts",
+      "lines": [
+        486,
+        511
+      ],
+      "sha256": "598cd573d381841505724e4f09d7dc9b097354f8b836d2733815919865e1c6f1",
+      "firstLine": "      const live = new AssistantStreamAttempt(",
+      "lastLine": "              live.settle('assistant/message', () => this.session.append('assistant/message', {"
+    },
+    "model": [
+      "Unit18.step",
+      "Unit18.observe",
+      "Unit18.StreamRules.m1"
+    ]
+  },
+  {
+    "semantics": "M4 max-token truncation drops every tool block",
+    "source": {
+      "path": "packages/llm/llm/src/assembler.ts",
+      "lines": [
+        135,
+        140
+      ],
+      "sha256": "6a8a387be2772b0c3b44fe7b28dfcc9396f2a6afab8cc4df9984b5223af93c85",
+      "firstLine": "  private assembled(): { blocks: ContentBlock[]; replay: ReplayEnvelope | undefined } {",
+      "lastLine": "    const blocks = kept === undefined ? all : all.filter((_, position) => kept[position])"
+    },
+    "model": [
+      "Unit18.step",
+      "Unit18.observe",
+      "Unit18.StreamRules.m4"
+    ]
+  },
+  {
     "semantics": "M1–M4 and Q18a rules snapshot",
     "source": {
       "path": "proof/spec/turns/unit18-model-stream-retry.md",
@@ -75,13 +128,14 @@
         1,
         14
       ],
-      "sha256": "4e834ad8db63df61849fd1acf5d16e20b95cbc15a84178d1e5df3e5d762b53a2",
+      "sha256": "99b1db51187c2f144bbd120c91a650ca207205b133603d3933b0b9c2946e23c8",
       "firstLine": "# 单元 18 · 模型流失败与重试",
       "lastLine": "- **Q18a**　普通模式的重试预算按步计还是按轮计？重试插件的 README 只说“有限预算”，并说重试在同一轮内重新运行失败的那一步。实现在每个新步骤清零计数。按步计的 judge 接受全部 50 个组件序列；按轮计的严格读法在两版各拒绝 6 个，都是上一步用过重试、新的一步再次失败的情况。"
     },
     "model": [
       "Unit18.judge",
-      "Unit18.Rules.Spec"
+      "Unit18.Rules.Spec",
+      "Unit18.StreamRules.Spec"
     ]
   }
 ]

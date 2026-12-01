@@ -6,4 +6,4 @@
 - **I2 批内重复的调用 ID 在分派前被拒绝。** 一个批次中重复的调用 ID 不会被分派执行，也不会写出无法回读的日志。[工具批次](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/core/tools/README.md#use-this-package)
 - **I3 同一轮不同步骤的调用各自成卡。** 两步复用调用 ID 时，Web 为每一步显示自己的工具卡和结果。[工具卡组装](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/client/ui-conversation/README.md#conversation-assembly)
 
-组件比较对回读校验器覆盖 I1 的判定条件。I2 和 I3 由真实 Host 与 Chrome 用例及运行时证书检查。
+组件比较对回读校验器覆盖 I1 的判定条件。I2 和 I3 由真实 Host 与 Chrome 用例观察，与模型预测比较，并由独立 judge 判定；运行时证书另行检查。

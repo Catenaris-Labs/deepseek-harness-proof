@@ -1,11 +1,12 @@
 {
   "unit": "evidence/isolation/unit25-revocation",
   "rules": "spec/isolation/unit25-revocation.md",
-  "rulesSemantics": "V1\u2013V3 rules snapshot",
+  "rulesSemantics": "V1–V3 rules snapshot",
   "rulesModel": [
     "Unit25.Rules.Spec",
     "Unit25.Rules.VisibilitySpec",
-    "Unit25.UrlBindsBody"
+    "Unit25.UrlBindsBody",
+    "Unit25.JobRules.Spec"
   ],
   "entries": [
     {
@@ -35,6 +36,16 @@
       "model": [
         "Unit25.revoke",
         "Unit25.Rules.VisibilitySpec"
+      ]
+    },
+    {
+      "semantics": "V3 a job belongs to its owning Session's lifecycle, not to its viewers",
+      "path": "docs/subsystems/jobs.md",
+      "section": "## Session lifecycle records",
+      "model": [
+        "Unit25.producer",
+        "Unit25.observe",
+        "Unit25.JobRules.Spec"
       ]
     }
   ]

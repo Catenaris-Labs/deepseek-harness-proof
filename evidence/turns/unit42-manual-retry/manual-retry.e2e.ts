@@ -1,16 +1,21 @@
-import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { copyFile, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { createServer, type ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { expect, it } from 'vitest'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
 import { authenticate, launchWebHost, physicalLog, type RealHost } from './web-host.ts'
+import { compareInputs, requestedInputs } from './compare-predictions.mjs'
 
 const wait = {timeout:10000}
 const unit = process.env.DSH_UNIT42_DIR!
-it.each(['timeout','stop-first','server-first'])('settles provider failure and manual continuation (%s)',async mode => {
+// smh may ask for a subset of the failure orders; the observation is compared by smh.
+const inputs = (requestedInputs() as { mode: string }[] | undefined)
+  ?? ['timeout','stop-first','server-first'].map(mode => ({ mode }))
+
+async function observeRetry({ mode }: { mode: string }) {
   const world = await realpath(await mkdtemp(join(tmpdir(),'dsh-u42-')))
   const requests:string[] = []
   const releaseRetry = Promise.withResolvers<void>()
@@ -86,18 +91,11 @@ it.each(['timeout','stop-first','server-first'])('settles provider failure and m
       const log = await rpc<{records:{event:SessionEvent}[]}>('session/events',{address:{kind:'session',sessionId},maxMessages:80})
       return log.records.map(r => r.event)
     }
-    const ops = ['admitted', ...(mode === 'stop-first' ? ['cancel','server'] :
-      mode === 'timeout' ? ['timeout'] : ['server','cancel']), 'retry',
-      ...(mode === 'stop-first' ? [] : ['repeatRetry','complete','repeatRetry']), 'fresh']
-    const frames = JSON.parse(execFileSync(join(unit,'../../../lean/properties/turns/unit42-manual-retry/.lake/build/bin/unit42-judge'), ['--rpc-steps'], {
-      input: JSON.stringify({id: 1, input: ops}) + '\n', encoding: 'utf8',
-    })).output
-    let index = 0
-    async function check(op: string, receipt: boolean | null = null) {
-      expect(op).toBe(ops[index])
+    const frames: object[] = []
+    async function check(_op: string, receipt: boolean | null = null) {
       const log = await history()
       const users = log.flatMap(e => e.type === 'user/message' && ['retry','user'].includes(e.data.source.kind) ? [e.data.source.kind] : [])
-      expect({receipt, users, endings: reasons(log), requests: requests.length}).toEqual(frames[index++])
+      frames.push({receipt, users, endings: reasons(log), requests: requests.length})
     }
     expect(await rpc('session/prompt',prompt([{type:'text',text:'U42_TASK'}]))).toEqual({accepted:true})
     await expect.poll(() => !!pending,wait).toBe(true)
@@ -130,30 +128,16 @@ it.each(['timeout','stop-first','server-first'])('settles provider failure and m
     }
     const finalRefused = !await resume(prompt([]))
     await check('fresh', !finalRefused)
-    expect(index).toBe(ops.length)
     await host.flush(sessionId)
     const disk = await physicalLog(sessions,sessionId)
     const users = disk.filter(e => e.type === 'user/message' && (e.data.source.kind === 'user' || e.data.source.kind === 'retry'))
-    for (const e of users) {
-      if (e.data.source.kind === 'retry') {
-        expect(e.data.content).toEqual([])
-        expect(e.data.source.rpcId).toBe(retry.requestId)
-      } else expect(JSON.stringify(e.data.content)).toContain('U42_TASK')
-    }
-    for (const body of requests) {
-      expect(JSON.stringify(JSON.parse(body).messages).match(/U42_TASK/gu)).toHaveLength(1)
-    }
-    expect(disk.filter(e => e.type === 'tool/call' || e.type === 'llm/retry')).toEqual([])
-    const trace = {endings:reasons(disk),users:users.map(e => e.data.source.kind),requests:requests.length,retryAdmitted,finalRefused}
-    function judge(output:object,reason?:string) {
-      const reply = execFileSync(join(unit,'../../../lean/properties/turns/unit42-manual-retry/.lake/build/bin/unit42-judge'),{encoding:'utf8',input:JSON.stringify({id:1,input:mode,output})+'\n'})
-      expect(JSON.parse(reply),JSON.stringify(output)).toMatchObject(reason ? {verdict:'reject',reason} : {verdict:'accept'})
-    }
-    judge(trace)
-    judge({...trace,requests:requests.length+1},'request count')
-    judge({...trace,users:[...trace.users,'user']},'duplicate input')
-    judge({...trace,endings:[...trace.endings,'aborted']},'terminal')
-    judge({...trace,retryAdmitted:!retryAdmitted},'admission')
+    const retryEmpty = users.every(e => e.data.source.kind !== 'retry'
+      || (e.data.content.length === 0 && e.data.source.rpcId === retry.requestId))
+    const taskOnce = users.every(e => e.data.source.kind === 'retry' || JSON.stringify(e.data.content).includes('U42_TASK'))
+      && requests.every(body => (JSON.stringify(JSON.parse(body).messages).match(/U42_TASK/gu) ?? []).length === 1)
+    const noToolsOrAutoRetry = !disk.some(e => e.type === 'tool/call' || e.type === 'llm/retry')
+    return { frames, endings: reasons(disk), users: users.map(e => e.data.source.kind), requests: requests.length,
+      retryAdmitted, finalRefused, retryEmpty, taskOnce, noToolsOrAutoRetry }
   } finally {
     releaseRetry.resolve()
     try { await host?.close() } finally {
@@ -163,4 +147,9 @@ it.each(['timeout','stop-first','server-first'])('settles provider failure and m
       await rm(world,{recursive:true,force:true})
     }
   }
-},50000)
+}
+
+it.each(inputs)('settles provider failure and manual continuation ($mode)', input => {
+  return compareInputs(pathToFileURL(join(unit, '../../../lean/properties/turns/unit42-manual-retry/.lake/build/bin/unit42-judge')),
+    '--observe', [input], observeRetry)
+}, 50000)

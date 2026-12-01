@@ -6,4 +6,4 @@
 - **L2 超限的文件被拒绝而不是截断。** 超过 `maxFileBytes` 的整文件读取失败，不返回截短的内容。[二进制读取](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/api/workspace-files/README.md#binary-reads)
 - **L3 失败不改变交付记录。** 下载失败时界面报告保存失败，不产生下载，会话中的交付记录保留。[交付卡与下载](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/api/workspace-files/README.md#use-this-package)
 
-组件比较对每个上限和文件内容直接调用生产 `readBytes`，覆盖 L1、L2。L3 由真实 Chrome 用例检查。
+组件比较对每个上限和文件内容直接调用生产 `readBytes`，覆盖 L1、L2。L3 由真实 Chrome 用例观察，与模型预测比较，并由独立 judge 判定 L1–L3。

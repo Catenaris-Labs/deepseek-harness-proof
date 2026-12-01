@@ -1,8 +1,8 @@
-import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { chromium, type Browser } from 'playwright'
 import { expect, it } from 'vitest'
 import { brandString } from '@deepseek-ai/dsh-brand'
@@ -10,8 +10,9 @@ import { LlmAdapter, type GenerateOptions, type StreamChunk, type ToolCallId } f
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-subagent'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { launchWebScaffold, type WebScaffold } from './scaffold.ts'
-import { connectFreshWorkspace, newEnglishPage } from './support.ts'
+import { launchWebScaffold, type WebScaffold } from '../scaffold.ts'
+import { connectFreshWorkspace, newEnglishPage } from '../support.ts'
+import { compareInputs, requestedInputs } from './compare-predictions.mjs'
 
 const labels = ['ALPHA', 'BRAVO'] as const
 type Label = typeof labels[number]
@@ -107,23 +108,15 @@ async function readLog(host: WebScaffold, id: SessionId) {
   const handle = await host.ctx.sessionPersistence.open(id, 'read')
   try { return { header: handle.header, inherited: Number(handle.inheritedEventCount), events: (await handle.read()).events } } finally { await handle.close() }
 }
-function judge(input: Scenario, output: unknown, verdict: 'accept' | 'reject') {
-  const response = execFileSync(process.env.DSH_SIBLING_AGENTS_LEAN!, {
-    input: JSON.stringify({ id: 1, input, output }) + '\n', encoding: 'utf8',
-  })
-  expect(JSON.parse(response), JSON.stringify(output)).toMatchObject({ verdict })
-}
-
 const cases = [
-  ['spawn', 'bothSuccess'], ['spawn', 'mixed'], ['fork', 'bothSuccess'], ['fork', 'mixed'],
-] as const
-it.each(cases)('%s / %s isolates sibling calls', async (provider, scenario) => {
-  const plan = JSON.parse(execFileSync(process.env.DSH_SIBLING_AGENTS_LEAN!, ['--predict'], {
-    input: JSON.stringify({id: 1, input: scenario}) + '\n', encoding: 'utf8',
-  })).output
-  const lanePlan = JSON.parse(execFileSync(process.env.DSH_SIBLING_AGENTS_LEAN!, ['--lanes'], {
-    input: JSON.stringify({id: 1, input: scenario}) + '\n', encoding: 'utf8',
-  })).output
+  { provider: 'spawn', scenario: 'bothSuccess' }, { provider: 'spawn', scenario: 'mixed' },
+  { provider: 'fork', scenario: 'bothSuccess' }, { provider: 'fork', scenario: 'mixed' },
+] as { provider: Provider; scenario: Scenario }[]
+// smh may ask for a subset of the cases; the observation is compared by smh.
+const inputs = (requestedInputs() as typeof cases | undefined) ?? cases
+
+async function observeSiblings({ provider, scenario }: { provider: Provider; scenario: Scenario }) {
+  const stages: object[] = []
   const dir = await mkdtemp(join(tmpdir(), 'dsh-siblings-'))
   const gates = { ALPHA: Promise.withResolvers<void>(), BRAVO: Promise.withResolvers<void>() }
   const aEntered = Promise.withResolvers<void>()
@@ -193,7 +186,6 @@ it.each(cases)('%s / %s isolates sibling calls', async (provider, scenario) => {
     expect(await submit(userPrompt)).toBe(parent)
     await expect.poll(() => entered.length, { timeout: limit }).toBe(2)
     const labelOfSession = (id: SessionId) => labels.find(l => guarded.get(l)?.child === id)
-    let stageIndex = 0
     async function check() {
       const lanes = []
       for (const label of labels) {
@@ -210,7 +202,7 @@ it.each(cases)('%s / %s isolates sibling calls', async (provider, scenario) => {
       const parentLog = await readLog(h,parent)
       const notices = parentLog.events.flatMap(e => e.type === 'user/message' && e.data.source.kind === 'subagent-settled'
         ? [{sender:labelOfSession(e.data.source.senderSessionId), value:marker(e.data.content)}] : [])
-      expect({lanes, notices, signals:[]}).toEqual(lanePlan[stageIndex++])
+      stages.push({ lanes, notices, signals: [] })
     }
     await check()
     expect(adapter.parent).toBe(parent)
@@ -222,7 +214,6 @@ it.each(cases)('%s / %s isolates sibling calls', async (provider, scenario) => {
     expect(adapter.results.has(second)).toBe(false)
     const symbolic = (notices: Notice[]) => notices.map(n => ({...n,
       sender: labels.find(label => guarded.get(label)?.child === n.sender)}))
-    expect(symbolic(adapter.notices)).toEqual(plan.slice(0, 1))
     await check()
     gates[second].resolve()
     const values = scenario === 'mixed' ? 'VALUE_ALPHA_OK then VALUE_BRAVO_ERROR' : 'VALUE_BRAVO_OK then VALUE_ALPHA_OK'
@@ -257,17 +248,21 @@ it.each(cases)('%s / %s isolates sibling calls', async (provider, scenario) => {
         auditResult: { key: { child: log.header.id, callId: m.toolCallId }, value: marker(m.content), failed: !!m.isError },
         modelResult: adapter.results.get(label)! }
     }
-    expect(tokens.size).toBe(2)
     const out = { parent, a: await child('ALPHA'), b: await child('BRAVO'), entered, finished,
       diskNotices, parentModelNotices: adapter.notices }
     await check()
-    expect(stageIndex).toBe(lanePlan.length)
-    expect(symbolic(diskNotices)).toEqual(plan)
-    expect(symbolic(adapter.notices)).toEqual(plan)
-    judge(scenario, out, 'accept')
-    judge(scenario, { ...out, a: { ...out.a, auditResult: out.b.auditResult } }, 'reject')
-    const swapped = diskNotices.map((n,i) => ({ ...n, sender: diskNotices[1-i]!.sender }))
-    judge(scenario, { ...out, diskNotices: swapped, parentModelNotices: swapped }, 'reject')
+    const facts = (c: Awaited<ReturnType<typeof child>>) => ({
+      ownSession: [c.guard.child, c.body.key.child, c.auditCall.child, c.auditResult.key.child, c.modelResult.key.child]
+        .every(id => id === c.session),
+      parentLinked: c.parent === parent,
+      callIds: [c.guard.callId, c.body.key.callId, c.auditCall.callId, c.auditResult.key.callId, c.modelResult.key.callId],
+      values: [c.body.value, c.auditResult.value, c.modelResult.value],
+      failed: [c.body.failed, c.auditResult.failed, c.modelResult.failed],
+    })
+    return {
+      stages, notices: symbolic(diskNotices), modelNotices: symbolic(adapter.notices),
+      children: [facts(out.a), facts(out.b)], distinctChildren: out.a.session !== out.b.session, tokens: tokens.size,
+    }
   } finally {
     aEntered.resolve()
     for (const gate of Object.values(gates)) gate.resolve()
@@ -275,4 +270,10 @@ it.each(cases)('%s / %s isolates sibling calls', async (provider, scenario) => {
       try { await host?.close() } finally { await rm(dir, { recursive: true, force: true }) }
     }
   }
+}
+
+it.each(inputs)('$provider / $scenario isolates sibling calls', input => {
+  const binary = process.env.DSH_SIBLING_AGENTS_LEAN
+  if (!binary) throw new Error('Run this suite through evidence/agents/unit28-sibling-agents/run.sh')
+  return compareInputs(pathToFileURL(binary), '--observe', [input], observeSiblings)
 }, 80_000)

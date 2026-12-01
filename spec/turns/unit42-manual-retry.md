@@ -6,7 +6,7 @@
 - **M2 停止或完成的轮次不可续跑。** 用户停止或正常完成的轮次没有续跑资格；系统消息不算已受理的输入；之后的新轮次开始时，旧轮的资格作废。[续跑资格](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/api/session-controller/src/continuation.ts#L26) · [空输入提交](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/api/session-controller/src/commands.ts#L326)
 - **M3 续跑是新的一轮。** 受理的续跑开启新轮次，只把空的重试消息记入日志，不重复原用户输入。[空输入提交](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/api/session-controller/src/commands.ts#L326)
 
-组件比较对日志前缀折叠续跑资格投影，覆盖 M1、M2。M3 和真实 HTTP 故障由 Web Host 用例检查。
+组件比较对日志前缀折叠续跑资格投影，覆盖 M1、M2。M3 和真实 HTTP 故障由 Web Host 用例观察，与模型预测比较，并由独立 judge 判定 M1–M3。
 
 ## 问题
 

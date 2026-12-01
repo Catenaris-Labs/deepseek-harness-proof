@@ -105,6 +105,42 @@
     ]
   },
   {
+    "semantics": "P1 a parallel Native group commits results in model order",
+    "source": {
+      "path": "packages/core/tools/src/batch.ts",
+      "lines": [
+        117,
+        130
+      ],
+      "sha256": "7e538f6fa28a5b2f9195d879d5fa060ab0221a7b45401535103492a587fa9ebb",
+      "firstLine": "async function runGroup(",
+      "lastLine": "  let started = 0"
+    },
+    "model": [
+      "Unit19.commit",
+      "Unit19.observe",
+      "Unit19.ParallelRules.order"
+    ]
+  },
+  {
+    "semantics": "P2 PTC sub-calls follow the native scheduling and commit order",
+    "source": {
+      "path": "packages/core/tool-executor-ptc/src/ptc.ts",
+      "lines": [
+        342,
+        344
+      ],
+      "sha256": "9276a15ebca5dbb71e46e3d6b6d239744d9a52e38074d37249023879e40d5dc2",
+      "firstLine": "        // The per-run scheduler uses the registry's staged interface and follows",
+      "lastLine": "        // native loop's SEQUENCING: every ordered stage (the dispatch-start"
+    },
+    "model": [
+      "Unit19.commit",
+      "Unit19.observe",
+      "Unit19.ParallelRules.identity"
+    ]
+  },
+  {
     "semantics": "P1 P2 J1 J2 rules snapshot",
     "source": {
       "path": "proof/spec/recovery/unit19-tool-job-results.md",
@@ -112,13 +148,14 @@
         1,
         10
       ],
-      "sha256": "36e1326041db087ba0a2c06a9c04fb73f784284913ea82d83a1b7e4856652f3c",
+      "sha256": "97986ea813a5ce1ac9fe6bc6fe9e903ce76f51b26a7a11c6e92b889fd80ba8c9",
       "firstLine": "# 单元 19 · 并行工具与后台任务的结果归属",
-      "lastLine": "Lean 用按 ID 写入的结果槽表示并行批次，用每个 Job 独立的状态、输出列表和模型游标表示 Job 读取。真实测试用持久化调用身份、调用方实际收到的值、Chrome 的输出流和原生 Bash 的输出复核。"
+      "lastLine": "Lean 用按 ID 写入的结果槽表示并行批次，用每个 Job 独立的状态、输出列表和模型游标表示 Job 读取。真实测试用持久化调用身份、调用方实际收到的值、Chrome 的输出流和原生 Bash 的输出复核。组件比较覆盖 J1、J2；并行读取的两个 Web 用例与模型预测比较，并由独立 judge 判定 P1、P2。"
     },
     "model": [
       "Unit19.judge",
-      "Unit19.Rules.Spec"
+      "Unit19.Rules.Spec",
+      "Unit19.ParallelRules.Spec"
     ]
   }
 ]

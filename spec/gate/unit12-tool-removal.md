@@ -7,4 +7,4 @@
 - **T3 投影服务显式停用。** 停用 Host 的共享投影服务可撤销依赖它的 AgentLoop。若轮次以 `aborted / disposed` 结算，挂起审核的晚到允许不能使调用执行，该轮也不能开始新的调用。 [AgentLoop 的销毁路径](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/core/agent-loop/src/index.ts#L494)
 - **T4 区分旧上下文与有效调用。** 停用后对旧权限上下文直接取 `sessionProjections` 应记录 Cordis 的实际异常。保留的投影句柄仍可读到最新权限事件。旧 getter 的错误、工具结果的结构化错误以及轮次的终止原因分别核对。 [投影句柄约定](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/session/session-projection/README.md)
 
-[Lean 模型](../../lean/properties/gate/unit12-tool-removal/Unit12/Proofs.lean)区分工具注册、投影服务、权限预设和轮次状态。浏览器将真实的调用 ID、工具移除事件、错误码和文件效果交给判定器。投影停用用例恢复依赖后从持久化存储读取终止事件和最后一条工具结果。
+[Lean 模型](../../lean/properties/gate/unit12-tool-removal/Unit12/Proofs.lean)区分工具注册、投影服务、权限预设和轮次状态。浏览器将真实的调用 ID、工具移除事件、错误码和文件效果交给判定器。投影停用用例恢复依赖后从持久化存储读取终止事件和最后一条工具结果。三个 Web 用例的观察与模型预测比较，并由独立 judge 判定 T1–T4。

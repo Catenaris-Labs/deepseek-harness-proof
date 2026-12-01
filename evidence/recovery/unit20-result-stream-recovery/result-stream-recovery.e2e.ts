@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { pathToFileURL } from 'node:url'
 import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -9,8 +9,9 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 import { LlmAdapter, type GenerateOptions, type StreamChunk, type ToolCallId } from '@deepseek-ai/dsh-llm'
 import type { SessionFollowFrame } from '@deepseek-ai/dsh-api-session-controller/types'
 import type { SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
-import { launchWebScaffold, readPersistedEvents, watchConsole, type WebScaffold } from './scaffold.ts'
-import { connectFreshWorkspace, expandTurnProcesses, newEnglishPage, revealNavigationDrawer } from './support.ts'
+import { compareInputs, requestedInputs } from './compare-predictions.mjs'
+import { launchWebScaffold, readPersistedEvents, watchConsole, type WebScaffold } from '../scaffold.ts'
+import { connectFreshWorkspace, expandTurnProcesses, newEnglishPage, revealNavigationDrawer } from '../support.ts'
 
 const provider = 'unit20-scripted'
 const model = 'unit20-marker-model'
@@ -34,7 +35,10 @@ const cases = [
   { name: 'a reconnected live reply that fails retires the transient text', lane: 'reply', transition: 'reconnect', ending: 'fail' },
   { name: 'a reloaded live reply that is stopped preserves only the interrupted prefix', lane: 'reply', transition: 'reload', ending: 'cancel' },
 ] as const
-type Scenario = typeof cases[number]
+type Scenario = Pick<typeof cases[number], 'lane' | 'transition' | 'ending'>
+// smh may ask for a subset of the scenarios; the observation is compared by smh.
+const inputs = (requestedInputs() as Scenario[] | undefined)
+  ?? cases.map(({ lane, transition, ending }) => ({ lane, transition, ending }))
 type Side = 'a' | 'b'
 
 function call(side: Side, ordinal: number) {
@@ -223,16 +227,19 @@ async function expandTool(page: Page, callId: ToolCallId, result: string) {
   await tool.locator('[data-terminal-output]').getByText(result, { exact: true }).waitFor({ timeout: limit })
 }
 
-function expectJournal(follow: Follow, disk: readonly SessionEvent[]) {
+/** Whether the current follow carried exactly the durable records, once each. */
+function journalFacts(follow: Follow, disk: readonly SessionEvent[]) {
   const snapshot = follow.frames.find(frame => frame.type === 'snapshot')
   if (!snapshot) throw new Error('No follow opening was received')
-  expect(snapshot.header.id).toBe(follow.sessionId)
-  expect(snapshot.hasMore).toBe(false)
   const wire = follow.frames.flatMap(frame => frame.type === 'snapshot' ? frame.records.map(record => record.event)
     : frame.type === 'event' ? [frame.event] : [])
-  expect(wire.slice(0, disk.length)).toEqual(disk)
-  expect(wire.filter(event => event.seq <= disk.at(-1)!.seq)).toHaveLength(disk.length)
-  return wire.slice(0, disk.length).map(event => event.seq)
+  const seqs = disk.map(event => event.seq)
+  return {
+    wireMatchesDisk: snapshot.header.id === follow.sessionId && !snapshot.hasMore
+      && JSON.stringify(wire.slice(0, disk.length)) === JSON.stringify(disk)
+      && wire.filter(event => event.seq <= disk.at(-1)!.seq).length === disk.length,
+    contiguous: seqs.length > 0 && seqs.every((seq, index) => seq === seqs[0]! + index),
+  }
 }
 
 async function checkView(page: Page, disk: readonly SessionEvent[]) {
@@ -242,7 +249,8 @@ async function checkView(page: Page, disk: readonly SessionEvent[]) {
     expect(rendered).toHaveLength(1)
     await expandTool(page, result.data.message.toolCallId, rendered[0]!)
   }
-  await expect.poll(() => shownMarkers(page), { timeout: limit }).toEqual(diskMarkers(disk))
+  // A view that never matches its records is observed as it is.
+  await expect.poll(() => shownMarkers(page), { timeout: limit }).toEqual(diskMarkers(disk)).catch(() => {})
   const toolRows = flow(page).locator('[data-chat-call-id]:visible')
   const shownTools = await toolRows.evaluateAll(nodes => nodes.map(node => node.getAttribute('data-chat-call-id') ?? ''))
   const ends = disk.filter(event => event.type === 'turn/end')
@@ -250,20 +258,16 @@ async function checkView(page: Page, disk: readonly SessionEvent[]) {
   const reason = ends[0]!.data.reason
   return {
     diskMarkers: diskMarkers(disk), shownMarkers: await shownMarkers(page),
-    diskSeqs: disk.map(event => event.seq), diskTools: calls.map(event => event.data.message.toolCallId),
+    diskTools: calls.map(event => event.data.message.toolCallId),
     shownTools, transientRows: await visibleLive(page).count(),
     endReason: reason.kind === 'error' ? `error:${reason.error.code}`
       : reason.kind === 'aborted' ? `aborted:${reason.reason.kind}` : reason.kind,
   }
 }
 
-it.each(cases)('$name', async scenario => {
-  const plan = JSON.parse(execFileSync(process.env.DSH_RESULT_STREAM_RECOVERY_LEAN!, ['--predict'], {
-    input: JSON.stringify({id: 1, input: scenario}) + '\n', encoding: 'utf8',
-  })).output
-  const otherMarkers = JSON.parse(execFileSync(process.env.DSH_RESULT_STREAM_RECOVERY_LEAN!, ['--other'], {
-    input:JSON.stringify({id:1,input:bFinal})+'\n', encoding:'utf8',
-  })).output
+async function observe(scenario: Scenario) {
+  const otherViews: string[][] = []
+  const stages: [number, number][] = []
   const fixture = await mkdtemp(join(tmpdir(), 'dsh-result-recovery-'))
   const adapter = new ScriptedAdapter(scenario)
   let host: WebScaffold | undefined
@@ -304,7 +308,7 @@ it.each(cases)('$name', async scenario => {
     expect(await bSettled).toBe(b)
     await flow(page).getByText(bFinal, { exact: true }).waitFor({ timeout: limit })
     const bDiskBefore = await readPersistedEvents(scaffold, b)
-    expect((await checkView(page, bDiskBefore)).shownMarkers).toEqual(otherMarkers)
+    otherViews.push((await checkView(page, bDiskBefore)).shownMarkers)
     await page.getByRole('button', { name: 'New session', exact: true }).last().click()
     await flow(page).getByText(bFinal, { exact: true }).waitFor({ state: 'detached', timeout: limit })
     const aSettled = scaffold.whenTurnSettled(65_000)
@@ -348,14 +352,11 @@ it.each(cases)('$name', async scenario => {
       ? value.type === 'assistant-stream' && value.frame.type === 'chunk' && JSON.stringify(value.frame.chunk).includes(middle)
       : isResult(value, call('a', 2).id)
 
-    const stages = JSON.parse(execFileSync(process.env.DSH_RESULT_STREAM_RECOVERY_LEAN!, ['--web-stages'], {
-      encoding:'utf8', input:JSON.stringify({id:1,input:scenario})+'\n',
-    })).output
     async function checkpoint() {
       const target = scenario.lane === 'reply' ? middle : 'U20_A_RESULT_2'
       const screen = (await shownMarkers(page)).filter(token => token === target).length
       const stored = diskMarkers(await flush(a)).filter(token => token === target).length
-      expect([screen,stored]).toEqual(stages.shift())
+      stages.push([screen, stored])
     }
     await checkpoint()
     if (afterCut) {
@@ -405,7 +406,7 @@ it.each(cases)('$name', async scenario => {
       )
       await select(b)
       await flow(page).getByText(bFinal, { exact: true }).waitFor({ timeout: limit })
-      expect((await checkView(page, bDiskBefore)).shownMarkers).toEqual(otherMarkers)
+      otherViews.push((await checkView(page, bDiskBefore)).shownMarkers)
       await checkpoint()
       adapter.allowMiddle.resolve()
     }
@@ -419,7 +420,7 @@ it.each(cases)('$name', async scenario => {
     adapter.allowSettlement.resolve()
     expect(await aSettled).toBe(a)
     if (!afterCut) {
-      expect((await checkView(page, bDiskBefore)).shownMarkers).toEqual(otherMarkers)
+      otherViews.push((await checkView(page, bDiskBefore)).shownMarkers)
       const selected = page.locator(`[data-row-key="session:${b}"]`)
       stayedInOtherSession = await selected.getAttribute('aria-selected') === 'true'
         && (await shownMarkers(page)).every(marker => marker.startsWith('U20_B_'))
@@ -427,7 +428,6 @@ it.each(cases)('$name', async scenario => {
     }
 
     stage = 'comparing each recovered view with its own durable journal'
-    expect(navigations).toBe(scenario.transition === 'reload' ? 1 : 0)
     const aDisk = await flush(a)
     const bDisk = await flush(b)
     expect(bDisk).toEqual(bDiskBefore)
@@ -448,31 +448,21 @@ it.each(cases)('$name', async scenario => {
     await expect.poll(() => current(a)?.frames.some(frame => frame.type === 'event' && frame.event.type === 'turn/end') ||
       current(a)?.frames.some(frame => frame.type === 'snapshot' && frame.records.some(record => record.event.type === 'turn/end')),
     { timeout: limit }).toBe(true)
-    expect({markers: aView.shownMarkers, tools: aView.shownTools, end: aView.endReason}).toEqual(plan)
-    const aJournal = expectJournal(current(a)!, aDisk)
+    const aJournal = journalFacts(current(a)!, aDisk)
 
     await select(b)
     await flow(page).getByText(bFinal, { exact: true }).waitFor({ timeout: limit })
     const bView = await checkView(page, bDisk)
-    expect([bView.shownMarkers,bView.diskMarkers]).toEqual([otherMarkers,otherMarkers])
-    const bJournal = expectJournal(current(b)!, bDisk)
+    const bJournal = journalFacts(current(b)!, bDisk)
     const workspace = join(scaffold.workspaceCwd, 'workspace')
-    expect((await readFile(join(workspace, effects), 'utf8')).trimEnd().split('\n'))
-      .toEqual(scenario.lane === 'reply' ? ['b1', 'a1'] : ['b1', 'a1', 'a2'])
-    expect(adapter.attempts).toEqual({ a: 2, b: 2 })
+    const effectLines = (await readFile(join(workspace, effects), 'utf8')).trimEnd().split('\n')
     expect(consoleWatch.pageErrors).toEqual([])
 
-    const binary = process.env.DSH_RESULT_STREAM_RECOVERY_LEAN
-    if (!binary) throw new Error('Run this suite through evidence/recovery/unit20-result-stream-recovery/run.sh')
-    const output = {
-      a: { ...aView, wireSeqs: aJournal }, b: { ...bView, wireSeqs: bJournal },
+    return {
+      stages, a: { ...aView, ...aJournal }, b: { ...bView, ...bJournal }, otherViews,
       targetHeld, recoveryAtRightBoundary: afterCut ? recoveredFollow !== undefined : a !== b,
-      stayedInOtherSession, terminalView,
+      stayedInOtherSession, terminalView, effects: effectLines, attempts: { ...adapter.attempts }, navigations,
     }
-    const verdict = execFileSync(binary, {
-      input: JSON.stringify({ id: 1, input: scenario, output }) + '\n', encoding: 'utf8', timeout: 3_000,
-    })
-    expect(JSON.parse(verdict), JSON.stringify(output)).toMatchObject({ verdict: 'accept' })
   } catch (error) {
     failed = true
     throw new Error(`Failed while ${stage}: ${String(error)}`, { cause: error })
@@ -489,4 +479,10 @@ it.each(cases)('$name', async scenario => {
       }
     }
   }
+}
+
+it.each(inputs)('Result stream recovery $lane $transition $ending', input => {
+  const binary = process.env.DSH_RESULT_STREAM_RECOVERY_LEAN
+  if (!binary) throw new Error('Run this suite through evidence/recovery/unit20-result-stream-recovery/run.sh')
+  return compareInputs(pathToFileURL(binary), '--observe', [input], observe)
 }, 110_000)

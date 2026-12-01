@@ -50,6 +50,24 @@
     ]
   },
   {
+    "semantics": "J4 a Web follower resumes from its cursor and receives the end once",
+    "source": {
+      "path": "packages/api/job-controller/README.md",
+      "lines": [
+        23,
+        38
+      ],
+      "sha256": "170f087bf4a091ef29291ee27f150377462eb01c235c216ab444e61148b4dbe8",
+      "firstLine": "## Use this package",
+      "lastLine": "The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-api-job-controller) is the exhaustive source for accepted fields and their JSDoc."
+    },
+    "model": [
+      "Unit40.followStages",
+      "Unit40.observe",
+      "Unit40.FollowRules.timelines"
+    ]
+  },
+  {
     "semantics": "J1–J4 rules snapshot",
     "source": {
       "path": "proof/spec/recovery/unit40-job-follow.md",
@@ -57,13 +75,14 @@
         1,
         10
       ],
-      "sha256": "3e5394b912a5ca7de52edf2401b3ee261b65325b4681e610af63d1cf26d20eb6",
+      "sha256": "db7d3db9374c55d4b757272043cb0fed1aa9e7428dbb8ab51509442078e72a3e",
       "firstLine": "# 单元 40 · 后台输出断线续读",
-      "lastLine": "组件比较对生产 `OutputRing` 覆盖 J1–J3。J4 和真实 WebSocket 由 Web 用例检查。"
+      "lastLine": "组件比较对生产 `OutputRing` 覆盖 J1–J3。J4 和真实 WebSocket 由 Web 用例观察，与模型预测比较，并由独立 judge 判定 J1–J4。"
     },
     "model": [
       "Unit40.judge",
-      "Unit40.Rules.Spec"
+      "Unit40.Rules.Spec",
+      "Unit40.FollowRules.Spec"
     ]
   }
 ]

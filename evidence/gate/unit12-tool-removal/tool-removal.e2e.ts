@@ -1,8 +1,8 @@
-import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { chromium, type Browser } from 'playwright'
 import { expect, it } from 'vitest'
 import { brandString } from '@deepseek-ai/dsh-brand'
@@ -12,9 +12,10 @@ import type {} from '@deepseek-ai/dsh-permission-presets'
 import type {} from '@deepseek-ai/dsh-agent-preset-registry'
 import type { SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-session-projection'
-import { AUTO_REVIEW_FIXTURE } from './auto-review-fixture.ts'
-import { launchWebScaffold, readPersistedEvents, watchConsole, type WebScaffold } from './scaffold.ts'
-import { connectFreshWorkspace, newEnglishPage } from './support.ts'
+import { AUTO_REVIEW_FIXTURE } from '../auto-review-fixture.ts'
+import { launchWebScaffold, readPersistedEvents, watchConsole, type WebScaffold } from '../scaffold.ts'
+import { connectFreshWorkspace, newEnglishPage } from '../support.ts'
+import { compareInputs, requestedInputs } from './compare-predictions.mjs'
 
 const provider = 'unit12-scripted'
 const model = 'same-route'
@@ -123,7 +124,12 @@ const scenarios = [
   { name: 'withdraw the projection provider after the tool removals', removeDuringReview: false, stopProjections: true },
 ]
 
-it.each(scenarios)('$name', async ({ removeDuringReview, stopProjections }) => {
+type Scenario = { removeDuringReview: boolean; stopProjections: boolean }
+// smh may ask for a subset of the scenarios; the observation is compared by smh.
+const inputs = (requestedInputs() as Scenario[] | undefined)
+  ?? scenarios.map(({ removeDuringReview, stopProjections }) => ({ removeDuringReview, stopProjections }))
+
+async function observeRemoval({ removeDuringReview, stopProjections }: Scenario) {
   const fixture = await mkdtemp(join(tmpdir(), 'dsh-tool-removal-proof-'))
   const adapter = new ScriptedAdapter(stopProjections)
   const audit: SessionEvent[] = []
@@ -200,14 +206,12 @@ it.each(scenarios)('$name', async ({ removeDuringReview, stopProjections }) => {
       event.type === 'tool/result' && event.data.message.toolCallId === calls[index]!.id)
     const removals = () => events().flatMap(event => event.type === 'developer/message'
       ? event.data.message.content.flatMap(block => block.type === 'tool-removal' ? [block.toolName] : []) : [])
-    const stages = JSON.parse(execFileSync(process.env.DSH_TOOL_REMOVAL_LEAN!, ['--web-stages'], {
-      encoding:'utf8', input:JSON.stringify({id:1,input:{removeDuringReview,stopProjections}})+'\n',
-    })).output
+    const stages: object[] = []
     async function checkpoint() {
       let oldReader = true
       try { void oldConsumer.sessionProjections } catch { oldReader = false }
-      expect({oldReader,preset:oldPermissions.current(agent.session),
-        files:await Promise.all([0,1,2].map(markerExists))}).toEqual(stages.shift())
+      stages.push({oldReader,preset:oldPermissions.current(agent.session),
+        files:await Promise.all([0,1,2].map(markerExists))})
     }
     await checkpoint()
     if (!removeDuringReview) {
@@ -336,13 +340,7 @@ it.each(scenarios)('$name', async ({ removeDuringReview, stopProjections }) => {
           || result.data.error?.reason?.includes(inactiveProjection) === true,
       }))),
     }
-    const binary = process.env.DSH_TOOL_REMOVAL_LEAN
-    if (!binary) throw new Error('DSH_TOOL_REMOVAL_LEAN is required')
-    const verdict = execFileSync(binary, {
-      input: JSON.stringify({ id: 1, input: { removeDuringReview, stopProjections }, output }) + '\n',
-      encoding: 'utf8', timeout: 3_000,
-    })
-    expect(JSON.parse(verdict), JSON.stringify({ output, faults, diagnostics })).toMatchObject({ verdict: 'accept' })
+    return { stages, ...output }
   } catch (error) {
     const transcript = audit.flatMap<{ seq: number; type: string; data: unknown }>(event => {
       switch (event.type) {
@@ -380,4 +378,10 @@ it.each(scenarios)('$name', async ({ removeDuringReview, stopProjections }) => {
       }
     }
   }
+}
+
+it.each(inputs)('removal (during review: $removeDuringReview, projections withdrawn: $stopProjections)', input => {
+  const binary = process.env.DSH_TOOL_REMOVAL_LEAN
+  if (!binary) throw new Error('DSH_TOOL_REMOVAL_LEAN is required')
+  return compareInputs(pathToFileURL(binary), '--observe', [input], observeRemoval)
 }, 95_000)

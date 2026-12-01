@@ -5,7 +5,7 @@ upstream=$(CDPATH='' cd -- "${DSH_UNIT37_UPSTREAM:-$unit/../../../upstream}" && 
 (cd "$unit/../../../lean/properties/gate/unit37-hook-identity" && lake build)
 stage=$(mktemp -d "$upstream/apps/web/tests/hook-identity-proof.XXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
-cp "$unit/hook-identity.e2e.ts" "$stage/"
+cp "$unit/hook-identity.e2e.ts" "$unit/../../shared/compare-predictions.mjs" "$unit/../../shared/probe-stream.mjs" "$stage/"
 cd "$upstream"
 # The original checkout retains its historical descriptor and test-lock controls.
 if [ "$(git rev-parse HEAD)" = "$(cat "$unit/../../baseline/original.rev")" ]; then

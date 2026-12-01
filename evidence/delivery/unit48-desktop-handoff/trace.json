@@ -29,8 +29,10 @@
       "lastLine": "  await ctx.sessionController.openWorkspacePath({ path, ...(action === 'reveal' ? { action }"
     },
     "model": [
+      "Unit48.HandoffRules.Spec",
       "Unit48.dispatch",
-      "Unit48.handoffReceipt"
+      "Unit48.handoffReceipt",
+      "Unit48.observe"
     ]
   },
   {
@@ -41,13 +43,14 @@
         1,
         9
       ],
-      "sha256": "d7e7e058ee5214f02b20334e3caf1357a38290173941fb03b6d310d0fe1b39f8",
+      "sha256": "9b8fed7924a079d39b01d8d96b6774ae31393381f03a323a150a1a35bf38cb60",
       "firstLine": "# 单元 48 · 交付文件的桌面打开",
-      "lastLine": "组件比较对生产 `present.open` 路由覆盖 O1、O2。O3 和真实 Launch Services 接收方由 macOS 用例检查。"
+      "lastLine": "组件比较对生产 `present.open` 路由覆盖 O1、O2。O3 和真实 Launch Services 接收方由 macOS 用例观察，与模型预测比较，并由独立 judge 判定 O1–O3。"
     },
     "model": [
       "Unit48.judge",
-      "Unit48.Rules.Spec"
+      "Unit48.Rules.Spec",
+      "Unit48.HandoffRules.Spec"
     ]
   }
 ]

@@ -12,8 +12,10 @@
       "lastLine": "The controller composes `ArchivedSessionGate` through `ctx.plugin`: it loads once the Agent registry, Session store, and Workspace registry exist and unwinds with the controller. Its `agent/pre-step` listener rejects a step proposed for an archived Session or for a subagent descendant of one — read through available Session headers, never a fork — so a late waking delivery ends its turn as `blocked` without a model request; unarchiving lifts the gate for the whole lineage. The Subagent runtime separately checks retained creation ancestors, covering managed descendants whose intermediate creators are offline. The work an archived Session still runs is reported and stopped by its owners through the Workspace registry's archive admission ([seam](../../workspace/workspace/README.md)): the running turn by the [Agent registry](../../core/agent/README.md), owned jobs by the [job registry seam](../../jobs/jobs/README.md), subagent descendants by the [Subagent](../../subagent/subagent/README.md) runtime, reminders by the [Schedule](../../schedule/schedule/README.md) plugin; this controller reports nothing itself."
     },
     "model": [
+      "Unit20.Rules.JournalSpec",
+      "Unit20.WebRules.a",
       "Unit20.durableSteps",
-      "Unit20.Rules.JournalSpec"
+      "Unit20.observe"
     ]
   },
   {
@@ -46,8 +48,27 @@
       "lastLine": "  }"
     },
     "model": [
-      "Unit20.frameOutputs",
-      "Unit20.Rules.FramesSpec"
+      "Unit20.Rules.FramesSpec",
+      "Unit20.Rules.strictRetired",
+      "Unit20.WebRules.conversation",
+      "Unit20.frameOutputs"
+    ]
+  },
+  {
+    "semantics": "R4 one follow per Session; switching shows only the selected Session",
+    "source": {
+      "path": "packages/api/session-controller/src/web/controller.ts",
+      "lines": [
+        32,
+        36
+      ],
+      "sha256": "33227a05d850de95a72ee9b6b2f873347bd260a82cfc923dc9954b8705a0ad27",
+      "firstLine": "  async *follow(request: SessionFollowRequest, signal: AbortSignal): AsyncIterable<SessionFollowFrame> {",
+      "lastLine": "    using listener = new EventListener(this.ctx, sessionId, signal, queue)"
+    },
+    "model": [
+      "Unit20.observe",
+      "Unit20.WebRules.b"
     ]
   },
   {
@@ -56,16 +77,18 @@
       "path": "proof/spec/recovery/unit20-result-stream-recovery.md",
       "lines": [
         1,
-        11
+        15
       ],
-      "sha256": "781d4ffa3203a1230912c0adc14ba7e44dd1b200a4d8f5562ff97a0354ff1559",
+      "sha256": "b511d601a3c0f735850aabc8eee7e56657ec8baa92a2fe445605f0c342f2f94d",
       "firstLine": "# 单元 20 · Web 结果流重连",
-      "lastLine": "Lean 规格以一个选定会话、下一期望序号和独立的临时尝试表示客户端。用例分别比较实际 Follow、独立读取的持久化日志、真实 Bash 文件写入和界面中的消息、调用 ID、输出及终态。"
+      "lastLine": "- **Q20a**　成功结算的临时回复何时撤下？R5 只说成功结算用持久化回复替换临时视图，客户端 JSDoc 说临时行在所属 step 结束时退场。帧组件的 judge 只检查文档写明的撤下时机，不要求成功尝试在 step 结束时撤下；要求撤下的严格读法在两版 108 个序列上都不拒绝。"
     },
     "model": [
       "Unit20.judge",
       "Unit20.Rules.JournalSpec",
-      "Unit20.Rules.FramesSpec"
+      "Unit20.Rules.FramesSpec",
+      "Unit20.Rules.FramesStrictSpec",
+      "Unit20.WebRules.Spec"
     ]
   }
 ]

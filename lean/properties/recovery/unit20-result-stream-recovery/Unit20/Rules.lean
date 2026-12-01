@@ -7,7 +7,9 @@ the raw inputs and observations and do not use the semantic model.
 session B's records interleaved and a page read answering a discovered gap.
 `frames` (R2 R5): the client fold of one live Assistant attempt. Its publication
 decisions are documented only for when transient rows retire, so this judge checks
-that and leaves the other decisions unconstrained. -/
+that and leaves the other decisions unconstrained. Whether a successful attempt must
+retire its rows by the end of its step is open (Q20a); `FramesStrictSpec` is that
+reading. -/
 
 open Lean
 
@@ -107,5 +109,24 @@ def FramesSpec (i : FramesInput) (o : FramesAnswer) : Prop :=
 
 instance (i : FramesInput) (o : FramesAnswer) : Decidable (FramesSpec i o) := by
   unfold FramesSpec; infer_instance
+
+/-- The strict reading of R5 (question Q20a): a successful attempt's transient rows are
+replaced by the persisted reply no later than the end of its step. When the attempt last
+finished `complete` and published, the step's end must retire its rows. -/
+def strictRetired (ops : List FrameOp) (answers : List String) : Bool :=
+  let rec go (published : Bool) : List (FrameOp × String) → Bool
+    | [] => true
+    | (op, a) :: rest =>
+      if op.name == "openAt" || op.name == "switchAway" then go false rest
+      else if op.name == "finish" then go (op.ending == some "complete" && a == "publish") rest
+      else if op.name == "closeStep" then (!published || a == "retire") && go false rest
+      else go published rest
+  go false (ops.zip answers)
+
+def FramesStrictSpec (i : FramesInput) (o : FramesAnswer) : Prop :=
+  (decide (FramesSpec i o) && strictRetired i.ops o.value) = true
+
+instance (i : FramesInput) (o : FramesAnswer) : Decidable (FramesStrictSpec i o) := by
+  unfold FramesStrictSpec; infer_instance
 
 end Unit20.Rules

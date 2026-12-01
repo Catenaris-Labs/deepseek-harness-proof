@@ -7,4 +7,4 @@
 - **F3 每个结果一张卡。** 子会话的每个结果显示为一张卡，名称和参数来自同一步骤的启动记录或声明；复用调用 ID 的两步各自一张卡。[工具卡组装](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/client/ui-conversation/README.md#conversation-assembly)
 - **F4 未启动的调用不执行。** 冷恢复后第二步的工具体执行次数为零。[冷恢复](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/core/agent-loop/README.md#failure-and-cancellation)
 
-组件比较对生产 `buildForkSeed` 和 Chat 组装器覆盖 F1–F3。F4 和真实冷恢复由 Web Host 用例检查。
+组件比较对生产 `buildForkSeed` 和 Chat 组装器覆盖 F1–F3。F4 和真实冷恢复由 Web Host 用例观察，与模型预测比较，并由独立 judge 判定 F2–F4。

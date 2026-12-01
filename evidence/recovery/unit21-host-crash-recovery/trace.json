@@ -12,8 +12,11 @@
       "lastLine": "</details>"
     },
     "model": [
-      "Unit21.restoredPrompts",
-      "Unit21.Rules.RestoreSpec"
+      "Unit21.Rules.RestoreSpec",
+      "Unit21.WebRules.inputs",
+      "Unit21.WebRules.turn",
+      "Unit21.observe",
+      "Unit21.restoredPrompts"
     ]
   },
   {
@@ -29,6 +32,8 @@
       "lastLine": "}"
     },
     "model": [
+      "Unit21.WebRules.tools",
+      "Unit21.observe",
       "Unit21.restoredPrompts",
       "Unit21.targetFrames"
     ]
@@ -41,14 +46,15 @@
         1,
         21
       ],
-      "sha256": "38eb5690e82cddd64dc167dd29e346e9d87353af817eae04b448ad5f7e6bb1dc",
+      "sha256": "327d4cc209907841c476468d43d3bbc793c6e41ce1609a10d7ba44e7301ca210",
       "firstLine": "# 单元 21 · Host 崩溃与冷恢复规格",
       "lastLine": "- **Q21a**　已领取的输入所在步骤已经结束、却没有落盘对应的 `user/message` 时，冷恢复要不要恢复它？上表只说“已领取，尚无对应 `user/message`”时恢复。修复版在步骤已结束时不恢复。组件比较中的独立 judge 在这种情况下两种结果都接受。"
     },
     "model": [
       "Unit21.judge",
       "Unit21.Rules.RestoreSpec",
-      "Unit21.Rules.TargetSpec"
+      "Unit21.Rules.TargetSpec",
+      "Unit21.WebRules.Spec"
     ]
   }
 ]

@@ -33,6 +33,42 @@
     ]
   },
   {
+    "semantics": "I2 a batch is checked before any of its calls is dispatched",
+    "source": {
+      "path": "packages/core/tools/README.md",
+      "lines": [
+        26,
+        98
+      ],
+      "sha256": "1928c7fc4cda4b19c72a94c9597f0d60df4d4acaed8fcc200e39ddaca74db714",
+      "firstLine": "## Use this package",
+      "lastLine": "A tool can retain pure `presentCall()` and `presentResult()` methods for Host-local consumers. The built-in Web Client does not consume those values. It selects a renderer through `tool.call.toolview` and derives card props from raw call arguments, result content, failure state, and persisted metadata. The [Client-derived presentation decision](../../../.agents/notes/implemented/architecture/2026-08-23-client-derived-tool-presentation.md) owns this transport split."
+    },
+    "model": [
+      "Unit31.admit",
+      "Unit31.observe",
+      "Unit31.BatchRules.rejected"
+    ]
+  },
+  {
+    "semantics": "I3 the Web assembles one tool card per step occurrence",
+    "source": {
+      "path": "packages/client/ui-conversation/README.md",
+      "lines": [
+        29,
+        53
+      ],
+      "sha256": "1cd65bc95695d663450f9df12d3c9cb504f7a7e60ed56c4038243da44c0b4005",
+      "firstLine": "## Conversation assembly",
+      "lastLine": "Target packages declaration-merge their snapshot and Location data maps, then register with `ctx.uiConversation.events.register(...)` and `ctx.uiConversation.views.register(...)`. A target reads its Session-owned source with `ctx.uiConversation.binding(binding).target(targetId)`. Registrations are Cordis effects and their returned disposers remove the contribution from the same registry. The shared request inspection serves every target: `ctx.uiConversation.inspectSystemPrompt(previous, event)` interprets system messages and positional replacements as immutable loaded-surface state. It selects the last nonempty surviving system node in surface order, retains only surviving replacement positions for chained rewrites, and withholds the prompt after an unindexed older endpoint until prepend replay supplies its order. Target-owned Definitions retain historical cards independently. `ctx.uiConversation.inspectRequestPrompt(previous, header, system)` classifies request changes against that effective prompt; ordinary messages and stream chunks require no system-state work."
+    },
+    "model": [
+      "Unit31.chatCards",
+      "Unit31.observe",
+      "Unit31.BatchRules.accepted"
+    ]
+  },
+  {
     "semantics": "I1–I3 rules snapshot",
     "source": {
       "path": "proof/spec/agents/unit31-same-turn-calls.md",
@@ -40,13 +76,14 @@
         1,
         9
       ],
-      "sha256": "3b26f590668a9bb724e265dd4f9923c2e7c16b65ad9edf595b37e6cec97aea92",
+      "sha256": "4af35a466f01428d238e76963c97eb95b2d784afb20a05a333d3400869042e97",
       "firstLine": "# 单元 31 · 同一轮的重复调用 ID 与工具卡",
-      "lastLine": "组件比较对回读校验器覆盖 I1 的判定条件。I2 和 I3 由真实 Host 与 Chrome 用例及运行时证书检查。"
+      "lastLine": "组件比较对回读校验器覆盖 I1 的判定条件。I2 和 I3 由真实 Host 与 Chrome 用例观察，与模型预测比较，并由独立 judge 判定；运行时证书另行检查。"
     },
     "model": [
       "Unit31.judge",
-      "Unit31.Rules.Spec"
+      "Unit31.Rules.Spec",
+      "Unit31.BatchRules.Spec"
     ]
   }
 ]

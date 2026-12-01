@@ -3,7 +3,8 @@
   "rules": "spec/gate/unit26-call-identity.md",
   "rulesSemantics": "rules snapshot",
   "rulesModel": [
-    "Unit26.Rules.Spec"
+    "Unit26.Rules.Spec",
+    "Unit26.CallRules.Spec"
   ],
   "entries": [
     {
@@ -32,6 +33,16 @@
       "to": "      return { kind: 'dispatch', exec }",
       "model": [
         "Unit26.trace"
+      ]
+    },
+    {
+      "semantics": "I3 approval requests, call records and audit events name the same call",
+      "path": "docs/subsystems/approval.md",
+      "section": "## Dispatch and audit",
+      "model": [
+        "Unit26.callPlan",
+        "Unit26.observe",
+        "Unit26.CallRules.rowOk"
       ]
     }
   ]

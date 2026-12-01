@@ -29,8 +29,9 @@
       "lastLine": "}"
     },
     "model": [
-      "Unit34.repairedRows",
-      "Unit34.forkView"
+      "Unit34.StepRules.f2",
+      "Unit34.forkView",
+      "Unit34.repairedRows"
     ]
   },
   {
@@ -46,8 +47,28 @@
       "lastLine": "</details>"
     },
     "model": [
-      "Unit34.repairedRows",
-      "Unit34.Rules.Spec"
+      "Unit34.Rules.Spec",
+      "Unit34.StepRules.f4",
+      "Unit34.observe",
+      "Unit34.repairedRows"
+    ]
+  },
+  {
+    "semantics": "F3 the Web assembles one card per result from its step's declaration",
+    "source": {
+      "path": "packages/client/ui-conversation/README.md",
+      "lines": [
+        29,
+        53
+      ],
+      "sha256": "1cd65bc95695d663450f9df12d3c9cb504f7a7e60ed56c4038243da44c0b4005",
+      "firstLine": "## Conversation assembly",
+      "lastLine": "Target packages declaration-merge their snapshot and Location data maps, then register with `ctx.uiConversation.events.register(...)` and `ctx.uiConversation.views.register(...)`. A target reads its Session-owned source with `ctx.uiConversation.binding(binding).target(targetId)`. Registrations are Cordis effects and their returned disposers remove the contribution from the same registry. The shared request inspection serves every target: `ctx.uiConversation.inspectSystemPrompt(previous, event)` interprets system messages and positional replacements as immutable loaded-surface state. It selects the last nonempty surviving system node in surface order, retains only surviving replacement positions for chained rewrites, and withholds the prompt after an unindexed older endpoint until prepend replay supplies its order. Target-owned Definitions retain historical cards independently. `ctx.uiConversation.inspectRequestPrompt(previous, header, system)` classifies request changes against that effective prompt; ordinary messages and stream chunks require no system-state work."
+    },
+    "model": [
+      "Unit34.scriptedCards",
+      "Unit34.observe",
+      "Unit34.StepRules.f3"
     ]
   },
   {
@@ -58,13 +79,14 @@
         1,
         10
       ],
-      "sha256": "aeae57c11fef83d7cc20803c0cdb398ef1779a951af180b1546220f918190179",
+      "sha256": "f6314937d114b45d64327e38620b39e7995ff8ce67fc7648e7ea2099b9ce70b2",
       "firstLine": "# 单元 34 · 同轮复用 callId，第二步已声明但尚未启动",
-      "lastLine": "组件比较对生产 `buildForkSeed` 和 Chat 组装器覆盖 F1–F3。F4 和真实冷恢复由 Web Host 用例检查。"
+      "lastLine": "组件比较对生产 `buildForkSeed` 和 Chat 组装器覆盖 F1–F3。F4 和真实冷恢复由 Web Host 用例观察，与模型预测比较，并由独立 judge 判定 F2–F4。"
     },
     "model": [
       "Unit34.judge",
-      "Unit34.Rules.Spec"
+      "Unit34.Rules.Spec",
+      "Unit34.StepRules.Spec"
     ]
   }
 ]

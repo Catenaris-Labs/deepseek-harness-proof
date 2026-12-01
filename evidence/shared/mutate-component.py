@@ -116,9 +116,10 @@ MUTATIONS = {
     "30": ("evidence/agents/unit30-child-rewake/bugs",
            ["packages/core/tools/src/pipeline.ts:263-292",
             "packages/subagent/subagent/src/continuation-messages.ts:141-176"]),
-    # The original reproduces issues 1 and 4 here; K1's cold read shares unit 39's reader.
-    "32": ("evidence/recovery/unit39-torn-result/bugs",
-           ["packages/session/session-persistence-jsonl/src/format.ts:417-522"]),
+    # The original reproduces issues 1 and 4 here (cards); patches and mutants change the
+    # Host's admission of a batch that repeats a call ID, which decides what K1 reads back.
+    "32": ("evidence/recovery/unit32-call-restart/bugs",
+           ["packages/core/tools/src/executor.ts:50-64", "packages/core/agent-loop/src/agent.ts:646-656"]),
     # The original reproduces issue 4 here (cards); patches and mutants change cold repair.
     "33": ("evidence/recovery/unit33-interrupted-step/bugs", ["packages/core/session/src/repair.ts:53-200"]),
     # The original reproduces issues 3 and 4 here (cards); the Host side is unit 33's recovery.
@@ -141,8 +142,8 @@ MUTATIONS = {
 
 # A Vitest suite on the real Host also needs the applications, the Web lane's config
 # and the snapshot fixtures; built client bundles are linked like `lib`.
-E2E_PATHS = ["apps", "native", "snapshots", "vitest.web.config.ts", "vitest.shared.ts", "tsconfig.host.json",
-             "tsconfig.client.json", "tsconfig.base.client.json", "pnpm-workspace.yaml"]
+E2E_PATHS = ["apps", "native", "snapshots", "vitest.config.ts", "vitest.web.config.ts", "vitest.shared.ts", "tsconfig.host.json",
+             "tsconfig.client.json", "tsconfig.base.client.json", "tsconfig.node.base.json", "pnpm-workspace.yaml"]
 
 
 def stage_original(stage, host, rev, e2e=False):
@@ -170,6 +171,19 @@ def stage_original(stage, host, rev, e2e=False):
             dest = tree / sub.relative_to(host)
             if dest.parent.is_dir() and not dest.exists():
                 shutil.copytree(sub, dest, symlinks=True)
+        # Node resolves a module's imports from its real path. A Host process started from
+        # a linked `apps/cli/lib` would load every workspace package from the original
+        # Host, so built code is copied as well; only the static Web bundle stays linked.
+        for sub in [*host.glob("packages/*/*/lib"), *host.glob("vendor/*/lib"), *host.glob("apps/*/lib"),
+                    *host.glob("native/*/packages/*/lib")]:
+            dest = tree / sub.relative_to(host)
+            if dest.parent.is_dir() and not dest.exists():
+                shutil.copytree(sub, dest, symlinks=True)
+        # Native binaries and the client build record are built outside `lib`.
+        for sub in [*host.glob("native/*/packages/*/bin"), *host.glob(".dsh-build")]:
+            dest = tree / sub.relative_to(host)
+            if dest.parent.is_dir() and not dest.exists():
+                dest.symlink_to(sub)
     else:
         (tree / "node_modules").symlink_to(host / "node_modules")
     for sub in [*host.glob("packages/*/*/node_modules"), *host.glob("packages/*/*/lib"),
@@ -192,7 +206,8 @@ def own_builds(tree, host, packages):
         lib = tree / package / "lib"
         if lib.is_symlink():
             lib.unlink()
-        shutil.copytree(host / package / "lib", lib, symlinks=True)
+        if not lib.exists():
+            shutil.copytree(host / package / "lib", lib, symlinks=True)
 
 
 def mutated_packages(sources, patches):

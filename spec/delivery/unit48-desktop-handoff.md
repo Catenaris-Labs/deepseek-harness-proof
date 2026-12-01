@@ -6,4 +6,4 @@
 - **O2 越界请求不交接。** 序号不在交付记录范围内时，请求失败，不打开任何文件。[交付打开](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/client/ui-deliverables/README.md)
 - **O3 打开的是交付的那个文件。** 本机接收方收到的路径和内容与交付记录一致。
 
-组件比较对生产 `present.open` 路由覆盖 O1、O2。O3 和真实 Launch Services 接收方由 macOS 用例检查。
+组件比较对生产 `present.open` 路由覆盖 O1、O2。O3 和真实 Launch Services 接收方由 macOS 用例观察，与模型预测比较，并由独立 judge 判定 O1–O3。

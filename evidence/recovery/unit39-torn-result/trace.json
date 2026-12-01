@@ -52,6 +52,24 @@
     ]
   },
   {
+    "semantics": "T4 cold recovery settles an unknown call and never re-runs it",
+    "source": {
+      "path": "packages/core/agent-loop/README.md",
+      "lines": [
+        128,
+        136
+      ],
+      "sha256": "1fcd30bf65c975f388ab16f4a659be6880aa9e999e127169c1f6fca95a161155",
+      "firstLine": "### Failure and cancellation",
+      "lastLine": "</details>"
+    },
+    "model": [
+      "Unit39.recoverRows",
+      "Unit39.observe",
+      "Unit39.WebRules.t4"
+    ]
+  },
+  {
     "semantics": "T1–T4 and Q39a rules snapshot",
     "source": {
       "path": "proof/spec/recovery/unit39-torn-result.md",
@@ -59,14 +77,15 @@
         1,
         14
       ],
-      "sha256": "a0ad0ec40d0cd38b14880fc9fe2ff89d8aab6d4bd78aef2daad1599f391b8b27",
+      "sha256": "e4f2993152710437e913f1d75b18991466476cc8c8ef07c479cdfb5b4a515de3",
       "firstLine": "# 单元 39 · 日志撕裂与结果未知后的再次提议",
       "lastLine": "- **Q39a**　可恢复模式下，无法解析的完整行（带换行）算可恢复尾部还是已提交损坏？README 一处说完整的已提交帧出错按损坏拒绝，一处提到可恢复尾部可以包含无法解析的行。实现容忍末尾这一行和其后一条完整行，第二条完整行到来时才报损坏。严格读法（无法解析的完整行一律拒绝）在两版各拒绝 10 个组件用例中的 3 个，都是可恢复模式下出现这种行的情况。"
     },
     "model": [
       "Unit39.judge",
       "Unit39.Rules.FramingSpec",
-      "Unit39.Rules.PhysicalSpec"
+      "Unit39.Rules.PhysicalSpec",
+      "Unit39.WebRules.Spec"
     ]
   }
 ]

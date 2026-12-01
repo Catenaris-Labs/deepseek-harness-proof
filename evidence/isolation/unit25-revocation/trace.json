@@ -51,6 +51,24 @@
     ]
   },
   {
+    "semantics": "V3 a job belongs to its owning Session's lifecycle, not to its viewers",
+    "source": {
+      "path": "docs/subsystems/jobs.md",
+      "lines": [
+        25,
+        65
+      ],
+      "sha256": "16b2269c78407749b1646ba653f614cf90d0b70a889db093d3544952ff56fe68",
+      "firstLine": "## Session lifecycle records",
+      "lastLine": "```"
+    },
+    "model": [
+      "Unit25.producer",
+      "Unit25.observe",
+      "Unit25.JobRules.Spec"
+    ]
+  },
+  {
     "semantics": "V1–V3 rules snapshot",
     "source": {
       "path": "proof/spec/isolation/unit25-revocation.md",
@@ -58,14 +76,15 @@
         1,
         9
       ],
-      "sha256": "d09ee0389669973b5df2c3729fd5ca5b7cfbc02708c67286ecea68d54e80c9e0",
+      "sha256": "6df67db2e0a440f10cf5324231c4b0f3bfa9b10e17a8a338eaff276c6e1be318",
       "firstLine": "# 单元 25 · 会话授权撤销与文件版本",
-      "lastLine": "组件比较对生产会话媒体路由覆盖 V1。原版的版本号由文件元数据（设备、inode、大小、修改时间）组成，不由内容决定，组件比较的 24 个输入全部违反 V1；Chrome 用例另在元数据检查与读取之间替换文件，复现返回新字节的情况（问题 #7）。修复版以内容摘要为版本号，全部满足。V2、V3 由真实 Web Host 用例检查。"
+      "lastLine": "组件比较对生产会话媒体路由覆盖 V1。原版的版本号由文件元数据（设备、inode、大小、修改时间）组成，不由内容决定，组件比较的 24 个输入全部违反 V1；Chrome 用例另在元数据检查与读取之间替换文件，复现返回新字节的情况（问题 #7）。修复版以内容摘要为版本号，全部满足。V2、V3 由真实 Web Host 用例检查；其中任务用例的观察与模型预测比较，并由独立 judge 判定 V2、V3。"
     },
     "model": [
       "Unit25.Rules.Spec",
       "Unit25.Rules.VisibilitySpec",
-      "Unit25.UrlBindsBody"
+      "Unit25.UrlBindsBody",
+      "Unit25.JobRules.Spec"
     ]
   }
 ]

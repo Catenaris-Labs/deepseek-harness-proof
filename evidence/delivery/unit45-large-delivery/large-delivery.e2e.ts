@@ -1,18 +1,22 @@
-import { execFileSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { chromium,type Browser } from 'playwright'
 import { expect,it } from 'vitest'
 import { seedDelivery, downloadWithCheckpoints } from './seeded-delivery.ts'
 import { launchWebScaffold, readPersistedEvents, type WebScaffold } from '../scaffold.ts'
 import { newEnglishPage } from '../support.ts'
+import { compareInputs, requestedInputs } from './compare-predictions.mjs'
 
 const limit = 4*1024*1024
 const digest = (b:Buffer) => createHash('sha256').update(b).digest('hex')
-it.each(['exact','over'])('downloads an original file through the real delivery card (%s)', async mode => {
+// smh may ask for one size; the observation is compared by smh.
+const inputs = (requestedInputs() as { mode: string }[] | undefined) ?? [{ mode: 'exact' }, { mode: 'over' }]
+
+async function observeDownload({ mode }: { mode: string }) {
   const world = await mkdtemp(join(tmpdir(),'u45-'))
   let scaffold:WebScaffold | undefined, browser:Browser | undefined
   try {
@@ -38,43 +42,36 @@ it.each(['exact','over'])('downloads an original file through the real delivery 
     await card.getByRole('button',{name:/^Preview /u}).click({button:'right'})
     const download = page.getByRole('menuitem',{name:'Download',exact:true})
     const fail = page.getByText('Could not save. Check the source and destination, then retry.',{exact:true})
-    const browserInput = {limit, size:bytes.length, digest:digest(bytes)}
-    const frames = JSON.parse(execFileSync(process.env.DSH_U45_LEAN!, ['--transfer'], {
-      input: JSON.stringify({id:1,input:browserInput}) + '\n', encoding:'utf8',
-    })).output
-    let index = 0
+    const original = digest(bytes)
+    const frames: object[] = []
     async function sample() {
-      expect({downloads:files.length, digest:downloaded, failed:await fail.count()>0,
-        card:await card.isVisible()}).toEqual(frames[index++])
+      frames.push({downloads:files.length, matches:downloaded === null ? null : downloaded === original,
+        failed:await fail.count()>0, card:await card.isVisible()})
     }
     let downloaded:string | null = null
     if (mode === 'exact') {
       const [saved] = await Promise.all([page.waitForEvent('download'),downloadWithCheckpoints(page, download, sample)])
       expect(saved.suggestedFilename()).toBe(filename)
-      const original = await readFile(await saved.path())
-      expect(original.equals(bytes)).toBe(true)
-      downloaded = digest(original)
+      downloaded = digest(await readFile(await saved.path()))
     } else {
       await downloadWithCheckpoints(page, download, sample)
-      await fail.first().waitFor()
+      await fail.first().waitFor().catch(() => {})
     }
     await sample()
-    expect(index).toBe(frames.length)
     const journal = await readPersistedEvents(scaffold,id)
-    expect(journal.filter(e => e.type === 'deliverables/presented').map(e => e.data.files)).toEqual([[{path}]])
-    const trace = {limit,size:bytes.length,original:digest(bytes),downloaded,downloads:files.length,
-      refused:await fail.count()>0,card:await card.count() === 1}
-    function judge(output:object,reason?:string) {
-      const reply = execFileSync(process.env.DSH_U45_LEAN!,{encoding:'utf8',input:JSON.stringify({id:1,input:mode,output})+'\n'})
-      expect(JSON.parse(reply)).toMatchObject(reason ? {verdict:'reject',reason} : {verdict:'accept'})
-    }
-    judge(trace)
-    judge({...trace,downloaded:mode === 'over' ? trace.original : '0'.repeat(64)},'content')
-    judge({...trace,downloads:files.length+1},'browser outcome')
-    judge({...trace,card:false},'delivery record')
+    const recordKept = JSON.stringify(journal.filter(e => e.type === 'deliverables/presented').map(e => e.data.files))
+      === JSON.stringify([[{path}]])
+    return { frames, overLimit: bytes.length > limit, downloaded: downloaded === null ? null : downloaded === original,
+      downloads: files.length, refused: await fail.count() > 0, card: await card.count() === 1, recordKept }
   } finally {
     try { await browser?.close() } finally {
       try { await scaffold?.close() } finally { await rm(world,{recursive:true,force:true}) }
     }
   }
-},60000)
+}
+
+it.each(inputs)('downloads an original file through the real delivery card ($mode)', input => {
+  const binary = process.env.DSH_U45_LEAN
+  if (!binary) throw new Error('Run this suite through evidence/delivery/unit45-large-delivery/run.sh')
+  return compareInputs(pathToFileURL(binary), '--observe', [input], observeDownload)
+}, 60000)

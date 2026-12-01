@@ -1,14 +1,15 @@
 {
   "unit": "evidence/recovery/unit40-job-follow",
   "rules": "spec/recovery/unit40-job-follow.md",
-  "rulesSemantics": "J1\u2013J4 rules snapshot",
+  "rulesSemantics": "J1–J4 rules snapshot",
   "rulesModel": [
     "Unit40.judge",
-    "Unit40.Rules.Spec"
+    "Unit40.Rules.Spec",
+    "Unit40.FollowRules.Spec"
   ],
   "entries": [
     {
-      "semantics": "J1\u2013J3 the bounded ring, absolute reads and evicted-output reporting",
+      "semantics": "J1–J3 the bounded ring, absolute reads and evicted-output reporting",
       "path": "docs/subsystems/jobs.md",
       "section": "## The output ring",
       "model": [
@@ -33,6 +34,16 @@
       "model": [
         "Unit40.readChunks",
         "Unit40.lost"
+      ]
+    },
+    {
+      "semantics": "J4 a Web follower resumes from its cursor and receives the end once",
+      "path": "packages/api/job-controller/README.md",
+      "section": "## Use this package",
+      "model": [
+        "Unit40.followStages",
+        "Unit40.observe",
+        "Unit40.FollowRules.timelines"
       ]
     }
   ]

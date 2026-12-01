@@ -2,13 +2,41 @@
   "unit": "evidence/gate/unit12-tool-removal",
   "rules": "spec/gate/unit12-tool-removal.md",
   "rulesSemantics": "T1–T4 rules snapshot",
-  "rulesModel": ["Unit12.judge", "Unit12.Rules.Spec"],
+  "rulesModel": [
+    "Unit12.judge",
+    "Unit12.Rules.Spec",
+    "Unit12.WebRules.Spec"
+  ],
   "entries": [
-    {"semantics": "T1 dispatch re-resolves the tool; a removed binding is UNKNOWN_TOOL", "path": "packages/core/tools/src/pipeline.ts",
-     "from": "  private async dispatchToolBody(exec: MutableToolRunContext): Promise<ToolExecutionResult> {", "to": "      exec.signal = wrapperSignal",
-     "model": ["Unit12.finishAllowedReview", "Unit12.Rules.next"]},
-    {"semantics": "T3 disposal cancels the turn with the disposed cause", "path": "packages/core/agent-loop/src/index.ts",
-     "from": "    const teardown = (): Promise<void> => (disposing ??= (async () => {", "to": "machine.cancel({ kind: 'disposed' }, { keepInbox: !ready })",
-     "model": ["Unit12.withdrawProjections", "Unit12.Rules.next"]}
+    {
+      "semantics": "T1 dispatch re-resolves the tool; a removed binding is UNKNOWN_TOOL",
+      "path": "packages/core/tools/src/pipeline.ts",
+      "from": "  private async dispatchToolBody(exec: MutableToolRunContext): Promise<ToolExecutionResult> {",
+      "to": "      exec.signal = wrapperSignal",
+      "model": [
+        "Unit12.finishAllowedReview",
+        "Unit12.Rules.next"
+      ]
+    },
+    {
+      "semantics": "T3 disposal cancels the turn with the disposed cause",
+      "path": "packages/core/agent-loop/src/index.ts",
+      "from": "    const teardown = (): Promise<void> => (disposing ??= (async () => {",
+      "to": "machine.cancel({ kind: 'disposed' }, { keepInbox: !ready })",
+      "model": [
+        "Unit12.withdrawProjections",
+        "Unit12.Rules.next"
+      ]
+    },
+    {
+      "semantics": "T4 a retained projection handle outlives the service; a stale getter fails",
+      "path": "packages/session/session-projection/README.md",
+      "section": "## Use this package",
+      "model": [
+        "Unit12.browserStages",
+        "Unit12.observeRun",
+        "Unit12.WebRules.lifecycle"
+      ]
+    }
   ]
 }

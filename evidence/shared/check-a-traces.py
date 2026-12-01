@@ -36,6 +36,12 @@ def check_unit(directory, root, html, smh, patched):
                 ['git', 'show', f'{pinned_revision(False)}:{source}'], cwd=UPSTREAM))
     subprocess.run([smh, 'trace', 'check', manifest, '--root', root], check=True)
     models = ['--model', ROOT / 'lean/properties' / project]
+    # A unit may name another unit's declarations (a shared recovery plan or card
+    # projection); their package is read as a further model directory.
+    own = 'Unit' + directory.name[4:].split('-')[0]
+    for unit in sorted({name.split('.')[0] for entry in entries for name in entry['model']} - {own}):
+        if re.fullmatch(r'Unit\d+', unit):
+            models.extend(['--model', next((ROOT / 'lean/properties').glob(f'*/unit{unit[4:]}-*'))])
     if directory.name == 'unit4-args':
         models.extend(['--model', ROOT / 'evidence/shared/certificates/ToolIdentity.lean'])
     subprocess.run([smh, 'trace', 'view', manifest, '--root', root, *models,

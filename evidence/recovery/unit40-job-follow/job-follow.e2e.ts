@@ -1,12 +1,13 @@
-import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { copyFile, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { expect, it } from 'vitest'
 import WebSocket from 'ws'
 import type { JobFollowFrame } from '@deepseek-ai/dsh-api-job-controller/types'
 import { launchWebHost, type RealHost } from './web-host.ts'
+import { compareInputs, requestedInputs } from './compare-predictions.mjs'
 
 const unit = process.env.DSH_UNIT40_DIR!
 async function follow(url: string, jobId: string, from?: number) {
@@ -38,7 +39,10 @@ async function follow(url: string, jobId: string, from?: number) {
     } }
 }
 
-it.each(['retained','evicted'])('resumes a real follow socket when its cursor is %s',async mode => {
+// smh may ask for one ring mode; the follow observation is compared by smh.
+const inputs = (requestedInputs() as { mode: string }[] | undefined) ?? [{ mode: 'retained' }, { mode: 'evicted' }]
+
+async function observeFollow({ mode }: { mode: string }) {
   const world = await realpath(await mkdtemp(join(tmpdir(),'dsh-u40-')))
   const sockets: Awaited<ReturnType<typeof follow>>[] = []
   let host: RealHost | undefined
@@ -65,9 +69,7 @@ it.each(['retained','evicted'])('resumes a real follow socket when its cursor is
       sockets.push(socket)
       return socket
     }
-    const plan = JSON.parse(execFileSync(join(unit,'../../../lean/properties/recovery/unit40-job-follow/.lake/build/bin/unit40-judge'), ['--follow'], {
-      input:JSON.stringify({id:1,input:mode === 'evicted' ? 12 : 64})+'\n',encoding:'utf8',
-    })).output
+    const timelines: [string, number, string][][] = []
     function timeline(frames: JobFollowFrame[]) {
       const events: [string, number, string][] = []
       for (const f of frames) {
@@ -86,7 +88,7 @@ it.each(['retained','evicted'])('resumes a real follow socket when its cursor is
     expect(first.frames[0]).toMatchObject({type:'opened',from:0,job:{id:jobId,status:'running'}})
     const read = outputs(first.frames)[0]
     expect(read.chunks).toMatchObject([{channel:'stdout',at:0,text:'头\n'}])
-    expect(timeline(first.frames)).toEqual(plan[0])
+    timelines.push(timeline(first.frames))
     await first.close()
     await writeFile(join(world,'burst'),'')
     await expect.poll(() => host!.messages.some(m => m.boundary === 'burst-committed')).toBe(true)
@@ -95,37 +97,26 @@ it.each(['retained','evicted'])('resumes a real follow socket when its cursor is
     const anchor = resumed.frames[0]
     if (anchor.type !== 'opened') throw new Error('Reconnect has no initial anchor')
     expect(anchor).toMatchObject({from:read.next,job:{id:jobId,status:'running',output:{total:22}}})
-    expect(timeline(resumed.frames)).toEqual(plan[1])
+    timelines.push(timeline(resumed.frames))
     await writeFile(join(world,'finish'),'')
     await expect.poll(resumed.ended).toBe(true)
-    expect(timeline(resumed.frames)).toEqual(plan[2])
+    timelines.push(timeline(resumed.frames))
     const status = resumed.frames.at(-1)
     if (status?.type !== 'status') throw new Error('Missing final job status')
     expect(status.job).toMatchObject({id:jobId,status:'completed'})
     expect(resumed.frames.slice(1,-1).every(f => f.type === 'output')).toBe(true)
     const received = outputs(resumed.frames)
-    expect(received.flatMap(f => f.chunks.map(c => c.channel))).toEqual(mode === 'retained'
-      ? ['stderr','stdout','stderr','stdout'] : ['stdout','stderr','stdout'])
     await resumed.close()
     const eof = await connect(received.at(-1)!.next)
     await expect.poll(eof.ended).toBe(true)
-    expect(timeline(eof.frames)).toEqual(plan[3])
+    timelines.push(timeline(eof.frames))
     expect(eof.frames.map(f => f.type)).toEqual(['opened','status'])
     expect(eof.frames[0]).toMatchObject({from:23,job:{id:jobId,status:'completed'}})
     expect(eof.frames[1]).toMatchObject({job:status.job})
     expect(sockets.flatMap(s => s.errors)).toEqual([])
     const frames = received.map(f => ({next:f.next,lossy:!!f.lossy,chunks:f.chunks.map(c => ({atByte:c.at,value:c.text}))}))
-    const trace = {cursor:anchor.from,earliest:anchor.job.output.earliest,frames,terminal:status.job.output.total,eofFrames:outputs(eof.frames).length}
-    function judge(output: object,reason?: string) {
-      const reply = execFileSync(join(unit,'../../../lean/properties/recovery/unit40-job-follow/.lake/build/bin/unit40-judge'),
-        {input:JSON.stringify({id:1,input:mode,output})+'\n',encoding:'utf8'})
-      expect(JSON.parse(reply)).toMatchObject(reason ? {verdict:'reject',reason} : {verdict:'accept'})
-    }
-    judge(trace)
-    judge({...trace,frames:[{...frames[0],lossy:!frames[0].lossy},...frames.slice(1)]},'loss flag')
-    judge({...trace,frames:[{...frames[0],next:frames[0].next+1},...frames.slice(1)]},'wrong next')
-    judge({...trace,frames:[{...frames[0],chunks:[{...frames[0].chunks[0],atByte:0}]},...frames.slice(1)]},'discontinuous bytes')
-    judge({...trace,eofFrames:1},'wrong end')
+    return { timelines, cursor: anchor.from, earliest: anchor.job.output.earliest, frames,
+      terminal: status.job.output.total, eofFrames: outputs(eof.frames).length }
   } catch (error) {
     throw new Error(String(error)+'\n'+JSON.stringify(sockets.map(s => s.errors))+'\n'+host?.log().slice(-1800),{cause:error})
   } finally {
@@ -133,4 +124,9 @@ it.each(['retained','evicted'])('resumes a real follow socket when its cursor is
       try { await host?.close() } finally { await rm(world,{recursive:true,force:true}) }
     }
   }
-},45000)
+}
+
+it.each(inputs)('resumes a real follow socket when its cursor is $mode', input => {
+  return compareInputs(pathToFileURL(join(unit, '../../../lean/properties/recovery/unit40-job-follow/.lake/build/bin/unit40-judge')),
+    '--observe', [input], observeFollow)
+}, 45000)

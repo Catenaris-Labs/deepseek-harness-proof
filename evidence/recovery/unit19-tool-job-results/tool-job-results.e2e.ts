@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { pathToFileURL } from 'node:url'
 import { existsSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -12,8 +13,9 @@ import type { SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-tool-executor-ptc/types'
 import type { JobFollowFrame } from '@deepseek-ai/dsh-api-job-controller/types'
-import { launchWebScaffold, readPersistedEvents, watchConsole, type WebScaffold } from './scaffold.ts'
-import { connectFreshWorkspace, newEnglishPage, showSessionPanel } from './support.ts'
+import { compareInputs, requestedInputs } from './compare-predictions.mjs'
+import { launchWebScaffold, readPersistedEvents, watchConsole, type WebScaffold } from '../scaffold.ts'
+import { connectFreshWorkspace, newEnglishPage, showSessionPanel } from '../support.ts'
 
 const provider = 'unit19-scripted'
 const model = 'unit19-model'
@@ -119,11 +121,13 @@ function readOutcome(idValue: Slot, content: string, failed: boolean) {
   return { id: idValue, payload: { value, failed } }
 }
 
-it.each(['native', 'ptc'] as const)('%s commits reverse-completing reads under the correct call IDs', async (mode) => {
+type ReadMode = 'native' | 'ptc'
+// smh may ask for one mode; the parallel-read observation is compared by smh.
+const readInputs = (requestedInputs() as { mode: ReadMode }[] | undefined) ?? [{ mode: 'native' }, { mode: 'ptc' }]
+
+async function observeReads({ mode }: { mode: ReadMode }) {
   const fixture = await mkdtemp(join(tmpdir(), 'dsh-tool-results-'))
-  const plan = JSON.parse(execFileSync(process.env.DSH_TOOL_JOB_RESULTS_LEAN!, ['--predict'], {
-    input: JSON.stringify({id: 1, input: ['c','b','a']}) + '\n', encoding: 'utf8',
-  })).output
+  const committedAfter: number[] = []
   const gates = { a: Promise.withResolvers<void>(), b: Promise.withResolvers<void>(), c: Promise.withResolvers<void>() }
   const starts: string[] = []
   const physicalCompletion: string[] = []
@@ -194,12 +198,12 @@ for (const [index, row] of rows.entries()) {
     gates.c.resolve()
     await expect.poll(() => physicalCompletion, { timeout: limit }).toEqual(['c'])
     const committed = () => live.filter(e => e.type === (mode === 'ptc' ? 'tool/ptc-dispatch' : 'tool/result'))
-    expect(committed()).toHaveLength(plan[0].length)
+    committedAfter.push(committed().length)
     gates.b.resolve()
     await expect.poll(() => physicalCompletion, { timeout: limit }).toEqual(['c', 'b'])
     const beforeHead = live.filter(event => event.type === (mode === 'ptc' ? 'tool/ptc-dispatch' : 'tool/result'))
       .map(event => event.seq.toString())
-    expect(committed()).toHaveLength(plan[1].length)
+    committedAfter.push(committed().length)
     gates.a.resolve()
     expect(await settled).toBe(session)
 
@@ -210,9 +214,11 @@ for (const [index, row] of rows.entries()) {
       ['tool/call', 'tool/result', 'tool/ptc-dispatch-start', 'tool/ptc-dispatch'].includes(event.type))
     expect(relevant(persisted)).toEqual(relevant(live))
     let commits: ReturnType<typeof readOutcome>[]
+    let ids: string[]
+    let parents: boolean[] = []
     if (mode === 'native') {
       const calls = persisted.filter(event => event.type === 'tool/call')
-      expect(calls.map(event => event.data.callId)).toEqual(slots.map(slot => id(`read-${slot}`)))
+      ids = calls.map(event => event.data.callId.replace(id('read-'), ''))
       expect(calls.map(event => JSON.parse(event.data.arguments).file_path)).toEqual(slots.map(pathFor))
       commits = persisted.filter(event => event.type === 'tool/result').map(event => {
         const call = calls.find(entry => entry.data.callId === event.data.message.toolCallId)
@@ -223,12 +229,11 @@ for (const [index, row] of rows.entries()) {
       })
     } else {
       const calls = persisted.filter(event => event.type === 'tool/ptc-dispatch-start')
-      const orderedIds = ['1', '2', '3'].map(ordinal => `${id('root-reads')}:ptc:${ordinal}`)
-      expect(calls.map(event => event.data.subCallId)).toEqual(orderedIds)
-      expect(calls.map(event => event.data.parentCallId)).toEqual(slots.map(() => id('root-reads')))
+      ids = calls.map(event => event.data.subCallId.replace(`${id('root-reads')}:ptc:`, ''))
+      parents = calls.map(event => event.data.parentCallId === id('root-reads'))
       expect(calls.map(event => (event.data.arguments as { file_path: string }).file_path)).toEqual(slots.map(pathFor))
       const results = persisted.filter(event => event.type === 'tool/ptc-dispatch')
-      expect(results.map(event => event.data.subCallId)).toEqual(orderedIds)
+      expect(results.map(event => event.data.subCallId)).toEqual(calls.map(event => event.data.subCallId))
       expect(results.map(event => [event.data.parentCallId, event.data.arguments]))
         .toEqual(calls.map(event => [event.data.parentCallId, event.data.arguments]))
       commits = results.map(event => {
@@ -238,11 +243,7 @@ for (const [index, row] of rows.entries()) {
       })
     }
     expect(consoleWatch.pageErrors).toEqual([])
-    expect(commits).toEqual(plan[2])
-    expect(received).toEqual(plan[2])
-    checkLean(mode === 'native' ? 'nativeReads' : 'ptcReads', {
-      parallel: { starts, physicalCompletion, beforeHead, commits, received }, jobs: null,
-    })
+    return { starts, physicalCompletion, committedAfter, beforeHead, commits, received, ids, parents }
   } catch (error) {
     failed = true
     throw new Error(`Failed while ${stage}: ${String(error)}`, { cause: error })
@@ -258,6 +259,12 @@ for (const [index, row] of rows.entries()) {
       }
     }
   }
+}
+
+it.each(readInputs)('$mode commits reverse-completing reads under the correct call IDs', input => {
+  const binary = process.env.DSH_TOOL_JOB_RESULTS_LEAN
+  if (!binary) throw new Error('Run this suite through evidence/recovery/unit19-tool-job-results/run.sh')
+  return compareInputs(pathToFileURL(binary), '--observe', [input], observeReads)
 }, 100_000)
 
 const jobLabels = ['A', 'B', 'C', 'F'] as const
@@ -328,7 +335,8 @@ async function observeFollow(page: Page) {
   return opened
 }
 
-it.each(['native', 'ptc'] as const)('%s joins job start, snapshots, and output by job ID', async (mode) => {
+// An smh run of the parallel-read observation skips the job cases.
+it.skipIf(process.env.SMH_FLAG === '--observe').each(['native', 'ptc'] as const)('%s joins job start, snapshots, and output by job ID', async (mode) => {
   const fixture = await mkdtemp(join(tmpdir(), 'dsh-job-ownership-'))
   const failure = Promise.withResolvers<JobOutcome>()
   const allowRunningRead = Promise.withResolvers<void>()

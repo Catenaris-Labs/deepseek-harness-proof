@@ -6,4 +6,4 @@
 - **I2 拒绝时没有工具体。** 守卫拒绝的调用不进入执行包装器和工具体，仍以结果事件结束。[工具调用管线](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/core/tools/README.md#use-this-package)
 - **I3 审批与审计归属同一调用。** 审批请求、调用与结果记录、审计事件都归属同一调用身份。[审批分派与审计](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/docs/subsystems/approval.md#dispatch-and-audit)
 
-组件比较驱动生产工具管线，覆盖 I1、I2。I3 由真实 Web 用例检查。
+组件比较驱动生产工具管线，覆盖 I1、I2。I3 由真实 Web 用例观察，与模型预测比较，并由独立 judge 判定。

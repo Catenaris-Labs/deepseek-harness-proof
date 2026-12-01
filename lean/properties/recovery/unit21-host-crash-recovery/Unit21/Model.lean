@@ -255,6 +255,32 @@ def judge (scenario : InboxRecoveryScenario) (out : InboxRecoveryObservation) : 
     return "a durably accepted prompt without a user/message must remain recoverable"
   none
 
+structure ObserveInput where
+  scenario : InboxRecoveryScenario
+  deriving FromJson
+
+/-- The semantic model's prediction of the Web crash-recovery observation for one crash
+cut: the frames of `hostSteps` (with restoration) along the suite's operations, ending
+with one more retry when an input was restored, and the facts `judge` accepts. -/
+def observe (i : ObserveInput) : Json :=
+  let (effects, users, expected) := crashCut i.scenario
+  let inbox : List InboxEvent := match i.scenario with
+    | .queued => [.inserted ⟨⟨"request"⟩, ⟨"U21_QUEUED"⟩⟩]
+    | .claimed => [.inserted ⟨⟨"request"⟩, ⟨"U21_CLAIMED"⟩⟩, .claimed]
+    | _ => []
+  let pending := (recoverInbox true (inbox.foldl inboxStep {})).queued.toList.map (fun m => m.messageId.raw)
+  let ops : List HostAction := [.cut, .crash, .cold, .retry, .crash, .cold, .retry, .wake] ++
+    (if pending.isEmpty then [] else [.retry])
+  let later := users ++ pending ++ ["U21_WAKE"]
+  Json.mkObj [
+    ("frames", toJson (hostSteps ⟨i.scenario, true, ops⟩)),
+    ("beforeEffects", toJson effects), ("recoveredEffects", toJson effects), ("afterWakeEffects", toJson effects),
+    ("beforeUsers", toJson users), ("lastUsers", toJson later), ("recoveredQueue", toJson pending),
+    ("recoveredResults", toJson expected), ("nextModelUsers", toJson later), ("nextModelResults", toJson expected),
+    ("repairEnds", toJson ["interrupted"]), ("passiveReadPreservedDisk", toJson true), ("prefixUnchanged", toJson true),
+    ("repairIdempotent", toJson true), ("sameRequestAccepted", toJson true), ("restartModelRequests", toJson (0 : Nat)),
+    ("crashes", toJson (2 : Nat))]
+
 inductive PromptOp | insert | claim | admit | remove | closeStep
   deriving FromJson
 

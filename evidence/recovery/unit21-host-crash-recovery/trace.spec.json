@@ -2,12 +2,36 @@
   "unit": "evidence/recovery/unit21-host-crash-recovery",
   "rules": "spec/recovery/unit21-host-crash-recovery.md",
   "rulesSemantics": "cold recovery table and Q21a rules snapshot",
-  "rulesModel": ["Unit21.judge", "Unit21.Rules.RestoreSpec", "Unit21.Rules.TargetSpec"],
+  "rulesModel": [
+    "Unit21.judge",
+    "Unit21.Rules.RestoreSpec",
+    "Unit21.Rules.TargetSpec",
+    "Unit21.WebRules.Spec"
+  ],
   "entries": [
-    {"semantics": "cold recovery closes interrupted turns and keeps the committed prefix", "path": "packages/core/agent-loop/README.md",
-     "section": "### Failure and cancellation", "model": ["Unit21.restoredPrompts", "Unit21.Rules.RestoreSpec"]},
-    {"semantics": "the closer restores claimed input and closes open tool calls", "path": "packages/core/session/src/repair.ts",
-     "from": "export function openTurnClosers(", "until": "}",
-     "model": ["Unit21.restoredPrompts", "Unit21.targetFrames"]}
+    {
+      "semantics": "cold recovery closes interrupted turns and keeps the committed prefix",
+      "path": "packages/core/agent-loop/README.md",
+      "section": "### Failure and cancellation",
+      "model": [
+        "Unit21.Rules.RestoreSpec",
+        "Unit21.WebRules.inputs",
+        "Unit21.WebRules.turn",
+        "Unit21.observe",
+        "Unit21.restoredPrompts"
+      ]
+    },
+    {
+      "semantics": "the closer restores claimed input and closes open tool calls",
+      "path": "packages/core/session/src/repair.ts",
+      "from": "export function openTurnClosers(",
+      "until": "}",
+      "model": [
+        "Unit21.WebRules.tools",
+        "Unit21.observe",
+        "Unit21.restoredPrompts",
+        "Unit21.targetFrames"
+      ]
+    }
   ]
 }

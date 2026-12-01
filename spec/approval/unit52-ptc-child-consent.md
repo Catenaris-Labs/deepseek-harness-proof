@@ -7,4 +7,4 @@
 - **P3 已结算审批的答复无效。** 对已经结算的审批再次答复，不产生新的决定，也不影响其他仍待批的审批。[Remote 结果的幂等](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/api/gateway/src/index.ts#L685)
 - **P4 只有获准的子工具产生效果。** 子工具被拒绝时没有文件写入；获准时恰好写入一次。[工具执行](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/core/tool-executor-ptc/README.md#use-this-package)
 
-组件比较在审批网关上按答复序列核对父、子两个审批，覆盖 P1–P3。P4 和真实审批面板由 Chrome 用例检查。
+组件比较在审批网关上按答复序列核对父、子两个审批，覆盖 P1–P3。P4 和真实审批面板由 Chrome 用例观察，与模型预测比较，并由独立 judge 判定 P1–P4。

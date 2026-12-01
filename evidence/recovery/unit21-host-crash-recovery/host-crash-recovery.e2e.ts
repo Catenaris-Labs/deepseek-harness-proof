@@ -1,14 +1,15 @@
-import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createServer, type ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { expect, it } from 'vitest'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
 import type { SessionState } from '@deepseek-ai/dsh-api-session-controller/types'
 import type { WorkspaceCreateValue } from '@deepseek-ai/dsh-api-workspace-controller/types'
 import { authenticate, launchWebHost, physicalLog, type RealHost } from './web-host.ts'
+import { compareInputs, requestedInputs } from './compare-predictions.mjs'
 
 const limit = 17_000
 const effectFile = 'u21-effects.txt'
@@ -32,6 +33,9 @@ const cases = [
   { name: 'kill after tool results are durable but before turn/end', scenario: 'afterResult', boundary: 'results-captured-before-turn-end' },
 ] as const
 type Scenario = typeof cases[number]['scenario']
+// smh may ask for a subset of the cuts; the observation is compared by smh.
+const inputs = (requestedInputs() as { scenario: Scenario }[] | undefined) ?? cases.map(({ scenario }) => ({ scenario }))
+const boundaries = Object.fromEntries(cases.map(({ scenario, boundary }) => [scenario, boundary])) as Record<Scenario, string>
 type Pair = [string, string]
 type RequestHistory = { users: string[]; results: Pair[]; generation: number }
 type ModelMessage = { role: string; content: { type: string; text?: string; tool_use_id?: string; content?: unknown }[] }
@@ -167,14 +171,15 @@ function turnEndKinds(log: readonly SessionEvent[]): string[] {
   return log.flatMap(event => event.type === 'turn/end' ? [event.data.reason.kind] : [])
 }
 
-it.each(cases)('$name', async ({ scenario, boundary }) => {
+async function observeCrash({ scenario }: { scenario: Scenario }) {
+  const boundary = boundaries[scenario]
   const world = await realpath(await mkdtemp(join(tmpdir(), 'dsh-unit21-crash-')))
   const workspace = join(world, 'workspace')
   const persistenceRoot = join(world, 'sessions')
   const provider = await localProvider(scenario, workspace)
   const children: RealHost[] = []
-  const expectClaimLoss = scenario === 'claimed' && process.env.DSH_UNIT21_EXPECT_CLAIM_LOSS === '1'
-  const hasRecoverableInput = scenario === 'queued' || (scenario === 'claimed' && !expectClaimLoss)
+  // Whether cold repair re-queued the claimed input is observed, not assumed (issue 2).
+  let hasRecoverableInput = scenario === 'queued'
   let stage = 'launching the isolated original Host'
   try {
     const fixture = process.env.DSH_UNIT21_FIXTURE
@@ -245,14 +250,8 @@ it.each(cases)('$name', async ({ scenario, boundary }) => {
       .filter(message => message.source.kind === 'user' && 'rpcId' in message.source && message.source.rpcId === originalId)
     expect(originalMessage).toHaveLength(1)
     const originalMessageId = originalMessage[0]!.id
-    const willRecover = scenario === 'queued' || (scenario === 'claimed' && !expectClaimLoss)
-    const ops = ['cut','crash','cold','retry','crash','cold','retry','wake', ...(willRecover ? ['retry'] : [])]
-    const frames = JSON.parse(execFileSync(process.env.DSH_HOST_CRASH_RECOVERY_LEAN!, ['--host-steps'], {
-      input:JSON.stringify({id:1,input:{scenario,restore:!expectClaimLoss,ops}})+'\n',encoding:'utf8',
-    })).output
-    let index = 0
-    async function step(op: string, events: readonly SessionEvent[]) {
-      expect(op).toBe(ops[index])
+    const frames: object[] = []
+    async function step(_op: string, events: readonly SessionEvent[]) {
       const pending: string[] = []
       for (const e of events) {
         if (e.type === 'agent/inbox/spliced' && e.data.target === 'next-turn') {
@@ -264,8 +263,8 @@ it.each(cases)('$name', async ({ scenario, boundary }) => {
       }
       const users = events.flatMap(e => e.type === 'user/message' && e.data.source.kind === 'user' && 'rpcId' in e.data.source && e.data.source.rpcId === originalId ? [e.data] : [])
       for (const e of users) expect(e.id).toBe(originalMessageId)
-      expect({queued:pending.includes(originalMessageId), admissions:users.length,
-        effects:await fileEffects(workspace), results:outcomeRows(events)}).toEqual(frames[index++])
+      frames.push({ queued: pending.includes(originalMessageId), admissions: users.length,
+        effects: await fileEffects(workspace), results: outcomeRows(events) })
     }
     await step('cut', before)
     if (scenario === 'queued' || scenario === 'claimed') {
@@ -321,7 +320,8 @@ it.each(cases)('$name', async ({ scenario, boundary }) => {
         expect(event.sourceEventSeqs).toBeUndefined()
       }
     }
-    const queueRepair = scenario === 'claimed' && !expectClaimLoss ? ['agent/inbox/spliced'] : []
+    const queueRepair = repair.some(event => event.type === 'agent/inbox/spliced') ? ['agent/inbox/spliced'] : []
+    if (scenario === 'claimed') hasRecoverableInput = queueRepair.length > 0
     expect(repair.map(event => event.type)).toEqual([
       ...codes.map(() => 'tool/result'), ...queueRepair, ...(scenario === 'claimed' ? [] : ['step/end']), 'turn/end',
     ])
@@ -375,7 +375,6 @@ it.each(cases)('$name', async ({ scenario, boundary }) => {
       await step('retry',await physicalLog(persistenceRoot,sessionId))
       expect(provider.requests.filter(request => request.generation === 3)).toEqual(fresh)
     }
-    expect(index).toBe(ops.length)
     expect(outcomeRows(last)).toEqual(outcomeRows(recovered))
     expect(turnEndKinds(last)).toEqual(['interrupted', ...fresh.map(() => 'completed')])
     expect(last.slice(0, recovered.length)).toEqual(recovered)
@@ -388,23 +387,7 @@ it.each(cases)('$name', async ({ scenario, boundary }) => {
       passiveReadPreservedDisk, prefixUnchanged, repairIdempotent, sameRequestAccepted: receipt.accepted,
       restartModelRequests, crashes: 2,
     }
-    const binary = process.env.DSH_HOST_CRASH_RECOVERY_LEAN
-    if (binary === undefined) throw new Error('Run this suite through evidence/recovery/unit21-host-crash-recovery/run.sh')
-    const verdict = execFileSync(binary, {
-      input: JSON.stringify({ id: 1, input: scenario, output }) + '\n', encoding: 'utf8', timeout: 3_000,
-    })
-    if (expectClaimLoss) {
-      // The baseline currently acknowledges the duplicate but loses the work.
-      // An explicit regression assertion distinguishes this counterexample
-      // from a fixture or a different, accidental Lean mismatch.
-      expect(recoveredQueue).toEqual([])
-      expect(userMarkers(last)).toEqual([wakePrompt])
-      expect(JSON.parse(verdict), JSON.stringify(output)).toMatchObject({
-        verdict: 'reject', reason: 'a durably accepted prompt without a user/message must remain recoverable',
-      })
-    } else {
-      expect(JSON.parse(verdict), JSON.stringify(output)).toMatchObject({ verdict: 'accept' })
-    }
+    return { frames, ...output }
   } catch (error) {
     throw new Error(`Failed while ${stage}: ${String(error)}\n${children.map(child => child.log()).join('\n').slice(-6500)}`, { cause: error })
   } finally {
@@ -418,4 +401,10 @@ it.each(cases)('$name', async ({ scenario, boundary }) => {
       }
     }
   }
+}
+
+it.each(inputs)('recover the $scenario crash cut', input => {
+  const binary = process.env.DSH_HOST_CRASH_RECOVERY_LEAN
+  if (binary === undefined) throw new Error('Run this suite through evidence/recovery/unit21-host-crash-recovery/run.sh')
+  return compareInputs(pathToFileURL(binary), '--observe', [input], observeCrash)
 }, 130_000)

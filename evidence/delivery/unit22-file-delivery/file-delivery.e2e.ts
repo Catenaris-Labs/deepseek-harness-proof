@@ -5,6 +5,7 @@ import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, unlink, writeFile } f
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { chromium, type Browser, type Page } from 'playwright'
 import { expect, it } from 'vitest'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
@@ -13,6 +14,7 @@ import type {} from '@deepseek-ai/dsh-tool-present/types'
 import type {} from '@deepseek-ai/dsh-workspace-changes'
 import { expandTurnProcesses, newEnglishPage, revealNavigationDrawer } from '../support.ts'
 import { authenticate, launchWebHost, physicalLog, type RealHost } from './web-host.ts'
+import { compareInputs, requestedInputs } from './compare-predictions.mjs'
 
 const wait = 20_000
 const plans = {
@@ -260,14 +262,12 @@ async function toolError(page: Page, log: SessionEvent[], plan: Plan) {
   return { code: result[0]?.data.error?.code, shown: await row.isVisible() }
 }
 
-function verify(input: 'delivery' | 'disabled', output: object) {
-  const binary = process.env.DSH_UNIT22_JUDGE
-  if (binary === undefined) throw new Error('Missing Unit 22 Lean judge')
-  const result = execFileSync(binary, { input: JSON.stringify({ id: 1, input, output }) + '\n', encoding: 'utf8', timeout: 3000 })
-  expect(JSON.parse(result), `${result.trim()}\n${JSON.stringify(output)}`).toMatchObject({ verdict: 'accept' })
-}
+type Case = 'delivery' | 'disabled'
+// smh may ask for one case; the observation is compared by smh.
+const inputs = (requestedInputs() as { case: Case }[] | undefined) ?? [{ case: 'delivery' }, { case: 'disabled' }]
 
-it('opens and downloads the owning file, reports failures, and restores only durable deliveries', async () => {
+/** Opens and downloads the owning file, reports failures, and restores only durable deliveries. */
+async function observeDelivery() {
   const script = (['A1','A2','A3','B1'] as const).map(key => ({
     owner: {session:key[0],turn:Number(key[1])}, callId:presentId(key),
     file:{path:plans[key].file,description:plans[key].description}, available:plans[key].bytes !== null,
@@ -390,7 +390,7 @@ it('opens and downloads the owning file, reports failures, and restores only dur
     expect(fixture.llm.requests.filter(request => request.generation >= 2)).toHaveLength(0)
     expect(fixture.llm.errors).toEqual([])
     expect(fixture.llm.requests.every(request => request.advertised)).toBe(true)
-    verify('delivery', {
+    return {
       declarations: [...declarations(a, aLog), ...declarations(b, bLog)],
       coldDeclarations: [...declarations(a, coldA), ...declarations(b, coldB)],
       firstCards, secondCards, otherCards, failedCards, coldFirstCards, coldSecondCards, coldOtherCards,
@@ -400,13 +400,14 @@ it('opens and downloads the owning file, reports failures, and restores only dur
       coldSummaryStatus: coldSummary.status(), coldChangeCardCount,
       announcementPreserved: coldA.some(event => event.type === 'workspace/changes' && event.seq === changed.seq),
       coldModelRequests: fixture.llm.requests.filter(request => request.generation === 2).length,
-    })
+    }
   } finally {
     await fixture.close()
   }
-}, 130_000)
+}
 
-it('shows a tool failure and no file card when the present plugin is absent', async () => {
+/** Shows a tool failure and no file card when the present plugin is absent. */
+async function observeDisabled() {
   const prediction = JSON.parse(execFileSync(process.env.DSH_UNIT22_JUDGE!, ['--present'], {
     encoding: 'utf8', input: JSON.stringify({id: 1, input: {installed: false, sourcePresent: true,
       file: {path: plans.OFF.file, description: plans.OFF.description}}}) + '\n',
@@ -424,12 +425,19 @@ it('shows a tool failure and no file card when the present plugin is absent', as
     expect(declarations(a, log)).toHaveLength(prediction.declarations)
     const displayed = await cards(first.page, 1, 0)
     expect(displayed).toEqual(prediction.cards)
-    verify('disabled', {
+    return {
       advertised: fixture.llm.requests.some(request => request.advertised),
       toolError: failure.code, failureShown: failure.shown, declarations: declarations(a, log),
       cards: displayed,
-    })
+    }
   } finally {
     await fixture.close()
   }
-}, 100_000)
+}
+
+it.each(inputs)('File delivery $case', input => {
+  const binary = process.env.DSH_UNIT22_JUDGE
+  if (binary === undefined) throw new Error('Missing Unit 22 Lean judge')
+  return compareInputs(pathToFileURL(binary), '--observe', [input],
+    ({ case: name }) => name === 'delivery' ? observeDelivery() : observeDisabled())
+}, 130_000)

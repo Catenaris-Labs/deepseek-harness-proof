@@ -2,15 +2,52 @@
   "unit": "evidence/recovery/unit39-torn-result",
   "rules": "spec/recovery/unit39-torn-result.md",
   "rulesSemantics": "T1–T4 and Q39a rules snapshot",
-  "rulesModel": ["Unit39.judge", "Unit39.Rules.FramingSpec", "Unit39.Rules.PhysicalSpec"],
+  "rulesModel": [
+    "Unit39.judge",
+    "Unit39.Rules.FramingSpec",
+    "Unit39.Rules.PhysicalSpec",
+    "Unit39.WebRules.Spec"
+  ],
   "entries": [
-    {"semantics": "T1–T3 durability and crash semantics of the session log", "path": "packages/session/session-persistence-jsonl/README.md",
-     "section": "### Durability and crash semantics", "model": ["Unit39.recover", "Unit39.Rules.FramingSpec", "Unit39.Rules.PhysicalSpec"]},
-    {"semantics": "T1 complete lines are committed; a fragment waits for its newline", "path": "packages/session/session-persistence-jsonl/src/format.ts",
-     "from": "  write(chunk: Buffer): void {", "before": "Snapshot progress before appending a recoverable torn-frame prefix.",
-     "model": ["Unit39.byteStep", "Unit39.scanChunks"]},
-    {"semantics": "T2 T3 decoding one complete row under strict and recoverable reading", "path": "packages/session/session-persistence-jsonl/src/format.ts",
-     "from": "  private consumeEventLine(line: Buffer, endByte: number): void {", "to": "    this.committedBytes = endByte",
-     "model": ["Unit39.scanLine", "Unit39.physicalPrefix"]}
+    {
+      "semantics": "T1–T3 durability and crash semantics of the session log",
+      "path": "packages/session/session-persistence-jsonl/README.md",
+      "section": "### Durability and crash semantics",
+      "model": [
+        "Unit39.recover",
+        "Unit39.Rules.FramingSpec",
+        "Unit39.Rules.PhysicalSpec"
+      ]
+    },
+    {
+      "semantics": "T1 complete lines are committed; a fragment waits for its newline",
+      "path": "packages/session/session-persistence-jsonl/src/format.ts",
+      "from": "  write(chunk: Buffer): void {",
+      "before": "Snapshot progress before appending a recoverable torn-frame prefix.",
+      "model": [
+        "Unit39.byteStep",
+        "Unit39.scanChunks"
+      ]
+    },
+    {
+      "semantics": "T2 T3 decoding one complete row under strict and recoverable reading",
+      "path": "packages/session/session-persistence-jsonl/src/format.ts",
+      "from": "  private consumeEventLine(line: Buffer, endByte: number): void {",
+      "to": "    this.committedBytes = endByte",
+      "model": [
+        "Unit39.scanLine",
+        "Unit39.physicalPrefix"
+      ]
+    },
+    {
+      "semantics": "T4 cold recovery settles an unknown call and never re-runs it",
+      "path": "packages/core/agent-loop/README.md",
+      "section": "### Failure and cancellation",
+      "model": [
+        "Unit39.recoverRows",
+        "Unit39.observe",
+        "Unit39.WebRules.t4"
+      ]
+    }
   ]
 }

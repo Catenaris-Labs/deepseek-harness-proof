@@ -3,7 +3,8 @@
   "rules": "spec/gate/unit37-hook-identity.md",
   "rulesSemantics": "rules snapshot",
   "rulesModel": [
-    "Unit37.Rules.Spec"
+    "Unit37.Rules.Spec",
+    "Unit37.HookRules.Spec"
   ],
   "entries": [
     {
@@ -32,6 +33,17 @@
       "to": "      return { kind: 'dispatch', exec }",
       "model": [
         "Unit37.authorized"
+      ]
+    },
+    {
+      "semantics": "H3 a wrapper replaces the signal around the body; the call keeps its identity",
+      "path": "packages/core/tools/src/pipeline.ts",
+      "from": "  private async dispatchToolBody(exec: MutableToolRunContext)",
+      "before": "Run around-dispatch and the tool body.",
+      "model": [
+        "Unit37.unchangedStages",
+        "Unit37.observe",
+        "Unit37.HookRules.h3"
       ]
     }
   ]

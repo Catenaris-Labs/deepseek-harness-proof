@@ -8,4 +8,4 @@
 - **B4 诊断信息优先。** 结算时完成值和失败诊断在合并预算中优先，保留的输出前缀可能因此变短；过长的诊断被截断，失败类型不变。[输出预算](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/ptc-runtime/ptc-runtime-node/README.md#use-this-package)
 - **B5 期限到达时保留此前的输出。** 超时结果保留已捕获的输出；停止请求之后产生的输出被丢弃，超时后的回调不执行。[运行期限](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/ptc-runtime/ptc-runtime-node/README.md#use-this-package)
 
-组件比较驱动生产 `OutputLedger`，覆盖 B1–B4。B5 和真实工作进程由运行时回归检查。
+组件比较驱动生产 `OutputLedger`，覆盖 B1–B4。B5 和真实工作进程由运行时用例观察，与模型预测比较，并由独立 judge 判定 B1–B5。

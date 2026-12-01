@@ -30,6 +30,8 @@
       "lastLine": "        throw new RemoteError('session/agent-busy', 'generation continuation was not accepted', { reason: String(error) })"
     },
     "model": [
+      "Unit42.RetryRules.outcome",
+      "Unit42.observe",
       "Unit42.requestRetry",
       "Unit42.rpcSteps"
     ]
@@ -42,13 +44,14 @@
         1,
         13
       ],
-      "sha256": "a752dc0476b6fd47dd4b71714d1ed18f1695f9a848a9321e1924fcd4b659e36c",
+      "sha256": "62f31128f413074df84430a7c79fa4b4e6c45f959a00ec79c3df4ea145d3983e",
       "firstLine": "# 单元 42 · 供应商故障、停止与手动重试",
       "lastLine": "- **Q42a**　哪些模型请求错误允许手动续跑？代码固定为 `RATE_LIMIT`、`SERVER`、`TIMEOUT`、`TRANSPORT`、`EMPTY_RESPONSE`、`STREAM_CLOSED` 六种，注释称这是固定的产品策略，但文档没有列出。独立 judge 对错误码不作限定，只检查其余条件。"
     },
     "model": [
       "Unit42.judge",
-      "Unit42.Rules.Spec"
+      "Unit42.Rules.Spec",
+      "Unit42.RetryRules.Spec"
     ]
   }
 ]

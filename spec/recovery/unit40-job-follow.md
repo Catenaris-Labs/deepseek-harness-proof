@@ -7,4 +7,4 @@
 - **J3 缺失如实报告。** 游标早于最早保留的字节时，读取标记为有缺失；没有缺失时，返回的就是从游标起的全部输出。[输出环](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/docs/subsystems/jobs.md#the-output-ring)
 - **J4 断线续读不重复。** Web 重连后从上一代的游标续读，不重复交付已收到的输出，终态只交付一次。[Job Web 观察](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/api/job-controller/README.md#use-this-package)
 
-组件比较对生产 `OutputRing` 覆盖 J1–J3。J4 和真实 WebSocket 由 Web 用例检查。
+组件比较对生产 `OutputRing` 覆盖 J1–J3。J4 和真实 WebSocket 由 Web 用例观察，与模型预测比较，并由独立 judge 判定 J1–J4。

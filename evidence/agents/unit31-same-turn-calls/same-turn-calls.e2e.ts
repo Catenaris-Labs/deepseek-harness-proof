@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { pathToFileURL } from 'node:url'
 import { existsSync } from 'node:fs'
 import { glob, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { zstdDecompressSync } from 'node:zlib'
@@ -10,8 +11,9 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 import { expandAssistantStream, LlmAdapter, type GenerateOptions, type StreamChunk, type ToolCallId } from '@deepseek-ai/dsh-llm'
 import type { SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { launchWebScaffold, readPersistedEvents, type WebScaffold } from './scaffold.ts'
-import { connectFreshWorkspace, expandTurnProcesses, newEnglishPage } from './support.ts'
+import { launchWebScaffold, readPersistedEvents, type WebScaffold } from '../scaffold.ts'
+import { connectFreshWorkspace, expandTurnProcesses, newEnglishPage } from '../support.ts'
+import { compareInputs, requestedInputs } from './compare-predictions.mjs'
 
 const probe = 'unit31_probe'
 const done = 'Both fixture calls have settled.'
@@ -90,9 +92,18 @@ function check(input: object, output: object, reason?: string, rejection = false
 }
 
 const baseline = process.env.DSH_UNIT31_BASELINE === '1'
-const cases = (['forward', 'reverse', 'steps'] as const).flatMap(layout => [false, true].map(reuse => ({ layout, reuse, prefix: false })))
-if (!baseline) cases.push({ layout: 'forward', reuse: true, prefix: true })
-it.each(cases)('$layout, duplicate ID=$reuse, unique prefix=$prefix', async ({ layout, reuse, prefix }) => {
+// An smh run records the five layouts whose model stimulus is the same on both versions;
+// the fixed version's extra prefix calls and the model-judge checks run only outside it.
+const observing = process.env.SMH_MODE !== undefined || process.env.SMH_FLAG === '--observe'
+type Case = { layout: Layout; reuse: boolean; prefix: boolean }
+const smhCases: Case[] = [{ layout: 'forward', reuse: false }, { layout: 'forward', reuse: true },
+  { layout: 'reverse', reuse: false }, { layout: 'steps', reuse: false }, { layout: 'steps', reuse: true }]
+  .map(c => ({ ...c, layout: c.layout as Layout, prefix: false }))
+const inputs = ((requestedInputs() as Omit<Case, 'prefix'>[] | undefined) ?? smhCases).map(c => ({ ...c, prefix: false }))
+const otherCases: Case[] = [{ layout: 'reverse', reuse: true, prefix: false },
+  ...baseline ? [] : [{ layout: 'forward' as const, reuse: true, prefix: true }]]
+
+async function observeBatch({ layout, reuse, prefix }: Case) {
   const strict = !baseline || process.env.DSH_UNIT31_STRICT === '1'
   const dir = await mkdtemp(join(tmpdir(), 'dsh-unit31-'))
   const gates = new Map(args.map(arg => [arg, Promise.withResolvers<void>()]))
@@ -113,9 +124,6 @@ it.each(cases)('$layout, duplicate ID=$reuse, unique prefix=$prefix', async ({ l
     const prepares: string[] = []
     const rejected = !baseline && reuse && layout !== 'steps'
     const ids = prefix ? [prefixId, firstId, firstId] : layout === 'reverse' ? [firstId, prefixId, firstId] : [firstId, firstId]
-    const frames = rejected ? JSON.parse(execFileSync(process.env.DSH_SAME_TURN_LEAN!, ['--batch-steps'], {
-      input: JSON.stringify({id: 1, input: ids}) + '\n', encoding: 'utf8',
-    })).output : []
     const streamed: string[] = []
     const observed: object[] = []
     function capture(log: readonly SessionEvent[]) {
@@ -180,10 +188,11 @@ it.each(cases)('$layout, duplicate ID=$reuse, unique prefix=$prefix', async ({ l
       expect(await settled).toBe(session)
       expect(adapter.inputs).toEqual([[]])
       const failed = page.getByRole('status').filter({ hasText: 'This turn failed' })
+      const cards: number[] = []
       for (const reload of [false, true]) {
         if (reload) await page.reload()
         await failed.waitFor({ timeout: limit })
-        expect(await page.locator('[data-chat-call-id]:visible').count()).toBe(0)
+        cards.push(await page.locator('[data-chat-call-id]:visible').count())
       }
       const disk = await readPersistedEvents(h, session)
       const relevant = (e: SessionEvent) => ['assistant/attempt','assistant/message','tool/call','tool/result','turn/end'].includes(e.type)
@@ -197,7 +206,6 @@ it.each(cases)('$layout, duplicate ID=$reuse, unique prefix=$prefix', async ({ l
         expandAssistantStream(e.data.stream).flatMap(({ chunk }) =>
           chunk.type === 'block-end' && chunk.block.type === 'tool-call' ? [chunk.block.id] : []))
       capture(disk)
-      expect(observed).toEqual(frames)
       const end = ended[0]!.data.reason
       const out = {
         attempts,
@@ -207,13 +215,13 @@ it.each(cases)('$layout, duplicate ID=$reuse, unique prefix=$prefix', async ({ l
         results: disk.filter(e => e.type === 'tool/result').map(e => e.data.message.toolCallId),
         terminal: end.kind === 'error' ? end.error.code : end.kind, readable: true,
       }
-      check(ids, out, undefined, true)
-      check(ids, { ...out, dispatched: [ids[0]] }, 'rejected batch reached history or execution', true)
-      check(ids, { ...out, readable: false }, 'rejection not durably readable', true)
-      expect(prepares).toEqual([])
-      expect(starts).toEqual([])
+      if (!observing) {
+        check(ids, out, undefined, true)
+        check(ids, { ...out, dispatched: [ids[0]] }, 'rejected batch reached history or execution', true)
+        check(ids, { ...out, readable: false }, 'rejection not durably readable', true)
+      }
       expect(hooks).toEqual([])
-      return
+      return { rejected: true, frames: observed, ...out, cards }
     }
     await expect.poll(() => starts.slice(), { timeout: limit }).toEqual(layout === 'steps' ? [args[0]] : [...args])
     const order = layout === 'reverse' ? [args[1], args[0]] : [...args]
@@ -253,8 +261,8 @@ it.each(cases)('$layout, duplicate ID=$reuse, unique prefix=$prefix', async ({ l
           || !error.message.includes('assistant/message repeats advertised tool call unit31-first')) throw error
       readable = false
     }
-    if (!baseline) expect(readable).toBe(true)
-    else if (!strict) expect(readable).toBe(!invalidBatch)
+    if (!observing && !baseline) expect(readable).toBe(true)
+    else if (!observing && !strict) expect(readable).toBe(!invalidBatch)
     expect(events.filter(e => e.type === 'turn/end').map(e => e.data.reason.kind)).toEqual(['completed'])
     const calls = events.filter(e => e.type === 'tool/call').map(({ seq, data }) => ({
       seq, turn: data.turn, step: data.step, id: data.callId, name: data.name, arg: JSON.parse(data.arguments).label,
@@ -272,6 +280,21 @@ it.each(cases)('$layout, duplicate ID=$reuse, unique prefix=$prefix', async ({ l
       return e.data.message.content.flatMap(b => b.type === 'tool-call' ? [{ advertise: true, id: b.id }] : [])
     })
     const out = { calls, audit, model, shown, reloaded, readable, actions }
+    // Turns and steps relative to the first call; each result by the index of the call it cites.
+    const base = calls[0]!
+    const relative = { turn: (turn: number) => turn - base.turn, step: (step: number) => step - base.step }
+    const observation = {
+      rejected: false,
+      calls: calls.map(c => ({ turn: relative.turn(c.turn), step: relative.step(c.step), id: c.id, name: c.name, arg: c.arg })),
+      audit: audit.map(r => ({ turn: relative.turn(r.turn), step: relative.step(r.step),
+        source: r.sources.length === 1 ? calls.findIndex(c => c.seq === r.sources[0]) : -1, payload: r.payload })),
+      ordered: calls.every((c, i) => i === 0 || calls[i - 1]!.seq < c.seq) && audit.every((r, i) =>
+        (i === 0 || audit[i - 1]!.seq < r.seq) && (calls[i] === undefined || calls[i]!.seq < r.seq)),
+      model, readable, actions,
+      shown: shown.map(c => ({ ...c, turn: c.turn - base.turn })),
+      reloaded: reloaded.map(c => ({ ...c, turn: c.turn - base.turn })),
+    }
+    if (observing) return observation
     const input = { reuse, splitSteps: layout === 'steps', surface: 'runtime' }
     check(input, out)
     if (!strict) check({ ...input, surface: 'formatRule' }, out)
@@ -295,10 +318,21 @@ it.each(cases)('$layout, duplicate ID=$reuse, unique prefix=$prefix', async ({ l
     if (!strict) check({ ...input, surface: 'formatRule' }, { ...valid, readable: !readable }, 'v4 outstanding call IDs')
     check({ ...input, surface: 'live' }, { ...valid, shown: expected.slice(1) }, 'live cards')
     check({ ...input, surface: 'reload' }, { ...valid, reloaded: expected.toReversed() }, 'reloaded cards')
+    return observation
   } finally {
     for (const gate of gates.values()) gate.resolve()
     try { await browser?.close() } finally {
       try { await host?.close() } finally { await rm(dir, { recursive: true, force: true }) }
     }
   }
+}
+
+it.each(inputs)('$layout, duplicate ID=$reuse', input => {
+  const binary = process.env.DSH_SAME_TURN_LEAN
+  if (!binary) throw new Error('Run this suite through evidence/agents/unit31-same-turn-calls/run.sh')
+  return compareInputs(pathToFileURL(binary), '--observe', [input], observeBatch)
+}, 75_000)
+
+it.skipIf(observing).each(otherCases)('$layout, duplicate ID=$reuse, unique prefix=$prefix', async input => {
+  await observeBatch(input)
 }, 75_000)

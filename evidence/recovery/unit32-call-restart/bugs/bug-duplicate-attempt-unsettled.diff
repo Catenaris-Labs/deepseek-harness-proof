@@ -1,0 +1,15 @@
+The rejected batch ends the Turn without settling its streamed attempt.
+
+--- upstream/packages/core/agent-loop/src/agent.ts
++++ upstream/packages/core/agent-loop/src/agent.ts
+@@ -647,10 +647,6 @@
+         const toolCalls = message.content.filter(block => block.type === 'tool-call')
+         const invalidBatch = duplicateToolCallError(toolCalls)
+         if (invalidBatch !== undefined) {
+-          live.settle(
+-            'assistant/attempt',
+-            () => this.session.append('assistant/attempt', { turn, step, stream: live.stream }).seq,
+-          )
+           throw invalidBatch
+         }
+         live.settle(

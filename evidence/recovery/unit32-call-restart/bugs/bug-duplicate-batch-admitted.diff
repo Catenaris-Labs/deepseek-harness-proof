@@ -1,0 +1,13 @@
+A batch that repeats a call ID is admitted and dispatched.
+
+--- upstream/packages/core/tools/src/executor.ts
++++ upstream/packages/core/tools/src/executor.ts
+@@ -56,7 +56,7 @@
+   if (calls.length < 2) return undefined
+   const seen = new Set<ToolCallId>()
+   for (const { id } of calls) {
+-    if (seen.has(id)) return new LlmError(`Duplicate tool call ID in one batch: ${id}`, 'INVALID_RESPONSE')
++    if (seen.has(id)) return undefined
+     seen.add(id)
+   }
+   return undefined

@@ -6,6 +6,10 @@ name = "unit31"
 path = "../../agents/unit31-same-turn-calls"
 
 [[require]]
+name = "unit33"
+path = "../unit33-interrupted-step"
+
+[[require]]
 name = "model"
 path = "../../../model"
 

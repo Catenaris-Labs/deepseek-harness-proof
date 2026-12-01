@@ -7,4 +7,4 @@
 - **S3 忽略迟到的模型输出，保留已交付文本。** Host 确认取消后，迟到的文本增量或工具块结束帧不能继续写入前端流、形成新的工具调用或恢复本轮。流式过程中已经显示的前缀应落入标为 `interrupted` 的消息，刷新后仍可见。[Agent 流处理与终态](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/core/agent-loop/src/agent.ts#L490)
 - **S4 轮次只结算一次。** 轮次关闭时持久化一个 `turn/end`，状态为 `aborted`，原因为 `user`，Web 显示 `Stopped`。需要排空的前台工具在其工具结果完成后才关闭轮次。[Agent 轮次结算](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/core/agent-loop/src/agent.ts#L408)
 
-Lean 规格将正在停止、工具排空及已关闭分别建模。它检查已经保留的文本与写入，以及迟到事件无法触发新的应用动作。对进程的验收使用一个真实可取消的前台 Bash 子进程，后台任务和任意工具忽略取消信号的行为属于单独的规格。
+Lean 规格将正在停止、工具排空及已关闭分别建模。它检查已经保留的文本与写入，以及迟到事件无法触发新的应用动作。对进程的验收使用一个真实可取消的前台 Bash 子进程，后台任务和任意工具忽略取消信号的行为属于单独的规格。组件比较覆盖 S1、S2；五个 Chrome 用例的观察与模型预测比较，并由独立 judge 判定 S1–S4。

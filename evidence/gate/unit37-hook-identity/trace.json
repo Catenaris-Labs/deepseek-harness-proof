@@ -50,6 +50,24 @@
     ]
   },
   {
+    "semantics": "H3 a wrapper replaces the signal around the body; the call keeps its identity",
+    "source": {
+      "path": "packages/core/tools/src/pipeline.ts",
+      "lines": [
+        263,
+        293
+      ],
+      "sha256": "ed8a6326611be42eb9d8c51c53ec0de9d2e3b9866de2c43faa7917d92f8130c5",
+      "firstLine": "  private async dispatchToolBody(exec: MutableToolRunContext): Promise<ToolExecutionResult> {",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit37.unchangedStages",
+      "Unit37.observe",
+      "Unit37.HookRules.h3"
+    ]
+  },
+  {
     "semantics": "rules snapshot",
     "source": {
       "path": "proof/spec/gate/unit37-hook-identity.md",
@@ -57,12 +75,13 @@
         1,
         9
       ],
-      "sha256": "82d88a57f2968fb24b57218f9f569ca1b61263ca88fe562f03cd443c5bffab9b",
+      "sha256": "292e65ac69994aebc81821cf0da436473b84f904bbf00a8acc02cb32bbb836dc",
       "firstLine": "# 单元 37 · Hook 看到的调用身份",
-      "lastLine": "组件比较驱动生产工具管线，覆盖 H1、H2；H3 的信号替换由真实用例检查。"
+      "lastLine": "组件比较驱动生产工具管线，覆盖 H1、H2；H3 的信号替换由真实 Web 审批用例观察，与模型预测比较，并由独立 judge 判定 H1–H3。"
     },
     "model": [
-      "Unit37.Rules.Spec"
+      "Unit37.Rules.Spec",
+      "Unit37.HookRules.Spec"
     ]
   }
 ]

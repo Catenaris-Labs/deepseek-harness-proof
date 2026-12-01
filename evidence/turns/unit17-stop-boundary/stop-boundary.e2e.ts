@@ -1,6 +1,5 @@
 import { pathToFileURL } from 'node:url'
-import { compareTrace } from '../../../../evidence/shared/compare-predictions.mjs'
-import { execFileSync } from 'node:child_process'
+import { compareInputs, requestedInputs } from './compare-predictions.mjs'
 import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -12,8 +11,8 @@ import { LlmAdapter, type GenerateOptions, type StreamChunk, type ToolCallId } f
 import type { SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-user-approval'
-import { launchWebScaffold, readPersistedEvents, watchConsole, type WebScaffold } from './scaffold.ts'
-import { connectFreshWorkspace, expandTurnProcesses, newEnglishPage } from './support.ts'
+import { launchWebScaffold, readPersistedEvents, watchConsole, type WebScaffold } from '../scaffold.ts'
+import { connectFreshWorkspace, expandTurnProcesses, newEnglishPage } from '../support.ts'
 
 const provider = 'unit17-scripted'
 const model = 'same-route'
@@ -35,6 +34,8 @@ const cases = [
   { name: 'Stop before the model finishes its late tool block', scenario: 'lateTool' },
 ] as const
 type Scenario = typeof cases[number]['scenario']
+// smh may ask for a subset of the scenarios; the observation is compared by smh.
+const inputs = (requestedInputs() as { scenario: Scenario }[] | undefined) ?? cases.map(({ scenario }) => ({ scenario }))
 
 function call(name: string, description: string, command: string, timeoutMs?: number) {
   return {
@@ -160,7 +161,7 @@ async function checkPrefix(page: Page): Promise<boolean> {
   return text.isVisible()
 }
 
-it.each(cases)('$name', async ({ scenario }) => {
+async function observe({ scenario }: { scenario: Scenario }) {
   const fixture = await mkdtemp(join(tmpdir(), 'dsh-stop-boundary-'))
   const adapter = new ScriptedAdapter(scenario)
   const releaseDispatch = Promise.withResolvers<void>()
@@ -228,8 +229,6 @@ it.each(cases)('$name', async ({ scenario }) => {
       lateTool: ['prefixShown', 'stopHeld', 'lateTool'],
     } as const
     const plan = plans[scenario]
-    const binary = process.env.DSH_STOP_BOUNDARY_LEAN
-    if (!binary) throw new Error('Run this suite through evidence/turns/unit17-stop-boundary/run.sh')
     let approvedRequest: Request | undefined
     let pid: number | undefined
     let lateApprovalDelivered = false
@@ -240,7 +239,9 @@ it.each(cases)('$name', async ({ scenario }) => {
     let beforeApproval: string[] = []
     const card = panel.filter({ hasText: reason })
     const allow = card.getByRole('button', { name: 'Allow once', exact: true })
-    await compareTrace(pathToFileURL(binary), plan, async (check: (op: string, row: object) => void) => {
+    const steps: object[] = []
+    const check = (_op: string, row: object) => { steps.push(structuredClone(row)) }
+    {
       for (const op of plan) {
         stage = `driving ${op}`
         switch (op) {
@@ -340,7 +341,7 @@ it.each(cases)('$name', async ({ scenario }) => {
             ? [e.data.reason.kind === 'aborted' ? `aborted:${e.data.reason.reason.kind}` : e.data.reason.kind] : []),
         })
       }
-    })
+    }
 
     stage = 'verifying the process, durable log, and stopped Web view'
     const id = await settled
@@ -412,10 +413,7 @@ it.each(cases)('$name', async ({ scenario }) => {
       interrupted, visibleBefore, visibleAfter, visibleAfterReload, assistantText,
       modelCalls: adapter.requests, stopAccepted, endKind, endCause, endings: ended.length,
     }
-    const verdict = execFileSync(binary, {
-      input: JSON.stringify({ id: 1, input: scenario, output }) + '\n', encoding: 'utf8', timeout: 3_000,
-    })
-    expect(JSON.parse(verdict), JSON.stringify(output)).toMatchObject({ verdict: 'accept' })
+    return { steps, ...output }
   } catch (error) {
     failed = true
     throw new Error(`Failed while ${stage}: ${String(error)}`, { cause: error })
@@ -435,4 +433,10 @@ it.each(cases)('$name', async ({ scenario }) => {
       }
     }
   }
+}
+
+it.each(inputs)('Stop boundary $scenario', input => {
+  const binary = process.env.DSH_STOP_BOUNDARY_LEAN
+  if (!binary) throw new Error('Run this suite through evidence/turns/unit17-stop-boundary/run.sh')
+  return compareInputs(pathToFileURL(binary), '--observe', [input], observe)
 }, 100_000)

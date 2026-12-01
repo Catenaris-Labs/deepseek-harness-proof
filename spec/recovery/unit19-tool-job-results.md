@@ -7,4 +7,4 @@
 - **J1 接收任务与任务终态分别记录。** 启动工具成功只说明后台任务已接收。Job ID 贯穿启动结果、所属会话日志、模型读取、Web 观察与取消。PTC Job 保留创建它的子调用和外层调用身份。正常退出是 `completed`；命令非零退出仍是 `completed`，另带退出码；生产者终态失败为 `failed`，用户取消为 `killed`。[Job 状态与审计](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/docs/subsystems/jobs.md#session-lifecycle-records) · [Bash 状态映射](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/shell/tool-bash/src/background.ts#L38)
 - **J2 输出由 Job ID 和各自游标限定。** Web 观察读相应 Job 的保留输出且不消耗模型游标。模型首次读取未消费的输出，后续读取只得到新增输出。另一 Job 的输出和游标不受影响。[Job Web 观察](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/api/job-controller/README.md#use-this-package) · [`job_output` 的模型读取](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/jobs/tool-jobs/src/index.ts#L509)
 
-Lean 用按 ID 写入的结果槽表示并行批次，用每个 Job 独立的状态、输出列表和模型游标表示 Job 读取。真实测试用持久化调用身份、调用方实际收到的值、Chrome 的输出流和原生 Bash 的输出复核。
+Lean 用按 ID 写入的结果槽表示并行批次，用每个 Job 独立的状态、输出列表和模型游标表示 Job 读取。真实测试用持久化调用身份、调用方实际收到的值、Chrome 的输出流和原生 Bash 的输出复核。组件比较覆盖 J1、J2；并行读取的两个 Web 用例与模型预测比较，并由独立 judge 判定 P1、P2。

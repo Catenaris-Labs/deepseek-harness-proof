@@ -2,13 +2,50 @@
   "unit": "evidence/agents/unit31-same-turn-calls",
   "rules": "spec/agents/unit31-same-turn-calls.md",
   "rulesSemantics": "I1–I3 rules snapshot",
-  "rulesModel": ["Unit31.judge", "Unit31.Rules.Spec"],
+  "rulesModel": [
+    "Unit31.judge",
+    "Unit31.Rules.Spec",
+    "Unit31.BatchRules.Spec"
+  ],
   "entries": [
-    {"semantics": "I1 lifecycle relationship checks on readback", "path": "packages/session/session-format-v3-to-v4/src/relationships.ts",
-     "from": "        if (this.tools.has(id)) throw new SessionFormatError", "to": "    if (pending === undefined) throw new SessionFormatError",
-     "model": ["Unit31.duplicate_while_outstanding", "Unit31.Rules.Spec"]},
-    {"semantics": "I1 an ending step leaves no unresolved call", "path": "packages/session/session-format-v3-to-v4/src/relationships.ts",
-     "from": "    if (this.tools.size !== 0) throw new SessionFormatError", "to": "    if (this.tools.size !== 0) throw new SessionFormatError",
-     "model": ["Unit31.reuse_after_settlement"]}
+    {
+      "semantics": "I1 lifecycle relationship checks on readback",
+      "path": "packages/session/session-format-v3-to-v4/src/relationships.ts",
+      "from": "        if (this.tools.has(id)) throw new SessionFormatError",
+      "to": "    if (pending === undefined) throw new SessionFormatError",
+      "model": [
+        "Unit31.duplicate_while_outstanding",
+        "Unit31.Rules.Spec"
+      ]
+    },
+    {
+      "semantics": "I1 an ending step leaves no unresolved call",
+      "path": "packages/session/session-format-v3-to-v4/src/relationships.ts",
+      "from": "    if (this.tools.size !== 0) throw new SessionFormatError",
+      "to": "    if (this.tools.size !== 0) throw new SessionFormatError",
+      "model": [
+        "Unit31.reuse_after_settlement"
+      ]
+    },
+    {
+      "semantics": "I2 a batch is checked before any of its calls is dispatched",
+      "path": "packages/core/tools/README.md",
+      "section": "## Use this package",
+      "model": [
+        "Unit31.admit",
+        "Unit31.observe",
+        "Unit31.BatchRules.rejected"
+      ]
+    },
+    {
+      "semantics": "I3 the Web assembles one tool card per step occurrence",
+      "path": "packages/client/ui-conversation/README.md",
+      "section": "## Conversation assembly",
+      "model": [
+        "Unit31.chatCards",
+        "Unit31.observe",
+        "Unit31.BatchRules.accepted"
+      ]
+    }
   ]
 }

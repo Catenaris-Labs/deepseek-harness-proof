@@ -2,23 +2,94 @@
   "unit": "evidence/recovery/unit19-tool-job-results",
   "rules": "spec/recovery/unit19-tool-job-results.md",
   "rulesSemantics": "P1 P2 J1 J2 rules snapshot",
-  "rulesModel": ["Unit19.judge", "Unit19.Rules.Spec"],
+  "rulesModel": [
+    "Unit19.judge",
+    "Unit19.Rules.Spec",
+    "Unit19.ParallelRules.Spec"
+  ],
   "entries": [
-    {"semantics": "J1 job ids and terminal statuses", "path": "docs/subsystems/jobs.md",
-     "section": "## Ids and status", "model": ["Unit19.finishJob", "Unit19.Rules.Spec"]},
-    {"semantics": "J2 the output ring: consuming model cursor, non-consuming observers, settlement ends the stream", "path": "docs/subsystems/jobs.md",
-     "section": "## The output ring", "model": ["Unit19.writeJob", "Unit19.consume", "Unit19.view", "Unit19.Rules.Spec"]},
-    {"semantics": "J2 empty chunks are dropped", "path": "docs/subsystems/jobs.md",
-     "from": "   * Append one chunk to the output ring.", "to": "  append(text: string, options?: JobAppendOptions): void",
-     "model": ["Unit19.writeJob", "Unit19.Rules.Spec"]},
-    {"semantics": "J2 model and observer reads", "path": "packages/jobs/jobs-local/src/index.ts",
-     "from": "  read(id: JobId, caller?: SessionId): JobRead {", "to": "    return job.ring.readFrom(from)",
-     "model": ["Unit19.consume", "Unit19.view", "Unit19.jobSteps"]},
-    {"semantics": "J2 the model cursor advances only on the model read", "path": "packages/jobs/jobs-local/src/index.ts",
-     "from": "  private readJob(job: TrackedJob): JobRead {", "before": "  private killJob(",
-     "model": ["Unit19.consume", "Unit19.jobSteps"]},
-    {"semantics": "J1 the first settlement stands", "path": "packages/jobs/jobs-local/src/index.ts",
-     "from": "  private settle(job: TrackedJob, outcome: JobOutcome", "to": "    job.status = outcome.status",
-     "model": ["Unit19.finishJob", "Unit19.jobSteps"]}
+    {
+      "semantics": "J1 job ids and terminal statuses",
+      "path": "docs/subsystems/jobs.md",
+      "section": "## Ids and status",
+      "model": [
+        "Unit19.finishJob",
+        "Unit19.Rules.Spec"
+      ]
+    },
+    {
+      "semantics": "J2 the output ring: consuming model cursor, non-consuming observers, settlement ends the stream",
+      "path": "docs/subsystems/jobs.md",
+      "section": "## The output ring",
+      "model": [
+        "Unit19.writeJob",
+        "Unit19.consume",
+        "Unit19.view",
+        "Unit19.Rules.Spec"
+      ]
+    },
+    {
+      "semantics": "J2 empty chunks are dropped",
+      "path": "docs/subsystems/jobs.md",
+      "from": "   * Append one chunk to the output ring.",
+      "to": "  append(text: string, options?: JobAppendOptions): void",
+      "model": [
+        "Unit19.writeJob",
+        "Unit19.Rules.Spec"
+      ]
+    },
+    {
+      "semantics": "J2 model and observer reads",
+      "path": "packages/jobs/jobs-local/src/index.ts",
+      "from": "  read(id: JobId, caller?: SessionId): JobRead {",
+      "to": "    return job.ring.readFrom(from)",
+      "model": [
+        "Unit19.consume",
+        "Unit19.view",
+        "Unit19.jobSteps"
+      ]
+    },
+    {
+      "semantics": "J2 the model cursor advances only on the model read",
+      "path": "packages/jobs/jobs-local/src/index.ts",
+      "from": "  private readJob(job: TrackedJob): JobRead {",
+      "before": "  private killJob(",
+      "model": [
+        "Unit19.consume",
+        "Unit19.jobSteps"
+      ]
+    },
+    {
+      "semantics": "J1 the first settlement stands",
+      "path": "packages/jobs/jobs-local/src/index.ts",
+      "from": "  private settle(job: TrackedJob, outcome: JobOutcome",
+      "to": "    job.status = outcome.status",
+      "model": [
+        "Unit19.finishJob",
+        "Unit19.jobSteps"
+      ]
+    },
+    {
+      "semantics": "P1 a parallel Native group commits results in model order",
+      "path": "packages/core/tools/src/batch.ts",
+      "from": "async function runGroup(",
+      "to": "let started = 0",
+      "model": [
+        "Unit19.commit",
+        "Unit19.observe",
+        "Unit19.ParallelRules.order"
+      ]
+    },
+    {
+      "semantics": "P2 PTC sub-calls follow the native scheduling and commit order",
+      "path": "packages/core/tool-executor-ptc/src/ptc.ts",
+      "from": "// The per-run scheduler uses the registry's staged interface",
+      "to": "native loop's SEQUENCING",
+      "model": [
+        "Unit19.commit",
+        "Unit19.observe",
+        "Unit19.ParallelRules.identity"
+      ]
+    }
   ]
 }

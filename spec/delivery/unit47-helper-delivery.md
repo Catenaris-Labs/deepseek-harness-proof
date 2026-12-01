@@ -6,4 +6,4 @@
 - **H2 失去传输时读取失败。** 读取保留共享的文件系统错误码；传输丢失时报告 I/O 失败，不回退到 Host 本机文件，也不返回部分内容。[使用说明](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/ssh/fs-ssh/README.md#use-this-package)
 - **H3 下载失败不产生文件。** 读取失败时，Web 显示保存失败，不产生下载。[工作区文件读取](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/api/workspace-files/README.md#binary-reads)
 
-组件比较让生产 `SshFileSystem` 通过本机管道连接真实 helper，覆盖 H1、H2。H3 和 SSH 回环由真实 Chrome 用例检查。
+组件比较让生产 `SshFileSystem` 通过本机管道连接真实 helper，覆盖 H1、H2。H3 和 SSH 回环由真实 Chrome 用例观察，与模型预测比较，并由独立 judge 判定 H1–H3。

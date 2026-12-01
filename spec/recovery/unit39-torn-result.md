@@ -7,7 +7,7 @@
 - **T3 可恢复模式不接纳损坏行之后的记录。** 可恢复读取保留第一条无法解析的行之前的已提交记录，此后不再接纳记录。README 把这类行称为可恢复尾部，但没有说明其后还有完整行时何时按损坏拒绝。[当前代际扫描器](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/session/session-persistence-jsonl/README.md#durability-and-crash-semantics)
 - **T4 结果未知的调用不自动重跑。** 冷恢复后结果未知的调用以 `TOOL_OUTCOME_UNKNOWN` 结算；模型再次提议同一工具时是一次新的调用，需要独立的批准。[冷恢复与结果未知](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/core/agent-loop/README.md#failure-and-cancellation)
 
-组件比较覆盖 T1–T3 的逐行扫描。T4 和 Zstd 帧由真实 Web Host 用例检查。
+组件比较覆盖 T1–T3 的逐行扫描。T4 和 Zstd 帧由真实 Web Host 用例观察，与模型预测比较，并由独立 judge 判定。
 
 ## 问题
 

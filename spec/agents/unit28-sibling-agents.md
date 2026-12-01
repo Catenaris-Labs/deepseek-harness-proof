@@ -6,4 +6,4 @@
 - **C2 完成通知标明实际完成者。** 子任务结算时，父 agent 收到一条完成通知，其 `senderSessionId` 是完成的那个子会话。[完成通知](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/subagent/subagent/README.md#use-this-package) · [`subagent-settled` 来源](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/docs/persistence-catalog.md)
 - **C3 通知携带该子任务捕获的结果。** 父通知保留该子任务结算时捕获的执行结果，即它的最终回复，按结算顺序送达，每次结算一条。[结算结果与父通知](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/subagent/subagent/README.md#use-this-package)
 
-组件比较从已结算的子日志生成父通知，覆盖 C2 和 C3。C1 由真实 Chrome 用例和 Lean 定理检查。
+组件比较从已结算的子日志生成父通知，覆盖 C2 和 C3。C1 由真实 Chrome 用例观察，与模型预测比较，并由独立 judge 判定；Lean 定理另行证明。

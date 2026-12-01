@@ -11,7 +11,7 @@ stage=$(mktemp -d "$upstream_dir/apps/web/tests/host-crash-recovery-proof.XXXXXX
 test_file="$stage/host-crash-recovery.e2e.ts"
 trap 'rm -rf -- "$stage"' EXIT
 cp -- "$unit_dir/host-crash-recovery.e2e.ts" "$test_file"
-cp -- "$unit_dir/../../shared/web-host.ts" "$stage/"
+cp -- "$unit_dir/../../shared/web-host.ts" "$unit_dir/../../shared/compare-predictions.mjs" "$unit_dir/../../shared/probe-stream.mjs" "$stage/"
 
 cd -- "$upstream_dir"
 DSH_SNAPSHOT=replay DSH_HOST_CRASH_RECOVERY_LEAN="$unit_dir/../../../lean/properties/recovery/unit21-host-crash-recovery/.lake/build/bin/unit21-judge" \

@@ -32,6 +32,24 @@
     ]
   },
   {
+    "semantics": "P1 P4 PTC sub-calls run the full tool pipeline, their own approval included",
+    "source": {
+      "path": "packages/core/tool-executor-ptc/README.md",
+      "lines": [
+        26,
+        53
+      ],
+      "sha256": "33f081a906adbe280d73c7d88dbc0c8d01f3386cb5b4dd7db1de3ccffb55ac7d",
+      "firstLine": "## Use this package",
+      "lastLine": "[Configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-tool-executor-ptc)"
+    },
+    "model": [
+      "Unit52.journalSteps",
+      "Unit52.observe",
+      "Unit52.ConsentRules.Spec"
+    ]
+  },
+  {
     "semantics": "P1–P4 rules snapshot",
     "source": {
       "path": "proof/spec/approval/unit52-ptc-child-consent.md",
@@ -39,12 +57,13 @@
         1,
         10
       ],
-      "sha256": "3a39de2c9afec900837a3a8e7f95f8e2a316757c4652fdd706676391e85c0d65",
+      "sha256": "c1e2b0a40ff6f13fcf7c774dffd67c7a94b01b23430790f9152fac22268cfe94",
       "firstLine": "# 单元 52 · PTC 父程序与子工具的独立审批",
-      "lastLine": "组件比较在审批网关上按答复序列核对父、子两个审批，覆盖 P1–P3。P4 和真实审批面板由 Chrome 用例检查。"
+      "lastLine": "组件比较在审批网关上按答复序列核对父、子两个审批，覆盖 P1–P3。P4 和真实审批面板由 Chrome 用例观察，与模型预测比较，并由独立 judge 判定 P1–P4。"
     },
     "model": [
-      "Unit52.Rules.Spec"
+      "Unit52.Rules.Spec",
+      "Unit52.ConsentRules.Spec"
     ]
   }
 ]

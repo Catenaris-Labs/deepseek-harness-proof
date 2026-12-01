@@ -54,6 +54,40 @@
     ]
   },
   {
+    "semantics": "S3 an attempt streams into the Web until cancellation and late chunks are dropped",
+    "source": {
+      "path": "packages/core/agent-loop/src/agent.ts",
+      "lines": [
+        486,
+        500
+      ],
+      "sha256": "b0af69f08f7677afb961167b5d111e34e2c0073c0746d644b509ce7f8c5b9993",
+      "firstLine": "      const live = new AssistantStreamAttempt(",
+      "lastLine": "        for await (const chunk of stream) {"
+    },
+    "model": [
+      "Unit17.observe",
+      "Unit17.StopRules.s3"
+    ]
+  },
+  {
+    "semantics": "S4 a cancelled turn ends once as aborted with its cause",
+    "source": {
+      "path": "packages/core/agent-loop/src/agent.ts",
+      "lines": [
+        409,
+        412
+      ],
+      "sha256": "3b77417917068da3b9666dd53d173e126e37bcb533afd5fd4a42c5d9bb9a0837",
+      "firstLine": "      // A cause is present exactly while the signal is aborted.",
+      "lastLine": "        turnEnds = { kind: 'aborted', reason: cause }"
+    },
+    "model": [
+      "Unit17.observe",
+      "Unit17.StopRules.s4"
+    ]
+  },
+  {
     "semantics": "S1–S4 rules snapshot",
     "source": {
       "path": "proof/spec/turns/unit17-stop-boundary.md",
@@ -61,13 +95,14 @@
         1,
         10
       ],
-      "sha256": "2875790d90ed9e08ca51ff2f263a4b58e1a8b43bc022732d9c18e5c017abdfdc",
+      "sha256": "f6ee6cd6e7b7f6ef1ba4a027a80448c79c48f693ee8c4b0bcc21978bb9a63071",
       "firstLine": "# 单元 17 · Web 停止执行的边界",
-      "lastLine": "Lean 规格将正在停止、工具排空及已关闭分别建模。它检查已经保留的文本与写入，以及迟到事件无法触发新的应用动作。对进程的验收使用一个真实可取消的前台 Bash 子进程，后台任务和任意工具忽略取消信号的行为属于单独的规格。"
+      "lastLine": "Lean 规格将正在停止、工具排空及已关闭分别建模。它检查已经保留的文本与写入，以及迟到事件无法触发新的应用动作。对进程的验收使用一个真实可取消的前台 Bash 子进程，后台任务和任意工具忽略取消信号的行为属于单独的规格。组件比较覆盖 S1、S2；五个 Chrome 用例的观察与模型预测比较，并由独立 judge 判定 S1–S4。"
     },
     "model": [
       "Unit17.judge",
-      "Unit17.Rules.Spec"
+      "Unit17.Rules.Spec",
+      "Unit17.StopRules.Spec"
     ]
   }
 ]

@@ -2,12 +2,33 @@
   "unit": "evidence/isolation/unit44-ptc-budgets",
   "rules": "spec/isolation/unit44-ptc-budgets.md",
   "rulesSemantics": "B1–B5 rules snapshot",
-  "rulesModel": ["Unit44.Rules.Spec"],
+  "rulesModel": [
+    "Unit44.Rules.Spec",
+    "Unit44.RuntimeRules.Spec"
+  ],
   "entries": [
-    {"semantics": "B1–B5 output budget, metering and deadlines", "path": "packages/ptc-runtime/ptc-runtime-node/README.md",
-     "section": "## Use this package", "model": ["Unit44.retained_in_original_order", "Unit44.Rules.Spec"]},
-    {"semantics": "B1–B4 the combined output ledger", "path": "packages/ptc-runtime/ptc-runtime-node/src/output-ledger.ts",
-     "from": "/** Measure a text entry or an image descriptor", "to": "    return { output: retained, ...this.truncated ? { outputTruncated: true } : {} }",
-     "model": ["Unit44.bounded", "Unit44.prefix_cost_bounded", "Unit44.sealed_ledger_ignores_further_prints"]}
+    {
+      "semantics": "B1–B5 output budget, metering and deadlines",
+      "path": "packages/ptc-runtime/ptc-runtime-node/README.md",
+      "section": "## Use this package",
+      "model": [
+        "Unit44.Rules.Spec",
+        "Unit44.RuntimeRules.configured",
+        "Unit44.RuntimeRules.lateCallback",
+        "Unit44.observe",
+        "Unit44.retained_in_original_order"
+      ]
+    },
+    {
+      "semantics": "B1–B4 the combined output ledger",
+      "path": "packages/ptc-runtime/ptc-runtime-node/src/output-ledger.ts",
+      "from": "/** Measure a text entry or an image descriptor",
+      "to": "    return { output: retained, ...this.truncated ? { outputTruncated: true } : {} }",
+      "model": [
+        "Unit44.bounded",
+        "Unit44.prefix_cost_bounded",
+        "Unit44.sealed_ledger_ignores_further_prints"
+      ]
+    }
   ]
 }

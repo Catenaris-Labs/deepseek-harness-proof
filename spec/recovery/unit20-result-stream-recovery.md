@@ -8,4 +8,8 @@
 - **R4 切换会话不改变结果归属。** A 在后台继续输出时，B 的对话只显示 B 的消息与工具结果。切回 A 后可见 A 自己完整、唯一的结果。[单会话 Follow 身份](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/api/session-controller/src/web/controller.ts#L36)
 - **R5 临时视图按终态结算。** 失败尝试保留审计，并从 Chat 撤下临时回复。用户取消保留已经交付的文本前缀并结束流式状态。成功结算用持久化回复替换临时视图。[失败与取消](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/core/agent-loop/README.md#failure-and-cancellation)
 
-Lean 规格以一个选定会话、下一期望序号和独立的临时尝试表示客户端。用例分别比较实际 Follow、独立读取的持久化日志、真实 Bash 文件写入和界面中的消息、调用 ID、输出及终态。
+Lean 规格以一个选定会话、下一期望序号和独立的临时尝试表示客户端。用例分别比较实际 Follow、独立读取的持久化日志、真实 Bash 文件写入和界面中的消息、调用 ID、输出及终态。两个组件入口覆盖 R1、R2、R4、R5；八个 Web 用例的观察与模型预测比较，并由独立 judge 判定 R1–R5。
+
+## 问题
+
+- **Q20a**　成功结算的临时回复何时撤下？R5 只说成功结算用持久化回复替换临时视图，客户端 JSDoc 说临时行在所属 step 结束时退场。帧组件的 judge 只检查文档写明的撤下时机，不要求成功尝试在 step 结束时撤下；要求撤下的严格读法在两版 108 个序列上都不拒绝。

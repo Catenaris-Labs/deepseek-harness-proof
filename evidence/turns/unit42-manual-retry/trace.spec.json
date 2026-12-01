@@ -1,10 +1,11 @@
 {
   "unit": "evidence/turns/unit42-manual-retry",
   "rules": "spec/turns/unit42-manual-retry.md",
-  "rulesSemantics": "M1\u2013M3 and Q42a rules snapshot",
+  "rulesSemantics": "M1–M3 and Q42a rules snapshot",
   "rulesModel": [
     "Unit42.judge",
-    "Unit42.Rules.Spec"
+    "Unit42.Rules.Spec",
+    "Unit42.RetryRules.Spec"
   ],
   "entries": [
     {
@@ -23,6 +24,8 @@
       "path": "packages/api/session-controller/src/commands.ts",
       "from": "    if (request.content.length === 0) {",
       "model": [
+        "Unit42.RetryRules.outcome",
+        "Unit42.observe",
         "Unit42.requestRetry",
         "Unit42.rpcSteps"
       ],

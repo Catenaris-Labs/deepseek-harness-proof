@@ -3,12 +3,14 @@ import { existsSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { chromium, type Browser } from 'playwright'
 import { expect, it } from 'vitest'
 import { defineTool, type ToolExecution } from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-user-approval'
 import { launchWebScaffold, readPersistedEvents, type WebScaffold } from '../scaffold.ts'
 import { connectFreshWorkspace, newEnglishPage } from '../support.ts'
+import { compareInputs, requestedInputs } from './compare-predictions.mjs'
 
 const fields = ['callId', 'agent', 'toolSet'] as const
 const challengeFields = [...fields, 'parent', 'schema', 'rootCallId', 'token'] as const
@@ -41,14 +43,19 @@ function check(mode: string, output: object, reason?: string) {
 }
 
 const fixed = process.env.DSH_UNIT37_ORIGINAL !== '1'
-const cases: {choice: 'allow' | 'deny'; protect: boolean; cached?: boolean; challenge?: typeof challengeFields[number]}[] = [
-  { choice: 'allow', protect: false }, { choice: 'deny', protect: false },
-  { choice: 'allow', protect: true }, { choice: 'deny', protect: true },
+// An smh run records the identity observation of the five base cases on either version;
+// the fixed version's frozen-field checks and write challenges run only outside it.
+const observing = process.env.SMH_MODE !== undefined || process.env.SMH_FLAG === '--observe'
+type Case = { choice: 'allow' | 'deny'; protect: boolean; cached: boolean; challenge?: typeof challengeFields[number] }
+const baseCases: Case[] = [
+  { choice: 'allow', protect: false, cached: false }, { choice: 'deny', protect: false, cached: false },
+  { choice: 'allow', protect: true, cached: false }, { choice: 'deny', protect: true, cached: false },
   { choice: 'allow', protect: false, cached: true },
-  ...fixed ? challengeFields.map(challenge => ({ choice: 'allow' as const, protect: false, challenge })) : [],
 ]
+const inputs = (requestedInputs() as Case[] | undefined) ?? baseCases
+const challengeCases: Case[] = challengeFields.map(challenge => ({ choice: 'allow', protect: false, cached: false, challenge }))
 
-it.each(cases)('$choice traces a native approval (test-only identity lock: $protect, cached: $cached, field: $challenge)', async ({ choice, protect, cached = false, challenge }) => {
+async function observeApproval({ choice, protect, cached, challenge }: Case) {
   const temp = await mkdtemp(join(tmpdir(), 'dsh-unit37-'))
   const id = `u37-${choice}-${protect ? 'locked' : 'stock'}`
   let host: WebScaffold | undefined
@@ -64,7 +71,7 @@ it.each(cases)('$choice traces a native approval (test-only identity lock: $prot
       locked: fields.map(field => {
         const desc = Object.getOwnPropertyDescriptor(exec, field)
         if (!desc || !('value' in desc)) throw new Error('Expected own data field ' + field)
-        expect(desc.writable).toBe(!fixed && !protect && stage !== 'result')
+        if (!observing) expect(desc.writable).toBe(!fixed && !protect && stage !== 'result')
         return !desc.writable && !desc.configurable
       }) }
   }
@@ -185,6 +192,22 @@ it.each(cases)('$choice traces a native approval (test-only identity lock: $prot
       failed: !!result.data.message.isError, approvalAgent: approvals[0].agent, approvalCall: approvals[0].callId,
       approvalSession: approvals[0].session, visits, terminalWritesRejected }
     console.info(choice, JSON.stringify({ protect, attempts, stages: visits.map(v => [v.stage, v.locked]), terminalWritesRejected, outcome: trace.outcome }))
+    const first = visits[0]!.identity
+    const observation = {
+      stages: visits.map(v => v.stage),
+      sameIdentity: visits.every(v => v.identity.callId === id && v.identity.session === session
+        && v.identity.agent === first.agent && v.identity.toolSet === first.toolSet),
+      agentPresent: first.agent > 0 && first.toolSet > 0,
+      approvalMatches: approvals[0].agent === first.agent && approvals[0].session === session && approvals[0].callId === id,
+      durableCalls: [trace.declared, trace.started, trace.asked, trace.resultId].map(value => value === id),
+      requestMatches: trace.requestId !== '' && trace.requestId === trace.decisionId,
+      sourcedAtStart: JSON.stringify(trace.sources) === JSON.stringify([trace.startSeq]),
+      ordered: trace.startSeq < trace.askSeq && trace.askSeq < trace.decisionSeq && trace.decisionSeq < trace.endSeq,
+      outcome: trace.outcome, failed: trace.failed,
+      bodyResult: JSON.stringify(result.data.message.content).includes('U37_BODY'),
+      challenges: attempts.filter(attempt => attempt.rejected.every(Boolean)).map(attempt => attempt.stage),
+    }
+    if (observing) return observation
     if (cached) {
       expect(visits.map(v => v.stage)).toEqual(['policy', 'guard', 'wrapper', 'post', 'result'])
       expect(trace.requestId).toBe(trace.decisionId)
@@ -192,7 +215,7 @@ it.each(cases)('$choice traces a native approval (test-only identity lock: $prot
       expect([trace.started, trace.asked, trace.resultId]).toEqual([id, id, id])
       for (const field of fields) check('direct/' + field, trace, 'no unique body')
       check('binding', trace, 'dispatch count or stage order')
-      return
+      return observation
     }
     check('binding', trace)
     if (choice === 'allow') {
@@ -214,9 +237,20 @@ it.each(cases)('$choice traces a native approval (test-only identity lock: $prot
         check('direct/' + field, copy, field === 'toolSet' ? 'insufficient direct evidence' : 'direct evidence differs')
       }
     }
+    return observation
   } finally {
     try { await browser?.close() } finally {
       try { await host?.close() } finally { await rm(temp, { recursive: true, force: true }) }
     }
   }
+}
+
+it.each(inputs)('$choice traces a native approval (test-only identity lock: $protect, cached: $cached)', input => {
+  const binary = process.env.DSH_UNIT37_JUDGE
+  if (!binary) throw new Error('Run this suite through evidence/gate/unit37-hook-identity/run.sh')
+  return compareInputs(pathToFileURL(binary), '--observe', [input], observeApproval)
+}, 75000)
+
+it.skipIf(observing || !fixed).each(challengeCases)('allow refuses replacing $challenge on the fixed version', async input => {
+  await observeApproval(input)
 }, 75000)

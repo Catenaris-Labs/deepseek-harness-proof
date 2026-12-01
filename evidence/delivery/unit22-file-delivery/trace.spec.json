@@ -2,12 +2,50 @@
   "unit": "evidence/delivery/unit22-file-delivery",
   "rules": "spec/delivery/unit22-file-delivery.md",
   "rulesSemantics": "D1–D4 rules snapshot",
-  "rulesModel": ["Unit22.judgeDelivery", "Unit22.Rules.Spec"],
+  "rulesModel": [
+    "Unit22.judgeDelivery",
+    "Unit22.Rules.Spec",
+    "Unit22.WebRules.Spec"
+  ],
   "entries": [
-    {"semantics": "D1 D2 per-Session workspace resolution and complete-file reads", "path": "packages/api/workspace-files/README.md",
-     "section": "## Use this package", "model": ["Unit22.workspaceSource", "Unit22.readCurrent", "Unit22.Rules.Spec"]},
-    {"semantics": "D2 a read returns current bytes or fails as not found", "path": "packages/api/workspace-files/src/index.ts",
-     "from": "    const limit = this.config.maxFileBytes", "to": "    return { ...this.statOf(target, info), offset: 0, data, eof: true }",
-     "model": ["Unit22.readCurrent"]}
+    {
+      "semantics": "D1 D2 per-Session workspace resolution and complete-file reads",
+      "path": "packages/api/workspace-files/README.md",
+      "section": "## Use this package",
+      "model": [
+        "Unit22.workspaceSource",
+        "Unit22.readCurrent",
+        "Unit22.Rules.Spec"
+      ]
+    },
+    {
+      "semantics": "D2 a read returns current bytes or fails as not found",
+      "path": "packages/api/workspace-files/src/index.ts",
+      "from": "    const limit = this.config.maxFileBytes",
+      "to": "    return { ...this.statOf(target, info), offset: 0, data, eof: true }",
+      "model": [
+        "Unit22.readCurrent"
+      ]
+    },
+    {
+      "semantics": "D3 a missing file fails the present call and declares nothing",
+      "path": "packages/deliverables/tool-present/README.md",
+      "section": "## Use this package",
+      "model": [
+        "Unit22.declare",
+        "Unit22.observe",
+        "Unit22.WebRules.d3"
+      ]
+    },
+    {
+      "semantics": "D4 declarations are durable Session events that the Web reads back",
+      "path": "packages/deliverables/tool-present/README.md",
+      "section": "## Understand the implementation",
+      "model": [
+        "Unit22.restart",
+        "Unit22.cards",
+        "Unit22.WebRules.d4"
+      ]
+    }
   ]
 }

@@ -2,13 +2,33 @@
   "unit": "evidence/delivery/unit48-desktop-handoff",
   "rules": "spec/delivery/unit48-desktop-handoff.md",
   "rulesSemantics": "O1–O3 rules snapshot",
-  "rulesModel": ["Unit48.judge", "Unit48.Rules.Spec"],
+  "rulesModel": [
+    "Unit48.judge",
+    "Unit48.Rules.Spec",
+    "Unit48.HandoffRules.Spec"
+  ],
   "entries": [
-    {"semantics": "O1 O2 an open request selects one presented file by index", "path": "packages/client/ui-deliverables/src/present-open.ts",
-     "from": "  const index = coordinate(query.get('index'))", "to": "    if (!isPresentedFile(file)) return new Response('Presented file not found in this Session result.', { status: 404 })",
-     "model": ["Unit48.openSlot", "Unit48.offers"]},
-    {"semantics": "O1 O3 the Host hands one verified path to the desktop opener", "path": "packages/client/ui-deliverables/src/present-open.ts",
-     "from": "  if (!ctx.sessionController.workspaceDesktop().available)", "to": "  await ctx.sessionController.openWorkspacePath(",
-     "model": ["Unit48.dispatch", "Unit48.handoffReceipt"]}
+    {
+      "semantics": "O1 O2 an open request selects one presented file by index",
+      "path": "packages/client/ui-deliverables/src/present-open.ts",
+      "from": "  const index = coordinate(query.get('index'))",
+      "to": "    if (!isPresentedFile(file)) return new Response('Presented file not found in this Session result.', { status: 404 })",
+      "model": [
+        "Unit48.openSlot",
+        "Unit48.offers"
+      ]
+    },
+    {
+      "semantics": "O1 O3 the Host hands one verified path to the desktop opener",
+      "path": "packages/client/ui-deliverables/src/present-open.ts",
+      "from": "  if (!ctx.sessionController.workspaceDesktop().available)",
+      "to": "  await ctx.sessionController.openWorkspacePath(",
+      "model": [
+        "Unit48.HandoffRules.Spec",
+        "Unit48.dispatch",
+        "Unit48.handoffReceipt",
+        "Unit48.observe"
+      ]
+    }
   ]
 }

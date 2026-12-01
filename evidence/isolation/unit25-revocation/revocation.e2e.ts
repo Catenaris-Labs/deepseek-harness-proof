@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { chromium, type Browser, type Page } from 'playwright'
 import { expect, it, vi } from 'vitest'
@@ -26,6 +27,7 @@ import { createViewerReadService } from '../../../../packages/experimental/lives
 import { parseViewerRequest, type ViewerRequest } from '../../../../packages/experimental/liveshare/src/viewer-channel.ts'
 import { launchWebScaffold, readPersistedEvents, type WebScaffold } from '../scaffold.ts'
 import { connectFreshWorkspace, newEnglishPage } from '../support.ts'
+import { compareInputs, requestedInputs } from './compare-predictions.mjs'
 
 const wait = 20_000
 const provider = 'unit25-scripted'
@@ -243,6 +245,10 @@ async function runScenario(prompt: string, use: (world: {
   }
 }
 
+// An smh run of the job observation (V3) runs only that case.
+const observing = process.env.SMH_FLAG === '--observe'
+const jobInputs = (requestedInputs() as { case: 'job' }[] | undefined) ?? [{ case: 'job' as const }]
+
 function judge(input: string, output: object): { verdict: 'accept' | 'reject'; reason?: string } {
   const bin = process.env.DSH_UNIT25_JUDGE
   if (!bin) throw new Error('Run through evidence/isolation/unit25-revocation/run.sh')
@@ -266,7 +272,7 @@ function transferPlan(owner:boolean,initial:string,replacement:string,ops:string
   })).output
 }
 
-it('revokes both new attachment requests and a response not yet sent to the viewer', { timeout: 90_000 }, async () => {
+it.skipIf(observing)('revokes both new attachment requests and a response not yet sent to the viewer', { timeout: 90_000 }, async () => {
   await runScenario('U25_SIMPLE', async ({ host, owner, viewer, sessionId, revoke }) => {
     const attachment = await host.ctx.attachments.saveImage({ data: tinyPng, mediaType: 'image/png' })
     const stages = transferPlan(false,tinyPng.toString('base64'),'', ['capture','revokeShare','finish'])
@@ -329,7 +335,7 @@ async function replaceFile(path: string) {
   await rename(`${path}.next`, path)
 }
 
-it('keeps an already-read owner download stable when the delivered path changes', { timeout: 90_000 }, async () => {
+it.skipIf(observing)('keeps an already-read owner download stable when the delivered path changes', { timeout: 90_000 }, async () => {
   await runScenario('U25_PRESENT', async ({ host, owner, viewer, sessionId, workspace, revoke }) => {
     const path = join(workspace, file)
     const events = await readPersistedEvents(host, sessionId)
@@ -371,7 +377,7 @@ it('keeps an already-read owner download stable when the delivered path changes'
   })
 })
 
-it('compares a versioned media GET with a path replaced after its metadata lookup', { timeout: 90_000 }, async () => {
+it.skipIf(observing)('compares a versioned media GET with a path replaced after its metadata lookup', { timeout: 90_000 }, async () => {
   await runScenario('U25_PRESENT', async ({ host, owner, viewer, sessionId, workspace, revoke }) => {
     const path = join(workspace, file)
     const media = fileMediaUrl(host.baseUrl, path)
@@ -491,15 +497,15 @@ function ownerJobFrames(page: Page, request: object): Promise<JobFollowFrame[]> 
   }), { request, wait, streamId: randomUUID() })
 }
 
-it('cuts off viewer job output while the same owner Bash job continues', { timeout: 90_000 }, async () => {
+/** Cuts off viewer job output while the same owner Bash job continues (V2 V3). */
+async function observeJob() {
+  let observation: object | undefined
   await runScenario('U25_JOB', async ({ host, owner, viewer, sessionId, workspace, revoke }) => {
     const running = host.ctx.jobs.list(sessionId).filter(job => job.owner === sessionId)
     expect(running).toHaveLength(1)
     const job = running[0]!
     expect(job.status).toBe('running')
-    const stages = JSON.parse(execFileSync(process.env.DSH_UNIT25_JUDGE!,['--producer'],{
-      encoding:'utf8',input:JSON.stringify({id:1,input:job.id})+'\n',
-    })).output
+    const stages: object[] = []
     const request = { sessionId, jobId: job.id }
     const open = (id: number) => viewerFetch(viewer, { op: 'stream-open', id, endpoint: 'job/follow',
       payload: { args: { request } } })
@@ -509,30 +515,38 @@ it('cuts off viewer job output while the same owner Bash job continues', { timeo
     const before = await viewerJobFrames(viewer, 1, 'U25_RUN')
     expect(before[0]).toMatchObject({ type: 'opened', job: { id: job.id, owner: sessionId, status: 'running' } })
     const openedJob = before.find(frame => frame.type === 'opened')!.job
-    expect({id:openedJob.id,status:openedJob.status,output:jobOutput(before),viewer:opened.status === 200}).toEqual(stages[0])
+    stages.push({ sameJob: openedJob.id === job.id, status: openedJob.status, output: jobOutput(before),
+      viewer: opened.status === 200 })
     try {
       revoke()
       const old = await viewerFetch(viewer, { op: 'stream-next', id: 1 })
       const newStream = await open(2)
       const active = host.ctx.jobs.get(job.id,sessionId)
       const text = host.ctx.jobs.readAt(job.id,0,sessionId).chunks.map(c => c.text).join('')
-      expect({id:active.id,status:active.status,output:text.match(/U25_(?:RUN|END)/gu),
-        viewer:!viewerDenied(newStream)}).toEqual(stages[1])
+      stages.push({ sameJob: active.id === job.id, status: active.status, output: text.match(/U25_(?:RUN|END)/gu) ?? [],
+        viewer: !viewerDenied(newStream) })
       await writeFile(join(workspace, jobGate), '')
       const final = await ownerJobFrames(owner, request)
       const status = final.find(frame => frame.type === 'status')
-      expect(status).toMatchObject({ job: { owner: sessionId, exitCode: 0 } })
+      expect(status?.job.owner).toBe(sessionId)
       const marker = await readFile(join(workspace, jobEffect), 'utf8')
-      expect(marker).toBe('once\n')
-      expect({id:status?.job.id,status:status?.job.status,output:jobOutput(final),viewer:!viewerDenied(newStream)})
-        .toEqual(stages[2])
-      verify('job', {
-        runningJobId: job.id, finalJobId: status?.job.id, viewerBefore: jobOutput(before),
+      stages.push({ sameJob: status?.job.id === job.id, status: status?.job.status, output: jobOutput(final),
+        viewer: !viewerDenied(newStream) })
+      observation = {
+        stages, viewerBefore: jobOutput(before),
         oldStreamDenied: viewerDenied(old, 'stream-not-found'), newStreamDenied: viewerDenied(newStream),
-        ownerFinalStatus: status?.job.status, ownerOutput: jobOutput(final), effects: marker.trimEnd().split('\n').length,
-      })
+        ownerFinalStatus: status?.job.status, ownerOutput: jobOutput(final), sameFinalJob: status?.job.id === job.id,
+        exitCode: status?.job.exitCode, effects: marker.trimEnd().split('\n').filter(line => line === 'once').length,
+      }
     } finally {
       await writeFile(join(workspace, jobGate), '')
     }
   })
+  return observation!
+}
+
+it.each(jobInputs)('cuts off viewer job output while the same owner Bash job continues', { timeout: 90_000 }, input => {
+  const binary = process.env.DSH_UNIT25_JUDGE
+  if (!binary) throw new Error('Run through evidence/isolation/unit25-revocation/run.sh')
+  return compareInputs(pathToFileURL(binary), '--observe', [input], observeJob)
 })

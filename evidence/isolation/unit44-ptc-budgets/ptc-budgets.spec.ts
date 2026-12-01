@@ -1,13 +1,24 @@
 import { execFileSync } from 'node:child_process'
 import { join } from "node:path"
+import { pathToFileURL } from 'node:url'
 import { Context } from '@deepseek-ai/cordis'
 import { expect,it } from 'vitest'
 import { mountRuntime } from '../setup.ts'
+import { compareInputs, requestedInputs } from './compare-predictions.mjs'
 
 const unit = process.env.DSH_U44_DIR!
 const cases = ['per-call','vm-script'].flatMap(engine => ['fits','overflow','deadline'].map(mode => ({engine,mode})))
 cases.push({engine:'vm-script',mode:'tight-deadline'})
-it.each(cases)('applies real $engine limits ($mode)',async ({engine,mode}) => {
+// smh observes every configured run and the late-callback isolation of each engine.
+const observed = [...cases, ...['per-call','vm-script'].map(engine => ({engine,mode:'late-callback'}))]
+const inputs = (requestedInputs() as typeof observed | undefined) ?? observed
+const observing = process.env.SMH_MODE !== undefined || process.env.SMH_FLAG === '--observe'
+const binary = () => pathToFileURL(join(unit,'../../../lean/properties/isolation/unit44-ptc-budgets/.lake/build/bin/unit44-judge'))
+it.each(inputs)('observes real $engine limits ($mode)', input =>
+  compareInputs(binary(), '--observe', [input], ({engine,mode}) => mode === 'late-callback'
+    ? observeLateCallback(engine as 'per-call'|'vm-script') : observeConfigured({engine,mode})), 12000)
+
+async function observeConfigured({engine,mode}:{engine:string,mode:string}) {
   const timedOut = mode.endsWith('deadline')
   const {runtime} = await mountRuntime(new Context(),{executionMode:engine as 'per-call'|'vm-script',scriptPersistence:engine === 'vm-script',
     maxOutputBytes:mode === 'deadline' ? 256 : 64,timeoutMs:3000,maxTimeoutMs:3000})
@@ -20,7 +31,6 @@ it.each(cases)('applies real $engine limits ($mode)',async ({engine,mode}) => {
   const prepare = (program:string,timeoutMs:number) => runtime.resolve({program,bindings,stateOwner,discardCompletion:true,timeoutMs})
   try {
     const result = await runtime.run(prepare('await tools.mark("before"); '+body+' await tools.mark("after");',input.timeoutMs))
-    if (timedOut) expect(result.error?.message).toContain('timed out')
     const fresh = await runtime.run(prepare('inspect("fresh");',3000))
     expect(fresh.error).toBeUndefined()
     const asText = (items:typeof fresh.output) => items.map(i => {
@@ -32,21 +42,23 @@ it.each(cases)('applies real $engine limits ($mode)',async ({engine,mode}) => {
       const reply = execFileSync(join(unit,'../../../lean/properties/isolation/unit44-ptc-budgets/.lake/build/bin/unit44-judge'),['--configured'],{encoding:'utf8',input:JSON.stringify({id:1,input,output})+'\n'})
       expect(JSON.parse(reply),JSON.stringify(output)).toMatchObject(reason ? {verdict:'reject',reason} : {verdict:'accept'})
     }
-    judge(trace)
-    judge({...trace, terminalBytes:trace.terminalBytes + 1},'diagnostic charge')
-    judge({...trace,truncated:!trace.truncated},'truncation')
-    judge({...trace,calls:[...calls,'again']},'execution')
-    judge({...trace,fresh:''},'subsequent run')
+    if (!observing) {
+      judge(trace)
+      judge({...trace, terminalBytes:trace.terminalBytes + 1},'diagnostic charge')
+      judge({...trace,truncated:!trace.truncated},'truncation')
+      judge({...trace,calls:[...calls,'again']},'execution')
+      judge({...trace,fresh:''},'subsequent run')
+    }
+    return trace
   } finally { await runtime.release(stateOwner) }
-},12000)
+}
 
-it.each(['per-call','vm-script'] as const)('isolates a late callback from the next %s run',async mode => {
+async function observeLateCallback(mode: 'per-call'|'vm-script') {
   const {runtime} = await mountRuntime(new Context(),{executionMode:mode,scriptPersistence:mode === 'vm-script',
     timeoutMs:4000,maxTimeoutMs:4000,maxOutputBytes:256})
   const ops = ['enterOld','expire','enterFresh','releaseOld','releaseFresh']
-  const rows = JSON.parse(execFileSync(join(unit,'../../../lean/properties/isolation/unit44-ptc-budgets/.lake/build/bin/unit44-judge'),['--web-stages'],{
-    encoding:'utf8', input:JSON.stringify({id:1,input:ops})+'\n',
-  })).output
+  const stages: string[][][] = []
+  void ops
   const owner = {}
   function producer(name:string,timeoutMs:number) {
     const calls:string[] = []
@@ -61,22 +73,17 @@ it.each(['per-call','vm-script'] as const)('isolates a late callback from the ne
     return {calls,entered,release,returned,run:() => runtime.run(runtime.resolve({program,bindings,stateOwner:owner,timeoutMs,discardCompletion:true}))}
   }
   const old = producer('old',750), fresh = producer('fresh',4000)
-  const checkpoint = () => {
-    const row = rows.shift()
-    expect([old.calls, fresh.calls]).toEqual(row.calls)
-    return row.output as string[]
-  }
+  const checkpoint = () => { stages.push([[...old.calls], [...fresh.calls]]) }
   try {
     const first = old.run()
     await Promise.race([old.entered.promise,first.then(result => { throw Error(JSON.stringify(result)) })])
     checkpoint()
     const expired = await first
-    expect(expired.error?.kind).toBe('timeout')
     const rendered = (output: typeof expired.output) => output.map(part => {
       if (part.type !== 'text') throw Error('unexpected non-text output')
       return part.text
     }).join('')
-    expect(rendered(expired.output)).toEqual(checkpoint()[0])
+    checkpoint()
     const second = fresh.run()
     await Promise.race([fresh.entered.promise,second.then(result => { throw Error(JSON.stringify(result)) })])
     checkpoint()
@@ -85,12 +92,12 @@ it.each(['per-call','vm-script'] as const)('isolates a late callback from the ne
     checkpoint()
     fresh.release.resolve()
     const done = await second
-    expect(done.error).toBeUndefined()
-    expect([rendered(expired.output), rendered(done.output)]).toEqual(checkpoint())
-    expect(rows).toHaveLength(0)
+    checkpoint()
+    return { stages, expiredError: expired.error?.kind ?? null, doneError: done.error?.kind ?? null,
+      outputs: [rendered(expired.output), rendered(done.output)] }
   } finally {
     old.release.resolve()
     fresh.release.resolve()
     await runtime.release(owner)
   }
-},12000)
+}

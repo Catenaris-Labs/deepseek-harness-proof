@@ -2,16 +2,79 @@
   "unit": "evidence/turns/unit18-model-stream-retry",
   "rules": "spec/turns/unit18-model-stream-retry.md",
   "rulesSemantics": "M1–M4 and Q18a rules snapshot",
-  "rulesModel": ["Unit18.judge", "Unit18.Rules.Spec"],
+  "rulesModel": [
+    "Unit18.judge",
+    "Unit18.Rules.Spec",
+    "Unit18.StreamRules.Spec"
+  ],
   "entries": [
-    {"semantics": "M3 retries are durable before their wait and cancellation leaves no pending retry", "path": "packages/llm/llm-retry/README.md",
-     "section": "### What you can observe", "model": ["Unit18.retrySteps", "Unit18.Rules.Spec"]},
-    {"semantics": "M3 ineligible codes and exhausted budgets delegate", "path": "packages/llm/llm-retry/README.md",
-     "section": "### Failures and recovery", "model": ["Unit18.retrySteps", "Unit18.Rules.Spec"]},
-    {"semantics": "M3 recovery flow", "path": "packages/llm/llm-retry/README.md",
-     "section": "### Recovery flow", "model": ["Unit18.stop_during_backoff_cancels_retry", "Unit18.Rules.Spec"]},
-    {"semantics": "M3 retry count, backoff and recovery", "path": "packages/llm/llm-retry/src/index.ts",
-     "from": "export async function apply(ctx: Context", "to": "    return backoff(agent, turn, step, failure, provider, policy, policyKey, retry, retryId, delayMs, signal)",
-     "model": ["Unit18.retrySteps", "Unit18.stop_during_backoff_cancels_retry"]}
+    {
+      "semantics": "M3 retries are durable before their wait and cancellation leaves no pending retry",
+      "path": "packages/llm/llm-retry/README.md",
+      "section": "### What you can observe",
+      "model": [
+        "Unit18.retrySteps",
+        "Unit18.Rules.Spec"
+      ]
+    },
+    {
+      "semantics": "M3 ineligible codes and exhausted budgets delegate",
+      "path": "packages/llm/llm-retry/README.md",
+      "section": "### Failures and recovery",
+      "model": [
+        "Unit18.retrySteps",
+        "Unit18.Rules.Spec"
+      ]
+    },
+    {
+      "semantics": "M3 recovery flow",
+      "path": "packages/llm/llm-retry/README.md",
+      "section": "### Recovery flow",
+      "model": [
+        "Unit18.stop_during_backoff_cancels_retry",
+        "Unit18.Rules.Spec"
+      ]
+    },
+    {
+      "semantics": "M3 retry count, backoff and recovery",
+      "path": "packages/llm/llm-retry/src/index.ts",
+      "from": "export async function apply(ctx: Context",
+      "to": "    return backoff(agent, turn, step, failure, provider, policy, policyKey, retry, retryId, delayMs, signal)",
+      "model": [
+        "Unit18.retrySteps",
+        "Unit18.stop_during_backoff_cancels_retry"
+      ]
+    },
+    {
+      "semantics": "M2 a retry re-requests the same step with the settled history",
+      "path": "packages/core/agent-loop/README.md",
+      "section": "### Turn and step flow",
+      "model": [
+        "Unit18.trace",
+        "Unit18.StreamRules.m2"
+      ]
+    },
+    {
+      "semantics": "M1 a model attempt streams and settles before its tool calls dispatch",
+      "path": "packages/core/agent-loop/src/agent.ts",
+      "from": "const live = new AssistantStreamAttempt(",
+      "to": "live.settle(",
+      "model": [
+        "Unit18.step",
+        "Unit18.observe",
+        "Unit18.StreamRules.m1"
+      ]
+    },
+    {
+      "semantics": "M4 max-token truncation drops every tool block",
+      "path": "packages/llm/llm/src/assembler.ts",
+      "from": "private assembled()",
+      "to": "const blocks = kept === undefined",
+      "model": [
+        "Unit18.step",
+        "Unit18.observe",
+        "Unit18.StreamRules.m4"
+      ]
+    }
   ]
 }

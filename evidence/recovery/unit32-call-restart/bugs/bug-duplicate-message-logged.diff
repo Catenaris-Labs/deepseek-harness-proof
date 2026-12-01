@@ -1,0 +1,13 @@
+The Agent loop logs the rejected batch as an assistant message before the tools reject it.
+
+--- upstream/packages/core/agent-loop/src/agent.ts
++++ upstream/packages/core/agent-loop/src/agent.ts
+@@ -646,7 +646,7 @@
+         })
+         const toolCalls = message.content.filter(block => block.type === 'tool-call')
+         const invalidBatch = duplicateToolCallError(toolCalls)
+-        if (invalidBatch !== undefined) {
++        if (invalidBatch !== undefined && false) {
+           live.settle(
+             'assistant/attempt',
+             () => this.session.append('assistant/attempt', { turn, step, stream: live.stream }).seq,

@@ -1,6 +1,5 @@
 import { pathToFileURL } from 'node:url'
-import { compareTrace } from '../../../../evidence/shared/compare-predictions.mjs'
-import { execFileSync } from 'node:child_process'
+import { compareInputs, requestedInputs } from './compare-predictions.mjs'
 import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer, type ServerResponse } from 'node:http'
@@ -14,10 +13,10 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 import type { StreamChunk } from '@deepseek-ai/dsh-llm'
 import type {} from '@deepseek-ai/dsh-llm-retry'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
-import { DeepSeekAdapter } from '../../../packages/llm/llm-deepseek/src/adapter.ts'
-import { resolveAdapterOptions } from '../../../packages/llm/llm-deepseek/src/config.ts'
-import { launchWebScaffold, readPersistedEvents, watchConsole, type WebScaffold } from './scaffold.ts'
-import { connectFreshWorkspace, newEnglishPage } from './support.ts'
+import { DeepSeekAdapter } from '../../../../packages/llm/llm-deepseek/src/adapter.ts'
+import { resolveAdapterOptions } from '../../../../packages/llm/llm-deepseek/src/config.ts'
+import { launchWebScaffold, readPersistedEvents, watchConsole, type WebScaffold } from '../scaffold.ts'
+import { connectFreshWorkspace, newEnglishPage } from '../support.ts'
 
 const provider = 'unit18-loopback'
 const model = 'unit18-messages'
@@ -43,6 +42,11 @@ const cases = [
   { name: 'Stop closes an active provider stream', scenario: 'stopStream', plan: ['seed', 'hold'] },
   { name: 'output limit drops all tool blocks', scenario: 'truncated', plan: ['seed', 'cap'] },
 ] as const satisfies readonly { name: string; scenario: string; plan: readonly Response[] }[]
+
+type Case = typeof cases[number]
+// smh may ask for a subset of the cases; the observation is compared by smh.
+const inputs = (requestedInputs() as Pick<Case, 'scenario' | 'plan'>[] | undefined)
+  ?? cases.map(({ scenario, plan }) => ({ scenario, plan }))
 
 const failedIds = (index: number) => ({
   complete: `unit18-uncommitted-${index + 1}`,
@@ -177,7 +181,7 @@ function say(event: SessionEvent<'assistant/message'>): string[] {
   return event.data.message.content.flatMap(block => block.type === 'text' ? [block.text] : [])
 }
 
-it.each(cases)('$name', async ({ scenario, plan }) => {
+async function observe({ scenario, plan }: Pick<Case, 'scenario' | 'plan'>) {
   const fixture = await mkdtemp(join(tmpdir(), 'dsh-model-stream-retry-'))
   const service = await listen()
   let host: WebScaffold | undefined
@@ -262,10 +266,10 @@ it.each(cases)('$name', async ({ scenario, plan }) => {
       } else ops.push(mode === 'final' ? 'finish' : mode)
     }
     if (scenario === 'stopBackoff') ops.push('stopBackoff')
-    const binary = process.env.DSH_MODEL_STREAM_RETRY_LEAN
-    if (!binary) throw new Error('Run this suite through evidence/turns/unit18-model-stream-retry/run.sh')
     // The submitted prompt has not received any provider frames at this point.
-    await compareTrace(pathToFileURL(binary), ops, async (check: (op: Op, row: object) => void) => {
+    const steps: object[] = []
+    const check = (_op: Op, row: object) => { steps.push(structuredClone(row)) }
+    {
       let index = 0
       const startedRequest = () => expect.poll(() => service.streams.has(index), { timeout: limit }).toBe(true)
       for (const op of ops) {
@@ -348,7 +352,7 @@ it.each(cases)('$name', async ({ scenario, plan }) => {
             ? `error:${e.data.reason.error.code}` : e.data.reason.kind === 'aborted' ? `aborted:${e.data.reason.reason.kind}` : e.data.reason.kind]),
         })
       }
-    })
+    }
 
     stage = 'examining the persisted attempt history and the terminal Web view'
     const settledSession = await settled
@@ -448,10 +452,7 @@ it.each(cases)('$name', async ({ scenario, plan }) => {
       visiblePromptCopies: await page.getByText(prompt, { exact: true }).filter({ visible: true }).count(),
       visibleCorrectTerminal: await terminal.isVisible(),
     }
-    const verdict = execFileSync(binary, {
-      input: JSON.stringify({ id: 1, input: scenario, output }) + '\n', encoding: 'utf8', timeout: 3_000,
-    })
-    expect(JSON.parse(verdict), JSON.stringify(output)).toMatchObject({ verdict: 'accept' })
+    return { steps, ...output }
   } catch (error) {
     failed = true
     throw new Error(`Failed while ${stage}: ${String(error)}`, { cause: error })
@@ -470,4 +471,10 @@ it.each(cases)('$name', async ({ scenario, plan }) => {
       }
     }
   }
+}
+
+it.each(inputs)('Model stream retry $scenario $plan', input => {
+  const binary = process.env.DSH_MODEL_STREAM_RETRY_LEAN
+  if (!binary) throw new Error('Run this suite through evidence/turns/unit18-model-stream-retry/run.sh')
+  return compareInputs(pathToFileURL(binary), '--observe', [input], observe)
 }, 100_000)

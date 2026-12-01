@@ -1,0 +1,13 @@
+A new turn keeps the previous turn's eligibility.
+
+--- upstream/packages/api/session-controller/src/continuation.ts
++++ upstream/packages/api/session-controller/src/continuation.ts
+@@ -31,7 +31,7 @@
+   apply: (state, event) => {
+     switch (event.type) {
+       case 'turn/start':
+-        return EMPTY
++        return { ...EMPTY, ending: state.ending }
+       case 'step/start':
+       case 'assistant/message':
+         return state.failedAttempt ? { ...state, failedAttempt: false } : state

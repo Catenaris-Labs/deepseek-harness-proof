@@ -36,6 +36,11 @@ def admitted_then_invalid(row):
     return False
 
 
+def recoverable_malformed(row):
+    """Unit 39 Q39a: recoverable mode met an unparsable complete line without rejecting it there."""
+    return not row["input"]["strict"] and "malformed" in row["input"]["lines"]
+
+
 def retried_after_new_step(row):
     """Unit 18 per-turn budget (Q18a): retries were used before a new step and the step fails again."""
     ops = row["input"]["ops"]
@@ -47,7 +52,8 @@ def retried_after_new_step(row):
 
 # Each comparison: the unit directory, its script and Lean flag, the Lean binary, how the
 # adapter wraps the model's representation, the judge entry for the governing reading,
-# the number of recorded cases, and further readings with their expected rejections.
+# the number of recorded cases, further readings with their expected rejections, and
+# `expect`: judge rejections of the governing reading per checkout (a reproduced finding).
 COMPARISONS = {
     "9": dict(unit="evidence/approval/unit9-web-approval", script="compare-gateway.mjs", flag="--steps",
               binary="lean/properties/approval/unit9-web-approval/.lake/build/bin/unit9-judge",
@@ -93,6 +99,19 @@ COMPARISONS = {
     "29": dict(unit="evidence/agents/unit29-sibling-cancel", script="compare-siblings.mjs", flag="--siblings",
                binary="lean/properties/agents/unit29-sibling-cancel/.lake/build/bin/unit29-judge",
                adapter=["--ops"], judge="judge-siblings", cases=26),
+    "39-framing": dict(unit="evidence/recovery/unit39-torn-result", script="compare-framing.mjs", flag="--framing",
+                       binary="lean/properties/recovery/unit39-torn-result/.lake/build/bin/unit39-judge",
+                       adapter=["--ops"], judge="judge-framing", cases=930, observe=["seen", "committed", "records"]),
+    "39-physical": dict(unit="evidence/recovery/unit39-torn-result", script="compare-framing.mjs", flag="--physical",
+                        binary="lean/properties/recovery/unit39-torn-result/.lake/build/bin/unit39-judge",
+                        adapter=[], judge="judge-physical", cases=10,
+                        readings={"judge-physical-strict": ({"original": 3, "patched": 3}, recoverable_malformed)}),
+    "42": dict(unit="evidence/turns/unit42-manual-retry", script="compare-journal.mjs", flag="--journal",
+               binary="lean/properties/turns/unit42-manual-retry/.lake/build/bin/unit42-judge",
+               adapter=["--ops"], judge="judge-journal", cases=1576, observe=["admitted", "ending", "failedAttempt"]),
+    "44": dict(unit="evidence/isolation/unit44-ptc-budgets", script="compare-ledger.mjs", flag="--entries",
+               binary="lean/properties/isolation/unit44-ptc-budgets/.lake/build/bin/unit44-judge",
+               adapter=[], judge="judge-entries", cases=680),
     "14-claims": dict(unit="evidence/turns/unit14-queue-claim", script="compare-claims.mjs", flag="--claims",
                       binary="lean/properties/turns/unit14-queue-claim/.lake/build/bin/unit14-judge",
                       adapter=[], judge="judge-claims", cases=496),
@@ -165,13 +184,18 @@ def check(directory, host, label, which, names):
         config = target / f"smh{tag}.json"
         config.write_text(json.dumps(config_for(name, label, host, cases.name)))
         data = smh_check(target, config)
+        # A finding reproduced on the original: its model differs from nothing (the model
+        # follows that version) but the judge rejects the stated cases of the stated shape.
+        rejections, shape = c.get("expect", {}).get(which, (0, None))
         for subject, result in data["results"].items():
-            if (data["run"]["cases"] != c["cases"] or result["truncated"]
-                    or result["mismatchCount"] or result["rejectionCount"]):
+            rows = result["rejections"]
+            if (data["run"]["cases"] != c["cases"] or result["truncated"] or result["mismatchCount"]
+                    or result["rejectionCount"] != rejections or len(rows) != rejections
+                    or (shape is not None and not all(shape(row) for row in rows))):
                 raise ValueError(f"unit {name} {subject}: {result['mismatchCount']} model differences, "
                                  f"{result['rejectionCount']} judge rejections on {data['run']['cases']} cases")
         print(f"{label} unit {name}: {c['cases']} recorded and live cases, 0 model differences, "
-              f"0 judge rejections", flush=True)
+              f"{rejections} judge rejections", flush=True)
         for judge, (expected, shape) in c.get("readings", {}).items():
             config.write_text(json.dumps(config_for(name, label, host, cases.name, judge, live=False)))
             result = smh_check(target, config, ["--semantics", ""])["results"]["recorded-" + label]

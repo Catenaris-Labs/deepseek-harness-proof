@@ -1,0 +1,12 @@
+A failed attempt in an earlier step still counts after a later step starts.
+
+--- upstream/packages/api/session-controller/src/continuation.ts
++++ upstream/packages/api/session-controller/src/continuation.ts
+@@ -32,7 +32,6 @@
+     switch (event.type) {
+       case 'turn/start':
+         return EMPTY
+-      case 'step/start':
+       case 'assistant/message':
+         return state.failedAttempt ? { ...state, failedAttempt: false } : state
+       case 'user/message':

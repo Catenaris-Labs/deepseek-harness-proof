@@ -1,0 +1,72 @@
+[
+  {
+    "semantics": "T1–T3 durability and crash semantics of the session log",
+    "source": {
+      "path": "packages/session/session-persistence-jsonl/README.md",
+      "lines": [
+        77,
+        83
+      ],
+      "sha256": "5edf13790b70617fc1f3ea1b6ce2d24ab46d5136008e487c6f2ea1eff9396bcc",
+      "firstLine": "### Durability and crash semantics",
+      "lastLine": "Unloading the backend waits for the consumer unloads it triggers through `sessionPersistence` injection before removing live-event listeners and draining and closing remaining handles. Consumers must register cleanup in that injecting scope; unrelated scopes and explicit Session or handle closure have their own lifetimes. Programmatic mounting uses the plugin namespace (`import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'`) with `ctx.plugin`; access storage through `ctx.sessionPersistence`."
+    },
+    "model": [
+      "Unit39.recover",
+      "Unit39.Rules.FramingSpec",
+      "Unit39.Rules.PhysicalSpec"
+    ]
+  },
+  {
+    "semantics": "T1 complete lines are committed; a fragment waits for its newline",
+    "source": {
+      "path": "packages/session/session-persistence-jsonl/src/format.ts",
+      "lines": [
+        417,
+        443
+      ],
+      "sha256": "1b2a5ebb892d477cbae0938c9c49d6f33027a82cc1a07c135b06609731b5b25e",
+      "firstLine": "  write(chunk: Buffer): void {",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit39.byteStep",
+      "Unit39.scanChunks"
+    ]
+  },
+  {
+    "semantics": "T2 T3 decoding one complete row under strict and recoverable reading",
+    "source": {
+      "path": "packages/session/session-persistence-jsonl/src/format.ts",
+      "lines": [
+        478,
+        520
+      ],
+      "sha256": "4c0862aa5cf95b1dcde045ee72d39da169809bad51a0c4531df5dc2e03eb8463",
+      "firstLine": "  private consumeEventLine(line: Buffer, endByte: number): void {",
+      "lastLine": "    this.committedBytes = endByte"
+    },
+    "model": [
+      "Unit39.scanLine",
+      "Unit39.physicalPrefix"
+    ]
+  },
+  {
+    "semantics": "T1–T4 and Q39a rules snapshot",
+    "source": {
+      "path": "proof/spec/recovery/unit39-torn-result.md",
+      "lines": [
+        1,
+        14
+      ],
+      "sha256": "a0ad0ec40d0cd38b14880fc9fe2ff89d8aab6d4bd78aef2daad1599f391b8b27",
+      "firstLine": "# 单元 39 · 日志撕裂与结果未知后的再次提议",
+      "lastLine": "- **Q39a**　可恢复模式下，无法解析的完整行（带换行）算可恢复尾部还是已提交损坏？README 一处说完整的已提交帧出错按损坏拒绝，一处提到可恢复尾部可以包含无法解析的行。实现容忍末尾这一行和其后一条完整行，第二条完整行到来时才报损坏。严格读法（无法解析的完整行一律拒绝）在两版各拒绝 10 个组件用例中的 3 个，都是可恢复模式下出现这种行的情况。"
+    },
+    "model": [
+      "Unit39.judge",
+      "Unit39.Rules.FramingSpec",
+      "Unit39.Rules.PhysicalSpec"
+    ]
+  }
+]

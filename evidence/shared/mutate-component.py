@@ -56,6 +56,12 @@ MUTATIONS = {
             "packages/subagent/subagent/src/assistant-output.ts:22-75"]),
     "29": ("evidence/agents/unit29-sibling-cancel/bugs",
            ["packages/core/tools/src/pipeline.ts:140-175", "packages/core/tools/src/pipeline.ts:236-300"]),
+    "39-framing": ("evidence/recovery/unit39-torn-result/bugs",
+                   ["packages/session/session-persistence-jsonl/src/format.ts:417-522"]),
+    "39-physical": ("evidence/recovery/unit39-torn-result/bugs",
+                    ["packages/session/session-persistence-jsonl/src/format.ts:417-522"]),
+    "42": ("evidence/turns/unit42-manual-retry/bugs", ["packages/api/session-controller/src/continuation.ts:9-60"]),
+    "44": ("evidence/isolation/unit44-ptc-budgets/bugs", ["packages/ptc-runtime/ptc-runtime-node/src/output-ledger.ts:5-70"]),
     "13": ("evidence/turns/unit13-prompt-dedup/bugs",
            ["packages/api/session-controller/src/commands.ts:323-416"]),
 }

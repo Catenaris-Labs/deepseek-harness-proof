@@ -1,0 +1,13 @@
+The brackets of the output array are not counted.
+
+--- upstream/packages/ptc-runtime/ptc-runtime-node/src/output-ledger.ts
++++ upstream/packages/ptc-runtime/ptc-runtime-node/src/output-ledger.ts
+@@ -10,7 +10,7 @@
+ 
+ /** One run's combined outer-output ledger; binding values never enter it. */
+ export class OutputLedger {
+-  private bytes = 2 // JSON serialization of the empty output array: []
++  private bytes = 0 // JSON serialization of the empty output array: []
+   private entries = 0
+   truncated = false
+ 

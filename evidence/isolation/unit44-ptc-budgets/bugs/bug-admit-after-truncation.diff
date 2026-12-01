@@ -1,0 +1,12 @@
+A later entry that fits is admitted after an earlier one was truncated.
+
+--- upstream/packages/ptc-runtime/ptc-runtime-node/src/output-ledger.ts
++++ upstream/packages/ptc-runtime/ptc-runtime-node/src/output-ledger.ts
+@@ -18,7 +18,6 @@
+ 
+   /** Admit one ordered text or image entry against the combined output budget. */
+   admit(entry: PtcOutput, sink: PtcOutput[]): boolean {
+-    if (this.truncated) return false
+     const separatorBytes = this.entries > 0 ? 1 : 0
+     const remaining = this.maxBytes - this.bytes - separatorBytes
+     const bytes = entryBytes(entry, remaining)

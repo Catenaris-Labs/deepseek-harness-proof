@@ -1,0 +1,12 @@
+Recoverable reading keeps admitting rows after a damaged line.
+
+--- upstream/packages/session/session-persistence-jsonl/src/format.ts
++++ upstream/packages/session/session-persistence-jsonl/src/format.ts
+@@ -499,7 +499,6 @@
+     if (this.issue !== undefined) {
+       if (typeof decoded === 'object' && decoded !== null
+         && (decoded as { type?: unknown }).type === 'turn/end') throw this.issue
+-      return
+     }
+     try {
+       this.restore.decodeRow(decoded)

@@ -1,0 +1,13 @@
+A system message counts as admitted human work.
+
+--- upstream/packages/api/session-controller/src/continuation.ts
++++ upstream/packages/api/session-controller/src/continuation.ts
+@@ -37,7 +37,7 @@
+         return state.failedAttempt ? { ...state, failedAttempt: false } : state
+       case 'user/message':
+         return !state.admitted && event.surfaceOp === 'append'
+-          && ((event.data.source.kind === 'user' && event.data.content.length > 0)
++          && ((event.data.source.kind !== 'retry' && event.data.content.length > 0)
+             || (event.data.source.kind === 'retry' && event.data.content.length === 0))
+           ? { ...state, admitted: true } : state
+       case 'assistant/attempt':

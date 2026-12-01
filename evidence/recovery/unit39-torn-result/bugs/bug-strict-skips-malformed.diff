@@ -1,0 +1,12 @@
+Strict reading skips an unparsable committed line instead of rejecting it.
+
+--- upstream/packages/session/session-persistence-jsonl/src/format.ts
++++ upstream/packages/session/session-persistence-jsonl/src/format.ts
+@@ -482,7 +482,6 @@
+       decoded = JSON.parse(line.toString('utf8')) as unknown
+     } catch {
+       const issue = new Error(`corrupt session log: unparsable committed event at line ${this.eventLine}`)
+-      if (this.recovery === 'strict') throw issue
+       this.issue ??= issue
+       return
+     }

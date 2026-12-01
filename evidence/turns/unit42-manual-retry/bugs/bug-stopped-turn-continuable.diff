@@ -1,0 +1,13 @@
+A turn the user stopped becomes continuable.
+
+--- upstream/packages/api/session-controller/src/continuation.ts
++++ upstream/packages/api/session-controller/src/continuation.ts
+@@ -43,7 +43,7 @@
+       case 'assistant/attempt':
+         return state.failedAttempt ? state : { ...state, failedAttempt: true }
+       case 'turn/end': {
+-        const ending = event.data.reason.kind === 'error' && CONTINUABLE_FAILURES.has(event.data.reason.error.code)
++        const ending = (event.data.reason.kind === 'aborted' || (event.data.reason.kind === 'error' && CONTINUABLE_FAILURES.has(event.data.reason.error.code)))
+           && state.admitted && state.failedAttempt ? event.seq : null
+         return ending === null ? EMPTY : { ...EMPTY, ending }
+       }

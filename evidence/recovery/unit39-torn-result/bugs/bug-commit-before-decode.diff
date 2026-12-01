@@ -1,0 +1,12 @@
+The committed prefix advances at every newline, before the row decodes.
+
+--- upstream/packages/session/session-persistence-jsonl/src/format.ts
++++ upstream/packages/session/session-persistence-jsonl/src/format.ts
+@@ -476,6 +476,7 @@
+ 
+   /** Decode one complete event row and update the contiguous prefix. */
+   private consumeEventLine(line: Buffer, endByte: number): void {
++    this.committedBytes = endByte
+     this.eventLine += 1
+     let decoded: unknown
+     try {

@@ -1,0 +1,54 @@
+[
+  {
+    "semantics": "M1 M2 continuation eligibility over the durable session",
+    "source": {
+      "path": "packages/api/session-controller/src/continuation.ts",
+      "lines": [
+        8,
+        53
+      ],
+      "sha256": "1bf96a974486bdf7ce1ffe45c138babda7eac1dd4368962da1a58fca81f47789",
+      "firstLine": "// Explicit manual requests use a fixed product policy, independent of automatic retry configuration.",
+      "lastLine": "  },"
+    },
+    "model": [
+      "Unit42.applyJournal",
+      "Unit42.replayJournal",
+      "Unit42.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "M2 M3 an empty prompt continues only an eligible turn",
+    "source": {
+      "path": "packages/api/session-controller/src/commands.ts",
+      "lines": [
+        326,
+        339
+      ],
+      "sha256": "7fcb115a82479b72e934754d9a105bc77eb649c21d26a74b265f7717f41ac64e",
+      "firstLine": "    if (request.content.length === 0) {",
+      "lastLine": "        throw new RemoteError('session/agent-busy', 'generation continuation was not accepted', { reason: String(error) })"
+    },
+    "model": [
+      "Unit42.requestRetry",
+      "Unit42.rpcSteps"
+    ]
+  },
+  {
+    "semantics": "M1–M3 and Q42a rules snapshot",
+    "source": {
+      "path": "proof/spec/turns/unit42-manual-retry.md",
+      "lines": [
+        1,
+        13
+      ],
+      "sha256": "a752dc0476b6fd47dd4b71714d1ed18f1695f9a848a9321e1924fcd4b659e36c",
+      "firstLine": "# 单元 42 · 供应商故障、停止与手动重试",
+      "lastLine": "- **Q42a**　哪些模型请求错误允许手动续跑？代码固定为 `RATE_LIMIT`、`SERVER`、`TIMEOUT`、`TRANSPORT`、`EMPTY_RESPONSE`、`STREAM_CLOSED` 六种，注释称这是固定的产品策略，但文档没有列出。独立 judge 对错误码不作限定，只检查其余条件。"
+    },
+    "model": [
+      "Unit42.judge",
+      "Unit42.Rules.Spec"
+    ]
+  }
+]

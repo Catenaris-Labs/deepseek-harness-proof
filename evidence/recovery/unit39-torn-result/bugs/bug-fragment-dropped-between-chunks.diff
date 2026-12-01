@@ -1,0 +1,14 @@
+A line split across chunks loses its earlier part.
+
+--- upstream/packages/session/session-persistence-jsonl/src/format.ts
++++ upstream/packages/session/session-persistence-jsonl/src/format.ts
+@@ -427,8 +427,7 @@
+       const fragment = chunk.subarray(lineStart, newline)
+       let line = fragment
+       if (this.fragments.length > 0) {
+-        if (fragment.length > 0) this.fragments.push(fragment)
+-        line = Buffer.concat(this.fragments, this.fragmentBytes + fragment.length)
++        line = fragment
+         this.fragments = []
+         this.fragmentBytes = 0
+       }

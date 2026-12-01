@@ -1,0 +1,32 @@
+{
+  "unit": "evidence/turns/unit42-manual-retry",
+  "rules": "spec/turns/unit42-manual-retry.md",
+  "rulesSemantics": "M1\u2013M3 and Q42a rules snapshot",
+  "rulesModel": [
+    "Unit42.judge",
+    "Unit42.Rules.Spec"
+  ],
+  "entries": [
+    {
+      "semantics": "M1 M2 continuation eligibility over the durable session",
+      "path": "packages/api/session-controller/src/continuation.ts",
+      "from": "// Explicit manual requests use a fixed product policy",
+      "before": "  wire: {",
+      "model": [
+        "Unit42.applyJournal",
+        "Unit42.replayJournal",
+        "Unit42.Rules.Spec"
+      ]
+    },
+    {
+      "semantics": "M2 M3 an empty prompt continues only an eligible turn",
+      "path": "packages/api/session-controller/src/commands.ts",
+      "from": "    if (request.content.length === 0) {",
+      "model": [
+        "Unit42.requestRetry",
+        "Unit42.rpcSteps"
+      ],
+      "to": "throw new RemoteError('session/agent-busy', 'generation continuation was not accepted'"
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+[
+  {
+    "semantics": "B1–B5 output budget, metering and deadlines",
+    "source": {
+      "path": "packages/ptc-runtime/ptc-runtime-node/README.md",
+      "lines": [
+        26,
+        137
+      ],
+      "sha256": "8ee5b95619fae3eb7a9238d37b7bd941f6a74d5d7eb2f9155d952e9e5fe550c0",
+      "firstLine": "## Use this package",
+      "lastLine": "Program parse errors and thrown exceptions are `exception`; deadline expiry is `timeout`; cancellation is `abort`; unparsable or oversized control traffic and invalid program messages are `protocol`; unavailable confinement is `sandbox-unavailable`; early process exit, lost control transport or failed managed cleanup is `worker-exit`. Control I/O failures retain the transport diagnostic alongside the observed process exit status. An output-suppression send that rejects while the evaluation and control channel remain active fails the run as `protocol`. Output drained during termination remains bounded locally without sending further suppression notifications. The substrate-independent failure name remains `worker-exit` for process providers. When completion capture is enabled, lossy values are `invalid-output`, and a completion that cannot fit even without captured output is `output-limit`. Neither failure clears retained variables. Diagnostic truncation preserves the failure kind. Invalid or unsupported options and calls after disposal reject as caller misuse."
+    },
+    "model": [
+      "Unit44.retained_in_original_order",
+      "Unit44.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "B1–B4 the combined output ledger",
+    "source": {
+      "path": "packages/ptc-runtime/ptc-runtime-node/src/output-ledger.ts",
+      "lines": [
+        5,
+        61
+      ],
+      "sha256": "c8edab82faf4cdb28c3ffd8c027d573dc6880d56213248164b5470e44bf3691b",
+      "firstLine": "/** Measure a text entry or an image descriptor against the remaining JSON-byte budget. */",
+      "lastLine": "    return { output: retained, ...this.truncated ? { outputTruncated: true } : {} }"
+    },
+    "model": [
+      "Unit44.bounded",
+      "Unit44.prefix_cost_bounded",
+      "Unit44.sealed_ledger_ignores_further_prints"
+    ]
+  },
+  {
+    "semantics": "B1–B5 rules snapshot",
+    "source": {
+      "path": "proof/spec/isolation/unit44-ptc-budgets.md",
+      "lines": [
+        1,
+        11
+      ],
+      "sha256": "2dc5e4400a0698421a8e0e6dc0ac6eb018df9c523bf76e0eea054047ec76ee84",
+      "firstLine": "# 单元 44 · Node PTC 输出预算与运行期限",
+      "lastLine": "组件比较驱动生产 `OutputLedger`，覆盖 B1–B4。B5 和真实工作进程由运行时回归检查。"
+    },
+    "model": [
+      "Unit44.Rules.Spec"
+    ]
+  }
+]

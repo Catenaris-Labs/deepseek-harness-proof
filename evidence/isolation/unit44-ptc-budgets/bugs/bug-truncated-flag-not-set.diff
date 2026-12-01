@@ -1,0 +1,12 @@
+Truncating an entry does not set the truncation flag.
+
+--- upstream/packages/ptc-runtime/ptc-runtime-node/src/output-ledger.ts
++++ upstream/packages/ptc-runtime/ptc-runtime-node/src/output-ledger.ts
+@@ -23,7 +23,6 @@
+     const remaining = this.maxBytes - this.bytes - separatorBytes
+     const bytes = entryBytes(entry, remaining)
+     if (bytes === undefined) {
+-      this.truncated = true
+       if (entry.type === 'text') {
+         const prefix = truncateJsonStringBytes(entry.text, remaining)
+         if (prefix.length > 0) sink.push({ type: 'text', text: prefix })

@@ -234,7 +234,7 @@
     "id": "isolation.ptc-budgets",
     "unit": 44,
     "claim": "按字符的 JSON 字节成本取有序前缀并为终态诊断留预算；超时后的回调和文本不能进入终态。",
-    "rules": "docs/history/isolation/unit44-ptc-budgets.md",
+    "rules": "spec/isolation/unit44-ptc-budgets.md",
     "theorems": [
       "Unit44.prefix_cost_bounded",
       "Unit44.deadline_seals_callbacks_and_text"
@@ -454,7 +454,7 @@
     "id": "turns.manual-retry",
     "unit": 42,
     "claim": "先结算的停止或供应商失败决定终态；只有可重试的失败能开新轮，重复手动续跑不重复受理。",
-    "rules": "docs/history/turns/unit42-manual-retry.md",
+    "rules": "spec/turns/unit42-manual-retry.md",
     "theorems": [
       "Unit42.recorded_retry_is_read_only_in_any_phase"
     ],
@@ -610,7 +610,7 @@
     "id": "recovery.torn-result",
     "unit": 39,
     "claim": "从完整记录前缀恢复，残行之后的记录不可见；已启动但无完整结果记未知，再次提议须取得新批准。",
-    "rules": "docs/history/recovery/unit39-torn-result.md",
+    "rules": "spec/recovery/unit39-torn-result.md",
     "theorems": [
       "Unit39.fragment_hides_arbitrary_later_rows",
       "Unit39.old_grant_does_not_authorize"

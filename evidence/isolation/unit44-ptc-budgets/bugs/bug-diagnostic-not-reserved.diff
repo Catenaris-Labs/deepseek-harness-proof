@@ -1,0 +1,13 @@
+Finalization does not reserve room for the diagnostic.
+
+--- upstream/packages/ptc-runtime/ptc-runtime-node/src/output-ledger.ts
++++ upstream/packages/ptc-runtime/ptc-runtime-node/src/output-ledger.ts
+@@ -47,7 +47,7 @@
+   failure(output: PtcOutput[], error: PtcRunFailure): PtcRunResult {
+     const message = truncateJsonStringBytes(error.message, this.maxBytes - 2)
+     if (message !== error.message) this.truncated = true
+-    return { ...this.retain(output, Buffer.byteLength(JSON.stringify(message))), error: { ...error, message } }
++    return { ...this.retain(output, 0), error: { ...error, message } }
+   }
+ 
+   /** Keep an ordered prefix after reserving bytes for the completion or diagnostic. */

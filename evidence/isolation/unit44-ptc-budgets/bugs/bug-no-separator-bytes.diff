@@ -1,0 +1,13 @@
+The comma between entries is not counted against the budget.
+
+--- upstream/packages/ptc-runtime/ptc-runtime-node/src/output-ledger.ts
++++ upstream/packages/ptc-runtime/ptc-runtime-node/src/output-ledger.ts
+@@ -19,7 +19,7 @@
+   /** Admit one ordered text or image entry against the combined output budget. */
+   admit(entry: PtcOutput, sink: PtcOutput[]): boolean {
+     if (this.truncated) return false
+-    const separatorBytes = this.entries > 0 ? 1 : 0
++    const separatorBytes = 0
+     const remaining = this.maxBytes - this.bytes - separatorBytes
+     const bytes = entryBytes(entry, remaining)
+     if (bytes === undefined) {

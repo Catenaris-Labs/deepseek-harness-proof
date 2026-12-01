@@ -1,0 +1,13 @@
+An unknown model error becomes continuable.
+
+--- upstream/packages/api/session-controller/src/continuation.ts
++++ upstream/packages/api/session-controller/src/continuation.ts
+@@ -7,7 +7,7 @@
+ 
+ // Explicit manual requests use a fixed product policy, independent of automatic retry configuration.
+ const CONTINUABLE_FAILURES: ReadonlySet<string> = new Set([
+-  'RATE_LIMIT', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'EMPTY_RESPONSE', 'STREAM_CLOSED',
++  'RATE_LIMIT', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'EMPTY_RESPONSE', 'STREAM_CLOSED', 'UNKNOWN',
+ ])
+ 
+ const endingSchema = z.number().int().nonnegative().transform(brandNumber<SessionSeq>).nullable()

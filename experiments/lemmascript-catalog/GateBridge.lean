@@ -1,5 +1,5 @@
 import «GateProgram.types»
-import Unit1
+import Unit49
 
 namespace DshGate
 open Unit1
@@ -94,5 +94,14 @@ theorem ask_granted (v) (i : GateInput) (h : i.pre = .ask) (ran : runs v i = tru
 
 theorem unknown_closed (v) (i : GateInput) (h : i.tool = .ghost) : runs v i = false := by
   rw [runs_agree]; exact unknown_never_runs v i h
+
+/-- Once the normal native slot has asked and has an allow decision, the
+    remaining checks govern entry to the tool body. -/
+theorem granted_entry (i : GateInput) (asked : (semantics .late i).asked = true)
+    (grant : decision i = (.allow, true)) :
+    runs .late i = true ↔ i.tool = .echo ∧ i.guards.any id = false ∧
+      i.wrapper = .next ∧ i.abort ≠ .wrapper := by
+  rw [runs_agree]
+  exact Unit49.BodyEntry.granted_entry_iff i asked grant
 
 end DshGate

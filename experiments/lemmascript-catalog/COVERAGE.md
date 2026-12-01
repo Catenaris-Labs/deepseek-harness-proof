@@ -2,7 +2,7 @@
 
 目录共 83 项。正向栏涉及 165 个不同声明，反例栏涉及 11 个，其中 1 个同时出现。去重共 175 个。
 
-已登记源码投影上的迁移证明 41 个，正向栏 37 个，反例栏 4 个。另有 134 个声明只有旧模型证明。
+已登记源码投影上的迁移证明 43 个，正向栏 39 个，反例栏 4 个。另有 132 个声明只有旧模型证明。
 
 每条已接入声明列出可在 Lean 中核查的新定理。每行最后一栏注明输入范围、环境假设或仍缺的对应。同一定理可出现在多项性质下。
 
@@ -15,7 +15,7 @@
 | `gate.tool-removal` | `Unit12.disposed_turn_stays_closed` → 仅模型 | 还需把卸载之前的工具快照、卸载之后的 resolve 及并发中的调用绑定到同一次 turn。 |
 | `gate.call-identity` | `Unit26.accepted_row_binds_execution_and_audit` → 仅模型 | 还需连接批处理中分配的调用身份、执行器收到的对象和持久化的日志行。 |
 | `gate.hook-identity` | `Unit37.journal_cannot_decide_binding` → 仅模型<br>`Unit37.Attribution.Native.toolSet_changed_after_approval` → 仅模型 | 还需刻画钩子替换工具绑定的时点，以及两次执行在日志投影下何时不可区分。 |
-| `gate.tool-contract` | `Unit49.BodyEntry.granted_entry_iff` → 仅模型<br>`Unit49.BodyEntry.settlement_cannot_decide_entry` → 仅模型 | 现有工具关卡只证明进入原生工具体的条件。缺少可自行完成或多次委托的 wrapper 与返回结果之间的轨迹。 |
+| `gate.tool-contract` | `Unit49.BodyEntry.granted_entry_iff` → `DshGate.granted_entry`<br>`Unit49.BodyEntry.settlement_cannot_decide_entry` → 仅模型 | 已连接正常原生调用获准后进入工具体的充要条件，沿用 Unit1 的询问和许可观察。由结算结果无法反推进入工具体的性质还缺结算字段的源码对应。 |
 | `gate.side-lookup` | `Side.judge_none_iff` → 仅模型 | 定理的主体是证据检查器对输入轨迹的判定。须另立 DSH 产生的轨迹满足该检查器的定理。 |
 | `isolation.sandbox-failure` | `Unit6.restricted_fault_never_runs` → 仅模型<br>`Unit6.restricted_fault_stays_closed` → 仅模型<br>`Unit6.wrapped_spawn_requires_preparation` → 仅模型 | 缺少准备沙箱、故障或异常以及调用 spawn 的顺序和进程接口契约。 |
 | `isolation.session-isolation` | `Unit7.other_session_unchanged` → 仅模型<br>`Unit7.last_revocation_denies` → 仅模型<br>`Unit7.denied_preserves_content` → 仅模型 | 缺少会话身份到文件权限表的映射，以及撤销后写操作对内容的影响。 |
@@ -44,7 +44,7 @@
 | `recovery.result-stream-recovery` | `Unit20.contiguous_tail_converges_without_loss_or_duplication` → 仅模型<br>`Unit20.projected_reply_at_settlement` → 仅模型 | 缺少序号缺口、重连和流完成时的增量到最终消息的对应。 |
 | `recovery.host-crash-recovery` | `Unit21.claimed_prompt_after_crash` → `DshClosers.claimed_after_restart`<br>`Unit21.repeating_recovery_is_idempotent` → `DshClosers.restart_idempotent` | 普通本地用户消息携带 RPC 身份时，比较两版冷启动、重复提交和下一次正常领取。另证明待修工具按 Map 顺序投影的 turn 幂等，并由源码末行证明再次关闭不额外追加日志。对外部已提交日志的产生过程有假设。 |
 | `recovery.call-restart` | `Unit32.rejected_history_accepts_valid_followup` → 仅模型<br>`Unit32.recovered_steps_keep_two_cards` → 仅模型 | 缺少拒绝的历史如何接收后续事件，以及两张工具卡如何由重放产生。 |
-| `recovery.interrupted-step` | `Unit33.every_planned_unknown_has_unsettled_source` → 仅模型 | 模型用来源序号判定旧结果是否已结算，实际扫描用 callId 查表，再核对 turn、step 和 append。还需证明对合法日志这两套身份等价。 |
+| `recovery.interrupted-step` | `Unit33.every_planned_unknown_has_unsettled_source` → `DshSettlement.emitted_has_start` | 对普通批处理写出的结果，证明按序号与按 (turn, step, callId) 识别同一开始记录。输入为按声明顺序排列的持久开始记录，序号和出现键分别标识唯一开始记录，当前 step 已开始的调用可与先前 step 复用 ID。未开始、无源结果和其他生产者超出该桥范围。 |
 | `recovery.unstarted-step` | `Unit34.missing_start_separates_head_policies` → 仅模型<br>`Unit34.repaired_head_matches_projection` → 仅模型 | 缺少合成开始行、工具声明与 UI 投影两端的对应。 |
 | `recovery.job-host-crash` | `Unit38.cold_job_ignores_stale_producer` → 仅模型 | 冷启动的关闭行已覆盖。旧 producer 的迟到回调与重建作业状态的隔离还需证明。 |
 | `recovery.torn-result` | `Unit39.fragment_hides_arbitrary_later_rows` → 仅模型<br>`Unit39.old_grant_does_not_authorize` → 仅模型 | 缺少 JSONL 字节追加、末行截断、解码和随后可见审批的对应。 |

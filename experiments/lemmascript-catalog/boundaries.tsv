@@ -6,7 +6,7 @@ gate.args	仅独立冻结补丁。在 echo 夹具的普通属性赋值、分离�
 gate.tool-removal	还需把卸载之前的工具快照、卸载之后的 resolve 及并发中的调用绑定到同一次 turn。
 gate.call-identity	还需连接批处理中分配的调用身份、执行器收到的对象和持久化的日志行。
 gate.hook-identity	还需刻画钩子替换工具绑定的时点，以及两次执行在日志投影下何时不可区分。
-gate.tool-contract	现有工具关卡只证明进入原生工具体的条件。缺少可自行完成或多次委托的 wrapper 与返回结果之间的轨迹。
+gate.tool-contract	已连接正常原生调用获准后进入工具体的充要条件，沿用 Unit1 的询问和许可观察。由结算结果无法反推进入工具体的性质还缺结算字段的源码对应。
 gate.side-lookup	定理的主体是证据检查器对输入轨迹的判定。须另立 DSH 产生的轨迹满足该检查器的定理。
 isolation.sandbox-failure	缺少准备沙箱、故障或异常以及调用 spawn 的顺序和进程接口契约。
 isolation.session-isolation	缺少会话身份到文件权限表的映射，以及撤销后写操作对内容的影响。
@@ -35,7 +35,7 @@ recovery.tool-job-results	缺少并发执行、按提交顺序归集结果、按
 recovery.result-stream-recovery	缺少序号缺口、重连和流完成时的增量到最终消息的对应。
 recovery.host-crash-recovery	普通本地用户消息携带 RPC 身份时，比较两版冷启动、重复提交和下一次正常领取。另证明待修工具按 Map 顺序投影的 turn 幂等，并由源码末行证明再次关闭不额外追加日志。对外部已提交日志的产生过程有假设。
 recovery.call-restart	缺少拒绝的历史如何接收后续事件，以及两张工具卡如何由重放产生。
-recovery.interrupted-step	模型用来源序号判定旧结果是否已结算，实际扫描用 callId 查表，再核对 turn、step 和 append。还需证明对合法日志这两套身份等价。
+recovery.interrupted-step	对普通批处理写出的结果，证明按序号与按 (turn, step, callId) 识别同一开始记录。输入为按声明顺序排列的持久开始记录，序号和出现键分别标识唯一开始记录，当前 step 已开始的调用可与先前 step 复用 ID。未开始、无源结果和其他生产者超出该桥范围。
 recovery.unstarted-step	缺少合成开始行、工具声明与 UI 投影两端的对应。
 recovery.job-host-crash	冷启动的关闭行已覆盖。旧 producer 的迟到回调与重建作业状态的隔离还需证明。
 recovery.torn-result	缺少 JSONL 字节追加、末行截断、解码和随后可见审批的对应。

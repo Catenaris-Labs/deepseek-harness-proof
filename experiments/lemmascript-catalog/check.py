@@ -14,6 +14,7 @@ PROGRAMS = [
     ("gate", "GateProgram", "GateBridge"),
     ("visibility", "VisibilityProgram", "VisibilityBridge"),
     ("jobs", "JobProgram", "JobBridge"),
+    ("settlement", "SettlementProgram", "SettlementBridge"),
     ("observations", "Observations", "ObservationBridge"),
     ("reservations", "ReservationProgram", "ReservationBridge"),
     ("closers", "CloserProgram", "CloserBridge"),

@@ -40,3 +40,5 @@ Unit4.ran_as_sent	DshIdentity.as_sent
 Unit4.observed_as_logged	DshIdentity.observed
 Model.frozen_dispatch_agrees_with_journal	DshIdentity.dispatch_bound
 Unit40.trimmed_end_is_original_end	DshRing.retained_end
+Unit33.every_planned_unknown_has_unsettled_source	DshSettlement.emitted_has_start
+Unit49.BodyEntry.granted_entry_iff	DshGate.granted_entry

@@ -157,7 +157,73 @@ async function downloads() {
   return cases;
 }
 
+// Run the production writer and reader over an open step of started calls.
+// Vary declaration order relative to start order, completion order and old
+// calls that reused the same public IDs in an already closed step.
+function settlements() {
+  const repair = parse(read("core/session/src/repair.ts"));
+  const code = repair.statements.filter(n => !ts.isImportDeclaration(n)).map(n => n.getText()).join("\n");
+  const identity = v => v;
+  const {ToolCallRecovery} = load(code, ["ToolCallRecovery"], {
+    SessionSeq: identity, brandString: identity, deepFreeze: identity
+  });
+  const maker = decl(parse(read("llm/llm/src/message.ts")), "createToolResultMessage");
+  const {createToolResultMessage} = load(maker.getText(), ["createToolResultMessage"], {createMessage: identity});
+  const batch = parse(read("core/tools/src/batch.ts"));
+  const klass = batch.statements.find(n => ts.isClassDeclaration(n) && n.name.text === "BatchSettlement");
+  const {BatchSettlement} = load(klass.getText(), ["BatchSettlement"], {createToolResultMessage});
+  const program = prog("SettlementProgram", ["resultMatches","commitOp","startedRecoveryCode","recoveryNext"]);
+  const blocks = ["a","b","c"].map(id => ({type:"tool-call", id, name:"echo", arguments:"{}"}));
+  let checked = 0;
+  for (const earlier of [false,true]) for (const reverse of [false,true]) for (let mask=0; mask<8; mask++) {
+    for (const backward of [false,true]) {
+      const reader = new ToolCallRecovery();
+      let seq = 0;
+      const log = [];
+      const session = {append(type, data, options) {
+        const event = {type, data, seq:++seq, time:0, ...options};
+        reader.observe(event);
+        log.push(event);
+        return event;
+      }};
+      const declare = step => session.append("assistant/message", {turn:1,step,message:{content:blocks}});
+      const result = {content:[],isError:false};
+      if (earlier) {
+        declare(1);
+        const old = new BatchSettlement({agent:{session},log:{turn:1,step:1}});
+        for (const b of blocks) old.commit(b,result,old.start(b));
+        session.append("step/end",{turn:1,step:1});
+      }
+      declare(2);
+      const batch = new BatchSettlement({agent:{session},log:{turn:1,step:2}});
+      const starts = new Map();
+      for (const b of reverse ? blocks.slice().reverse() : blocks) starts.set(b.id,batch.start(b));
+      for (const b of backward ? blocks.slice().reverse() : blocks) {
+        if (mask & (1 << blocks.indexOf(b))) batch.commit(b,result,starts.get(b.id));
+      }
+      const completed = log.filter(r => r.type === "tool/result");
+      let next = seq + 1;
+      const predicted = blocks.filter(b => !completed.some(r => program.resultMatches(
+        r.surfaceOp, b.id === r.data.message.source.callId, 1, r.data.turn, 2, r.data.step))).map(b => {
+        const row = [next, b.id, [starts.get(b.id)], program.startedRecoveryCode()];
+        next = program.recoveryNext(next);
+        return row;
+      });
+      for (const row of completed) {
+        const start = log.find(e => e.type === "tool/call" && e.data.turn === row.data.turn &&
+          e.data.step === row.data.step && e.data.callId === row.data.message.source.callId);
+        assert.ok(start);
+        assert.equal(row.surfaceOp, program.commitOp());
+        assert.deepEqual(row.sourceEventSeqs, [start.seq]);
+      }
+      assert.deepEqual(reader.results().map(r => [r.seq,r.data.message.source.callId,r.sourceEventSeqs,r.data.error.code]),predicted);
+      checked++;
+    }
+  }
+  return checked;
+}
+
 (async () => {
   console.log("Matched " + jobs() + " job histories, " + await gates() + " preparations, " +
-    closeTurns() + " turn closures, " + gaps() + " byte cursors and " + await downloads() + " local reads.");
+    closeTurns() + " turn closures, " + gaps() + " byte cursors, " + await downloads() + " local reads and " + settlements() + " tool settlement histories.");
 })().catch(e => { console.error(e); process.exitCode = 1; });

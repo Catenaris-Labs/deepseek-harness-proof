@@ -1,0 +1,10 @@
+--- upstream/packages/core/tools/src/index.ts
++++ upstream/packages/core/tools/src/index.ts
+@@ -219,6 +219,7 @@
+     if (own !== undefined) {
+       for (const [name, registration] of own.tools.entries()) {
+         knownNames.add(name)
++        if (!layers.every(layer => layer.admits(name))) { visible.delete(name); registrations.delete(name); continue }
+         visible.set(name, registration.definition)
+         registrations.set(name, registration)
+       }

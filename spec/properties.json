@@ -123,7 +123,7 @@
     "id": "gate.tool-contract",
     "unit": 49,
     "claim": "组合可见性和调用关卡；给出获准后进入工具体的充要条件。父或根改变时绑定不同，成功结算不足以决定是否进入工具体。",
-    "rules": "docs/history/gate/unit49-tool-contract.md",
+    "rules": "spec/gate/unit49-tool-contract.md",
     "theorems": [
       "Unit49.BodyEntry.granted_entry_iff",
       "Unit49.BodyEntry.settlement_cannot_decide_entry"

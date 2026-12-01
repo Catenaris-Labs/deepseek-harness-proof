@@ -1,0 +1,70 @@
+[
+  {
+    "semantics": "K1–K4 scopes, restrictions, the call pipeline and step tool sets",
+    "source": {
+      "path": "packages/core/tools/README.md",
+      "lines": [
+        26,
+        98
+      ],
+      "sha256": "1928c7fc4cda4b19c72a94c9597f0d60df4d4acaed8fcc200e39ddaca74db714",
+      "firstLine": "## Use this package",
+      "lastLine": "A tool can retain pure `presentCall()` and `presentResult()` methods for Host-local consumers. The built-in Web Client does not consume those values. It selects a renderer through `tool.call.toolview` and derives card props from raw call arguments, result content, failure state, and persisted metadata. The [Client-derived presentation decision](../../../.agents/notes/implemented/architecture/2026-08-23-client-derived-tool-presentation.md) owns this transport split."
+    },
+    "model": [
+      "Unit49.contractSteps",
+      "Unit49.Rules.ContractSpec"
+    ]
+  },
+  {
+    "semantics": "K3 an execution keeps the supplied parent and root",
+    "source": {
+      "path": "packages/core/tools/src/pipeline.ts",
+      "lines": [
+        117,
+        139
+      ],
+      "sha256": "862aabda5770bf7f6211f095c7bc29cb7a13d8c9b8a4089049233d716409e7b6",
+      "firstLine": "  private createExecution(exec: ToolExecutionInput): ScheduledToolPreparation | { kind: 'ready'; exec: MutableToolRunContext } {",
+      "lastLine": "      ...parent !== undefined ? { parent } : {},"
+    },
+    "model": [
+      "Unit49.lineagePair",
+      "Unit49.Rules.LineageSpec"
+    ]
+  },
+  {
+    "semantics": "K2 policy, approval, guards and dispatch in order",
+    "source": {
+      "path": "packages/core/tools/src/pipeline.ts",
+      "lines": [
+        191,
+        230
+      ],
+      "sha256": "19239ad012ed1a8197eb1024a6679ec84eb1ed3d3843780f936ace7a633342b8",
+      "firstLine": "  async prepare(input: ToolExecutionInput): Promise<ScheduledToolPreparation> {",
+      "lastLine": "      return { kind: 'dispatch', exec }"
+    },
+    "model": [
+      "Unit49.contractSteps"
+    ]
+  },
+  {
+    "semantics": "K1–K4 rules snapshot",
+    "source": {
+      "path": "proof/spec/gate/unit49-tool-contract.md",
+      "lines": [
+        1,
+        10
+      ],
+      "sha256": "10ed24d44231cb50886b502d3abe3dfd20c2799155f09e720be904826834ac27",
+      "firstLine": "# 单元 49 · 固定版本的工具契约选择",
+      "lastLine": "三个组件比较分别覆盖 K1–K2、K3 和 K4。"
+    },
+    "model": [
+      "Unit49.Rules.ContractSpec",
+      "Unit49.Rules.LineageSpec",
+      "Unit49.Rules.ViewSpec"
+    ]
+  }
+]

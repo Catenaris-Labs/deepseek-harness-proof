@@ -1,0 +1,13 @@
+The supplied parent token is not carried into the execution.
+
+--- upstream/packages/core/tools/src/pipeline.ts
++++ upstream/packages/core/tools/src/pipeline.ts
+@@ -136,7 +136,7 @@
+       signal,
+       ...agent !== undefined ? { agent } : {},
+       ...exec.toolSet !== undefined ? { toolSet: exec.toolSet } : {},
+-      ...parent !== undefined ? { parent } : {},
++      ...{},
+       ...exec.schema !== undefined ? { schema: exec.schema } : {},
+       deferContext(context: UserMessage): void {
+         deferredContexts.push(context)

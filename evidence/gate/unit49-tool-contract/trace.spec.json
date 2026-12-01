@@ -1,0 +1,16 @@
+{
+  "unit": "evidence/gate/unit49-tool-contract",
+  "rules": "spec/gate/unit49-tool-contract.md",
+  "rulesSemantics": "K1–K4 rules snapshot",
+  "rulesModel": ["Unit49.Rules.ContractSpec", "Unit49.Rules.LineageSpec", "Unit49.Rules.ViewSpec"],
+  "entries": [
+    {"semantics": "K1–K4 scopes, restrictions, the call pipeline and step tool sets", "path": "packages/core/tools/README.md",
+     "section": "## Use this package", "model": ["Unit49.contractSteps", "Unit49.Rules.ContractSpec"]},
+    {"semantics": "K3 an execution keeps the supplied parent and root", "path": "packages/core/tools/src/pipeline.ts",
+     "from": "  private createExecution(exec: ToolExecutionInput)", "to": "      ...parent !== undefined ? { parent } : {},",
+     "model": ["Unit49.lineagePair", "Unit49.Rules.LineageSpec"]},
+    {"semantics": "K2 policy, approval, guards and dispatch in order", "path": "packages/core/tools/src/pipeline.ts",
+     "from": "  async prepare(input: ToolExecutionInput)", "to": "      return { kind: 'dispatch', exec }",
+     "model": ["Unit49.contractSteps"]}
+  ]
+}

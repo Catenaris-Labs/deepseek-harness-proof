@@ -66,6 +66,11 @@ MUTATIONS = {
            ["packages/api/workspace-files/src/index.ts:303-319", "packages/fs/fs-local/src/index.ts:198-222"]),
     "47": ("evidence/delivery/unit47-helper-delivery/bugs", ["packages/ssh/fs-ssh/src/index.ts:66-68", "packages/ssh/fs-ssh/src/index.ts:116-123"]),
     "52": ("evidence/approval/unit52-ptc-child-consent/bugs", ["packages/api/gateway/src/index.ts:679-740"]),
+    "49-contract": ("evidence/gate/unit49-tool-contract/bugs",
+                    ["packages/core/tools/src/pipeline.ts:185-235", "packages/core/tools/src/index.ts:162-298"]),
+    "49-lineage": ("evidence/gate/unit49-tool-contract/bugs", ["packages/core/tools/src/pipeline.ts:117-165"]),
+    "49-fixed-view": ("evidence/gate/unit49-tool-contract/bugs",
+                      ["packages/core/tools/src/index.ts:282-298", "packages/core/tools/src/index.ts:393-401"]),
     "13": ("evidence/turns/unit13-prompt-dedup/bugs",
            ["packages/api/session-controller/src/commands.ts:323-416"]),
 }

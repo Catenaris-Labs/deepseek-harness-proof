@@ -62,6 +62,10 @@ MUTATIONS = {
                     ["packages/session/session-persistence-jsonl/src/format.ts:417-522"]),
     "42": ("evidence/turns/unit42-manual-retry/bugs", ["packages/api/session-controller/src/continuation.ts:9-60"]),
     "44": ("evidence/isolation/unit44-ptc-budgets/bugs", ["packages/ptc-runtime/ptc-runtime-node/src/output-ledger.ts:5-70"]),
+    "45": ("evidence/delivery/unit45-large-delivery/bugs",
+           ["packages/api/workspace-files/src/index.ts:303-319", "packages/fs/fs-local/src/index.ts:198-222"]),
+    "47": ("evidence/delivery/unit47-helper-delivery/bugs", ["packages/ssh/fs-ssh/src/index.ts:66-68", "packages/ssh/fs-ssh/src/index.ts:116-123"]),
+    "52": ("evidence/approval/unit52-ptc-child-consent/bugs", ["packages/api/gateway/src/index.ts:679-740"]),
     "13": ("evidence/turns/unit13-prompt-dedup/bugs",
            ["packages/api/session-controller/src/commands.ts:323-416"]),
 }

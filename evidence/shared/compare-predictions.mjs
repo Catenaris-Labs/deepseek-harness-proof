@@ -45,6 +45,11 @@ function register(flag, input, run) {
   }))
 }
 
+/** Resolves once this script has answered every smh request (at once outside probe mode). */
+export function settled() {
+  return serving ?? Promise.resolve()
+}
+
 function record(flag, input, output) {
   if (mode !== 'record' || flag !== selected) return
   const object = canonical(input)

@@ -1,0 +1,13 @@
+A file one byte over the cap is still read.
+
+--- upstream/packages/api/workspace-files/src/index.ts
++++ upstream/packages/api/workspace-files/src/index.ts
+@@ -310,7 +310,7 @@
+       return { ...this.statOf(target, info), offset, data, eof }
+     }
+     const limit = this.config.maxFileBytes
+-    const data = await this.ctx.fs.readBytes(target, signal, limit).catch((cause: unknown) => {
++    const data = await this.ctx.fs.readBytes(target, signal, limit + 1).catch((cause: unknown) => {
+       if (typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === 'FS_TOO_LARGE') {
+         throw new RemoteError('workspace-file/too-large', `"${path}" exceeds the ${limit} byte full-file cap`, { path, limit }, { cause })
+       }

@@ -1,0 +1,13 @@
+{
+  "unit": "evidence/approval/unit52-ptc-child-consent",
+  "rules": "spec/approval/unit52-ptc-child-consent.md",
+  "rulesSemantics": "P1–P4 rules snapshot",
+  "rulesModel": ["Unit52.Rules.Spec"],
+  "entries": [
+    {"semantics": "P2 one decision per approval", "path": "docs/subsystems/approval.md",
+     "section": "## Identity and outcome", "model": ["Unit52.Rules.Spec"]},
+    {"semantics": "P2 P3 first valid reply settles; later replies are no-ops", "path": "packages/api/gateway/src/index.ts",
+     "from": "  private receiveRemoteEventResult(", "before": "  private removeRemoteEventDelivery(",
+     "model": ["Unit52.Rules.Spec"]}
+  ]
+}

@@ -1,0 +1,12 @@
+Settling an event leaves it in the pending set, so a second reply settles it again.
+
+--- upstream/packages/api/gateway/src/index.ts
++++ upstream/packages/api/gateway/src/index.ts
+@@ -726,7 +726,6 @@
+   }
+ 
+   private finishRemoteEvent(pending: PendingRemoteEvent): void {
+-    this.pendingRemoteEvents.delete(pending.id)
+     pending.releaseSignal()
+     pending.releaseContext()
+     const clients = new Set(pending.deliveries)

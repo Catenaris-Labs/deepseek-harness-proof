@@ -1,0 +1,50 @@
+[
+  {
+    "semantics": "P2 one decision per approval",
+    "source": {
+      "path": "docs/subsystems/approval.md",
+      "lines": [
+        9,
+        29
+      ],
+      "sha256": "3f087063f4b5b8b7c22992caf31c2caef056c1f06d7b2967bd5bba6f71c903c8",
+      "firstLine": "## Identity and outcome",
+      "lastLine": "```"
+    },
+    "model": [
+      "Unit52.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "P2 P3 first valid reply settles; later replies are no-ops",
+    "source": {
+      "path": "packages/api/gateway/src/index.ts",
+      "lines": [
+        685,
+        704
+      ],
+      "sha256": "1274ad0b720d3493f8692048f15115e337e12a5d8deda7bc8fdf93cb6353b698",
+      "firstLine": "  private receiveRemoteEventResult(",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit52.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "P1–P4 rules snapshot",
+    "source": {
+      "path": "proof/spec/approval/unit52-ptc-child-consent.md",
+      "lines": [
+        1,
+        10
+      ],
+      "sha256": "3a39de2c9afec900837a3a8e7f95f8e2a316757c4652fdd706676391e85c0d65",
+      "firstLine": "# 单元 52 · PTC 父程序与子工具的独立审批",
+      "lastLine": "组件比较在审批网关上按答复序列核对父、子两个审批，覆盖 P1–P3。P4 和真实审批面板由 Chrome 用例检查。"
+    },
+    "model": [
+      "Unit52.Rules.Spec"
+    ]
+  }
+]

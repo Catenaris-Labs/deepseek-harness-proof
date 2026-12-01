@@ -382,7 +382,7 @@
     "id": "approval.ptc-child-consent",
     "unit": 52,
     "claim": "父程序批准后子工具另行申请；提前答复不能预存，拒绝吸收后续事件，写入依赖有序的两次批准。",
-    "rules": "docs/history/approval/unit52-ptc-child-consent.md",
+    "rules": "spec/approval/unit52-ptc-child-consent.md",
     "theorems": [
       "Unit52.write_requires_ordered_consent",
       "Unit52.early_child_grant_is_not_banked"
@@ -787,7 +787,7 @@
     "id": "delivery.large-delivery",
     "unit": 45,
     "claim": "对完整字节串执行大小上限检查；成功交付逐字节相同，继续扩展超限文件仍被拒绝。",
-    "rules": "docs/history/delivery/unit45-large-delivery.md",
+    "rules": "spec/delivery/unit45-large-delivery.md",
     "theorems": [
       "Unit45.successful_download_has_exact_bytes",
       "Unit45.extending_oversized_file_stays_refused"
@@ -802,7 +802,7 @@
     "id": "delivery.helper-delivery",
     "unit": 47,
     "claim": "读取显式选择文件服务来源；远端 stat 成功后断线也不能用 Host 同路径文件替代。",
-    "rules": "docs/history/delivery/unit47-helper-delivery.md",
+    "rules": "spec/delivery/unit47-helper-delivery.md",
     "theorems": [
       "Unit47.remote_failure_cannot_substitute_local_file",
       "Unit47.disconnect_after_stat"

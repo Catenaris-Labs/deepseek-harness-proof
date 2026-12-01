@@ -1,0 +1,51 @@
+[
+  {
+    "semantics": "L1 L2 complete files under maxFileBytes; oversized ones fail rather than truncate",
+    "source": {
+      "path": "packages/api/workspace-files/README.md",
+      "lines": [
+        47,
+        51
+      ],
+      "sha256": "7a64575e964553d4cb4dd1621dfc7135a7c9082ca39bea125752f5f477d8f007",
+      "firstLine": "### Binary reads",
+      "lastLine": "Pass the required options object as `{}` for a complete file under `maxFileBytes`, or `{ range: {} }` for the default byte window under `maxBytes`. Oversized complete files fail rather than arriving truncated. `baseFile` and `range` can be combined, and windows remain independent of the complete-file cap. The binary Remote uses Connection's multipart response with JSON metadata and raw bytes; the generated Client returns `Uint8Array<ArrayBuffer>` without base64 decoding. Caller cancellation reaches the filesystem. The endpoint returns data, not a navigable document."
+    },
+    "model": [
+      "Unit45.downloadBytes",
+      "Unit45.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "L1 L2 the complete-file read and its too-large mapping",
+    "source": {
+      "path": "packages/api/workspace-files/src/index.ts",
+      "lines": [
+        312,
+        319
+      ],
+      "sha256": "ea8e337833d2e52e9cc76f662f0b6c91f6b67eb83c3d60a5c7cd144a83a59d3e",
+      "firstLine": "    const limit = this.config.maxFileBytes",
+      "lastLine": "    return { ...this.statOf(target, info), offset: 0, data, eof: true }"
+    },
+    "model": [
+      "Unit45.downloadBytes"
+    ]
+  },
+  {
+    "semantics": "L1–L3 rules snapshot",
+    "source": {
+      "path": "proof/spec/delivery/unit45-large-delivery.md",
+      "lines": [
+        1,
+        9
+      ],
+      "sha256": "2717740732986495bb25f29787b4921c1b2689fc9a2aff0e956be415779cb73f",
+      "firstLine": "# 单元 45 · 大文件交付的整文件读取边界",
+      "lastLine": "组件比较对每个上限和文件内容直接调用生产 `readBytes`，覆盖 L1、L2。L3 由真实 Chrome 用例检查。"
+    },
+    "model": [
+      "Unit45.Rules.Spec"
+    ]
+  }
+]

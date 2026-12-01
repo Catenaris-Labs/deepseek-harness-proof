@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { Context } from '../../../upstream/vendor/cordis/lib/index.js'
-import SshFileSystem from '../../../upstream/packages/ssh/fs-ssh/lib/index.js'
+import SshFileSystem from '../../../upstream/packages/ssh/fs-ssh/src/index.ts'
 import { apply } from './local-link.mjs'
 import { compareInputs } from '../../shared/compare-predictions.mjs'
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')

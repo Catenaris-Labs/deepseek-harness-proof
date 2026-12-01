@@ -1,0 +1,68 @@
+[
+  {
+    "semantics": "H1 the provider reads the helper's filesystem",
+    "source": {
+      "path": "packages/ssh/fs-ssh/README.md",
+      "lines": [
+        10,
+        12
+      ],
+      "sha256": "a2e179903e32b46ace6d7c56865d2801555749430f19cdc159a7701d8ff5792f",
+      "firstLine": "## Summary",
+      "lastLine": "`dsh-fs-ssh` provides `ctx.fs` in the SSH helper’s filesystem. File tools read and mutate the same files that remote Bash, terminals, language servers and Node programs see. Remote canonicalization, version guards and atomic mutations use the local filesystem implementations installed beside the helper."
+    },
+    "model": [
+      "Unit47.expectedArtifact",
+      "Unit47.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "H2 lost transport reports an I/O failure",
+    "source": {
+      "path": "packages/ssh/fs-ssh/README.md",
+      "lines": [
+        26,
+        32
+      ],
+      "sha256": "a729318e6ecc3a2496e97cc51afc9f3969859a1ca5e91a343bc19c6898e06ee1",
+      "firstLine": "## Use this package",
+      "lastLine": "Reads preserve the shared filesystem error codes. All five mutations send the resolved per-call policy to the helper; `patchText`, `deleteFile`, and `moveFile` use `fs.patch`, `fs.delete`, and `fs.move`, with guards and results matching the local provider. Lost transport reports an I/O failure; a mutation may already have committed and is not retried automatically."
+    },
+    "model": [
+      "Unit47.expectedArtifact",
+      "Unit47.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "H1 H2 byte reads go to the helper; transport errors map to FS_IO_ERROR",
+    "source": {
+      "path": "packages/ssh/fs-ssh/src/index.ts",
+      "lines": [
+        66,
+        67
+      ],
+      "sha256": "00233bcba80a6978b46d01962f48f44a740675e808cb3effa1735409951638ba",
+      "firstLine": "  override async readBytes(target: FsTarget, signal: AbortSignal | undefined, maxBytes: number): Promise<Uint8Array> {",
+      "lastLine": "    return Buffer.from(await this.call('fs.readBytes', { target, maxBytes }, z.base64(), signal), 'base64')"
+    },
+    "model": [
+      "Unit47.expectedArtifact"
+    ]
+  },
+  {
+    "semantics": "H1–H3 rules snapshot",
+    "source": {
+      "path": "proof/spec/delivery/unit47-helper-delivery.md",
+      "lines": [
+        1,
+        9
+      ],
+      "sha256": "1cd497559fc4ed46a34fe6099def3edc7019ccfd6220ec636b3f91da8ce93d11",
+      "firstLine": "# 单元 47 · 本机受控文件服务的交付",
+      "lastLine": "组件比较让生产 `SshFileSystem` 通过本机管道连接真实 helper，覆盖 H1、H2。H3 和 SSH 回环由真实 Chrome 用例检查。"
+    },
+    "model": [
+      "Unit47.Rules.Spec"
+    ]
+  }
+]

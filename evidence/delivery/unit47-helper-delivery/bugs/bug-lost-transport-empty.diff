@@ -1,0 +1,13 @@
+A lost transport returns empty content instead of failing.
+
+--- upstream/packages/ssh/fs-ssh/src/index.ts
++++ upstream/packages/ssh/fs-ssh/src/index.ts
+@@ -64,7 +64,7 @@
+   }
+ 
+   override async readBytes(target: FsTarget, signal: AbortSignal | undefined, maxBytes: number): Promise<Uint8Array> {
+-    return Buffer.from(await this.call('fs.readBytes', { target, maxBytes }, z.base64(), signal), 'base64')
++    return Buffer.from(await this.call('fs.readBytes', { target, maxBytes }, z.base64(), signal).catch(() => ''), 'base64')
+   }
+ 
+   override async readByteRange(target: FsTarget, range: { offset: number; length: number }, signal?: AbortSignal): Promise<Uint8Array> {

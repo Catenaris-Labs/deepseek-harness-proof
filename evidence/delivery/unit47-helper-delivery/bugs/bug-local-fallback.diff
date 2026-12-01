@@ -1,0 +1,17 @@
+A failed remote read falls back to the Host's file at the same path.
+
+--- upstream/packages/ssh/fs-ssh/src/index.ts
++++ upstream/packages/ssh/fs-ssh/src/index.ts
+@@ -64,7 +64,11 @@
+   }
+ 
+   override async readBytes(target: FsTarget, signal: AbortSignal | undefined, maxBytes: number): Promise<Uint8Array> {
+-    return Buffer.from(await this.call('fs.readBytes', { target, maxBytes }, z.base64(), signal), 'base64')
++    try {
++      return Buffer.from(await this.call('fs.readBytes', { target, maxBytes }, z.base64(), signal), 'base64')
++    } catch {
++      return (await import('node:fs/promises')).readFile(target.displayPath)
++    }
+   }
+ 
+   override async readByteRange(target: FsTarget, range: { offset: number; length: number }, signal?: AbortSignal): Promise<Uint8Array> {

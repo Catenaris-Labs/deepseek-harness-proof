@@ -1,0 +1,15 @@
+{
+  "unit": "evidence/delivery/unit47-helper-delivery",
+  "rules": "spec/delivery/unit47-helper-delivery.md",
+  "rulesSemantics": "H1–H3 rules snapshot",
+  "rulesModel": ["Unit47.Rules.Spec"],
+  "entries": [
+    {"semantics": "H1 the provider reads the helper's filesystem", "path": "packages/ssh/fs-ssh/README.md",
+     "section": "## Summary", "model": ["Unit47.expectedArtifact", "Unit47.Rules.Spec"]},
+    {"semantics": "H2 lost transport reports an I/O failure", "path": "packages/ssh/fs-ssh/README.md",
+     "section": "## Use this package", "model": ["Unit47.expectedArtifact", "Unit47.Rules.Spec"]},
+    {"semantics": "H1 H2 byte reads go to the helper; transport errors map to FS_IO_ERROR", "path": "packages/ssh/fs-ssh/src/index.ts",
+     "from": "  override async readBytes(target: FsTarget", "to": "    return Buffer.from(await this.call('fs.readBytes'",
+     "model": ["Unit47.expectedArtifact"]}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "unit": "evidence/delivery/unit45-large-delivery",
+  "rules": "spec/delivery/unit45-large-delivery.md",
+  "rulesSemantics": "L1–L3 rules snapshot",
+  "rulesModel": ["Unit45.Rules.Spec"],
+  "entries": [
+    {"semantics": "L1 L2 complete files under maxFileBytes; oversized ones fail rather than truncate", "path": "packages/api/workspace-files/README.md",
+     "section": "### Binary reads", "model": ["Unit45.downloadBytes", "Unit45.Rules.Spec"]},
+    {"semantics": "L1 L2 the complete-file read and its too-large mapping", "path": "packages/api/workspace-files/src/index.ts",
+     "from": "    const limit = this.config.maxFileBytes", "to": "    return { ...this.statOf(target, info), offset: 0, data, eof: true }",
+     "model": ["Unit45.downloadBytes"]}
+  ]
+}

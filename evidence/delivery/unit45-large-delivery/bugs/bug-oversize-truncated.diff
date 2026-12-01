@@ -1,0 +1,13 @@
+An oversized complete file arrives truncated to the cap.
+
+--- upstream/packages/api/workspace-files/src/index.ts
++++ upstream/packages/api/workspace-files/src/index.ts
+@@ -312,7 +312,7 @@
+     const limit = this.config.maxFileBytes
+     const data = await this.ctx.fs.readBytes(target, signal, limit).catch((cause: unknown) => {
+       if (typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === 'FS_TOO_LARGE') {
+-        throw new RemoteError('workspace-file/too-large', `"${path}" exceeds the ${limit} byte full-file cap`, { path, limit }, { cause })
++        return this.ctx.fs.readByteRange(target, { offset: 0, length: limit }, signal)
+       }
+       throw cause
+     })

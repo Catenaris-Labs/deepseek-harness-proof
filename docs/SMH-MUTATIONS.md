@@ -267,6 +267,18 @@ Measured with smh `a1f8d71` from 2026-12-01. These units compare production comp
 | 23 | `bug-retired-reply-rerouted` | killed | killed | killed |
 | 23 | `bug-retired-stream-decides` | survived | survived | survived |
 | 23 | `bug-any-peer-answers` | survived | survived | survived |
+| 24 interaction | `bug-viewer-may-answer` | killed | survived | killed |
+| 24 interaction | `bug-any-peer-answers` | survived | survived | survived |
+| 24 interaction | `bug-interactions-not-required` | survived | survived | survived |
+| 24 peer | `bug-any-peer-answers` | killed | killed | killed |
+| 24 peer | `bug-interactions-not-required` | killed | killed | killed |
+| 24 peer | `bug-viewer-may-answer` | survived | survived | survived |
+| 28 | `bug-closing-text-dropped` | killed | killed | killed |
+| 28 | `bug-closing-text-repeated` | killed | killed | killed |
+| 28 | `bug-first-message-wins` | survived | survived | survived |
+| 29 | `bug-cancellation-by-call-id` | killed | killed | killed |
+| 29 | `bug-dispatch-ignores-wrapper-abort` | survived | survived | survived |
+| 29 | `bug-stopped-body-reports-success` | survived | survived | survived |
 
 Each unit 20 fixture reaches only its own source file, so the other fixture's patches are not reached and are listed once. The unit 14 claim fixture does not call the queue commands, so the three command patches are not reached there; they are listed under the changes fixture.
 
@@ -285,6 +297,10 @@ Unit 9's `bug-replay-new-event-id` is detected by the fixture's own assertion th
 | 20 journal | `api/gateway/src/client/journal-stream.ts:313-345` | 7/13 | 3 | 3 | 0 |
 | 20 frames | `api/session-controller/src/client/sessions/assistant-stream.ts:109-220` | 36/67 | 15 | 10 | 0 |
 | 23 | `api/gateway/src/index.ts:468-501, 521-574, 685-705` | 23/39 | 10 | 6 | 0 |
+| 24 interaction | `api/gateway/src/index.ts:468-501` | 7/10 | 2 | 1 | 0 |
+| 24 peer | `api/gateway/src/index.ts:468-501` | 7/10 | 1 | 2 | 0 |
+| 28 | `subagent/subagent/src/continuation-messages.ts:141-176`, `assistant-output.ts:22-75` | 10/22 | 8 | 2 | 0 |
+| 29 | `core/tools/src/pipeline.ts:140-175, 236-300` | 5/23 | 12 | 6 | 0 |
 
 Unit 17 also has two mutants whose reach smh could not decide (`pipeline.ts:222-223`, the final dispatch decision after the guards); reading them, the fixture's single call has no guards, so the changed condition decides the same way.
 
@@ -320,3 +336,8 @@ Unit 17 also has two mutants whose reach smh could not decide (`pipeline.ts:222-
 - **Unit 23, `bug-retired-stream-decides`.** As in unit 15, the HTTP entry already refuses a reply naming a retired stream (line 485).
 - **Unit 23, `bug-any-peer-answers`.** The fixture has one owner Peer, so no reply comes from another Peer; unit 24's peer fixture covers that case.
 - **Unit 23, other survivors.** The same peer, argument and outcome-kind checks as units 9 and 15.
+- **Unit 24 interaction.** The viewer's probe carries no event result, so it is refused whether the owner check (479) or the argument parse refuses it; only the error code changes, which the judge does not constrain and the model observes. That fixture has one owner Peer with interactions, so the Peer and interaction checks are not exercised; the peer fixture exercises both.
+- **Unit 24 peer, `bug-viewer-may-answer`.** The peer fixture has owner Peers only.
+- **Unit 28, `bug-first-message-wins` and the output-selection mutants.** Each fixture child has one non-empty assistant message, so first, last and streamed fallback agree. Lines 145 and 163 (reach unknown) are default parameters and the structured-result branch, which the fixture never uses.
+- **Unit 29, `bug-dispatch-ignores-wrapper-abort`.** Both bodies have started before any stop, so the pre-dispatch check is never the deciding one.
+- **Unit 29, `bug-stopped-body-reports-success`.** The pipeline's completion stage also turns a body finishing after cancellation into `ABORTED`. The remaining survivors repeat unit 17's preparation and wrapper checks.

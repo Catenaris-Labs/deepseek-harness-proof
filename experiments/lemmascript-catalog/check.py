@@ -45,13 +45,17 @@ import Lean.Util.FoldConsts
 import Lean.Elab.Command
 open Lean Elab Command
 
+private def generatedModules : List Name := [GENERATED_MODULES]
+
 /-- Follow definitions in the experimental bridge from the result type to an
     lsc-generated pure function. The old catalog and Lean library are leaves. -/
 private def reachesGenerated (env : Environment) : Nat → Name → Bool
   | 0, _ => false
   | fuel + 1, name => Id.run do
       let text := name.toString
-      if text.startsWith "Pure." then return true
+      if text.startsWith "Pure." then
+        let some idx := env.getModuleIdxFor? name | return false
+        return generatedModules.contains env.header.moduleNames[idx]!
       unless text.startsWith "Dsh" || text.startsWith "_private." do return false
       let some info := env.find? name | return false
       return info.getUsedConstantsAsSet.toList.any (reachesGenerated env fuel)
@@ -69,6 +73,8 @@ private def checkTransfer (old newName : Name) : CommandElabM Unit := do
 
 run_cmd
 """
+    modules = ["inbox", "RecoveryProgram", *(program for _, program, _ in PROGRAMS)]
+    source = source.replace("GENERATED_MODULES", ", ".join(f"`«{mod}.types»" for mod in modules))
     source += "".join(f"  checkTransfer `{old} `{new}\n" for old, new in mapping.items())
     (directory / "CheckTransfers.lean").write_text(source)
     return len(mapping), len(names)

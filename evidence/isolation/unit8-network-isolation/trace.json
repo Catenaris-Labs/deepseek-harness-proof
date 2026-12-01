@@ -12,7 +12,8 @@
       "lastLine": "Only the first two modes can be sent to a provider. A `danger-full-access` consumer spawns its original argv and does not call `ctx.sandbox`."
     },
     "model": [
-      "Unit8.admit"
+      "Unit8.admit",
+      "Unit8.Rules.Spec"
     ]
   },
   {
@@ -79,7 +80,8 @@
     "model": [
       "Unit8.permits",
       "Unit8.admit",
-      "Unit8.observe"
+      "Unit8.observe",
+      "Unit8.Rules.Spec"
     ]
   }
 ]

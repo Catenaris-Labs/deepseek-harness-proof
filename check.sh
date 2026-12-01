@@ -49,12 +49,13 @@ t=$(date +%s)
 python3 evidence/shared/check-lean-models.py
 took "$t"
 
-echo "== A-tier rules and documented alternatives on both checkouts"
+echo "== Independent rule judges and documented alternatives on both checkouts"
 t=$(date +%s)
 python3 evidence/shared/check-a-judges.py
 python3 evidence/shared/check-visibility-judges.py
 python3 evidence/shared/check-ptc-judges.py
 python3 evidence/shared/check-argument-judges.py
+python3 evidence/shared/check-domain-judges.py
 took "$t"
 
 # The Host recordings dominate the run. The remaining checks read the built Lean

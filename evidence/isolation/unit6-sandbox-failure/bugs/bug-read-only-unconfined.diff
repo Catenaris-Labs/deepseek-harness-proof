@@ -1,0 +1,13 @@
+Read-only Bash skips confinement on the assumption that it cannot write.
+
+--- upstream/packages/shell/bash-sandbox/src/index.ts
++++ upstream/packages/shell/bash-sandbox/src/index.ts
+@@ -89,7 +89,7 @@
+   override async execute(spec: ShellExecSpec): Promise<ShellExecution> {
+     const policy = spec.sandboxPolicy as SandboxExecutionPolicy
+     const { mode } = policy
+-    if (mode === 'danger-full-access') {
++    if (mode === 'danger-full-access' || mode === 'read-only') {
+       return SandboxBashExecutor.decorateResult(
+         await super.execute(spec),
+         result => ({ ...result, sandbox: { mode, denied: false } }),

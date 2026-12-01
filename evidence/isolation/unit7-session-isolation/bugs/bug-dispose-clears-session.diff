@@ -1,0 +1,13 @@
+Disposing one registration removes every grant of that Session.
+
+--- upstream/packages/sandbox/sandbox-policy/src/index.ts
++++ upstream/packages/sandbox/sandbox-policy/src/index.ts
+@@ -261,7 +261,7 @@
+       registrations.set(key, directory)
+       return () => {
+         registrations.delete(key)
+-        if (registrations.size === 0) this.writableRootRegistrations.delete(session)
++        this.writableRootRegistrations.delete(session)
+       }
+     }, 'sandboxPolicy.registerWritableRoot()')
+     // oxlint-disable-next-line typescript/no-misused-promises -- synchronous cleanup preserves the exact Cordis effect disposer

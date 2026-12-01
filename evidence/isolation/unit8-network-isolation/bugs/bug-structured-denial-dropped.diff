@@ -1,0 +1,13 @@
+A guard denial with structured identity is treated as no denial.
+
+--- upstream/packages/core/tools/src/index.ts
++++ upstream/packages/core/tools/src/index.ts
+@@ -394,7 +394,7 @@
+     for (const layer of [this.guards.global, ...this.guards.chainLayers(exec.agent)]) {
+       for (const guard of layer.guards.values()) {
+         const denial = guard(exec)
+-        if (denial !== undefined) return typeof denial === 'string' ? { reason: denial } : denial
++        if (typeof denial === 'string') return { reason: denial }
+       }
+     }
+     return undefined

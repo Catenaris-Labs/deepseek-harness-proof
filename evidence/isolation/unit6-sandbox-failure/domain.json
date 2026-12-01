@@ -1,0 +1,9 @@
+{
+  "compareErrors": true,
+  "fields": {
+    "mode": {"enum": ["readOnly", "workspaceWrite", "dangerFullAccess"]},
+    "fault": {"enum": ["prepareUnavailable", "missingRunner", "runnerRefuses"]},
+    "entry": {"enum": ["foreground", "jobBackedForeground", "background"]}
+  },
+  "observe": ["consultedSandbox", "spawns", "runnerStarted", "commandRan", "unavailable"]
+}

@@ -1,0 +1,13 @@
+Guard checks visit only the agent's scope chain and miss global guards.
+
+--- upstream/packages/core/tools/src/index.ts
++++ upstream/packages/core/tools/src/index.ts
+@@ -391,7 +391,7 @@
+    * @returns the first denial with its optional structured identity, or undefined when no guard denies.
+    */
+   checkGuards(exec: ToolExecution): ToolGuardDenial | undefined {
+-    for (const layer of [this.guards.global, ...this.guards.chainLayers(exec.agent)]) {
++    for (const layer of this.guards.chainLayers(exec.agent)) {
+       for (const guard of layer.guards.values()) {
+         const denial = guard(exec)
+         if (denial !== undefined) return typeof denial === 'string' ? { reason: denial } : denial

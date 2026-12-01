@@ -1,0 +1,12 @@
+A refused write still truncates the target before the containment check.
+
+--- upstream/packages/fs/fs-sandbox/src/index.ts
++++ upstream/packages/fs/fs-sandbox/src/index.ts
+@@ -172,6 +172,7 @@
+       }
+     }
+     if (!contained) {
++      await import('node:fs/promises').then(fs => fs.truncate(fresh.targetKey).catch(() => {}))
+       throw new FsError(`cannot write "${target.displayPath}": file access denied under workspace-write mode`, 'FS_SANDBOX_DENIED')
+     }
+     return fresh

@@ -1,0 +1,13 @@
+A cancelled approval is not written to the audit log.
+
+--- upstream/packages/interaction/user-approval/src/index.ts
++++ upstream/packages/interaction/user-approval/src/index.ts
+@@ -257,7 +257,7 @@
+       ...req.reason !== undefined ? { reason: req.reason } : {},
+     })
+     const outcome = await this.decide(req, session)
+-    session.append('approval/decided', { id, outcome })
++    if (outcome !== 'cancelled') session.append('approval/decided', { id, outcome })
+     return outcome
+   }
+ 

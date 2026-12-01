@@ -1,0 +1,15 @@
+The SDK bridge forwards only its own lifetime signal, so cancelling a call does not withdraw its approval request.
+
+--- upstream/packages/sdk/server/src/server.ts
++++ upstream/packages/sdk/server/src/server.ts
+@@ -132,9 +132,7 @@
+         ...(request.callId === undefined ? {} : { callId: request.callId }),
+         ...(request.reason === undefined ? {} : { reason: request.reason }),
+       }
+-      const signal = request.signal === undefined
+-        ? this.lifetime.signal
+-        : AbortSignal.any([request.signal, this.lifetime.signal])
++      const signal = this.lifetime.signal
+       const result = await this.transport.request('approval/request', params, signal)
+       if (result === null || typeof result !== 'object' || !('outcome' in result)
+         || (result.outcome !== 'allowed-once' && result.outcome !== 'rejected' && result.outcome !== 'cancelled')) {

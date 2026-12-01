@@ -1,0 +1,13 @@
+The approval service waits for the answerer even when the request carries a signal.
+
+--- upstream/packages/interaction/user-approval/src/index.ts
++++ upstream/packages/interaction/user-approval/src/index.ts
+@@ -317,7 +317,7 @@
+       // tool call open — the seam contains its callbacks.
+       () => 'unavailable',
+     )
+-    if (signal === undefined) return answer
++    if (signal === undefined || true) return answer
+     return await new Promise<ApprovalOutcome>((resolve) => {
+       const onAbort = () => {
+         signal.removeEventListener('abort', onAbort)

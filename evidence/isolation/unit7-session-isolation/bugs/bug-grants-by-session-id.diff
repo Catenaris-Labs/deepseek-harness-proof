@@ -1,0 +1,14 @@
+Grants are looked up by Session ID, so a Session rebuilt from the same ID inherits them.
+
+--- upstream/packages/sandbox/sandbox-policy/src/index.ts
++++ upstream/packages/sandbox/sandbox-policy/src/index.ts
+@@ -211,7 +211,8 @@
+    */
+   resolve(request: SandboxPolicyRequest = {}): SandboxExecutionPolicy {
+     const { session } = request
+-    const registrations = session === undefined ? undefined : this.writableRootRegistrations.get(session)
++    const registrations = session === undefined ? undefined
++      : [...this.writableRootRegistrations].find(([live]) => live.id === session.id)?.[1]
+     const additionalWritableRoots = registrations === undefined
+       ? this.additionalWritableRoots
+       : resolveAdditionalWritableRoots([...(this.additionalWritableRoots ?? []), ...registrations.values()])

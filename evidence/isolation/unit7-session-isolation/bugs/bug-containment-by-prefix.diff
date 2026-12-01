@@ -1,0 +1,13 @@
+Containment compares path strings by prefix, so a sibling sharing a name prefix counts as inside.
+
+--- upstream/packages/fs/fs-sandbox/src/index.ts
++++ upstream/packages/fs/fs-sandbox/src/index.ts
+@@ -166,7 +166,7 @@
+     const fresh = await this.resolve(target.displayPath)
+     let contained = false
+     for (const root of writableRoots(policy)) {
+-      if (await isPathUnder(fresh.targetKey, root)) {
++      if (fresh.targetKey.startsWith(root)) {
+         contained = true
+         break
+       }

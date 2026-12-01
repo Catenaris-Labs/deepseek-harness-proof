@@ -13,7 +13,8 @@
     },
     "model": [
       "Unit5.step",
-      "Unit5.approval_origin"
+      "Unit5.approval_origin",
+      "Unit5.Rules.Spec"
     ]
   },
   {
@@ -30,7 +31,8 @@
     },
     "model": [
       "Unit5.cancelled_stays_cancelled",
-      "Unit5.observeCall"
+      "Unit5.observeCall",
+      "Unit5.Rules.Spec"
     ]
   },
   {
@@ -111,7 +113,8 @@
     },
     "model": [
       "Unit5.step",
-      "Unit5.observeCall"
+      "Unit5.observeCall",
+      "Unit5.Rules.Spec"
     ]
   }
 ]

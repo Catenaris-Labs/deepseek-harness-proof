@@ -161,3 +161,59 @@ The reach diagnostic concerns execution of the edited statement on this domain. 
 | 4-identity | source | `tools/src/pipeline.ts:180:7` | statement deleted | not reached |
 
 The hand-written survivors have additional fixture-specific explanations. In unit 1, some calls reach the edited statement, but a batch already cancelled at entry is stopped by its caller. The semantic model alone detects the wrapper accepting an unknown tool. Rule R7 marks the precedence of that wrapper as code-derived and awaiting author confirmation. For unit 2, reversing ancestor order has no effect with just one preset ancestor. In unit 3 the scheduler still checks the run signal before starting the queued child. These explanations apply to the listed interfaces. [Unit 1](history/gate/unit1-gate.md) · [Unit 2](history/gate/unit2-visibility.md) · [Unit 3](history/gate/unit3-ptc.md)
+
+## Units 5–8
+
+Measured on 2026-12-01 with smh `a1f8d71` and the same driver, against a temporary copy of original TypeScript `2e39e70`. Each unit uses its complete declared domain: unit 5 has 576 inputs, unit 6 27, unit 7 24 and unit 8 80. The judge columns run the unit's independent rule judge alone (`--semantics ""`); the model columns run its semantic model alone (`--judge ""`). Every patch injects a fault. [Patches](../evidence/approval/unit5-approval-binding/bugs/) · [Runnable driver](../evidence/shared/mutate-a-tier.py)
+
+| Unit | Patch | Model | Judge | Both |
+| --- | --- | --- | --- | --- |
+| 5 | `bug-rejected-as-allowed` | killed | killed | killed |
+| 5 | `bug-no-cancel-race` | killed | killed | killed |
+| 5 | `bug-cancelled-not-audited` | killed | killed | killed |
+| 5 | `bug-late-answer-wins` | killed | killed | killed |
+| 5 | `bug-abort-keeps-pending` | survived | survived | survived |
+| 5 | `bug-server-ignores-call-signal` | survived | survived | survived |
+| 6 | `bug-unavailable-runs-raw` | killed | killed | killed |
+| 6 | `bug-runner-failure-as-result` | killed | killed | killed |
+| 6 | `bug-spawn-failure-generic` | killed | killed | killed |
+| 6 | `bug-read-only-unconfined` | killed | killed | killed |
+| 6 | `bug-full-access-confined` | killed | killed | killed |
+| 7 | `bug-grants-by-session-id` | killed | killed | killed |
+| 7 | `bug-dispose-clears-session` | killed | killed | killed |
+| 7 | `bug-grants-shared-across-sessions` | killed | killed | killed |
+| 7 | `bug-fs-ignores-call-policy` | killed | killed | killed |
+| 7 | `bug-denied-write-truncates` | killed | killed | killed |
+| 7 | `bug-containment-by-prefix` | survived | survived | survived |
+| 8 | `bug-guards-skip-global` | killed | killed | killed |
+| 8 | `bug-structured-denial-dropped` | killed | killed | killed |
+| 8 | `bug-read-only-unconfined` | killed | killed | killed |
+| 8 | `bug-unavailable-runs-unconfined` | killed | killed | killed |
+
+The model and the judge detect the same 18 of 21 patches. No patch separates them on these domains.
+
+| Unit | Production ranges | Detected / valid | Reached, no difference | Not reached | Invalid |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 5 | `sdk/server/src/server.ts:127-145`, `sdk/protocol/src/transport.ts:126-160, 246-260`, `interaction/user-approval/src/index.ts:243-335` | 25/55 | 19 | 11 | 1 |
+| 6 | `shell/bash-sandbox/src/index.ts:89-132` | 9/16 | 6 | 1 | 0 |
+| 7 | `sandbox/sandbox-policy/src/index.ts:212-223, 252-268`, `fs/tool-fs/src/write.ts:113-128`, `fs/fs-sandbox/src/index.ts:156-174` | 19/21 | 1 | 1 | 0 |
+| 8 | `sandbox/sandbox-local/src/profiles.ts:53-60`, `shell/bash-sandbox/src/index.ts:89-104`, `core/tools/src/index.ts:388-401` | 4/6 | 1 | 1 | 0 |
+
+Unit 5 counts four timeouts and one crash among its detections.
+
+### Why each undetected change survives
+
+- **Unit 5, `bug-abort-keeps-pending` and the transport mutants at lines 138–146 and 249–250.** An abandoned JSON-RPC request rejects its promise at once. A later response resolves a settled promise or finds no entry. The only difference is retained memory, which no decision or audit event shows.
+- **Unit 5, `bug-server-ignores-call-signal` and the server mutants at lines 133–135.** The approval service races the call's own signal and settles `cancelled` itself (`user-approval/src/index.ts:320-331`), so the SDK bridge's signal is a second, redundant withdrawal at this entry point.
+- **Unit 5, server lines 128 and 139–140.** The probe always owns its agents with approval requests enabled, and its client always answers with a valid outcome. Malformed responses are outside the domain.
+- **Unit 5, user-approval lines 323, 326 and 328.** These remove an abort listener or its `once` flag after the race is settled. A settled promise ignores later resolution.
+- **Unit 5, not reached.** A signal already aborted before the request (transport 134), a write failure (150–159), an error frame (253–254) and the idle-turn error message (user-approval 248–249) do not occur in this domain.
+- **Unit 6, lines 95 and 116.** They change the `denied` flag. S1–S3 do not specify it and the probe does not observe it.
+- **Unit 6, lines 101 and 127.** These check cancellation. No input cancels.
+- **Unit 6, line 128.** Changing `&&` to `||` only matters when preparation failed before confinement. That failure never reaches this error handler.
+- **Unit 6, line 131.** Every error in this domain is a runner spawn failure, so the generic rethrow is not reached.
+- **Unit 7, `bug-containment-by-prefix`.** The fixture's roots `workspaceA`, `workspaceB`, `fallback`, `shared` and `extra` do not share a name prefix, so a prefix comparison decides as containment does. A sibling such as `workspaceA-other` would expose it; the domain does not contain one.
+- **Unit 7, `sandbox-policy/src/index.ts:253`.** It validates a directory before registration. Every registered directory in the fixture is valid and absolute.
+- **Unit 7, `fs-sandbox/src/index.ts:161`.** It rejects writes in read-only mode. S4 covers workspace-write only, and the domain never selects read-only.
+- **Unit 8, line 101.** No input cancels the call before launch.
+- **Unit 8, line 95.** Full-access execution is refused by the deployment's guard before the executor runs (N3), so the full-access branch is not reached.

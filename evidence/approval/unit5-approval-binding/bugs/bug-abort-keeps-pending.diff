@@ -1,0 +1,12 @@
+An abandoned JSON-RPC request stays pending, so a late response can still settle it.
+
+--- upstream/packages/sdk/protocol/src/transport.ts
++++ upstream/packages/sdk/protocol/src/transport.ts
+@@ -135,7 +135,6 @@
+           return
+         }
+         const onAbort = (): void => {
+-          this.pending.delete(id)
+           reject(abortError(signal.reason))
+         }
+         signal.addEventListener('abort', onAbort, { once: true })

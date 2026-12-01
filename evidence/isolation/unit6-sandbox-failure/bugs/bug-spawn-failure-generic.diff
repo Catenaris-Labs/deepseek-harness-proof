@@ -1,0 +1,13 @@
+A missing runner surfaces as a generic spawn error, not SANDBOX_UNAVAILABLE.
+
+--- upstream/packages/shell/bash-sandbox/src/index.ts
++++ upstream/packages/shell/bash-sandbox/src/index.ts
+@@ -125,7 +125,7 @@
+     }, (error) => {
+       // An upstream abort remains cancellation even when it prevents spawn.
+       if (spec.signal?.aborted === true) spec.signal.throwIfAborted()
+-      if (confined !== undefined && isRunnerSpawnFailure(error, confined.argv[0], spec.workdir)) {
++      if (confined !== undefined && isRunnerSpawnFailure(error, confined.argv[0], spec.workdir) && false) {
+         throw new SandboxUnavailableError(mode, String(error))
+       }
+       throw error

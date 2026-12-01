@@ -1,0 +1,13 @@
+The file backend re-resolves the default policy instead of using the call's resolved policy.
+
+--- upstream/packages/fs/fs-sandbox/src/index.ts
++++ upstream/packages/fs/fs-sandbox/src/index.ts
+@@ -154,7 +154,7 @@
+    * and the escalation hint.
+    */
+   private async checkedTarget(target: FsTarget, sandboxPolicy?: SandboxExecutionPolicy): Promise<FsTarget> {
+-    const policy = sandboxPolicy ?? this.ctx.sandboxPolicy.resolve()
++    const policy = this.ctx.sandboxPolicy.resolve()
+     const { mode } = policy
+     if (mode === 'danger-full-access') return target
+     if (mode === 'read-only') {

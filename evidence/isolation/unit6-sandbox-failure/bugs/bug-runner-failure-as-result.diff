@@ -1,0 +1,13 @@
+A runner failure is reported as an ordinary failed command instead of SANDBOX_UNAVAILABLE.
+
+--- upstream/packages/shell/bash-sandbox/src/index.ts
++++ upstream/packages/shell/bash-sandbox/src/index.ts
+@@ -119,7 +119,7 @@
+       // the matched fatal line, not an informational line that preceded it.
+       const runnerFailure = classifyRunnerFailure(result.exitCode, result.stderr.text, runnerFailureRules)
+       if (runnerFailure !== undefined) {
+-        throw new SandboxUnavailableError(mode, runnerFailure.detail)
++        return { ...result, sandbox: { mode, denied: true, enforcement } }
+       }
+       return { ...result, sandbox: { mode, denied: classifyDenial(result, denialSignatures), enforcement } }
+     }, (error) => {

@@ -1,5 +1,37 @@
 [
   {
+    "semantics": "S1 S2 documented fail-closed behaviour",
+    "source": {
+      "path": "packages/shell/bash-sandbox/README.md",
+      "lines": [
+        62,
+        64
+      ],
+      "sha256": "2d33169bf34632d4da05182fbc8c256a630826951c85544b95ef0e0d1e5ac8a5",
+      "firstLine": "### Failures and recovery",
+      "lastLine": "If no runner can enforce a confined mode, the foreground call fails with `SANDBOX_UNAVAILABLE` and a background process records a runner-failure fact — never a silent unconfined run. A provider rejection is attributed to the confinement runner only when its `ENOENT`/`EACCES` path or syscall independently names `argv[0]`; otherwise it keeps the local executor's stage-neutral provider-failure semantics."
+    },
+    "model": [
+      "Unit6.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "S1 S3 modes and enforcement; fail-closed provider errors",
+    "source": {
+      "path": "docs/subsystems/sandbox.md",
+      "lines": [
+        162,
+        164
+      ],
+      "sha256": "be3998d3e5cb552aad3894c02c0d40bf5a1db866b72ce601bd6e22c7ac075fd2",
+      "firstLine": "## Provider and fail-closed errors",
+      "lastLine": "`await ctx.sandbox.confine(argv, policy, signal)` resolves policy paths and returns a `ConfinedArgv` from the execution world, or rejects with `SandboxUnavailableError` and code `SANDBOX_UNAVAILABLE` when no usable backend exists, or with `SandboxPreparationError` (`SANDBOX_PREPARATION_FAILED`, `SANDBOX_INVALID_TEMP_ROOT`) when the provider cannot prepare host state for the mode. The optional signal cancels resolution before launch. Consumers may also classify a failure while spawning or observing the returned argv; that attribution belongs to the consumer contract. Silent unconfined passthrough is never legal for a confined policy."
+    },
+    "model": [
+      "Unit6.Rules.Spec"
+    ]
+  },
+  {
     "semantics": "S1 S3 restricted and unrestricted launch",
     "source": {
       "path": "packages/shell/bash-sandbox/src/index.ts",
@@ -45,7 +77,8 @@
       "lastLine": "规格来源：[Bash 沙箱的故障与恢复](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/shell/bash-sandbox/README.md#failures-and-recovery)和[进程沙箱的模式与强制执行](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/docs/subsystems/sandbox.md#mode-and-enforcement)。"
     },
     "model": [
-      "Unit6.step"
+      "Unit6.step",
+      "Unit6.Rules.Spec"
     ]
   }
 ]

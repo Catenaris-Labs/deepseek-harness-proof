@@ -1,0 +1,8 @@
+{
+  "domain": "domain.json",
+  "semantics": "../../../lean/properties/isolation/unit6-sandbox-failure/.lake/build/bin/unit6-semantics",
+  "implementations": {
+    "patched-254a15c": "../../../upstream/node_modules/.bin/tsx --tsconfig ../../../upstream/tsconfig.json probe.ts"
+  },
+  "judge": "../../../lean/properties/isolation/unit6-sandbox-failure/.lake/build/bin/unit6-semantics judge"
+}

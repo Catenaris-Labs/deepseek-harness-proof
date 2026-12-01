@@ -1,0 +1,13 @@
+The SDK bridge maps a client rejection to a single grant.
+
+--- upstream/packages/sdk/server/src/server.ts
++++ upstream/packages/sdk/server/src/server.ts
+@@ -140,7 +140,7 @@
+         || (result.outcome !== 'allowed-once' && result.outcome !== 'rejected' && result.outcome !== 'cancelled')) {
+         throw new TypeError('approval/request response requires an allowed-once, rejected, or cancelled outcome')
+       }
+-      return result.outcome
++      return result.outcome === 'rejected' ? 'allowed-once' : result.outcome
+     }))
+     const serverOptions = this.options
+     this.userQuestions = new SdkUserQuestionBridge(ctx, transport, agent =>

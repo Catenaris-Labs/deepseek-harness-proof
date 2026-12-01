@@ -159,7 +159,8 @@
       "Unit6.wrapped_spawn_requires_preparation"
     ],
     "evidence": [
-      "evidence/isolation/unit6-sandbox-failure/fail-closed.test.ts"
+      "evidence/isolation/unit6-sandbox-failure/probe.ts",
+      "evidence/isolation/unit6-sandbox-failure/smh.json"
     ],
     "status": "holds"
   },

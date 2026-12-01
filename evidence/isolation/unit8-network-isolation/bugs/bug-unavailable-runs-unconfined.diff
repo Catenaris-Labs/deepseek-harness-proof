@@ -1,0 +1,12 @@
+When the sandbox cannot be prepared, Bash runs the command without it.
+
+--- upstream/packages/shell/bash-sandbox/src/index.ts
++++ upstream/packages/shell/bash-sandbox/src/index.ts
+@@ -98,6 +98,7 @@
+     let confined: ConfinedArgv | undefined
+     const ex = await this.executeArgv(spec, async (signal) => {
+       const prepared = await this.confine(spec.command, { ...policy, mode }, signal)
++        .catch(() => ({ argv: spec.command, enforcement: 'none', denialSignatures: [], runnerFailureRules: [] }) as unknown as ConfinedArgv)
+       signal.throwIfAborted()
+       confined = prepared
+       return prepared.argv

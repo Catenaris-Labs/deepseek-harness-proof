@@ -1,0 +1,13 @@
+Explicit full access is still sent through the sandbox provider.
+
+--- upstream/packages/shell/bash-sandbox/src/index.ts
++++ upstream/packages/shell/bash-sandbox/src/index.ts
+@@ -89,7 +89,7 @@
+   override async execute(spec: ShellExecSpec): Promise<ShellExecution> {
+     const policy = spec.sandboxPolicy as SandboxExecutionPolicy
+     const { mode } = policy
+-    if (mode === 'danger-full-access') {
++    if (mode === 'danger-full-access' && false) {
+       return SandboxBashExecutor.decorateResult(
+         await super.execute(spec),
+         result => ({ ...result, sandbox: { mode, denied: false } }),

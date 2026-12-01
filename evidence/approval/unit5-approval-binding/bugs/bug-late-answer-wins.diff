@@ -1,0 +1,12 @@
+A late answer overrides a cancellation that already settled the request.
+
+--- upstream/packages/interaction/user-approval/src/index.ts
++++ upstream/packages/interaction/user-approval/src/index.ts
+@@ -321,7 +321,6 @@
+     return await new Promise<ApprovalOutcome>((resolve) => {
+       const onAbort = () => {
+         signal.removeEventListener('abort', onAbort)
+-        resolve('cancelled')
+       }
+       signal.addEventListener('abort', onAbort, { once: true })
+       void answer.then((outcome) => {

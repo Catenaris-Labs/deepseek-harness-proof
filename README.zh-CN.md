@@ -151,7 +151,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 
 ### 3.3 局限
 
-按新版 smh 流程，目前只有单元 1–4 和 side-lookup 完成了全部步骤：编号规则、trace、模型对照、两版独立 judge 和三路变异测试。单元 5、7、8 已补编号规则、trace 和探针协议，尚缺独立 judge 和变异测试；单元 6 用真实子进程与模型比较，没有 smh 输入域。单元 9–52 沿用原有规则和 Lean 证明，用真实录制、内核证书、组件差分和前缀扫描核对 TypeScript，尚未补 trace、独立 judge 和变异测试。
+按新版 smh 流程，目前单元 1–8 和 side-lookup 完成了全部步骤：编号规则、trace、模型对照、两版独立 judge 和三路变异测试。单元 9–52 沿用原有规则和 Lean 证明，用真实录制、内核证书、组件差分和前缀扫描核对 TypeScript，正在逐个补 trace、独立 judge 和变异测试。[逐单元进度](docs/SMH-ALIGNMENT.md)
 
 以下是单元 1–4 得出上述调用关卡与工具查找结论时的边界。后续单元对并发、真实 Host 和 PTC 运行时的检查见[逐规格清单](docs/LEAN-MODEL-COVERAGE.md)。
 

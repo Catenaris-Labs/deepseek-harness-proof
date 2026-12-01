@@ -1,0 +1,13 @@
+A finished callback keeps its bytes reserved.
+
+--- upstream/packages/ptc-runtime/ptc-runtime-node/src/worker.ts
++++ upstream/packages/ptc-runtime/ptc-runtime-node/src/worker.ts
+@@ -384,7 +384,7 @@
+           throw error
+         } finally {
+           evaluation.pending -= 1
+-          evaluation.pendingBytes -= bytes
++          evaluation.pendingBytes -= 0
+         }
+         // A late binding result must not fill the pipe shared with the next evaluation.
+         // oxlint-disable-next-line typescript/no-unnecessary-condition -- The evaluation may settle while the binding is pending.

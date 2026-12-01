@@ -263,7 +263,7 @@
     "id": "isolation.ptc-admission",
     "unit": 51,
     "claim": "沙箱就绪才启动；宿主按 ID 预留回调个数及字节，按 ID 释放，重复释放不多还名额。",
-    "rules": "docs/history/isolation/unit51-ptc-admission.md",
+    "rules": "spec/isolation/unit51-ptc-admission.md",
     "theorems": [
       "Unit51.reservation_preserves_both_bounds",
       "Unit51.release_preserves_other_reservations"

@@ -1,0 +1,13 @@
+Pending argument size is counted in UTF-16 characters, not wire bytes.
+
+--- upstream/packages/ptc-runtime/ptc-runtime-node/src/worker.ts
++++ upstream/packages/ptc-runtime/ptc-runtime-node/src/worker.ts
+@@ -369,7 +369,7 @@
+         if (!this.mode.retainsState && typeof fn !== 'function') return refuse('program requested an undeclared binding')
+         const args = decodePtcJsonWire(wire)
+         if (args === undefined) return refuse('binding arguments must be lossless JSON')
+-        const bytes = Buffer.byteLength(JSON.stringify(wire))
++        const bytes = JSON.stringify(wire).length
+         if (evaluation.pending >= this.config.maxPendingCalls || evaluation.pendingBytes + bytes > this.config.maxMessageBytes) {
+           return refuse('pending binding calls exceed configured limits')
+         }

@@ -1,0 +1,13 @@
+One more pending callback than configured is admitted.
+
+--- upstream/packages/ptc-runtime/ptc-runtime-node/src/worker.ts
++++ upstream/packages/ptc-runtime/ptc-runtime-node/src/worker.ts
+@@ -370,7 +370,7 @@
+         const args = decodePtcJsonWire(wire)
+         if (args === undefined) return refuse('binding arguments must be lossless JSON')
+         const bytes = Buffer.byteLength(JSON.stringify(wire))
+-        if (evaluation.pending >= this.config.maxPendingCalls || evaluation.pendingBytes + bytes > this.config.maxMessageBytes) {
++        if (evaluation.pending > this.config.maxPendingCalls || evaluation.pendingBytes + bytes > this.config.maxMessageBytes) {
+           return refuse('pending binding calls exceed configured limits')
+         }
+         evaluation.pending += 1

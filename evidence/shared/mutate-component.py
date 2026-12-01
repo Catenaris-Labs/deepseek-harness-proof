@@ -131,6 +131,9 @@ MUTATIONS = {
     "46": ("evidence/turns/unit13-prompt-dedup/bugs",
            ["packages/api/session-controller/src/commands.ts:323-416", "packages/core/session/src/repair.ts:53-200"]),
     "50": ("evidence/isolation/unit50-ptc-network/bugs", ["packages/ptc-runtime/ptc-runtime-node/src/worker.ts:300-320"]),
+    "51": ("evidence/isolation/unit51-ptc-admission/bugs",
+           ["packages/ptc-runtime/ptc-runtime-node/src/worker.ts:300-320",
+            "packages/ptc-runtime/ptc-runtime-node/src/worker.ts:365-390"]),
     "13": ("evidence/turns/unit13-prompt-dedup/bugs",
            ["packages/api/session-controller/src/commands.ts:323-416"]),
 }

@@ -1,0 +1,72 @@
+[
+  {
+    "semantics": "A2–A5 runtime limits: heap, pending callbacks and pending bytes",
+    "source": {
+      "path": "packages/ptc-runtime/ptc-runtime-node/README.md",
+      "lines": [
+        32,
+        67
+      ],
+      "sha256": "578258aafb6e2a2be531fcad2d29f5f3385ae7f34024169302013c3953288e99",
+      "firstLine": "### Configuration",
+      "lastLine": "Profile editors can import `resolvePersistentExecution` from `@deepseek-ai/dsh-ptc-runtime-node/configuration` to select retained execution from the effective program format. Merge all three returned settings atomically: Script and scoped REPL keep their syntax, while function bodies and REPL statements switch to `persistent-in-memory` with its default `replScoped`, the scoped REPL."
+    },
+    "model": [
+      "Unit51.predict",
+      "Unit51.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "A1 A2 the Worker is confined before it starts",
+    "source": {
+      "path": "packages/ptc-runtime/ptc-runtime-node/src/worker.ts",
+      "lines": [
+        306,
+        316
+      ],
+      "sha256": "f4791a8c992aad1b6140ae5e1b17e4a0c4bb72c8b33fb6a639194cc74b15c3c7",
+      "firstLine": "    this.confined = policy.mode === 'danger-full-access' ? undefined : await this.ctx.sandbox.confine(argv, { ...policy, mode: policy.mode }, this.controller.signal)",
+      "lastLine": "    const handle = this.ctx.subprocess.spawn({ argv: this.confined?.argv ?? argv, cwd, env, stdio: { stdin: 'ignore', stdout: 'pipe', stderr: 'pipe', control: 'pipe' }, graceMs: this.config.graceMs })"
+    },
+    "model": [
+      "Unit51.predict",
+      "Unit51.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "A3–A5 a callback reserves one slot and its wire bytes until it ends",
+    "source": {
+      "path": "packages/ptc-runtime/ptc-runtime-node/src/worker.ts",
+      "lines": [
+        372,
+        387
+      ],
+      "sha256": "22e6bbae395ee726a268e7cd3930c771b21a2346e68bcc6f45278acea61e5f43",
+      "firstLine": "        const bytes = Buffer.byteLength(JSON.stringify(wire))",
+      "lastLine": "          evaluation.pendingBytes -= bytes"
+    },
+    "model": [
+      "Unit51.reserve",
+      "Unit51.bindingSteps",
+      "Unit51.Rules.samples"
+    ]
+  },
+  {
+    "semantics": "A1–A5 rules snapshot",
+    "source": {
+      "path": "proof/spec/isolation/unit51-ptc-admission.md",
+      "lines": [
+        1,
+        11
+      ],
+      "sha256": "ac88fb80d4556313f8958f12e7bd2a9ceccac8e2ffb9aa0232184b8c9d8e56b6",
+      "firstLine": "# 单元 51 · Node PTC 启动与宿主回调上限",
+      "lastLine": "组件比较在 vitest 中驱动真实 Node PTC 工作进程和 Seatbelt，读取实际启动命令、回调进入次数、结算和生产调度器的计数。A1–A5 都在这些轨迹中观察。"
+    },
+    "model": [
+      "Unit51.judge",
+      "Unit51.observe",
+      "Unit51.Rules.Spec"
+    ]
+  }
+]

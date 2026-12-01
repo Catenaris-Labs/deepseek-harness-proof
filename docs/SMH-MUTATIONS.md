@@ -447,3 +447,91 @@ Unit 17 also has two mutants whose reach smh could not decide (`pipeline.ts:222-
 - **Units 24 policy and 25 jobs, patches.** Which actions a viewer may call is data: the endpoint classification table and each role's action list, which a load-time assertion keeps equal. A patch that edits only one side fails that assertion, so each patch moves an action in both places. smh does not mutate string literals, so the generated mutants never touch this data and the hand-written patches carry the check.
 - **Units 24 policy and 25 jobs, source.** The fixture's share has one Session, no forks, no Workspaces and no exposed plugin methods. The child filter (480), exposed endpoints (540), Workspace bindings (528–529) and the fork and child-write refusals (337–437, 512, 521) therefore decide nothing, and refusal explanations (456–458) are not observed. Line 299 is not reached because no binding in the fixture carries a condition that is evaluated.
 - **Unit 25 version, source.** The original's version is mtime-based and changes from run to run, so this run mutates the fixed checkout `254a15c` and its patches are written against it. Survivors change the status number or the structure of refusals for a missing or relative path, a non-file, an oversized file and an unknown MIME type (29–52); the fixture requests one existing small text file and observes the redirect and the served bytes. Filesystem error mapping (56–60) is not reached.
+
+## Units 10–12, 16, 27, 30, 32, 33, 36, 38, 43, 46, 50, 51: real Host suites
+
+Measured with smh `a1f8d71` on 2026-12-01 and 2026-12-02. These units have no component entry: their observation comes from a Vitest suite that drives the real Host, its worker processes and, where a rule concerns the Web, Chrome. The suite records smh cases and serves as the live implementation through `e2e-implementation.py`, so `smh mutate` reruns the whole suite against each mutant. [Component driver](../evidence/shared/mutate-component.py) · [Rebuild step](../evidence/shared/rebuild-packages.py) · [Suite as an smh subject](../evidence/shared/e2e-implementation.py)
+
+The trial stages the pinned sources with `git archive`, as for the component comparisons, together with the applications, the native packages, the snapshot fixtures and the root and Web Vitest configurations. Built `lib` outputs are copied, not linked: a Host process started from a linked `apps/cli/lib` resolves its imports from the original Host's real paths and would never load a mutant. Native binaries and the client build record, which are built outside `lib`, are linked; only the static Web bundle stays linked to the original. Before each run, every package a patch or mutant touches is rebuilt in the stage: TypeScript emits the package (its Host and client halves separately when it has both), then tsdown bundles every entry the package's own configuration names, such as `pipeline`, `run-code` and the runtime workers, with the workspace build's defaults and decorator plugin. A comment-only control patch on `repair.ts` reproduces unit 33's recording exactly; a real patch there changes it.
+
+Unit 32 mutates the fixed checkout `254a15c`: its rules hinge on the admission of a batch that repeats a call ID, which the original lacks (issue 1), and its patches change that fix. The other units mutate the original `2e39e70`; where it reproduces a recorded finding (units 30, 33, 36, 38), the original's report is the baseline and only a mutant's further changes count.
+
+| Unit | Patch | Model | Judge | Both |
+| --- | --- | --- | --- | --- |
+| 10 | `bug-denial-executes` | killed | killed | killed |
+| 10 | `bug-stop-not-forwarded` | killed | killed | killed |
+| 10 | `bug-top-level-unreviewed` | killed | killed | killed |
+| 11 | `bug-late-allow-dispatches` | killed | killed | killed |
+| 11 | `bug-unload-keeps-auto` | killed | killed | killed |
+| 12 | `bug-dispose-as-user-cancel` | killed | killed | killed |
+| 12 | `bug-missing-tool-generic-error` | killed | killed | killed |
+| 16 | `bug-error-finish-accepted` | survived | survived | survived |
+| 16 | `bug-failure-asks-user` | killed | killed | killed |
+| 16 | `bug-high-risk-allow-accepted` | killed | killed | killed |
+| 16 | `bug-never-asks-user` | killed | killed | killed |
+| 27 | `bug-child-id-from-root` | killed | killed | killed |
+| 27 | `bug-parent-token-dropped` | killed | killed | killed |
+| 27 | `bug-root-is-parent` | killed | killed | killed |
+| 27 | `bug-start-parent-is-root` | killed | killed | killed |
+| 30 | `bug-cancelled-body-succeeds` | survived | survived | survived |
+| 30 | `bug-notice-drops-output` | killed | killed | killed |
+| 30 | `bug-notice-reports-completed` | killed | killed | killed |
+| 32 | `bug-duplicate-attempt-unsettled` | survived | killed | killed |
+| 32 | `bug-duplicate-batch-admitted` | killed | killed | killed |
+| 32 | `bug-duplicate-message-logged` | killed | killed | killed |
+| 33 | `bug-recovery-reports-success` | killed | killed | killed |
+| 33 | `bug-recovery-result-unlinked` | killed | killed | killed |
+| 33 | `bug-started-call-not-started` | killed | killed | killed |
+| 36 | `bug-recovery-reports-success` | killed | killed | killed |
+| 36 | `bug-recovery-result-unlinked` | killed | killed | killed |
+| 36 | `bug-started-call-not-started` | killed | killed | killed |
+| 38 | `bug-kill-cause-lost` | killed | killed | killed |
+| 38 | `bug-settle-before-terminal-check` | survived | survived | survived |
+| 38 | `bug-settlement-not-recorded` | killed | killed | killed |
+| 43 | `bug-body-misses-cancel` | survived | survived | survived |
+| 43 | `bug-cancelled-body-succeeds` | survived | survived | survived |
+| 46 | `bug-history-ignores-queue` | survived | survived | survived |
+| 46 | `bug-history-never-refreshed` | killed | killed | killed |
+| 46 | `bug-invalid-files-dropped` | survived | survived | survived |
+| 46 | `bug-no-early-acceptance-check` | survived | survived | survived |
+| 46 | `bug-no-recheck-after-preparation` | survived | survived | survived |
+| 50 | `bug-worker-unconfined` | killed | killed | killed |
+| 50 | `bug-workspace-write-unconfined` | killed | killed | killed |
+| 51 | `bug-bytes-counted-as-characters` | killed | killed | killed |
+| 51 | `bug-bytes-never-released` | killed | killed | killed |
+| 51 | `bug-call-limit-off-by-one` | killed | killed | killed |
+
+| Unit | Production ranges | Detected / valid | Reached, no difference | Not reached | Reach unknown | Invalid |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 10 | `experimental/auto-review/src/index.ts:700-780` | 15/26 | 10 | 0 | 1 | 0 |
+| 11 | `experimental/auto-review/src/index.ts:741-802` | 18/31 | 12 | 0 | 1 | 0 |
+| 12 | `core/tools/src/pipeline.ts:263-292`, `core/agent-loop/src/index.ts:494-530` | 5/19 | 10 | 4 | 0 | 0 |
+| 16 | `experimental/auto-review/src/index.ts:614-668, 700-780` | 50/82 | 16 | 16 | 0 | 0 |
+| 27 | `core/tool-executor-ptc/src/ptc.ts:470-560` | 8/14 | 2 | 4 | 0 | 0 |
+| 30 | `core/tools/src/pipeline.ts:263-292`, `subagent/subagent/src/continuation-messages.ts:141-176` | 7/20 | 8 | 2 | 3 | 0 |
+| 32 | `core/tools/src/executor.ts:50-64`, `core/agent-loop/src/agent.ts:646-656` (fixed `254a15c`) | 6/6 | 0 | 0 | 0 | 0 |
+| 33 | `core/session/src/repair.ts:53-200` | 23/35 | 12 | 0 | 0 | 0 |
+| 36 | same range | 23/35 | 12 | 0 | 0 | 0 |
+| 38 | `jobs/jobs-local/src/index.ts:500-512, 619-645` | 3/17 | 14 | 0 | 0 | 0 |
+| 43 | `core/tools/src/pipeline.ts:263-292` | 2/10 | 6 | 2 | 0 | 0 |
+| 46 | `api/session-controller/src/commands.ts:323-416`, `core/session/src/repair.ts:53-200` | 37/82 | 24 | 21 | 0 | 2 |
+| 50 | `ptc-runtime/ptc-runtime-node/src/worker.ts:300-320` | 5/13 | 8 | 0 | 0 | 0 |
+| 51 | `ptc-runtime/ptc-runtime-node/src/worker.ts:300-320, 365-390` | 23/34 | 10 | 1 | 0 | 0 |
+
+### Why each undetected change survives
+
+- **Unit 16, `bug-error-finish-accepted`.** It lets a reviewer stream that ends in `error` pass the first check; the next check, `kind !== 'stop'`, still throws, so the review still fails. The patch is equivalent.
+- **Units 10, 11 and 16, Auto review hook.** The fixture's calls all have an Agent and none is `run_code` (743); no call arrives after shutdown starts (749); the review drain bookkeeping (754, 778, 779) matters only for a review in flight at shutdown; deleting the shown-schema cache (760) makes the next review re-send schemas, which the trace does not record. The reviewer's reason text in a denial's `info` and the ask prompt (703, 716) is not observed; line 703 is reach unknown. Unit 10's reviews never fail (764) and no Session pins `never` (770). Unit 11's reviews all allow, so the deny-and-`never` branch (770) decides nothing and an allowing review returns the downstream decision either way (775); its listener order (781, reach unknown) matters only against another pre-execute listener, which the fixture has none of; after unload the listener itself is disposed, so the `accepting` flag (788) is never read again.
+- **Unit 16, reviewer protocol parser.** The fixture's reviewer outputs are always JSON objects (616), and every denial carries a reason, so the two-member denial branch (629) decides nothing new; a stream ending in `error` or `aborted` still throws at the next check with a message that names the ending (651); the reviewers emit one text block and no reasoning, so the reasoning check (663) inspects an empty slice. The non-object, repeated-member and malformed-protocol throws (617, 622, 632–636, 653, 656, 664) are not reached.
+- **Unit 12, Agent disposal.** The fixture disposes an Agent that is ready and has an empty inbox, so waiting for the machine (511) and keeping the inbox (515) decide nothing, and the listener removal (499) is not observed; no disposal step fails (517, 523, 528, not reached).
+- **Units 12, 30 and 43, tool body dispatch (`pipeline.ts:263-292`); patches `bug-cancelled-body-succeeds` (30, 43) and `bug-body-misses-cancel` (43).** Two layers convert cancellation: the dispatch converts a body that returns after cancellation, and the post stage (lines 329 and 377) converts any non-error result whose caller was cancelled, choosing the code by `bodyInvoked`. Removing either layer, or its `bodyInvoked` mark, leaves the other to produce the same `ABORTED`. No fixture installs an around-wrapper, so the wrapper's signal is the caller's: passing it to the body (275, 291, `bug-body-misses-cancel`) changes nothing. The signal fusion's disposal (272, 290) is listener cleanup; no body throws, so the error branch (286) is not reached in 30 and 43.
+- **Unit 30, settlement notice.** Lines 145–146 are default parameters (reach unknown); each child's closing text is non-empty, so the empty-text filter (153) decides nothing; the structured-result branch (163, reach unknown) is unused.
+- **Unit 27, PTC sub-call scheduling.** The fixture's sub-call count stays well below the limit, so `>` and `>=` agree (472) and the limit error (474–475) is not reached; no sub-call fails, so the error result's `isError` (505) is not read; the log work set (535) and the run-over rejection (544) concern calls after the run ends, which do not occur.
+- **Units 33 and 36, cold repair.** Every fixture crash leaves the open step's calls unanswered and the step itself open. Resetting the open step at turn and step boundaries (62, 66, 72) and clearing pending calls at a boundary (122) only matter for a log that closed a step before the crash; removing an answered call from the pending set (139–141) only matters for a call answered within the open step, which the fixtures do not have.
+- **Unit 38, `bug-settle-before-terminal-check`.** It lets a second settlement overwrite a terminal job unless that job failed. The only other settlement path, a teardown whose cancel throws, settles `failed`, which the mutated guard still stops, so no job is settled twice. The patch is equivalent.
+- **Unit 38, source.** The kill reason, detail, exit code and result fields (506, 626–639) and the `stopping` event (508) are not observed; the retained output (645) is far below the ring's cap.
+- **Units 50 and 51, worker launch.** `packaged` (301) only moves the heap flag between the arguments and `NODE_OPTIONS` and sets a marker variable; the fixture's programs are far below the heap limit. The environment filter (310) decides which inherited variables are unset in the worker, and the programs read none of them. The handle field (317) is read only at disposal; the subprocess provider always supplies the control and output pipes (318); output is ASCII, so the encoding call (320) changes nothing.
+- **Unit 51, binding calls.** The fixture's calls arrive while a program is evaluating (365), every binding object exists and the programs call only declared names (368, 369), so these conditions decide the same way; no binding throws, so the rethrow (384) is not reached.
+- **Unit 32, `bug-duplicate-attempt-unsettled`.** It ends the rejected Turn without recording the streamed attempt. The attempt audit appears only in the per-Turn projection, which carries Host sequence numbers and is therefore not among the fields compared with the model; the judge reads it (K4) and rejects the change. All six generated mutants of the duplicate-ID admission are detected.
+- **Unit 46, patches shared with unit 13.** Unit 46 resubmits one text prompt with its request ID after a disconnect, a stop and each restart; by then the prompt's `user/message` is recorded, so an acceptance history that ignores queued insertions (`bug-history-ignores-queue`) still finds it. The prompt has no file parts (`bug-invalid-files-dropped`), and nothing resubmits it while its content is being prepared (`bug-no-recheck-after-preparation`). Skipping the early acceptance check (`bug-no-early-acceptance-check`) leaves the check after preparation to answer the repeat, as in unit 13. `bug-history-never-refreshed` is killed: the restarted Host must rebuild the history to recognise the request.
+- **Unit 46, source.** Repeats return at the acceptance check at the start of admission, so the later `accepted` constants (350, 365) are on branches the fixture does not take. The prompt is queued on an idle Session, where steering it instead (375) starts the same turn; it has no uploads to commit (377). The receipt cache (395–412) is rebuilt from the same log with the same result, and no forked prefix is skipped (407). Marking text as an image (347) only feeds the model-modality test (353–355), which the fixture's route never reaches; empty-content continuation (330–339) and errors after preparation (379–384) are not reached. The `repair.ts` survivors repeat units 33 and 36. Two statement deletions (356, 368) do not compile and are invalid.

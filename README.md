@@ -151,7 +151,7 @@ A code comment shows this is intentional, but the documentation does not say so.
 
 ### 3.3 Limitations
 
-Under the current smh workflow, units 1–8 and side-lookup have completed every step: numbered rules, source traces, model comparison, independent judges on both versions and three-way mutation testing. Units 9–52 retain their previous rules and Lean proofs and are linked to production TypeScript by recordings, kernel certificates, component comparisons and prefix scans; traces, independent judges and mutation testing are being added unit by unit. [Progress by unit](docs/SMH-ALIGNMENT.md)
+Under the current smh workflow, all units 1–52 and side-lookup have completed every step: numbered rules with upstream sources, source traces pinned on both versions, model comparison with the real code, independent judges on both versions and three-way mutation testing with every surviving change explained. Rules observed only through the Web or a real Host are compared and judged on the recorded observation of that suite; for the 14 units without a component entry the suite is also the implementation that mutation testing changes. [Progress by unit](docs/SMH-ALIGNMENT.md)
 
 Units 1–4 establish the original gate and lookup results above. The following limits apply to those units. Later Host, PTC and concurrency checks are listed in the [specification inventory](docs/LEAN-MODEL-COVERAGE.md).
 

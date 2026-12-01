@@ -2,12 +2,10 @@ A stale or missing version is served directly instead of redirecting.
 
 --- upstream/packages/api/session-controller/src/media-references.ts
 +++ upstream/packages/api/session-controller/src/media-references.ts
-@@ -36,7 +36,7 @@
-     if (info === undefined) return fail(404, 'not found')
-     if (info.type !== 'file') return fail(403, 'not a regular file')
-     if (info.size !== undefined && info.size > maxBytes) return fail(413, 'file exceeds byte limit')
--    if (params.get('v') !== info.version) {
+@@ -43,5 +43,5 @@
+     const version = 'sha256-' + createHash('sha256').update(bytes).digest('hex')
+-    if (params.get('v') !== version) {
 +    if (params.get('v') === null && false) {
        // Relative to the request URL, so deployment prefixes and the Desktop scheme are kept.
-       const location = `?${new URLSearchParams({ path, v: info.version }).toString()}`
+       const location = `?${new URLSearchParams({ path, v: version }).toString()}`
        return new Response(null, { status: 302, headers: { ...NO_STORE, Location: location } })

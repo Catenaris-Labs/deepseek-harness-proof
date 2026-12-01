@@ -1,0 +1,13 @@
+A denied call skips post-execute and goes straight to its result.
+
+--- upstream/packages/core/tools/src/pipeline.ts
++++ upstream/packages/core/tools/src/pipeline.ts
+@@ -215,7 +215,7 @@
+       if (denial !== undefined) {
+         const { reason: denialReason, info: denialInfo } = denial
+         return {
+-          kind: 'post-result',
++          kind: 'final-result',
+           exec,
+           result: this.materializeFinalResult({
+             content: [{ type: 'text', text: `Error: ${denialReason}` }],

@@ -1,0 +1,12 @@
+Dispatch gives the execution a fresh correlation token.
+
+--- upstream/packages/core/tools/src/pipeline.ts
++++ upstream/packages/core/tools/src/pipeline.ts
+@@ -273,6 +273,7 @@
+       return toolAbortedBeforeDispatchResult()
+     }
+     exec.signal = signal
++    ;(exec as { token: unknown }).token = createExecutionToken()
+     try {
+       const tool = this.resolveExecution(exec.name, exec.agent, exec.parent !== undefined, exec.toolSet)
+       if (!tool) throw new ToolNotFoundError(exec.name)

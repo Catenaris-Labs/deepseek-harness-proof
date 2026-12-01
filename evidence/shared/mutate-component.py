@@ -92,11 +92,12 @@ MUTATIONS = {
     "25-version": ("evidence/isolation/unit25-revocation/bugs", ["packages/api/session-controller/src/media-references.ts:25-60"]),
     "48": ("evidence/delivery/unit48-desktop-handoff/bugs", ["packages/client/ui-deliverables/src/present-open.ts:70-127"]),
     "24-policy": ("evidence/isolation/unit24-web-identity/bugs-policy",
-                  ["packages/experimental/liveshare/src/host/viewer-access-policy.ts:120-180"]),
+                  ["packages/experimental/liveshare/src/host/viewer-access-policy.ts:298-557"]),
     "24-routes": ("evidence/isolation/unit24-web-identity/bugs-policy",
                   ["packages/client/connection/src/rpc-host.ts"]),
     "25-jobs": ("evidence/isolation/unit25-revocation/bugs-jobs",
-                ["packages/experimental/liveshare/src/host/viewer-access-policy.ts:120-180"]),
+                ["packages/experimental/liveshare/src/host/viewer-access-policy.ts:132-180",
+                 "packages/experimental/liveshare/src/host/viewer-access-policy.ts:470-557"]),
     "26": ("evidence/gate/unit26-call-identity/bugs",
            ["packages/core/tools/src/pipeline.ts:117-235", "packages/core/tools/src/pipeline.ts:300-345"]),
     "37": ("evidence/gate/unit37-hook-identity/bugs",
@@ -127,23 +128,27 @@ def stage_original(stage, host, rev):
 
 
 def run(key, out, modes):
-    rev = pinned_revision(False)
+    # A comparison whose original answers vary between runs mutates the patched sources.
+    patched = COMPARISONS[key].get("mutate") == "patched"
+    rev = pinned_revision(patched)
     cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "deepseek-harness-proof/hosts"
-    host = Path(os.environ.get("HOST_CACHE", cache)).resolve() / rev
+    host = UPSTREAM.resolve() if patched else Path(os.environ.get("HOST_CACHE", cache)).resolve() / rev
     if subprocess.check_output(["git", "-C", host, "rev-parse", "HEAD"], text=True).strip() != rev:
-        raise ValueError("Wrong cached original Host")
+        raise ValueError("Wrong cached Host")
     smh = Path(os.environ.get("SMH", ROOT.parent / "semantic-modeling-harness/bin/smh")).resolve()
     if subprocess.check_output(["git", "-C", smh.parents[1], "rev-parse", "HEAD"], text=True).strip() != (ROOT / "smh.rev").read_text().strip():
         raise ValueError("Wrong smh revision")
     c = COMPARISONS[key]
     unit, script, flag, binary, adapter, judge = (c[k] for k in ("unit", "script", "flag", "binary", "adapter", "judge"))
     bugs, sources = MUTATIONS[key]
-    label = "original-" + rev[:7]
+    label = ("patched-" if patched else "original-") + rev[:7]
     with tempfile.TemporaryDirectory(prefix="component-" + key) as tmp:
         stage = Path(tmp).resolve()
         stage_original(stage, host, rev)
         work = stage / unit
-        shutil.copytree(ROOT / unit, work, ignore=shutil.ignore_patterns("mutate.*", "*.log", "bugs"))
+        # A shared comparison lives in evidence/shared, which the stage already holds.
+        shutil.copytree(ROOT / unit, work, ignore=shutil.ignore_patterns("mutate.*", "*.log", "bugs"),
+                        dirs_exist_ok=True)
         depth = "/".join([".."] * len(Path(unit).parts))
         live = ["env", "SMH_MODE=probe", f"SMH_FLAG={flag}", f"TSX_TSCONFIG_PATH={depth}/upstream/tsconfig.json",
                 "node", "--import", f"{depth}/upstream/node_modules/tsx/dist/loader.mjs", script]
@@ -166,7 +171,7 @@ def run(key, out, modes):
                 raise RuntimeError(log.read_text()[-3000:])
 
         common = ["--impl", label]
-        if c.get("expect", {}).get("original"):
+        if not patched and c.get("expect", {}).get("original"):
             # The original reproduces a recorded finding: its known differences and
             # rejections form the baseline, so only a mutant's further changes count.
             baseline = out / f"{key}-baseline.json"

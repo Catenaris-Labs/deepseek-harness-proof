@@ -1,12 +1,14 @@
-Share viewers are allowed to answer forwarded events.
+Answering a forwarded event is decided by the viewer policy, so share viewers may answer events.
 
+--- upstream/packages/experimental/liveshare/src/endpoint-classification.ts
++++ upstream/packages/experimental/liveshare/src/endpoint-classification.ts
+@@ -272,2 +272,3 @@
+   'event:api-session/status',
++  '$events/result',
+ ] as const
 --- upstream/packages/experimental/liveshare/src/host/viewer-access-policy.ts
 +++ upstream/packages/experimental/liveshare/src/host/viewer-access-policy.ts
-@@ -146,6 +146,7 @@
-     'job/list',
-     'job/follow',
-     'session/attachment',
+@@ -103,2 +103,3 @@
+     'commands/list',
 +    '$events/result',
-     'session/control',
-     'session/events',
-     'session/follow',
+     'llm/listConfigurableProviders',

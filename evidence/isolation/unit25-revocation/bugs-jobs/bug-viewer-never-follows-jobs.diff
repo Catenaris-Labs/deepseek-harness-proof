@@ -1,13 +1,17 @@
-Share viewers cannot follow jobs even while the share admits them.
+job/follow is classified owner-only, so a viewer never follows the shared Session's jobs.
 
+--- upstream/packages/experimental/liveshare/src/endpoint-classification.ts
++++ upstream/packages/experimental/liveshare/src/endpoint-classification.ts
+@@ -68,3 +68,3 @@
+   'job/list': 'reader-session-read', // the page lists the background jobs of a visible Session
+-  'job/follow': 'reader-session-read', // the page follows one background job of a visible Session
++  'job/follow': 'owner-only', // the page follows one background job of a visible Session
+   'sessionReferenceResolver/candidates': 'reader-session-read', // the page lists sessions for an @ reference
 --- upstream/packages/experimental/liveshare/src/host/viewer-access-policy.ts
 +++ upstream/packages/experimental/liveshare/src/host/viewer-access-policy.ts
-@@ -144,7 +144,7 @@
-     'goals/pause',
+@@ -145,5 +145,4 @@
      'goals/resume',
      'job/list',
 -    'job/follow',
-+    'job/follow-disabled',
      'session/attachment',
      'session/control',
-     'session/events',

@@ -222,7 +222,9 @@ COMPARISONS = {
     "25-version": dict(unit="evidence/shared", script="compare-delivery.mjs", flag="--version",
                        binary="lean/properties/isolation/unit25-revocation/.lake/build/bin/unit25-judge",
                        adapter=[], judge="judge-version", cases=24,
-                       expect={"original": (24, version_not_content, 24)}),
+                       expect={"original": (24, version_not_content, 24)},
+                       # The original's metadata versions change with every write; mutate the patched sources.
+                       mutate="patched"),
     "48": dict(unit="evidence/shared", script="compare-delivery.mjs", flag="--offers",
                binary="lean/properties/delivery/unit48-desktop-handoff/.lake/build/bin/unit48-judge",
                adapter=[], judge="judge-offers", cases=36),

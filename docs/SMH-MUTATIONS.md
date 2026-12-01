@@ -301,8 +301,40 @@ Measured with smh `a1f8d71` from 2026-12-01. These units compare production comp
 | 52 | `bug-result-settles-oldest` | killed | killed | killed |
 | 52 | `bug-settled-event-stays-pending` | killed | killed | killed |
 | 52 | `bug-sender-only-delivery` | survived | survived | survived |
+| 31 | `bug-repeated-id-accepted` | killed | killed | killed |
+| 31 | `bug-unknown-result-accepted` | killed | killed | killed |
+| 31 | `bug-unresolved-call-accepted` | killed | killed | killed |
+| 34 | `bug-codes-swapped` | killed | killed | killed |
+| 34 | `bug-marker-after-boundary` | killed | killed | killed |
+| 34 | `bug-source-dropped` | killed | killed | killed |
+| 40 | `bug-lossy-inclusive` | killed | killed | killed |
+| 40 | `bug-next-is-cursor` | killed | killed | killed |
+| 40 | `bug-ring-over-capacity` | killed | killed | killed |
+| 41 redelivery | `bug-prepend-duplicates` | killed | killed | killed |
+| 41 windows / redelivery | `bug-append-duplicates` | survived | survived | survived |
+| 48 | `bug-index-clamped` | killed | killed | killed |
+| 48 | `bug-off-by-one-index` | killed | killed | killed |
+| 49 contract | `bug-approved-skips-guards` | killed | killed | killed |
+| 49 lineage | `bug-parent-dropped` | killed | killed | killed |
+| 49 lineage | `bug-root-resets-to-call` | killed | killed | killed |
+| 49 all three | `bug-last-guard-wins` | survived | survived | survived |
+| 49 all three | `bug-own-not-exempt` | survived | survived | survived |
+| 49 all three | `bug-snapshot-by-name` | survived | survived | survived |
+| 26 | `bug-token-per-dispatch` | killed | killed | killed |
+| 26 | `bug-denial-skips-post` | survived | survived | survived |
+| 26 | `bug-policy-denial-runs-guards` | survived | survived | survived |
+| 37 | `bug-token-per-dispatch` | killed | killed | killed |
+| 37 | `bug-denial-skips-post` | killed | killed | killed |
+| 37 | `bug-policy-denial-runs-guards` | killed | killed | killed |
+| 24 policy | `bug-viewer-answers-events` | killed | killed | killed |
+| 24 policy | `bug-viewer-reads-files` | killed | killed | killed |
+| 25 version | `bug-redirect-drops-version` | killed | killed | killed |
+| 25 version | `bug-stale-version-served` | killed | killed | killed |
+| 25 jobs | `bug-viewer-never-follows-jobs` | killed | killed | killed |
 
 Each unit 20 fixture reaches only its own source file, so the other fixture's patches are not reached and are listed once. The unit 14 claim fixture does not call the queue commands, so the three command patches are not reached there; they are listed under the changes fixture.
+
+Units 34 and 35 reproduce issues 3 and 4 on the original, so their mutation runs use the original's report as the baseline and count only further changes. Units 21 and 23 (cold repair, issues 2 and 6) and unit 24's media routes (issue 7) do the same and have no hand-written patches either; their faulty originals are the realistic bug. Unit 22 has no hand-written patches; only generated mutants of the full-file read are run. Unit 35 has no hand-written patches: the original is itself the realistic faulty version, and both oracles reject its 122 affected windows.
 
 Unit 9's `bug-replay-new-event-id` is detected by the fixture's own assertion that a replay keeps its event ID, not by the judge. Unit 13's `bug-no-early-acceptance-check` changes only the answer to an invalid retry under an admitted request ID (question Q13a). The judge's governing reading allows either answer; the model detects the change.
 
@@ -330,6 +362,25 @@ Unit 9's `bug-replay-new-event-id` is detected by the fixture's own assertion th
 | 45 | `api/workspace-files/src/index.ts:303-319`, `fs/fs-local/src/index.ts:198-222` | 7/19 | 5 | 7 | 0 |
 | 47 | `ssh/fs-ssh/src/index.ts:66-68, 116-123` | 1/5 | 3 | 1 | 0 |
 | 52 | `api/gateway/src/index.ts:679-740` | 12/25 | 4 | 9 | 0 |
+| 31 | `session/session-format-v3-to-v4/src/relationships.ts:85-200` | 29/100 | 16 | 55 | 0 |
+| 34 | `core/session/src/fork.ts:21-30`, `core/session/src/repair.ts:53-200` | 24/41 | 15 | 2 | 0 |
+| 35 | `client/ui-chat/src/client/conversation-nodes/tool.ts`, `client/ui-conversation/src/client/conversation/location-index.ts` | 73/469 | 187 | 199 | 0 |
+| 40 | `jobs/jobs-local/src/ring.ts:25-112` | 25/46 | 9 | 12 | 0 |
+| 41 windows / redelivery | `client/ui-conversation/src/client/conversation/assembler.ts:251-380` | 6/70 | 38 | 26 | 0 |
+| 21 restores | `core/session/src/repair.ts:53-200` | 12/35 | 11 | 12 | 0 |
+| 21 targets | same range | 11/35 | 12 | 12 | 0 |
+| 23 decisions | same range | 11/35 | 9 | 15 | 0 |
+| 22 | `api/workspace-files/src/index.ts:296-319` | 3/17 | 2 | 12 | 0 |
+| 48 | `client/ui-deliverables/src/present-open.ts:70-127` | 14/32 | 16 | 2 | 0 |
+| 24 routes | `client/connection/src/rpc-host.ts` | 18/91 | 12 | 53 | 0 |
+| 49 contract | `core/tools/src/pipeline.ts:185-235`, `core/tools/src/index.ts:162-298` | 15/49 | 10 | 23 | 0 |
+| 49 lineage | `core/tools/src/pipeline.ts:117-165` | 4/17 | 10 | 3 | 0 |
+| 49 fixed view | `core/tools/src/index.ts:282-298, 393-401` | 4/9 | 3 | 2 | 0 |
+| 26 | `core/tools/src/pipeline.ts:117-235, 300-345` | 13/36 | 14 | 8 | 0 |
+| 37 | same ranges | 14/36 | 14 | 8 | 0 |
+| 24 policy | `experimental/liveshare/src/host/viewer-access-policy.ts:298-557` | 1/27 | 5 | 19 | 0 |
+| 25 version | `api/session-controller/src/media-references.ts:25-60` (fixed `254a15c`) | 10/26 | 12 | 4 | 0 |
+| 25 jobs | `viewer-access-policy.ts:132-180, 470-557` | 0/7 | 3 | 2 | 0 |
 
 Unit 17 also has two mutants whose reach smh could not decide (`pipeline.ts:222-223`, the final dispatch decision after the guards); reading them, the fixture's single call has no guards, so the changed condition decides the same way.
 
@@ -377,3 +428,22 @@ Unit 17 also has two mutants whose reach smh could not decide (`pipeline.ts:222-
 - **Unit 45, source.** Line 314's error-code test and 319's result fields concern errors other than `FS_TOO_LARGE` and the `offset`/`eof` fields, which the fixture does not observe; the byte-window branch (309, 317) and the local provider's size probe for special files (fs-local 212–213) are not reached.
 - **Unit 47, source.** Lines 118–119 map helper errors that carry a shared filesystem code; the fixture's only failure is a lost transport.
 - **Unit 52, `bug-sender-only-delivery`.** The fixture has one client, so the sender's delivery is the only one. Other survivors repeat unit 9's.
+- **Unit 31, source.** The validator also checks other event types, preserved inherited prefixes, repairs of unstarted calls and argument consistency (lines 85–200); the fixture builds one step with one declaration message, `tool/call` events and results.
+- **Unit 34, source.** The closer also restores claimed input and cancels approvals; the fork fixture has neither. Two mutants change the time stamps of synthetic events, which are not observed.
+- **Unit 35, source.** The two files contain the whole tool card and Turn/Step index; the fixture renders cards from complete, durable results only, so live chunks, inspection, focus and the summary text are not exercised (199 not reached). Most reached survivors change fields the observation omits, such as activity summaries and detail rows. Ten reach-unknown mutants are module constants and type guards.
+- **Unit 40, source.** The ring's channel labels, gap markers and UTF-8 boundary trimming of an oversized single chunk (lines 25–35, 82–90) are reached only with chunks larger than the cap or with channels, which the fixture does not use.
+- **Unit 41, `bug-append-duplicates`.** The fixture redelivers only older pages; live entries arrive once, so the append de-duplication is never needed. The assembler range also covers Turn/Step locations, transient settlement and Context replay, which a message-only window does not reach.
+- **Units 21 and 23, source.** The cold-repair fixtures end each log at a crash point and compare the closing events. Deleting the bookkeeping of the open step (62–69), the last event (117) or the pending-call reset at a turn end (122) leaves the same closers for these logs, because every log ends inside the turn and step it opened last. The sequence arithmetic (89, 159) shifts numbers that the observation reports relative to the log's end. Unit 23's decision logs never close a step by themselves, so 69–94 are not reached there. Lines 126–172 track calls appended to a message surface and synthetic results for started calls; the fixtures' calls are approvals still waiting, not appended `tool-call` blocks.
+- **Unit 22, source.** The fixture reads complete small files, so the byte-window `eof` arithmetic (309) and the `FS_TOO_LARGE` mapping (314–317) are not reached; line 319's `offset` and `eof` fields are not observed.
+- **Unit 48, source.** Abort checks (77, 93, 118, 124) never fire without an abort. The remaining reached survivors change the HTTP status number of a refusal or the boolean structure of a validity test whose operands all agree in the fixture, such as a request that names a valid action, Session and index at once. The judge checks which requests open a file, not refusal status codes.
+- **Unit 24 routes, source.** The routes fixture sends viewer and owner Fetch requests through one shared `/api` handler. Reached survivors are the Peer disposal effect (79–86), Fetch route registration checks (174, 296–299) and route-declaration validation (338), which only throw on malformed routes. The 53 not-reached mutants are RPC dispatch, upgrade handling and endpoint parsing for channels the fixture never opens; the 8 reach-unknown ones are module-level patterns (30–31).
+- **Unit 49, `bug-last-guard-wins` and `bug-own-not-exempt`.** Unit 49 combines units 1, 2 and 37. The contract fixture registers one guard and no scope layer of the Agent's own, so the first and last denial coincide and no own-layer exemption is needed. Unit 1 kills the first patch and unit 2 the second.
+- **Unit 49, `bug-snapshot-by-name`.** It survives in all three fixtures because none replaces a registration after `resolve`. K4 fixes a definition per name within the step; invalidation by same-name replacement is unit 2's V9, and unit 2 kills it.
+- **Unit 49 contract, source.** `restrict()` argument validation and its errors (165–182), conditional activation (266–278) and snapshot disposal (281–291) belong to unit 2's rules; the fixture neither restricts nor deactivates tools. The reached survivors on pipeline lines 206–208 change `approvalCancelled`, which only matters after the caller cancels during approval. Lines 212–216 keep registrations for names the view then does not use.
+- **Unit 49 lineage, source.** Agent, tool set, schema and finalizer fields (128–164) are not observed by the lineage fixture, which records only the parent token and root identity. The deferred-context and argument-serialisation branches (142–156) are not reached.
+- **Unit 49 fixed view, source.** `dispose` and the closed check (283, 286) matter only after the tool set is disposed, which the fixture does at the end; line 290 has the same cause as `bug-snapshot-by-name`. Guard-result normalisation (397) is not reached because the fixed-view fixture has no guards.
+- **Unit 26, `bug-denial-skips-post` and `bug-policy-denial-runs-guards`.** Unit 26's rule I2 asks that a guard denial still ends with a result event; the `--visits` run denies at the guard and leaves out the `post` stage, so neither the post-execute hook nor a policy denial is in its rules. Unit 37's run denies at the policy and observes `post`, and kills both.
+- **Units 26 and 37, source.** Both runs share the call-visits fixture, so the same 22 mutants survive. The parent and schema fields (139–140) and the rejection check for child calls (128) need a parent call or schema, which the fixture never supplies; unit 49's lineage run covers the parent. Finalizer and content-projector bookkeeping (152–164, 318) and the cancellation flags (206–208, 329, 342–343) only change results after a cancellation, and nothing cancels. Lines 142–156 and 180 are deferred contexts, concluding executions, non-serialisable arguments and the preparation finalizer of a rejected call, none of which occur. Unit 26's reach-unknown mutant at 223 changes whether a denial carries `info`, which the fixture's string denial never has.
+- **Units 24 policy and 25 jobs, patches.** Which actions a viewer may call is data: the endpoint classification table and each role's action list, which a load-time assertion keeps equal. A patch that edits only one side fails that assertion, so each patch moves an action in both places. smh does not mutate string literals, so the generated mutants never touch this data and the hand-written patches carry the check.
+- **Units 24 policy and 25 jobs, source.** The fixture's share has one Session, no forks, no Workspaces and no exposed plugin methods. The child filter (480), exposed endpoints (540), Workspace bindings (528–529) and the fork and child-write refusals (337–437, 512, 521) therefore decide nothing, and refusal explanations (456–458) are not observed. Line 299 is not reached because no binding in the fixture carries a condition that is evaluated.
+- **Unit 25 version, source.** The original's version is mtime-based and changes from run to run, so this run mutates the fixed checkout `254a15c` and its patches are written against it. Survivors change the status number or the structure of refusals for a missing or relative path, a non-file, an oversized file and an unknown MIME type (29–52); the fixture requests one existing small text file and observes the redirect and the served bytes. Filesystem error mapping (56–60) is not reached.

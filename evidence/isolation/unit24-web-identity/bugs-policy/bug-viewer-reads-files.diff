@@ -1,5 +1,21 @@
-Share viewers are allowed to read workspace files.
+Workspace file reads are classified as Session reads, so share viewers may read files by absolute path.
 
+--- upstream/packages/experimental/liveshare/src/endpoint-classification.ts
++++ upstream/packages/experimental/liveshare/src/endpoint-classification.ts
+@@ -158,10 +158,10 @@
+   'workspace/unpinSession': 'owner-only', // owner unpins a Session
+   'workspaceFiles/changes': 'owner-only', // owner Workspace file access
+   'workspaceFiles/list': 'owner-only', // owner Workspace file access'
+-  'workspaceFiles/read': 'owner-only', // absolute paths reach files outside the Workspace, so no share offers it
+-  'workspaceFiles/readBytes': 'owner-only', // absolute paths reach files outside the Workspace, so no share offers it
++  'workspaceFiles/read': 'reader-session-read', // absolute paths reach files outside the Workspace, so no share offers it
++  'workspaceFiles/readBytes': 'reader-session-read', // absolute paths reach files outside the Workspace, so no share offers it
+   'workspaceFiles/search': 'owner-only', // owner Workspace file access
+-  'workspaceFiles/stat': 'owner-only', // absolute paths reach files outside the Workspace, so no share offers it
++  'workspaceFiles/stat': 'reader-session-read', // absolute paths reach files outside the Workspace, so no share offers it
+   'pluginManager/cancelInstall': 'owner-only', // owner plugin management
+   'pluginManager/inspect': 'owner-only', // owner plugin management
+   'pluginManager/installBundle': 'owner-only', // owner plugin management
 --- upstream/packages/experimental/liveshare/src/host/viewer-access-policy.ts
 +++ upstream/packages/experimental/liveshare/src/host/viewer-access-policy.ts
 @@ -146,6 +146,9 @@

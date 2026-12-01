@@ -217,3 +217,42 @@ Unit 5 counts four timeouts and one crash among its detections.
 - **Unit 7, `fs-sandbox/src/index.ts:161`.** It rejects writes in read-only mode. S4 covers workspace-write only, and the domain never selects read-only.
 - **Unit 8, line 101.** No input cancels the call before launch.
 - **Unit 8, line 95.** Full-access execution is refused by the deployment's guard before the executor runs (N3), so the full-access branch is not reached.
+
+## Units 9–52: component comparisons
+
+Measured with smh `a1f8d71` from 2026-12-01. These units compare production components with their Lean model inside a node script. The script now also records smh cases and serves as a live smh implementation, so `smh mutate` runs the unmutated script once to record the inputs and then reruns it live against each mutant. Sources come from `git archive` of original `2e39e70`; built `lib` outputs and dependencies are linked read-only from the original Host, so a fixture reaches a mutant only through source files it imports. [Component driver](../evidence/shared/mutate-component.py) · [Two-version check](../evidence/shared/check-component-judges.py)
+
+| Unit | Patch | Model | Judge | Both |
+| --- | --- | --- | --- | --- |
+| 9 | `bug-no-replay-on-reconnect` | killed | killed | killed |
+| 9 | `bug-result-settles-oldest` | killed | killed | killed |
+| 9 | `bug-disconnect-settles-next` | killed | killed | killed |
+| 9 | `bug-deliver-once-per-event` | killed | killed | killed |
+| 9 | `bug-replay-new-event-id` | crashed | crashed | crashed |
+| 13 | `bug-no-recheck-after-preparation` | killed | killed | killed |
+| 13 | `bug-history-ignores-queue` | killed | killed | killed |
+| 13 | `bug-history-never-refreshed` | killed | killed | killed |
+| 13 | `bug-invalid-files-dropped` | killed | killed | killed |
+| 13 | `bug-no-early-acceptance-check` | killed | survived | killed |
+
+Unit 9's `bug-replay-new-event-id` is detected by the fixture's own assertion that a replay keeps its event ID, not by the judge. Unit 13's `bug-no-early-acceptance-check` changes only the answer to an invalid retry under an admitted request ID (question Q13a). The judge's governing reading allows either answer; the model detects the change.
+
+| Unit | Production ranges | Detected / valid | Reached, no difference | Not reached | Invalid |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 9 | `api/gateway/src/index.ts:521-574, 616-746` | 27/53 | 16 | 10 | 4 |
+| 13 | `api/session-controller/src/commands.ts:323-416` | 18/47 | 8 | 21 | 0 |
+
+### Why each undetected change survives
+
+- **Unit 9, lines 530–535.** They validate the arguments of a stream open. The fixture always sends a valid empty argument object.
+- **Unit 9, line 618.** It asserts the forwarded event name. The fixture forwards only `approval/request`.
+- **Unit 9, lines 571, 681, 708, 712, 714, 730 and 731.** They remove a closed client, keep per-client delivery bookkeeping, end a closed queue or release listeners and contexts. A later delivery to a closed client is never read, so no checkpoint changes.
+- **Unit 9, line 667.** It registers abort listeners as one-shot. Nothing aborts.
+- **Unit 9, line 692.** It ignores a result for an event delivered to a superseded client. The fixture only answers cards from its current connection.
+- **Unit 9, not reached.** A failed context effect (640), a forwarding error (675), `rejected` and empty outcomes (699–702), cancellation (724–725) and closing all events (743) do not occur; the fixture answers with results only.
+- **Unit 13, lines 396, 405 and 412.** They cache the scan of the acceptance history. Without the cache the history is rescanned with the same result.
+- **Unit 13, line 401.** The changed condition skips only `user/message` events. The fixture records queued insertions and never executes a turn, so the log has none.
+- **Unit 13, line 409.** Every message in the fixture has a `user` source with an `rpcId`, so the source-kind conditions decide the same way.
+- **Unit 13, line 377.** The fixture's upload binding has an empty `commit`.
+- **Unit 13, line 350.** The acceptance check at the start of admission never returns here: earlier acceptance is found either before (325) or after (365) content preparation.
+- **Unit 13, not reached.** Empty-content continuation (330–339), image modality (353–355) and errors thrown after preparation (379–384) do not occur; an invalid attachment is rejected before admission starts.

@@ -1,0 +1,88 @@
+[
+  {
+    "semantics": "D1 D4 prompt submission protocol",
+    "source": {
+      "path": "packages/api/session-controller/README.md",
+      "lines": [
+        28,
+        83
+      ],
+      "sha256": "c36518fb3fddc15821e79410d3eabf0fddfa32b071c205f0fbf60a0b5ca8c805",
+      "firstLine": "## Use this package",
+      "lastLine": "The controller composes `ArchivedSessionGate` through `ctx.plugin`: it loads once the Agent registry, Session store, and Workspace registry exist and unwinds with the controller. Its `agent/pre-step` listener rejects a step proposed for an archived Session or for a subagent descendant of one — read through available Session headers, never a fork — so a late waking delivery ends its turn as `blocked` without a model request; unarchiving lifts the gate for the whole lineage. The Subagent runtime separately checks retained creation ancestors, covering managed descendants whose intermediate creators are offline. The work an archived Session still runs is reported and stopped by its owners through the Workspace registry's archive admission ([seam](../../workspace/workspace/README.md)): the running turn by the [Agent registry](../../core/agent/README.md), owned jobs by the [job registry seam](../../jobs/jobs/README.md), subagent descendants by the [Subagent](../../subagent/subagent/README.md) runtime, reminders by the [Schedule](../../schedule/schedule/README.md) plugin; this controller reports nothing itself."
+    },
+    "model": [
+      "Unit13.admit",
+      "Unit13.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "D1 D2 D4 admission with acceptance checks around preparation",
+    "source": {
+      "path": "packages/api/session-controller/src/commands.ts",
+      "lines": [
+        323,
+        388
+      ],
+      "sha256": "e71f4479bf0394857117310eef37271f4c9abaa82437258c0cea9f0130997709",
+      "firstLine": "  async prompt(request: SessionPromptRequest, source: MessageSource): Promise<SessionPromptValue> {",
+      "lastLine": "    return hasImage ? this.agents.serializeImageAdmission(agent, admit) : admit()"
+    },
+    "model": [
+      "Unit13.admit",
+      "Unit13.step",
+      "Unit13.traceSteps"
+    ]
+  },
+  {
+    "semantics": "D2 acceptance history survives claim, execution and removal",
+    "source": {
+      "path": "packages/api/session-controller/src/commands.ts",
+      "lines": [
+        392,
+        414
+      ],
+      "sha256": "f08ef7074fa6c4292d8f0a45abe19c2b893627762e3991cfaf2542d7a6361a7a",
+      "firstLine": "  private hasPromptRequest(session: Session, requestId: SessionRequestId): boolean {",
+      "lastLine": "    return receipts.requests.has(requestId)"
+    },
+    "model": [
+      "Unit13.admit",
+      "Unit13.retry_after_claim_or_execution_is_read_only"
+    ]
+  },
+  {
+    "semantics": "D1 D3 claiming and removing queued input",
+    "source": {
+      "path": "packages/core/agent-loop/src/inbox.ts",
+      "lines": [
+        108,
+        156
+      ],
+      "sha256": "7eaaa0ce953acbd919d104a75a17f82402995bd14298ce1096a1bb9e968a13ae",
+      "firstLine": "  claim(target: InboxTarget, turn: number): UserMessage[] {",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit13.claim",
+      "Unit13.remove"
+    ]
+  },
+  {
+    "semantics": "D1–D4 and Q13a rules snapshot",
+    "source": {
+      "path": "proof/spec/turns/unit13-prompt-dedup.md",
+      "lines": [
+        1,
+        14
+      ],
+      "sha256": "b381c7c3a266a9e75f446c9a0506e51ebfaf63a0228d79e1f1c607eb6511827a",
+      "firstLine": "# 单元 13 · Web 任务提交去重",
+      "lastLine": "- **Q13a**　同一 `requestId` 已经受理后，再用无效附件提交，应拒绝（D4）还是按原受理结果回复（D2）？文档没有区分这两条的先后。实现按原受理结果回复，且不再入队。独立 judge 的主读法两种回复都接受，只要求不入队；D4 优先的严格读法在两版各拒绝 204 个序列中的 20 个，都属于这种情况。"
+    },
+    "model": [
+      "Unit13.judge",
+      "Unit13.Rules.Spec"
+    ]
+  }
+]

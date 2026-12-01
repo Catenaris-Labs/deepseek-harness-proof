@@ -1,0 +1,12 @@
+Admission does not look for an earlier acceptance after content preparation.
+
+--- upstream/packages/api/session-controller/src/commands.ts
++++ upstream/packages/api/session-controller/src/commands.ts
+@@ -362,7 +362,6 @@
+           }
+         }
+         const content = await this.ctx.attachments.admitPromptContent(admission.content)
+-        if (this.hasPromptRequest(agent.session, request.requestId)) return { accepted: true }
+         const message: UserMessage = createUserMessage({ content, source })
+         if (this.ctx.agents.get(agent.id) !== agent) {
+           throw new RemoteError(

@@ -1,0 +1,13 @@
+The acceptance history is read once and never refreshed.
+
+--- upstream/packages/api/session-controller/src/commands.ts
++++ upstream/packages/api/session-controller/src/commands.ts
+@@ -395,7 +395,7 @@
+       receipts = { offset: SessionLogOffset(0), messages: new Set(), requests: new Set() }
+       this.promptReceipts.set(session, receipts)
+     }
+-    if (receipts.offset !== session.seq) {
++    if (receipts.offset > session.seq) {
+       // oxlint-disable-next-line typescript/no-deprecated -- Existing prompt retry history read, retained for acceptance recovery.
+       for (const event of session.snapshotEvents(receipts.offset)) {
+         if (event.type !== 'agent/inbox/spliced' && event.type !== 'user/message') continue

@@ -1,0 +1,13 @@
+An event is delivered only to the first client that ever received it.
+
+--- upstream/packages/api/gateway/src/index.ts
++++ upstream/packages/api/gateway/src/index.ts
+@@ -677,6 +677,8 @@
+   }
+ 
+   private deliverRemoteEvent(pending: PendingRemoteEvent, client: RemoteEventClient): void {
++    if ((pending as { delivered?: true }).delivered) return
++    ;(pending as { delivered?: true }).delivered = true
+     pending.deliveries.add(client)
+     client.deliveries.set(pending.id, pending)
+     client.queue.push(pending.frame)

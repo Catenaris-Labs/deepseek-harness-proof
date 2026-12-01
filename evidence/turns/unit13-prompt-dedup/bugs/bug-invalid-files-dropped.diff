@@ -1,0 +1,13 @@
+Unresolvable file parts are dropped and the remaining text is admitted.
+
+--- upstream/packages/api/session-controller/src/commands.ts
++++ upstream/packages/api/session-controller/src/commands.ts
+@@ -340,7 +340,7 @@
+       }
+     }
+     const admission = resolvePromptFileReceipts(
+-      request.content,
++      request.content.filter(part => part.type !== 'file'),
+       receiptId => this.ctx.fileUploads.resolve(agent, receiptId),
+     )
+     // Encoded images and image upload receipts both make an image prompt.

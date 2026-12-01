@@ -1,0 +1,13 @@
+Dropping the last client settles its pending events as if no answerer chose.
+
+--- upstream/packages/api/gateway/src/index.ts
++++ upstream/packages/api/gateway/src/index.ts
+@@ -710,7 +710,7 @@
+ 
+   private removeRemoteEventClient(client: RemoteEventClient): void {
+     this.remoteEventClients.delete(client.id)
+-    for (const pending of [...client.deliveries.values()]) this.removeRemoteEventDelivery(pending, client)
++    for (const pending of [...client.deliveries.values()]) this.settleRemoteEvent(pending, { kind: 'next' })
+     client.queue.end()
+   }
+ 

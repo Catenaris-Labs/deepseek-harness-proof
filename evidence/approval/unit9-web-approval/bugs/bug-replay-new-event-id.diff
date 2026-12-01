@@ -1,0 +1,17 @@
+Replaying pending events to a reconnecting client assigns them fresh event IDs.
+
+--- upstream/packages/api/gateway/src/index.ts
++++ upstream/packages/api/gateway/src/index.ts
+@@ -562,7 +562,11 @@
+     }
+     this.remoteEventClients.set(clientId, client)
+     if (client.answers) {
+-      for (const pending of this.pendingRemoteEvents.values()) this.deliverRemoteEvent(pending, client)
++      for (const pending of this.pendingRemoteEvents.values()) {
++        pending.deliveries.add(client)
++        client.deliveries.set(pending.id, pending)
++        client.queue.push({ ...pending.frame, eventId: randomUUID() as RemoteEventId })
++      }
+     }
+     try {
+       yield { ...REMOTE_EVENT_STREAM_READY, clientId, host: registration.host }

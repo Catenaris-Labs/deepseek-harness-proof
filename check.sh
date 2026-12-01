@@ -56,6 +56,7 @@ python3 evidence/shared/check-visibility-judges.py
 python3 evidence/shared/check-ptc-judges.py
 python3 evidence/shared/check-argument-judges.py
 python3 evidence/shared/check-domain-judges.py
+python3 evidence/shared/check-component-judges.py
 took "$t"
 
 # The Host recordings dominate the run. The remaining checks read the built Lean

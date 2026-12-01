@@ -1,0 +1,19 @@
+{
+  "unit": "evidence/turns/unit13-prompt-dedup",
+  "rules": "spec/turns/unit13-prompt-dedup.md",
+  "rulesSemantics": "D1–D4 and Q13a rules snapshot",
+  "rulesModel": ["Unit13.judge", "Unit13.Rules.Spec"],
+  "entries": [
+    {"semantics": "D1 D4 prompt submission protocol", "path": "packages/api/session-controller/README.md",
+     "section": "## Use this package", "model": ["Unit13.admit", "Unit13.Rules.Spec"]},
+    {"semantics": "D1 D2 D4 admission with acceptance checks around preparation", "path": "packages/api/session-controller/src/commands.ts",
+     "from": "  async prompt(request: SessionPromptRequest", "to": "    return hasImage ? this.agents.serializeImageAdmission",
+     "model": ["Unit13.admit", "Unit13.step", "Unit13.traceSteps"]},
+    {"semantics": "D2 acceptance history survives claim, execution and removal", "path": "packages/api/session-controller/src/commands.ts",
+     "from": "  private hasPromptRequest(", "to": "    return receipts.requests.has(requestId)",
+     "model": ["Unit13.admit", "Unit13.retry_after_claim_or_execution_is_read_only"]},
+    {"semantics": "D1 D3 claiming and removing queued input", "path": "packages/core/agent-loop/src/inbox.ts",
+     "from": "  claim(target: InboxTarget, turn: number", "before": "Apply standard splice semantics",
+     "model": ["Unit13.claim", "Unit13.remove"]}
+  ]
+}

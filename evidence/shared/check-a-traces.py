@@ -1,4 +1,4 @@
-"""Check A-tier source and rule pins, and resolve every explicit Lean name on both baselines."""
+"""Check every unit's source and rule pins, and resolve every explicit Lean name on both baselines."""
 import json
 import os
 from pathlib import Path
@@ -61,13 +61,16 @@ def main():
         for patched in (False, True):
             label = 'patched' if patched else 'original'
             root = Path(scratch) / label
-            count = moved = 0
-            for prefix in [f'unit{i}-*' for i in range(1, 9)] + ['side-lookup']:
-                directory, = (ROOT / 'evidence').glob('*/' + prefix)
+            count = moved = views = 0
+            # Every unit that has a trace, in unit order, then the side check.
+            units = sorted((d.parent for d in (ROOT / 'evidence').glob('*/unit*/trace.json')),
+                           key=lambda d: int(d.name[4:].split('-')[0]))
+            for directory in units + [next((ROOT / 'evidence').glob('*/side-lookup'))]:
                 n, m = check_unit(directory, root, Path(scratch) / f'{label}-{directory.name}.html', smh, patched)
                 count += n
                 moved += m
-            print(f'{label}: {count} pinned; MOVED {moved}, DRIFT 0, unresolved 0 (9 views)')
+                views += 1
+            print(f'{label}: {count} pinned; MOVED {moved}, DRIFT 0, unresolved 0 ({views} views)')
 
 
 if __name__ == '__main__':

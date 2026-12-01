@@ -1,0 +1,13 @@
+A reconnecting client does not receive events that are still pending.
+
+--- upstream/packages/api/gateway/src/index.ts
++++ upstream/packages/api/gateway/src/index.ts
+@@ -561,7 +561,7 @@
+       answers: peer.principal.kind === 'owner',
+     }
+     this.remoteEventClients.set(clientId, client)
+-    if (client.answers) {
++    if (client.answers && false) {
+       for (const pending of this.pendingRemoteEvents.values()) this.deliverRemoteEvent(pending, client)
+     }
+     try {

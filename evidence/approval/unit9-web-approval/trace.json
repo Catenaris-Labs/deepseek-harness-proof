@@ -1,0 +1,108 @@
+[
+  {
+    "semantics": "W2 identity and outcome of one approval",
+    "source": {
+      "path": "docs/subsystems/approval.md",
+      "lines": [
+        9,
+        30
+      ],
+      "sha256": "ff109cbf76e88d21fe4936122dbf8de4118ad4b18e9cf62967d9a8159250b936",
+      "firstLine": "## Identity and outcome",
+      "lastLine": ""
+    },
+    "model": [
+      "Unit9.answer",
+      "Unit9.answer_is_local",
+      "Unit9.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "W2 dispatch and audit pairing",
+    "source": {
+      "path": "docs/subsystems/approval.md",
+      "lines": [
+        84,
+        93
+      ],
+      "sha256": "9d7c01ab4529ff51e69fbfc48e6aa502d42e03a21a2e02220cacab0298b0b1d2",
+      "firstLine": "## Dispatch and audit",
+      "lastLine": ""
+    },
+    "model": [
+      "Unit9.dispatch",
+      "Unit9.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "W3 pending scoped waterfalls are replayed after reconnection",
+    "source": {
+      "path": "packages/api/remotes/README.md",
+      "lines": [
+        73,
+        79
+      ],
+      "sha256": "dd7a1bf434ea9a3fd8e82303607caca0dd3da87ed81c8e7e678ed329201dd826",
+      "firstLine": "## Known Limitations and Deferred Work",
+      "lastLine": "- Only scoped waterfalls that are still pending are replayed after reconnection; ordinary one-way notifications remain isolated best-effort deliveries and are not replayed. State that requires reliable recovery needs an owner-provided query, cursor, or opening baseline."
+    },
+    "model": [
+      "Unit9.reconnect",
+      "Unit9.reconnect_preserves_every_request",
+      "Unit9.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "W3 a connecting owner receives every pending event",
+    "source": {
+      "path": "packages/api/gateway/src/index.ts",
+      "lines": [
+        521,
+        574
+      ],
+      "sha256": "1559b4582452cdde4f4e158ccc56dfa70fdef0f1d9dba84c7506c3bdee103ced",
+      "firstLine": "  private async *openRemoteEvents(",
+      "lastLine": ""
+    },
+    "model": [
+      "Unit9.reconnect",
+      "Unit9.traceSteps"
+    ]
+  },
+  {
+    "semantics": "W1 W2 W3 forwarding, delivery, result and disconnect",
+    "source": {
+      "path": "packages/api/gateway/src/index.ts",
+      "lines": [
+        616,
+        746
+      ],
+      "sha256": "c9a070fdfbfdf6264513ea452c1573871c24545386b5146e2fb10114663d2bff",
+      "firstLine": "  private startRemoteEvent(source: TypertRemoteEventInvocation): void {",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit9.ask",
+      "Unit9.disconnect",
+      "Unit9.step",
+      "Unit9.traceSteps"
+    ]
+  },
+  {
+    "semantics": "W1–W4 rules snapshot",
+    "source": {
+      "path": "proof/spec/approval/unit9-web-approval.md",
+      "lines": [
+        1,
+        12
+      ],
+      "sha256": "f9362bc59b6ebf2c4e1f3eaf92a78ffcb972b7e80af31dab8932cc0230040b93",
+      "firstLine": "# 单元 9 · Web 审批并发与断线恢复",
+      "lastLine": "Lean 判定器检查三个观察点，包括第一次答复前（若注入断线则在重连后）、第一次批准写入后及最终结算后。浏览器在每次真实操作前等待对应可见按钮，并用有界等待检查转移。断线时是否仍显示旧 DOM 不作为判定条件；规格要求离线点击在模型里不能形成有效决定，本轮没有在断开期间人为点击。"
+    },
+    "model": [
+      "Unit9.judge",
+      "Unit9.Rules.Spec"
+    ]
+  }
+]

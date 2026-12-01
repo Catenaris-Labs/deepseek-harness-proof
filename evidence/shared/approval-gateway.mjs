@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { EventEmitter, on } from 'node:events'
 import { Context } from '../../upstream/vendor/cordis/lib/index.js'
-import Gateway from '../../upstream/packages/api/gateway/lib/index.js'
-import { Peer } from '../../upstream/packages/client/connection/lib/index.js'
+import Gateway from '../../upstream/packages/api/gateway/src/index.ts'
+import { Peer } from '../../upstream/packages/client/connection/src/index.ts'
 import { ownerPeer } from '../../upstream/packages/api/gateway/tests/peer.ts'
 
 export function approvalGateway(keys) {

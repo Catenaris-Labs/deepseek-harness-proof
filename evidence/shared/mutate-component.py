@@ -1,0 +1,120 @@
+"""Measure a component comparison of units 9–52 with smh mutate under three oracles.
+
+Usage: python3 evidence/shared/mutate-component.py UNIT OUTPUT_DIRECTORY [--modes ...]
+
+The original TypeScript sources come from `git archive` of the pinned original revision.
+Built outputs (`lib`) and dependencies are linked read-only from the cached original Host,
+so a mutant reaches the comparison only through source files the fixture imports.
+The unmutated script first records its cases; each mutant then runs the same script live
+in probe mode on those inputs.
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import runpy
+import shlex
+import shutil
+import subprocess
+import tempfile
+
+from host_baseline import ROOT, UPSTREAM, pinned_revision
+
+components = runpy.run_path(str(ROOT / "evidence/shared/check-component-judges.py"))
+COMPARISONS = components["COMPARISONS"]
+ADAPTER = components["ADAPTER"]
+
+# unit: (hand-written patch directory, production source ranges for generated mutants)
+MUTATIONS = {
+    "9": ("evidence/approval/unit9-web-approval/bugs",
+          ["packages/api/gateway/src/index.ts:521-574",
+           "packages/api/gateway/src/index.ts:616-746"]),
+    "13": ("evidence/turns/unit13-prompt-dedup/bugs",
+           ["packages/api/session-controller/src/commands.ts:323-416"]),
+}
+
+
+def stage_original(stage, host, rev):
+    tree = stage / "upstream"
+    tree.mkdir()
+    archive = subprocess.Popen(["git", "-C", UPSTREAM, "archive", rev, "packages", "vendor", "scripts",
+                                "package.json", "tsconfig.json", "tsconfig.base.json"], stdout=subprocess.PIPE)
+    subprocess.run(["tar", "-x", "-C", tree], stdin=archive.stdout, check=True)
+    archive.stdout.close()
+    if archive.wait():
+        raise RuntimeError("git archive failed")
+    (tree / "node_modules").symlink_to(host / "node_modules")
+    for sub in [*host.glob("packages/*/*/node_modules"), *host.glob("packages/*/*/lib"),
+                *host.glob("vendor/*/node_modules"), *host.glob("vendor/*/lib")]:
+        dest = tree / sub.relative_to(host)
+        if dest.parent.is_dir() and not dest.exists():
+            dest.symlink_to(sub)
+    (stage / "lean").symlink_to(ROOT / "lean", target_is_directory=True)
+    shutil.copytree(ROOT / "evidence/shared", stage / "evidence/shared",
+                    ignore=shutil.ignore_patterns("__pycache__"))
+
+
+def run(key, out, modes):
+    rev = pinned_revision(False)
+    cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "deepseek-harness-proof/hosts"
+    host = Path(os.environ.get("HOST_CACHE", cache)).resolve() / rev
+    if subprocess.check_output(["git", "-C", host, "rev-parse", "HEAD"], text=True).strip() != rev:
+        raise ValueError("Wrong cached original Host")
+    smh = Path(os.environ.get("SMH", ROOT.parent / "semantic-modeling-harness/bin/smh")).resolve()
+    if subprocess.check_output(["git", "-C", smh.parents[1], "rev-parse", "HEAD"], text=True).strip() != (ROOT / "smh.rev").read_text().strip():
+        raise ValueError("Wrong smh revision")
+    c = COMPARISONS[key]
+    unit, script, flag, binary, adapter, judge = (c[k] for k in ("unit", "script", "flag", "binary", "adapter", "judge"))
+    bugs, sources = MUTATIONS[key]
+    label = "original-" + rev[:7]
+    with tempfile.TemporaryDirectory(prefix="component-" + key) as tmp:
+        stage = Path(tmp).resolve()
+        stage_original(stage, host, rev)
+        work = stage / unit
+        shutil.copytree(ROOT / unit, work, ignore=shutil.ignore_patterns("mutate.*", "*.log", "bugs"))
+        depth = "/".join([".."] * len(Path(unit).parts))
+        live = ["env", "SMH_MODE=probe", f"SMH_FLAG={flag}", f"TSX_TSCONFIG_PATH={depth}/upstream/tsconfig.json",
+                "node", "--import", f"{depth}/upstream/node_modules/tsx/dist/loader.mjs", script]
+        cases = work / "cases.jsonl"
+        recording = ["env", "SMH_MODE=record", f"SMH_RECORD={cases}", *live[2:]]
+        subprocess.run(recording, cwd=work, check=True, stdout=subprocess.DEVNULL)
+        lean = str(ROOT / binary)
+        semantics = ["python3", str(ADAPTER), *adapter, lean, flag] if adapter else [lean, flag]
+        config = {"cases": cases.name, "recorded": "recorded-unmutated", "compareErrors": True,
+                  "semantics": shlex.join(semantics), "judge": shlex.join([lean, judge]),
+                  "implementations": {label: shlex.join(live)}}
+        if "--steps-output" in adapter:
+            config["observe"] = ["steps"]
+        (work / "smh.json").write_text(json.dumps(config))
+        patches = sorted((ROOT / bugs).glob("*.diff"))
+
+        def invoke(args, log):
+            with log.open("w") as file:
+                result = subprocess.run([smh, *args], cwd=stage, stdout=file, stderr=subprocess.STDOUT)
+            if result.returncode:
+                raise RuntimeError(log.read_text()[-3000:])
+
+        common = ["--impl", label]
+        for mode, overrides in [("model", ["--judge", ""]), ("judge", ["--semantics", ""]), ("both", [])]:
+            if mode in modes and patches:
+                report = out / f"{key}-{mode}.json"
+                print("running", report.name, flush=True)
+                invoke(["mutate", work / "smh.json", *common, *overrides,
+                        *[v for p in patches for v in ("--patch", p)], "--report", report], report.with_suffix(".log"))
+        if "source" in modes:
+            report = out / f"{key}-source.json"
+            print("running", report.name, flush=True)
+            invoke(["mutate", work / "smh.json", *common,
+                    *[v for s in sources for v in ("--source", "upstream/" + s)], "--report", report],
+                   report.with_suffix(".log"))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("unit", choices=MUTATIONS)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--modes", nargs="+", choices=["model", "judge", "both", "source"],
+                        default=["model", "judge", "both", "source"])
+    args = parser.parse_args()
+    args.output.mkdir(parents=True, exist_ok=True)
+    run(args.unit, args.output.resolve(), args.modes)

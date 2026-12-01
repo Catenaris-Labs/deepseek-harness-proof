@@ -1,0 +1,13 @@
+An answer settles the oldest pending event instead of the one it names.
+
+--- upstream/packages/api/gateway/src/index.ts
++++ upstream/packages/api/gateway/src/index.ts
+@@ -686,7 +686,7 @@
+     client: RemoteEventClient,
+     result: ReturnType<typeof parseRemoteEventResult>,
+   ): void {
+-    const pending = this.pendingRemoteEvents.get(result.eventId)
++    const pending = this.pendingRemoteEvents.values().next().value
+     // Settlement and Client replacement may race the result request. Results
+     // from a completed event or a superseded delivery are idempotent no-ops.
+     if (pending === undefined || !pending.deliveries.has(client)) return

@@ -1,0 +1,12 @@
+A repeated request is validated again before its earlier acceptance is consulted.
+
+--- upstream/packages/api/session-controller/src/commands.ts
++++ upstream/packages/api/session-controller/src/commands.ts
+@@ -322,7 +322,6 @@
+    */
+   async prompt(request: SessionPromptRequest, source: MessageSource): Promise<SessionPromptValue> {
+     const agent = await this.resolveAgent(request.sessionId)
+-    if (this.hasPromptRequest(agent.session, request.requestId)) return { accepted: true }
+     if (request.content.length === 0) {
+       try {
+         return await agent.runMaintenance(() => {

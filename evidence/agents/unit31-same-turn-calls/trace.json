@@ -12,7 +12,7 @@
       "lastLine": "    if (pending === undefined) throw new SessionFormatError(`${event.type} ${id} has no advertised tool lifecycle`)"
     },
     "model": [
-      "Unit31.replayable",
+      "Unit31.duplicate_while_outstanding",
       "Unit31.Rules.Spec"
     ]
   },
@@ -29,7 +29,7 @@
       "lastLine": "    if (this.tools.size !== 0) throw new SessionFormatError(`${type} leaves unresolved tool call ${String(this.tools.keys().next().value)}`)"
     },
     "model": [
-      "Unit31.replayable"
+      "Unit31.reuse_after_settlement"
     ]
   },
   {

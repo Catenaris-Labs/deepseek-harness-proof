@@ -1,0 +1,13 @@
+A sub-call is dispatched without its parent's execution token.
+
+--- upstream/packages/core/tool-executor-ptc/src/ptc.ts
++++ upstream/packages/core/tool-executor-ptc/src/ptc.ts
+@@ -484,7 +484,7 @@
+             arguments: normalized.dispatched,
+             ...exec.agent ? { agent: exec.agent } : {},
+             ...exec.toolSet !== undefined ? { toolSet: exec.toolSet } : {},
+-            parent: exec.token,
++            parent: undefined,
+             signal: runController.signal,
+           }
+           type DispatchOutcome = { isError: true; message: string }

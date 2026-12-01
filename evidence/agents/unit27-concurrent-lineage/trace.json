@@ -1,0 +1,90 @@
+[
+  {
+    "semantics": "P2 P4 sub-call IDs `<parent>:ptc:<n>`, start and settle records",
+    "source": {
+      "path": "packages/core/tool-executor-ptc/README.md",
+      "lines": [
+        65,
+        86
+      ],
+      "sha256": "4e0fee36678f0760ee53a8ca6ede2a108591996318956d0f96b5fbbdab68067d",
+      "firstLine": "### PTC mode",
+      "lastLine": "</details>"
+    },
+    "model": [
+      "Unit27.descend",
+      "Unit27.tree",
+      "Unit27.Rules.chainOk"
+    ]
+  },
+  {
+    "semantics": "P1 P3 an Agent supplies tool scope and records its root call and result",
+    "source": {
+      "path": "packages/core/tools/README.md",
+      "lines": [
+        26,
+        98
+      ],
+      "sha256": "1928c7fc4cda4b19c72a94c9597f0d60df4d4acaed8fcc200e39ddaca74db714",
+      "firstLine": "## Use this package",
+      "lastLine": "A tool can retain pure `presentCall()` and `presentResult()` methods for Host-local consumers. The built-in Web Client does not consume those values. It selects a renderer through `tool.call.toolview` and derives card props from raw call arguments, result content, failure state, and persisted metadata. The [Client-derived presentation decision](../../../.agents/notes/implemented/architecture/2026-08-23-client-derived-tool-presentation.md) owns this transport split."
+    },
+    "model": [
+      "Unit27.inbox",
+      "Unit27.Rules.finalOk"
+    ]
+  },
+  {
+    "semantics": "P2 P3 a sub-call derives its ID from its parent, keeps the root and carries the parent token",
+    "source": {
+      "path": "packages/core/tool-executor-ptc/src/ptc.ts",
+      "lines": [
+        478,
+        488
+      ],
+      "sha256": "19eb61934fad6b0824810f6dcc490893f26f64b7a8a7d1db699b98d32a966ef4",
+      "firstLine": "          const subCallId = brandString<ToolCallId>(`${String(exec.callId)}:ptc:${n}`)",
+      "lastLine": "            signal: runController.signal,"
+    },
+    "model": [
+      "Unit27.descend",
+      "Unit27.Rules.chainOk",
+      "Unit27.Rules.finalOk"
+    ]
+  },
+  {
+    "semantics": "P2 P4 start and settle records name the direct parent and the root",
+    "source": {
+      "path": "packages/core/tool-executor-ptc/src/ptc.ts",
+      "lines": [
+        520,
+        523
+      ],
+      "sha256": "a1c4d0f99cbcc284ca356a5d3b269241698efb2d0a04124e3348bab2c35c39bc",
+      "firstLine": "                agent.session.append('tool/ptc-dispatch', {",
+      "lastLine": "                  subCallId,"
+    },
+    "model": [
+      "Unit27.linked",
+      "Unit27.Rules.finishesOk"
+    ]
+  },
+  {
+    "semantics": "P1–P5 rules snapshot",
+    "source": {
+      "path": "proof/spec/agents/unit27-concurrent-lineage.md",
+      "lines": [
+        1,
+        11
+      ],
+      "sha256": "1d6796f6a32668e1315c9ecce2f9323f8009d900cc44768617730b1ae3a38d6b",
+      "firstLine": "# 单元 27 · 多 agent 并发与 PTC 调用层级",
+      "lastLine": "组件比较驱动真实 Web Host 和两个 Chrome 页面，按固定时序放行两个工具体，并在每个检查点读取两份会话日志。P1–P5 都在这条轨迹中观察。"
+    },
+    "model": [
+      "Unit27.judge",
+      "Unit27.observe",
+      "Unit27.Rules.Spec"
+    ]
+  }
+]

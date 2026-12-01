@@ -111,6 +111,7 @@ MUTATIONS = {
     "16": ("evidence/approval/unit16-auto-review-failure/bugs",
            ["packages/experimental/auto-review/src/index.ts:614-668",
             "packages/experimental/auto-review/src/index.ts:700-780"]),
+    "27": ("evidence/agents/unit27-concurrent-lineage/bugs", ["packages/core/tool-executor-ptc/src/ptc.ts:470-560"]),
     "13": ("evidence/turns/unit13-prompt-dedup/bugs",
            ["packages/api/session-controller/src/commands.ts:323-416"]),
 }

@@ -1,0 +1,13 @@
+A sub-call's start record names the root as its parent.
+
+--- upstream/packages/core/tool-executor-ptc/src/ptc.ts
++++ upstream/packages/core/tool-executor-ptc/src/ptc.ts
+@@ -546,7 +546,7 @@
+               async start(): Promise<void> {
+                 exec.agent?.session.append('tool/ptc-dispatch-start', {
+                   rootCallId: exec.rootCallId,
+-                  parentCallId: exec.callId,
++                  parentCallId: exec.rootCallId,
+                   subCallId,
+                   name,
+                   arguments: normalized.logged,

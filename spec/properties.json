@@ -640,7 +640,7 @@
     "id": "agents.concurrent-lineage",
     "unit": 27,
     "claim": "并发会话中同名 ID 按所属会话隔离；沿调用链推导直接父节点和不变根节点。",
-    "rules": "docs/history/agents/unit27-concurrent-lineage.md",
+    "rules": "spec/agents/unit27-concurrent-lineage.md",
     "theorems": [
       "Unit27.chain_links_every_level",
       "Unit27.accepted_run_separates_shared_id_results"

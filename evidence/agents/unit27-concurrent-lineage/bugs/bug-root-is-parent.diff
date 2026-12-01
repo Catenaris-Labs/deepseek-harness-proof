@@ -1,0 +1,13 @@
+A sub-call takes its direct parent's call ID as its root.
+
+--- upstream/packages/core/tool-executor-ptc/src/ptc.ts
++++ upstream/packages/core/tool-executor-ptc/src/ptc.ts
+@@ -478,7 +478,7 @@
+           const subCallId = brandString<ToolCallId>(`${String(exec.callId)}:ptc:${n}`)
+           const input = {
+             callId: subCallId,
+-            rootCallId: exec.rootCallId,
++            rootCallId: exec.callId,
+             name,
+             schema,
+             arguments: normalized.dispatched,

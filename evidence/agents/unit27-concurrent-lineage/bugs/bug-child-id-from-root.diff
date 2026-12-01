@@ -1,0 +1,13 @@
+A nested sub-call ID is derived from the root instead of its direct parent.
+
+--- upstream/packages/core/tool-executor-ptc/src/ptc.ts
++++ upstream/packages/core/tool-executor-ptc/src/ptc.ts
+@@ -475,7 +475,7 @@
+             throw error
+           }
+           const normalized = jsonNormalizeArgs(rawArgs)
+-          const subCallId = brandString<ToolCallId>(`${String(exec.callId)}:ptc:${n}`)
++          const subCallId = brandString<ToolCallId>(`${String(exec.rootCallId)}:ptc:${n}`)
+           const input = {
+             callId: subCallId,
+             rootCallId: exec.rootCallId,

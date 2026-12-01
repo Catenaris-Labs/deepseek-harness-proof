@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -10,8 +9,10 @@ import { LlmAdapter, type GenerateOptions, type StreamChunk, type ToolCallId } f
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import { defineTool, type ToolExecution } from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-tool-executor-ptc/types'
-import { launchWebScaffold, readPersistedEvents, type WebScaffold } from './scaffold.ts'
-import { connectFreshWorkspace, newEnglishPage, requireBuilt } from './support.ts'
+import { launchWebScaffold, readPersistedEvents, type WebScaffold } from '../scaffold.ts'
+import { connectFreshWorkspace, newEnglishPage, requireBuilt } from '../support.ts'
+import { pathToFileURL } from 'node:url'
+import { compareInputs, requestedInputs } from './compare-predictions.mjs'
 
 const limit = 16_000
 const shared = brandString<ToolCallId>('unit27-shared')
@@ -29,10 +30,9 @@ const final = (l: Label) => `Received RESULT_${l}`
 type Content = readonly { type: string; text?: string }[]
 const contentText = (c: Content) => c.map(b => b.text ?? '').join('\n')
 
+/** Every result marker in the content, joined; a correct result carries exactly its own. */
 function payload(content: Content) {
-  const hits = contentText(content).match(/RESULT_(ALPHA|BRAVO)/gu)
-  expect(hits).toHaveLength(1)
-  return hits![0]!
+  return (contentText(content).match(/RESULT_(ALPHA|BRAVO)/gu) ?? []).join(' ')
 }
 
 function call(mode: Mode, label: Label) {
@@ -48,7 +48,7 @@ function call(mode: Mode, label: Label) {
 }
 
 class ConcurrentAdapter extends LlmAdapter {
-  readonly replies = new Map<Label, { callId: ToolCallId; payload: string }>()
+  readonly replies = new Map<Label, { callId: ToolCallId; payload: string; isError: boolean }>()
   constructor(private mode: Mode) { super() }
   override async listModels(provider: string) { return [{ provider, id: 'fixture', name: 'fixture' }] }
   override async resolveModel(provider: string, id: string) { return { provider, id, name: id, contextWindow: 128_000 } }
@@ -68,10 +68,9 @@ class ConcurrentAdapter extends LlmAdapter {
     } else {
       expect(results).toHaveLength(1)
       const r = results[0]!
-      expect(r.isError, contentText(r.content)).toBeFalsy()
       expect(this.replies.has(label)).toBe(false)
       const value = payload(r.content)
-      this.replies.set(label, { callId: r.toolCallId, payload: value })
+      this.replies.set(label, { callId: r.toolCallId, payload: value, isError: !!r.isError })
       const text = `Received ${value}`
       yield { type: 'block-start', index: 0, blockType: 'text' }
       yield { type: 'text-delta', index: 0, text }
@@ -93,13 +92,14 @@ async function submit(page: Page, label: Label): Promise<SessionId> {
 }
 
 type Link = { name: string; callId: string; parent: string | null; root: string }
-async function journal(host: WebScaffold, session: SessionId, label: Label) {
+type Finish = Link & { payload: string; isError: boolean }
+async function journal(host: WebScaffold, session: SessionId) {
   const agent = host.ctx.agents.get(session)!
   await host.ctx.sessions.flush(agent.session)
   const events = await readPersistedEvents(host, session)
   const starts: Link[] = []
-  const finishes: Link[] = []
-  const outputs: { session: SessionId; callId: string; payload: string }[] = []
+  const finishes: (Finish | null)[] = []
+  const outputs: { callId: string; payload: string }[] = []
   for (const event of events) {
     if (event.type === 'tool/call') {
       const { name, callId } = event.data
@@ -109,37 +109,21 @@ async function journal(host: WebScaffold, session: SessionId, label: Label) {
       const { name, subCallId, parentCallId, rootCallId } = event.data
       const link = { name, callId: subCallId, parent: parentCallId, root: rootCallId }
       if (event.type === 'tool/ptc-dispatch-start') starts.push(link)
-      else {
-        expect(event.data.isError).toBe(false)
-        expect(payload(event.data.content)).toBe(`RESULT_${label}`)
-        finishes.push(link)
-      }
+      else finishes.push({ ...link, payload: payload(event.data.content), isError: event.data.isError })
     } else if (event.type === 'tool/result') {
       const m = event.data.message
-      expect(m.isError).toBeFalsy()
+      // A root result names the started root it settles; none when no root call matches.
       const root = starts.find(n => n.parent === null && n.callId === m.toolCallId)
-      expect(root).toBeDefined()
-      finishes.push(root!)
-      outputs.push({ session, callId: m.toolCallId, payload: payload(m.content) })
+      finishes.push(root ? { ...root, payload: payload(m.content), isError: !!m.isError } : null)
+      outputs.push({ callId: m.toolCallId, payload: payload(m.content) })
     }
   }
-  return { starts, finishes, disk: outputs[0]!, outputs }
+  return { starts, finishes, outputs }
 }
 
-function judge(mode: Mode, output: unknown, verdict = 'accept') {
-  const reply = execFileSync(process.env.DSH_CONCURRENT_LINEAGE_LEAN!, {
-    input: JSON.stringify({ id: 1, input: mode, output }) + '\n', encoding: 'utf8',
-  })
-  expect(JSON.parse(reply), JSON.stringify(output)).toMatchObject({ verdict })
-}
-
-it.each(['native', 'standardPtc', 'composed', 'deeper'] as const)('%s keeps overlapping agents and all reachable links distinct', async mode => {
-  const plan = JSON.parse(execFileSync(process.env.DSH_CONCURRENT_LINEAGE_LEAN!, ['--predict'], {
-    input: JSON.stringify({id: 1, input: mode}) + '\n', encoding: 'utf8',
-  })).output
-  const lanePlan = JSON.parse(execFileSync(process.env.DSH_CONCURRENT_LINEAGE_LEAN!, ['--lanes'], {
-    input: JSON.stringify({id: 1, input: mode}) + '\n', encoding: 'utf8',
-  })).output
+// Observe one composition: the fixed schedule enters A, then B, releases B, then A, and
+// reads both Session journals at each checkpoint. Nothing here consults the model.
+async function observe({ mode }: { mode: Mode }) {
   const fixture = await mkdtemp(join(tmpdir(), 'dsh-lineage-'))
   const gates = { ALPHA: Promise.withResolvers<void>(), BRAVO: Promise.withResolvers<void>() }
   const bodies = new Map<Label, { session: SessionId; callId: ToolCallId; payload: string }>()
@@ -190,28 +174,30 @@ it.each(['native', 'standardPtc', 'composed', 'deeper'] as const)('%s keeps over
       await pages[label].goto(h.authenticatedUrl)
       await connectFreshWorkspace(pages[label], h.workspaceCwd, label.toLowerCase())
     }
+    const sessions: SessionId[] = []
+    const key = (session: SessionId | undefined) => session === undefined ? null
+      : session === sessions[0] ? 'A' : session === sessions[1] ? 'B' : 'other'
     const a = await submit(pages.ALPHA, 'ALPHA')
-    await expect.poll(() => entered, { timeout: limit }).toEqual([a])
+    sessions.push(a)
+    await expect.poll(() => entered.length, { timeout: limit }).toBe(1)
     const started = (session: SessionId) => observed.filter(e => e.agent?.session.id === session)
       .map(e => [e.callId, e.name, e.rootCallId])
-    const expectedStarts = plan.map((e: {callId:string; name:string; root:string}) => [e.callId,e.name,e.root])
-    expect(started(a)).toEqual(expectedStarts)
-    let index = 0
-    async function check(sessions: SessionId[]) {
+    const paths = { A: started(a), B: [] as unknown[] }
+    const checkpoints: unknown[] = []
+    async function check() {
       const lanes = []
-      for (const [i, session] of sessions.entries()) {
-        const {starts, finishes} = await journal(h, session, labels[i]!)
-        lanes.push({starts, finishes})
+      for (const session of sessions) {
+        const { starts, finishes } = await journal(h, session)
+        lanes.push({ starts, finishes })
       }
-      expect(lanes).toEqual(lanePlan[index++])
+      checkpoints.push({ lanes, entered: entered.map(key), completed: completed.map(key) })
     }
-    await check([a])
+    await check()
     const b = await submit(pages.BRAVO, 'BRAVO')
-    await expect.poll(() => entered, { timeout: limit }).toEqual([a,b])
-    expect(started(b)).toEqual(expectedStarts)
-    expect(a).not.toBe(b)
-    expect(completed).toEqual([])
-    await check([a,b])
+    sessions.push(b)
+    await expect.poll(() => entered.length, { timeout: limit }).toBe(2)
+    paths.B = started(b)
+    await check()
     gates.BRAVO.resolve()
     async function expectReply(page: Page, label: Label, session: SessionId) {
       try { await page.getByText(final(label), { exact: true }).waitFor({ timeout: limit }) }
@@ -226,16 +212,11 @@ it.each(['native', 'standardPtc', 'composed', 'deeper'] as const)('%s keeps over
       }
     }
     await expectReply(pages.BRAVO, 'BRAVO', b)
-    expect(completed).toEqual([b])
-    expect(adapter.replies.has('ALPHA')).toBe(false)
-    expect(bodies.get('BRAVO')).toEqual({session:b, callId:plan.at(-1).callId, payload:'RESULT_BRAVO'})
-    expect(bodies.has('ALPHA')).toBe(false)
-    await check([a,b])
+    await check()
+    const whileHeld = { alphaReplied: adapter.replies.has('ALPHA'), alphaBody: bodies.has('ALPHA') }
     gates.ALPHA.resolve()
     await expectReply(pages.ALPHA, 'ALPHA', a)
-
-    await check([a,b])
-    expect(index).toBe(lanePlan.length)
+    await check()
     const references = new Map<object, number>()
     function ref(obj?: object) {
       if (!obj) return 0
@@ -243,38 +224,32 @@ it.each(['native', 'standardPtc', 'composed', 'deeper'] as const)('%s keeps over
       return references.get(obj)!
     }
     async function lane(session: SessionId, label: Label, foreign: Label) {
-      expect(await pages[label].getByText(final(foreign), { exact: true }).count()).toBe(0)
-      const disk = await journal(h, session, label)
-      expect(disk.outputs).toHaveLength(1)
-      expect(disk.starts).toEqual(plan)
-      expect(disk.finishes).toEqual([...plan].reverse())
+      const disk = await journal(h, session)
       const path = observed.filter(e => e.agent?.session.id === session)
-      expect(path.map(e => e.name)).toEqual(disk.starts.map(n => n.name))
-      for (const [i, e] of path.entries()) {
-        expect(e.agent).toBe(h.ctx.agents.get(session))
-        expect(e.toolSet).toBe(path[0]!.toolSet)
-        expect([e.callId, e.rootCallId]).toEqual([disk.starts[i]!.callId, disk.starts[i]!.root])
-        expect(e.parent).toBe(i ? path[i - 1]!.token : undefined)
-      }
-      return { session, agent: ref(path[0]!.agent), toolSet: ref(path[0]!.toolSet), ...disk,
-        body: bodies.get(label)!, model: { session, ...adapter.replies.get(label)! } }
-    }
-    const output = { a: await lane(a, 'ALPHA', 'BRAVO'), b: await lane(b, 'BRAVO', 'ALPHA'), entered, completed }
-    expect(new Set(observed.map(e => e.token)).size).toBe(observed.length)
-    judge(mode, output)
-    judge(mode, { ...output, a: { ...output.a, disk: output.b.disk } }, 'reject')
-    if (bindings(mode).length > 0) {
-      for (const field of ['parent', 'root'] as const) {
-        const altered = structuredClone(output)
-        const deepest = altered.a.finishes[0]!
-        deepest[field] = field === 'parent' ? deepest.root : deepest.parent!
-        judge(mode, altered, 'reject')
+      const body = bodies.get(label)
+      const reply = adapter.replies.get(label)
+      return {
+        session: key(session), agent: ref(path[0]?.agent), toolSet: ref(path[0]?.toolSet), ...disk,
+        // Each guard visit: the agent of this Session, the path's tool set, the previous level's token.
+        guards: path.map((e, i) => ({ name: e.name, callId: e.callId, root: e.rootCallId,
+          agent: e.agent === h.ctx.agents.get(session), toolSet: e.toolSet === path[0]!.toolSet,
+          parent: e.parent === (i ? path[i - 1]!.token : undefined) })),
+        body: body ? { session: key(body.session), callId: body.callId, payload: body.payload } : null,
+        model: reply ? { callId: reply.callId, payload: reply.payload, isError: reply.isError } : null,
+        foreignShown: await pages[label].getByText(final(foreign), { exact: true }).count(),
       }
     }
+    return { paths, checkpoints, whileHeld, a: await lane(a, 'ALPHA', 'BRAVO'), b: await lane(b, 'BRAVO', 'ALPHA'),
+      distinctTokens: new Set(observed.map(e => e.token)).size === observed.length }
   } finally {
     for (const gate of Object.values(gates)) gate.resolve()
     try { await browser?.close() } finally {
       try { await host?.close() } finally { await rm(fixture, { recursive: true, force: true }) }
     }
   }
-}, 90_000)
+}
+
+const modes = ['native', 'standardPtc', 'composed', 'deeper'] as const
+const inputs = (requestedInputs() as { mode: Mode }[] | undefined) ?? modes.map(mode => ({ mode }))
+it.each(inputs)('$mode keeps overlapping agents and all reachable links distinct', input =>
+  compareInputs(pathToFileURL(process.env.DSH_CONCURRENT_LINEAGE_LEAN!), '--observe', [input], observe), 90_000)

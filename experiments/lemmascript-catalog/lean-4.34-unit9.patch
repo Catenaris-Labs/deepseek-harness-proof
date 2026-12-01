@@ -1,0 +1,11 @@
+--- a/Unit9/Proofs.lean
++++ b/Unit9/Proofs.lean
+@@ -88 +88,2 @@
+-      by_cases same : c = target <;> simp_all [step, answer, actionable, ApprovalPanel.update] <;> split <;> simp_all
++      by_cases same : c = target <;> cases phase : s.status target <;> cases live : s.online <;>
++        simp_all [step, answer, actionable, ApprovalPanel.update]
+@@ -146,2 +147,2 @@
+-      · simp [step, selectedEvent, ask, dispatch, answer, actionable, h]
+-        all_goals split <;> simp [ApprovalPanel.update, Ne.symm h]
++      · cases phase : s.status id <;> cases live : s.online <;>
++          simp [step, selectedEvent, ask, dispatch, answer, actionable, h, phase, live, ApprovalPanel.update, Ne.symm h]

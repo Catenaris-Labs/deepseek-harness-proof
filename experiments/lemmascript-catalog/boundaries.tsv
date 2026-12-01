@@ -1,0 +1,84 @@
+# Scope of the existing transfer or the specific missing relation for each property
+gate.tool-call-gate	单个原生调用从 prepare 到进入工具体。插件回调的返回值、取消时点和 wrapper 是否向下调用由输入给出。
+gate.visibility	每个名字分别证明。覆盖实现采用的 chain 查找，两个模拟作用域和注册对象身份。其他候选查找策略只存在于旧模型中。
+gate.ptc	缺少 run_code 创建执行环境、绑定表解析、子调用重新进入工具关卡的组合证明。
+gate.args	仅独立冻结补丁。在 echo 夹具的普通属性赋值、分离后的 JSON 和冻结语义下连接执行、日志、观察者；干净调用正常完成是输入条件。
+gate.tool-removal	还需把卸载之前的工具快照、卸载之后的 resolve 及并发中的调用绑定到同一次 turn。
+gate.call-identity	还需连接批处理中分配的调用身份、执行器收到的对象和持久化的日志行。
+gate.hook-identity	还需刻画钩子替换工具绑定的时点，以及两次执行在日志投影下何时不可区分。
+gate.tool-contract	现有工具关卡只证明进入原生工具体的条件。缺少可自行完成或多次委托的 wrapper 与返回结果之间的轨迹。
+gate.side-lookup	定理的主体是证据检查器对输入轨迹的判定。须另立 DSH 产生的轨迹满足该检查器的定理。
+isolation.sandbox-failure	缺少准备沙箱、故障或异常以及调用 spawn 的顺序和进程接口契约。
+isolation.session-isolation	缺少会话身份到文件权限表的映射，以及撤销后写操作对内容的影响。
+isolation.network-isolation	缺少端口允许表从策略到启动参数再到内核连通性的语义。
+isolation.web-identity	缺少 gateway 的连接身份、owner 授权和文件响应体之间的跨请求对应。
+isolation.revocation	两个版本的 GET 版本分支与响应内容。前提是已授权的文件读取成功，哈希被视为函数。
+isolation.ptc-budgets	回调计数只覆盖在途调用数和字节数。累计输出账本和截止时间触发后的封闭性还需时钟、流和异步回调的对应。
+isolation.ptc-network	缺少目的地址解析、实际转发以及失败处理的组合，对端和网络要给定契约。
+isolation.ptc-admission	真实工作线程的预算检查与 finally 扣减。用新身份区分同时在途的回调，计数限于 JS 精确整数范围。
+approval.approval-binding	缺少服务端登记请求、收到答复、核对调用身份和交付执行结果的对应。
+approval.web-approval	缺少 gateway 绑定的连接、审批卡状态、拒绝后异步答复不再生效的对应。
+approval.auto-review-switch	缺少自动审查订阅切换、取消信号和后来 turn 事件的时序对应。
+approval.auto-review-reload	缺少热重载前后请求的代际身份与异步 continuation 的对应。
+approval.approval-recovery	缺少网络重连、重复回复与待定 Promise 首次完成的对应。
+approval.auto-review-failure	缺少审查抛错后的清理路径与下一次请求仍可调度的对应。
+approval.approval-host-crash	同一打开 turn 内跟踪一个审批 ID。扫描任意审批日志并比较两版取消行，按 ID 不复用时证明再次关闭保持状态。
+approval.ptc-child-consent	缺少多层工具从申请、接收同意到实际写入时的逐层执行轨迹。
+turns.prompt-dedup	收件箱桥采用外部收据观测。还需把真实控制器的请求 ID 表、重试和写入队列连起来。
+turns.queue-claim	缺少多个领取者在 await 前后对同一队列的所有可行交错，以及普通队列的 FIFO 对应。
+turns.stop-boundary	缺少停止信号、向模型发送前缀和已提交历史的共同时间顺序。
+turns.model-stream-retry	缺少流中断重试、批次提交点和工具请求计数的对应。
+turns.manual-retry	缺少控制器各阶段对旧收据的识别和只读返回路径。
+turns.external-stop	缺少取消后异步返回、已发生的外部写入以及工具结束行的关系。
+turns.stop-crash-redelivery	缺少领取和提交之间的取消窗口、停止事件与冷启动日志的组合。
+recovery.tool-job-results	缺少并发执行、按提交顺序归集结果、按身份消费作业的关系。
+recovery.result-stream-recovery	缺少序号缺口、重连和流完成时的增量到最终消息的对应。
+recovery.host-crash-recovery	普通本地用户消息携带 RPC 身份时，比较两版冷启动、重复提交和下一次正常领取。另证明待修工具按 Map 顺序投影的 turn 幂等，并由源码末行证明再次关闭不额外追加日志。对外部已提交日志的产生过程有假设。
+recovery.call-restart	缺少拒绝的历史如何接收后续事件，以及两张工具卡如何由重放产生。
+recovery.interrupted-step	模型用来源序号判定旧结果是否已结算，实际扫描用 callId 查表，再核对 turn、step 和 append。还需证明对合法日志这两套身份等价。
+recovery.unstarted-step	缺少合成开始行、工具声明与 UI 投影两端的对应。
+recovery.job-host-crash	冷启动的关闭行已覆盖。旧 producer 的迟到回调与重建作业状态的隔离还需证明。
+recovery.torn-result	缺少 JSONL 字节追加、末行截断、解码和随后可见审批的对应。
+recovery.job-follow	覆盖丢失标志和绝对结束偏移量。实际单个过大块保留 UTF-8 后缀，旧模型可丢弃整块；只在结束位置上证明两者相等。
+agents.concurrent-lineage	缺少嵌套执行的祖先身份和并发调用结果寻址的对应。
+agents.sibling-agents	缺少真实的子会话路由、邮箱投递和重放顺序。
+agents.sibling-cancel	缺少取消其中一个子会话时，两个生产者以不同顺序返回的轨迹。
+agents.child-rewake	缺少复用调用 ID 之后的执行身份、迟到消息处理和 UI 卡片索引的跨层对应。
+agents.same-turn-calls	缺少批次接收重复 ID 的策略、写盘与读回以及按出现位置建卡之间的对应。
+ui.paged-card	缺少分段历史载入、声明到结果的关联和装饰卡片重新发布的对应。
+ui.paged-unknown	缺少仅有声明时两种显示策略和真实渲染事件的对应。
+ui.live-pagination	缺少分页合并与实时事件共享的序号索引，以及客户端重复载入同页时的状态对应。
+delivery.file-delivery	缺少交付卡所有者的身份映射以及重启时临时变更摘要的处置。
+delivery.large-delivery	本地提供方正常读取的字节数和内容。按序输入 Node Buffer，抽象 Buffer.concat、可读流及文件系统，stat 长度与文件一致。
+delivery.helper-delivery	缺少远程提供方选择、断线异常和本地回退策略的对应。
+delivery.desktop-handoff	缺少桌面打开请求、交付槽和桌面进程发回实际路径的对应。
+model.approval-decided	旧版冷启动保留待定审批已连接。完整正向性质同时覆盖答复、停止及其他所有会话事件。
+model.batch-readback	缺少批次去重或整批拒绝从入口延伸到 JSONL 解码的对应。
+model.cards-by-occurrence	缺少真实事件索引从创建、复用到接收旧结果的完整关系。
+model.consent-levels	缺少多级 PTC 授权栈和最后一次写入的事件对应。
+model.delivery-bytes	缺少清单槽、撤销、文件替换及已打开文件句柄的组合语义。
+model.execution-identity	独立冻结补丁，限定真实可写性描述符控制的普通 name、arguments 赋值。原版反例仍只有旧模型证据。
+model.interleavings	需要把真实调度对运行者、端口和凭据目录的交错读写映射到共享状态。
+model.await-commutes	缺少 await 前后状态变更与单一原子操作可线性化的证明。
+model.cancel-keeps-claimed	缺少真实取消事件与领取操作之间的调度对应，恢复扫描单独成立不足以推出该性质。
+model.job-lifetime	关闭行有桥，还缺停止、完成和真实生产者最终退出的环境及调度契约。
+model.job-settlement	单个所有者的任意登记、结算历史，冷启动时 retained 为空。建模 Map 键顺序，忽略结果负载。
+model.joint-admission	需组合工具授权、文件访问和端口转发的真实操作。
+model.journal-projection	需把真实事件解码及所有相关状态变更与共享系统的投影联系起来。
+model.process-io	这些命题谈论缓冲区、EOF、文件描述符和 inode。需给内核及 Node I/O 定义语义，目录没有可一对一翻译的 TS 函数。
+model.prompt-delivery	单一请求、普通队列。提交、领取、记录、重启四类事件，收据与持久提交由驱动提供。活性另要求调度一次领取和一次记录。
+model.ptc-lineage	缺少生成子执行时父路径及后续消息中身份传递的对应。
+model.restart	需把审批关闭、未启动调用补头、结果修复以及重放顺序一起连到同一会话。
+model.retired-call	缺少已退休调用与同名新调用的隔离，以及 UI 与外部效果两个观察面的对应。
+model.steer-crash	从 steerQueued 的单条移动记录连接到恢复扫描。单个在队列的消息，持久前缀中该行完整或缺失。底层磁盘提交原子性由环境提供。
+model.stopped-call-ends	需连接停止后正常返回或冷启动这两个终结路径和终态吸收后续事件的语义。
+model.stopped-child	需连接子代理取消、回调代际身份和对迟到回复的拒绝。
+model.version-link	在旧版已取元数据、新版已读快照后发生替换。旧元数据令牌映射到模型中的同一版本标识，外部文件读取为输入。
+regression.duplicate-batch	需在两版批次入口、序列化和读回全部建立关系后才能证明补丁的作用范围。
+regression.cold-restart	需同时对应两版完整恢复的审批、工具、队列和日志行，才可覆盖证书中的所有比较项。
+regression.version-link	在证书定义的有限负载与 URL 域中比较两版真实 GET 分支，响应投影为重定向或字节。
+regression.cancel-window	缺少两版控制器在相同调度下遇到取消窗口时的对应。
+regression.cards	缺少旧键与按出现位置分配的新键在真实 UI 更新路径上的对应。
+regression.steer	证明修复版两个可观察端点与旧定理的队列一致。旧的两行之间可能的中间态仍只在模型中。
+regression.job-audit	从真实冷启动扫描产生结算行。证明对任意历史只结算待定 ID，再次打开无新行。
+regression.ui-commits	需对应 UI 提交的调用键、声明出现顺序和历史分页后重建的卡头。

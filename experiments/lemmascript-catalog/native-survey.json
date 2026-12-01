@@ -1,0 +1,719 @@
+{
+  "lemmascript": {
+    "version": "0.6.16",
+    "commit": "a3eee9168434d7dec79447e00fcb70d2682d4c0a",
+    "lean": "leanprover/lean4:v4.34.0"
+  },
+  "commits": {
+    "original": "2e39e70496aa02986ca6a820c5d497e816b69d7e",
+    "fixed": "f8448f2581ced8b5ca48bb1ac9782e8ad7587057"
+  },
+  "modules": {
+    "original": {
+      "api/gateway/src/index.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Failed to extract const 'NEVER_ABORTED_SIGNAL' at index.ts:147: Unsupported expression: new AbortController()"
+      },
+      "api/session-controller/src/client/sessions/assistant-stream.ts": {
+        "kind": "emitted",
+        "methods": [
+          "assistantSettlementEntry"
+        ],
+        "lean": "packages/api/session-controller/src/client/sessions/assistant-stream.types.lean:20:9: error: failed to generate `Inhabited` instance for `ActiveAttempt`"
+      },
+      "api/session-controller/src/client/sessions/buffered-pages.ts": {
+        "kind": "emitted",
+        "methods": [
+          "tailPageStart",
+          "isDurableEntry"
+        ],
+        "lean": "packages/api/session-controller/src/client/sessions/buffered-pages.types.lean:12:6: error: unexpected token '{'; expected identifier"
+      },
+      "api/session-controller/src/commands.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported Lean method call: .trim() on unknown"
+      },
+      "api/session-controller/src/index.ts": {
+        "kind": "emitted",
+        "methods": [],
+        "lean": "packages/api/session-controller/src/index.types.lean:24:57: error: unexpected token ')'; expected term"
+      },
+      "api/session-controller/src/media-references.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported expression: new Response(request.method === 'HEAD' ? null : text, { status, headers: NO_STORE })"
+      },
+      "client/ui-chat/src/client/conversation-nodes/tool.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Failed to extract const 'projectedBlocks' at tool.ts:35: Unsupported expression: new WeakMap<ToolCallBlock, ProjectedBlockCache>()"
+      },
+      "core/agent-loop/src/agent.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported expression: delete proposal.reasoningEffort"
+      },
+      "core/agent-loop/src/inbox.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported Lean method call: .custom() on unknown"
+      },
+      "core/session/src/repair.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported expression: new ToolCallRecovery(cause)"
+      },
+      "core/tool-executor-ptc/src/ptc.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported statement at line 142: try {"
+      },
+      "core/tools/src/batch.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported expression: new BatchSettlement(input)"
+      },
+      "core/tools/src/index.ts": {
+        "kind": "emitted",
+        "methods": [],
+        "lean": "packages/core/tools/src/index.types.lean:15:26: error(lean.synthInstanceFailed): failed to synthesize instance of type class"
+      },
+      "core/tools/src/pipeline.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported expression: new ToolOutputError(toolName, [`output.${projector} failed: ${toolErrorMessage(error)}`])"
+      },
+      "experimental/auto-review/src/index.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported statement at line 166: try {"
+      },
+      "experimental/liveshare/src/host/owner-authorization.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported expression: new URL(`${input.relay}/__liveshare/owner-authorize`)"
+      },
+      "fs/fs-sandbox/src/index.ts": {
+        "kind": "emitted",
+        "methods": [],
+        "lean": "passed"
+      },
+      "interaction/user-approval/src/index.ts": {
+        "kind": "emitted",
+        "methods": [
+          "setApprovalPolicy"
+        ],
+        "lean": "packages/interaction/user-approval/src/index.types.lean:19:6: error: unexpected token; expected identifier"
+      },
+      "jobs/jobs-local/src/index.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported expression: new Error('wait aborted')"
+      },
+      "jobs/jobs-local/src/recovery.ts": {
+        "kind": "absent"
+      },
+      "jobs/jobs-local/src/ring.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported Lean method call: .from() on unknown"
+      },
+      "ptc-runtime/ptc-runtime-node/src/execution.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported expression: new NodeExecution(ctx, config, processes, resolveMode(config))"
+      },
+      "ptc-runtime/ptc-runtime-node/src/output-ledger.ts": {
+        "kind": "emitted",
+        "methods": [
+          "entryBytes"
+        ],
+        "lean": "packages/ptc-runtime/ptc-runtime-node/src/output-ledger.types.lean:8:6: error: unexpected token 'match'; expected identifier"
+      },
+      "ptc-runtime/ptc-runtime-node/src/worker.ts": {
+        "kind": "emitted",
+        "methods": [
+          "messageOf"
+        ],
+        "lean": "packages/ptc-runtime/ptc-runtime-node/src/worker.types.lean:4:0: error: object file 'LSC_ROOT/.lake/build/lib/lean/LemmaScript/Nullish.olean' of module LemmaScript.Nullish does not exist"
+      },
+      "sandbox/sandbox-local/src/index.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported expression: new SandboxPreparationError("
+      },
+      "sdk/server/src/server.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported expression: await admitEncodedImages(attachments, images.map((image): EncodedImageAttachment => ({"
+      },
+      "session/session-persistence-jsonl/src/index.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported expression: new Error('session migration preparation aborted', { cause: signal.reason })"
+      },
+      "shell/bash-sandbox/src/index.ts": {
+        "kind": "emitted",
+        "methods": [],
+        "lean": "packages/shell/bash-sandbox/src/index.types.lean:9:8: error(lean.synthInstanceFailed): failed to synthesize instance of type class"
+      },
+      "ssh/fs-ssh/src/index.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: new Set(...) expects an array argument (got unknown)"
+      },
+      "subagent/subagent/src/lifecycle.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported statement at line 53: try {"
+      },
+      "subagent/subagent/src/manager.ts": {
+        "kind": "emitted",
+        "methods": [
+          "failureMessage"
+        ],
+        "lean": "packages/subagent/subagent/src/manager.types.lean:37:9: error: failed to generate `Inhabited` instance for `ChildDeliveryOptions`"
+      }
+    },
+    "fixed": {
+      "api/gateway/src/index.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Failed to extract const 'NEVER_ABORTED_SIGNAL' at index.ts:147: Unsupported expression: new AbortController()"
+      },
+      "api/session-controller/src/client/sessions/assistant-stream.ts": {
+        "kind": "emitted",
+        "methods": [
+          "assistantSettlementEntry"
+        ],
+        "lean": "packages/api/session-controller/src/client/sessions/assistant-stream.types.lean:20:9: error: failed to generate `Inhabited` instance for `ActiveAttempt`"
+      },
+      "api/session-controller/src/client/sessions/buffered-pages.ts": {
+        "kind": "emitted",
+        "methods": [
+          "tailPageStart",
+          "isDurableEntry"
+        ],
+        "lean": "packages/api/session-controller/src/client/sessions/buffered-pages.types.lean:12:6: error: unexpected token '{'; expected identifier"
+      },
+      "api/session-controller/src/commands.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported Lean method call: .trim() on unknown"
+      },
+      "api/session-controller/src/index.ts": {
+        "kind": "emitted",
+        "methods": [],
+        "lean": "packages/api/session-controller/src/index.types.lean:24:57: error: unexpected token ')'; expected term"
+      },
+      "api/session-controller/src/media-references.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported expression: new Response(request.method === 'HEAD' ? null : text, { status, headers: NO_STORE })"
+      },
+      "client/ui-chat/src/client/conversation-nodes/tool.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Failed to extract const 'projectedBlocks' at tool.ts:35: Unsupported expression: new WeakMap<ToolCallBlock, ProjectedBlockCache>()"
+      },
+      "core/agent-loop/src/agent.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported expression: delete proposal.reasoningEffort"
+      },
+      "core/agent-loop/src/inbox.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported Lean method call: .custom() on unknown"
+      },
+      "core/session/src/repair.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported statement at line 45: type Splice = SessionEventMap['agent/inbox/spliced']"
+      },
+      "core/tool-executor-ptc/src/ptc.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported statement at line 142: try {"
+      },
+      "core/tools/src/batch.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported expression: new BatchSettlement(input)"
+      },
+      "core/tools/src/index.ts": {
+        "kind": "emitted",
+        "methods": [],
+        "lean": "packages/core/tools/src/index.types.lean:15:26: error(lean.synthInstanceFailed): failed to synthesize instance of type class"
+      },
+      "core/tools/src/pipeline.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported expression: new ToolOutputError(toolName, [`output.${projector} failed: ${toolErrorMessage(error)}`])"
+      },
+      "experimental/auto-review/src/index.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported statement at line 166: try {"
+      },
+      "experimental/liveshare/src/host/owner-authorization.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported expression: new URL(`${input.relay}/__liveshare/owner-authorize`)"
+      },
+      "fs/fs-sandbox/src/index.ts": {
+        "kind": "emitted",
+        "methods": [],
+        "lean": "passed"
+      },
+      "interaction/user-approval/src/index.ts": {
+        "kind": "emitted",
+        "methods": [
+          "setApprovalPolicy"
+        ],
+        "lean": "packages/interaction/user-approval/src/index.types.lean:19:6: error: unexpected token; expected identifier"
+      },
+      "jobs/jobs-local/src/index.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported expression: new Error('wait aborted')"
+      },
+      "jobs/jobs-local/src/recovery.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported Lean method call: .values() on map"
+      },
+      "jobs/jobs-local/src/ring.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported Lean method call: .from() on unknown"
+      },
+      "ptc-runtime/ptc-runtime-node/src/execution.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported expression: new NodeExecution(ctx, config, processes, resolveMode(config))"
+      },
+      "ptc-runtime/ptc-runtime-node/src/output-ledger.ts": {
+        "kind": "emitted",
+        "methods": [
+          "entryBytes"
+        ],
+        "lean": "packages/ptc-runtime/ptc-runtime-node/src/output-ledger.types.lean:8:6: error: unexpected token 'match'; expected identifier"
+      },
+      "ptc-runtime/ptc-runtime-node/src/worker.ts": {
+        "kind": "emitted",
+        "methods": [
+          "messageOf"
+        ],
+        "lean": "packages/ptc-runtime/ptc-runtime-node/src/worker.types.lean:4:0: error: object file 'LSC_ROOT/.lake/build/lib/lean/LemmaScript/Nullish.olean' of module LemmaScript.Nullish does not exist"
+      },
+      "sandbox/sandbox-local/src/index.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported expression: new SandboxPreparationError("
+      },
+      "sdk/server/src/server.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported expression: await admitEncodedImages(attachments, images.map((image): EncodedImageAttachment => ({"
+      },
+      "session/session-persistence-jsonl/src/index.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported expression: new Error('session migration preparation aborted', { cause: signal.reason })"
+      },
+      "shell/bash-sandbox/src/index.ts": {
+        "kind": "emitted",
+        "methods": [],
+        "lean": "packages/shell/bash-sandbox/src/index.types.lean:9:8: error(lean.synthInstanceFailed): failed to synthesize instance of type class"
+      },
+      "ssh/fs-ssh/src/index.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: new Set(...) expects an array argument (got unknown)"
+      },
+      "subagent/subagent/src/lifecycle.ts": {
+        "kind": "rejected",
+        "diagnostic": "ERROR: Unsupported statement at line 53: try {"
+      },
+      "subagent/subagent/src/manager.ts": {
+        "kind": "emitted",
+        "methods": [
+          "failureMessage"
+        ],
+        "lean": "packages/subagent/subagent/src/manager.types.lean:37:9: error: failed to generate `Inhabited` instance for `ChildDeliveryOptions`"
+      }
+    }
+  },
+  "properties": {
+    "gate.tool-call-gate": [
+      "core/tools/src/batch.ts",
+      "core/tools/src/index.ts",
+      "core/tools/src/pipeline.ts",
+      "interaction/user-approval/src/index.ts"
+    ],
+    "gate.visibility": [
+      "core/tools/src/index.ts"
+    ],
+    "gate.ptc": [
+      "core/tool-executor-ptc/src/ptc.ts",
+      "core/tools/src/index.ts",
+      "core/tools/src/pipeline.ts"
+    ],
+    "gate.args": [
+      "core/tools/src/batch.ts",
+      "core/tools/src/pipeline.ts"
+    ],
+    "gate.tool-removal": [
+      "core/agent-loop/src/agent.ts",
+      "core/tools/src/index.ts",
+      "core/tools/src/pipeline.ts"
+    ],
+    "gate.call-identity": [
+      "core/tool-executor-ptc/src/ptc.ts",
+      "core/tools/src/batch.ts",
+      "core/tools/src/pipeline.ts"
+    ],
+    "gate.hook-identity": [
+      "core/tools/src/batch.ts",
+      "core/tools/src/pipeline.ts"
+    ],
+    "gate.tool-contract": [
+      "core/tools/src/batch.ts",
+      "core/tools/src/index.ts",
+      "core/tools/src/pipeline.ts"
+    ],
+    "gate.side-lookup": [
+      "core/tools/src/index.ts",
+      "core/tools/src/pipeline.ts"
+    ],
+    "isolation.sandbox-failure": [
+      "sandbox/sandbox-local/src/index.ts",
+      "shell/bash-sandbox/src/index.ts"
+    ],
+    "isolation.session-isolation": [
+      "fs/fs-sandbox/src/index.ts",
+      "shell/bash-sandbox/src/index.ts"
+    ],
+    "isolation.network-isolation": [
+      "sandbox/sandbox-local/src/index.ts",
+      "shell/bash-sandbox/src/index.ts"
+    ],
+    "isolation.web-identity": [
+      "api/gateway/src/index.ts",
+      "api/session-controller/src/media-references.ts",
+      "experimental/liveshare/src/host/owner-authorization.ts"
+    ],
+    "isolation.revocation": [
+      "api/session-controller/src/media-references.ts",
+      "experimental/liveshare/src/host/owner-authorization.ts"
+    ],
+    "isolation.ptc-budgets": [
+      "ptc-runtime/ptc-runtime-node/src/execution.ts",
+      "ptc-runtime/ptc-runtime-node/src/output-ledger.ts",
+      "ptc-runtime/ptc-runtime-node/src/worker.ts"
+    ],
+    "isolation.ptc-network": [
+      "ptc-runtime/ptc-runtime-node/src/execution.ts",
+      "ptc-runtime/ptc-runtime-node/src/worker.ts",
+      "sandbox/sandbox-local/src/index.ts"
+    ],
+    "isolation.ptc-admission": [
+      "ptc-runtime/ptc-runtime-node/src/execution.ts",
+      "ptc-runtime/ptc-runtime-node/src/worker.ts",
+      "sandbox/sandbox-local/src/index.ts"
+    ],
+    "approval.approval-binding": [
+      "interaction/user-approval/src/index.ts",
+      "sdk/server/src/server.ts"
+    ],
+    "approval.web-approval": [
+      "api/gateway/src/index.ts",
+      "interaction/user-approval/src/index.ts"
+    ],
+    "approval.auto-review-switch": [
+      "experimental/auto-review/src/index.ts"
+    ],
+    "approval.auto-review-reload": [
+      "experimental/auto-review/src/index.ts"
+    ],
+    "approval.approval-recovery": [
+      "api/gateway/src/index.ts",
+      "interaction/user-approval/src/index.ts"
+    ],
+    "approval.auto-review-failure": [
+      "experimental/auto-review/src/index.ts"
+    ],
+    "approval.approval-host-crash": [
+      "core/session/src/repair.ts",
+      "interaction/user-approval/src/index.ts"
+    ],
+    "approval.ptc-child-consent": [
+      "core/tool-executor-ptc/src/ptc.ts",
+      "core/tools/src/pipeline.ts",
+      "interaction/user-approval/src/index.ts"
+    ],
+    "turns.prompt-dedup": [
+      "api/session-controller/src/commands.ts",
+      "core/agent-loop/src/inbox.ts"
+    ],
+    "turns.queue-claim": [
+      "api/session-controller/src/commands.ts",
+      "core/agent-loop/src/agent.ts",
+      "core/agent-loop/src/inbox.ts"
+    ],
+    "turns.stop-boundary": [
+      "api/session-controller/src/commands.ts",
+      "core/agent-loop/src/agent.ts",
+      "core/agent-loop/src/inbox.ts",
+      "core/tools/src/pipeline.ts"
+    ],
+    "turns.model-stream-retry": [
+      "core/agent-loop/src/agent.ts"
+    ],
+    "turns.manual-retry": [
+      "api/session-controller/src/commands.ts",
+      "core/agent-loop/src/agent.ts"
+    ],
+    "turns.external-stop": [
+      "api/session-controller/src/commands.ts",
+      "core/agent-loop/src/agent.ts",
+      "core/tools/src/pipeline.ts"
+    ],
+    "turns.stop-crash-redelivery": [
+      "api/session-controller/src/commands.ts",
+      "core/agent-loop/src/agent.ts",
+      "core/agent-loop/src/inbox.ts",
+      "core/session/src/repair.ts"
+    ],
+    "recovery.tool-job-results": [
+      "core/tool-executor-ptc/src/ptc.ts",
+      "core/tools/src/batch.ts",
+      "core/tools/src/pipeline.ts",
+      "jobs/jobs-local/src/index.ts"
+    ],
+    "recovery.result-stream-recovery": [
+      "api/session-controller/src/client/sessions/assistant-stream.ts"
+    ],
+    "recovery.host-crash-recovery": [
+      "core/agent-loop/src/agent.ts",
+      "core/agent-loop/src/inbox.ts",
+      "core/session/src/repair.ts",
+      "session/session-persistence-jsonl/src/index.ts"
+    ],
+    "recovery.call-restart": [
+      "client/ui-chat/src/client/conversation-nodes/tool.ts",
+      "core/session/src/repair.ts",
+      "session/session-persistence-jsonl/src/index.ts"
+    ],
+    "recovery.interrupted-step": [
+      "client/ui-chat/src/client/conversation-nodes/tool.ts",
+      "core/session/src/repair.ts",
+      "session/session-persistence-jsonl/src/index.ts"
+    ],
+    "recovery.unstarted-step": [
+      "client/ui-chat/src/client/conversation-nodes/tool.ts",
+      "core/session/src/repair.ts"
+    ],
+    "recovery.job-host-crash": [
+      "jobs/jobs-local/src/index.ts",
+      "jobs/jobs-local/src/recovery.ts",
+      "session/session-persistence-jsonl/src/index.ts"
+    ],
+    "recovery.torn-result": [
+      "core/session/src/repair.ts",
+      "session/session-persistence-jsonl/src/index.ts"
+    ],
+    "recovery.job-follow": [
+      "jobs/jobs-local/src/index.ts",
+      "jobs/jobs-local/src/ring.ts"
+    ],
+    "agents.concurrent-lineage": [
+      "core/tool-executor-ptc/src/ptc.ts",
+      "core/tools/src/pipeline.ts"
+    ],
+    "agents.sibling-agents": [
+      "subagent/subagent/src/lifecycle.ts",
+      "subagent/subagent/src/manager.ts"
+    ],
+    "agents.sibling-cancel": [
+      "core/tools/src/pipeline.ts",
+      "subagent/subagent/src/lifecycle.ts",
+      "subagent/subagent/src/manager.ts"
+    ],
+    "agents.child-rewake": [
+      "client/ui-chat/src/client/conversation-nodes/tool.ts",
+      "subagent/subagent/src/lifecycle.ts",
+      "subagent/subagent/src/manager.ts"
+    ],
+    "agents.same-turn-calls": [
+      "core/agent-loop/src/agent.ts",
+      "core/tools/src/batch.ts"
+    ],
+    "ui.paged-card": [
+      "api/session-controller/src/client/sessions/buffered-pages.ts",
+      "client/ui-chat/src/client/conversation-nodes/tool.ts"
+    ],
+    "ui.paged-unknown": [
+      "api/session-controller/src/client/sessions/buffered-pages.ts",
+      "client/ui-chat/src/client/conversation-nodes/tool.ts"
+    ],
+    "ui.live-pagination": [
+      "api/session-controller/src/client/sessions/buffered-pages.ts",
+      "client/ui-chat/src/client/conversation-nodes/tool.ts"
+    ],
+    "delivery.file-delivery": [
+      "api/session-controller/src/media-references.ts",
+      "client/ui-chat/src/client/conversation-nodes/tool.ts"
+    ],
+    "delivery.large-delivery": [
+      "api/session-controller/src/media-references.ts"
+    ],
+    "delivery.helper-delivery": [
+      "api/session-controller/src/media-references.ts",
+      "ssh/fs-ssh/src/index.ts"
+    ],
+    "delivery.desktop-handoff": [
+      "api/session-controller/src/index.ts"
+    ],
+    "model.approval-decided": [
+      "core/session/src/repair.ts",
+      "interaction/user-approval/src/index.ts",
+      "sdk/server/src/server.ts"
+    ],
+    "model.batch-readback": [
+      "core/agent-loop/src/agent.ts",
+      "core/tools/src/batch.ts"
+    ],
+    "model.cards-by-occurrence": [
+      "api/session-controller/src/client/sessions/buffered-pages.ts",
+      "client/ui-chat/src/client/conversation-nodes/tool.ts",
+      "subagent/subagent/src/lifecycle.ts",
+      "subagent/subagent/src/manager.ts"
+    ],
+    "model.consent-levels": [
+      "core/tool-executor-ptc/src/ptc.ts",
+      "core/tools/src/index.ts",
+      "core/tools/src/pipeline.ts",
+      "interaction/user-approval/src/index.ts"
+    ],
+    "model.delivery-bytes": [
+      "api/session-controller/src/media-references.ts",
+      "client/ui-chat/src/client/conversation-nodes/tool.ts",
+      "experimental/liveshare/src/host/owner-authorization.ts"
+    ],
+    "model.execution-identity": [
+      "core/tools/src/batch.ts",
+      "core/tools/src/pipeline.ts"
+    ],
+    "model.interleavings": [
+      "api/session-controller/src/commands.ts",
+      "core/agent-loop/src/agent.ts",
+      "core/tools/src/pipeline.ts",
+      "ptc-runtime/ptc-runtime-node/src/execution.ts",
+      "ptc-runtime/ptc-runtime-node/src/worker.ts",
+      "sandbox/sandbox-local/src/index.ts",
+      "shell/bash-sandbox/src/index.ts"
+    ],
+    "model.await-commutes": [
+      "api/session-controller/src/commands.ts",
+      "core/agent-loop/src/agent.ts",
+      "core/agent-loop/src/inbox.ts",
+      "core/session/src/repair.ts"
+    ],
+    "model.cancel-keeps-claimed": [
+      "api/session-controller/src/commands.ts",
+      "core/agent-loop/src/agent.ts",
+      "core/agent-loop/src/inbox.ts",
+      "core/session/src/repair.ts"
+    ],
+    "model.job-lifetime": [
+      "core/tool-executor-ptc/src/ptc.ts",
+      "core/tools/src/batch.ts",
+      "core/tools/src/pipeline.ts",
+      "jobs/jobs-local/src/index.ts",
+      "jobs/jobs-local/src/recovery.ts",
+      "session/session-persistence-jsonl/src/index.ts"
+    ],
+    "model.job-settlement": [
+      "jobs/jobs-local/src/index.ts",
+      "jobs/jobs-local/src/recovery.ts",
+      "session/session-persistence-jsonl/src/index.ts"
+    ],
+    "model.joint-admission": [
+      "fs/fs-sandbox/src/index.ts",
+      "ptc-runtime/ptc-runtime-node/src/execution.ts",
+      "ptc-runtime/ptc-runtime-node/src/worker.ts",
+      "sandbox/sandbox-local/src/index.ts",
+      "shell/bash-sandbox/src/index.ts"
+    ],
+    "model.journal-projection": [
+      "api/session-controller/src/commands.ts",
+      "core/agent-loop/src/agent.ts",
+      "core/agent-loop/src/inbox.ts",
+      "core/tools/src/batch.ts",
+      "core/tools/src/index.ts",
+      "core/tools/src/pipeline.ts",
+      "interaction/user-approval/src/index.ts",
+      "sdk/server/src/server.ts"
+    ],
+    "model.process-io": [],
+    "model.prompt-delivery": [
+      "api/session-controller/src/commands.ts",
+      "core/agent-loop/src/agent.ts",
+      "core/agent-loop/src/inbox.ts",
+      "core/session/src/repair.ts",
+      "session/session-persistence-jsonl/src/index.ts"
+    ],
+    "model.ptc-lineage": [
+      "core/tool-executor-ptc/src/ptc.ts",
+      "core/tools/src/index.ts",
+      "core/tools/src/pipeline.ts"
+    ],
+    "model.restart": [
+      "client/ui-chat/src/client/conversation-nodes/tool.ts",
+      "core/agent-loop/src/agent.ts",
+      "core/agent-loop/src/inbox.ts",
+      "core/session/src/repair.ts",
+      "interaction/user-approval/src/index.ts",
+      "session/session-persistence-jsonl/src/index.ts"
+    ],
+    "model.retired-call": [
+      "api/session-controller/src/commands.ts",
+      "client/ui-chat/src/client/conversation-nodes/tool.ts",
+      "core/agent-loop/src/agent.ts",
+      "core/tools/src/pipeline.ts",
+      "subagent/subagent/src/lifecycle.ts",
+      "subagent/subagent/src/manager.ts"
+    ],
+    "model.steer-crash": [
+      "api/session-controller/src/commands.ts",
+      "core/agent-loop/src/agent.ts",
+      "core/agent-loop/src/inbox.ts",
+      "core/session/src/repair.ts",
+      "session/session-persistence-jsonl/src/index.ts"
+    ],
+    "model.stopped-call-ends": [
+      "api/session-controller/src/commands.ts",
+      "core/agent-loop/src/agent.ts",
+      "core/tools/src/pipeline.ts"
+    ],
+    "model.stopped-child": [
+      "core/tools/src/pipeline.ts",
+      "subagent/subagent/src/lifecycle.ts",
+      "subagent/subagent/src/manager.ts"
+    ],
+    "model.version-link": [
+      "api/session-controller/src/media-references.ts",
+      "experimental/liveshare/src/host/owner-authorization.ts"
+    ],
+    "regression.duplicate-batch": [
+      "core/agent-loop/src/agent.ts",
+      "core/tools/src/batch.ts"
+    ],
+    "regression.cold-restart": [
+      "core/agent-loop/src/agent.ts",
+      "core/agent-loop/src/inbox.ts",
+      "core/session/src/repair.ts",
+      "interaction/user-approval/src/index.ts",
+      "session/session-persistence-jsonl/src/index.ts"
+    ],
+    "regression.version-link": [
+      "api/session-controller/src/media-references.ts",
+      "experimental/liveshare/src/host/owner-authorization.ts"
+    ],
+    "regression.cancel-window": [
+      "api/session-controller/src/commands.ts",
+      "core/agent-loop/src/agent.ts",
+      "core/agent-loop/src/inbox.ts",
+      "core/session/src/repair.ts"
+    ],
+    "regression.cards": [
+      "api/session-controller/src/client/sessions/buffered-pages.ts",
+      "client/ui-chat/src/client/conversation-nodes/tool.ts",
+      "subagent/subagent/src/lifecycle.ts",
+      "subagent/subagent/src/manager.ts"
+    ],
+    "regression.steer": [
+      "api/session-controller/src/commands.ts",
+      "core/agent-loop/src/agent.ts",
+      "core/agent-loop/src/inbox.ts",
+      "core/session/src/repair.ts",
+      "session/session-persistence-jsonl/src/index.ts"
+    ],
+    "regression.job-audit": [
+      "jobs/jobs-local/src/index.ts",
+      "jobs/jobs-local/src/recovery.ts",
+      "session/session-persistence-jsonl/src/index.ts"
+    ],
+    "regression.ui-commits": [
+      "api/session-controller/src/client/sessions/buffered-pages.ts",
+      "client/ui-chat/src/client/conversation-nodes/tool.ts",
+      "core/session/src/repair.ts",
+      "subagent/subagent/src/lifecycle.ts",
+      "subagent/subagent/src/manager.ts"
+    ]
+  }
+}

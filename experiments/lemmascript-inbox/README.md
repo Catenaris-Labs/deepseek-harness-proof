@@ -65,3 +65,15 @@ git -C "$deps/velvet" checkout --detach 22ed7829f4a90e786eed9b193d29fe46e61fe949
 (cd "$deps/LemmaScript" && lake exe cache get Mathlib.Tactic.SplitIfs Mathlib.Tactic.NormNum Mathlib.Algebra.BigOperators.Intervals Mathlib.Algebra.Ring.Int.Defs)
 LSC_ROOT="$deps/LemmaScript" ./experiments/lemmascript-inbox/check.sh
 ```
+
+## 旧定理能接到哪一层
+
+`spec/properties.json` 登记 83 条性质。`theorems` 字段有 165 个不同的声明名，`counterexamples` 字段有 11 个，两者有 1 个重合。这个口径只统计[性质清单](../../docs/PROPERTIES.md)引用的结果。前面两个实验的六条定理都是新增的。
+
+[PromptBridge.lean](full/PromptBridge.lean) 复用 `model.prompt-delivery` 的两个原定理。它直接导入 [Model.repaired_preserves_prompt](../../lean/model/Model/Proofs/Recovery.lean) 和 [Model.Liveness.accepted_prompt_delivered](../../lean/model/Model/Proofs/Liveness.lean)。桥接证明把旧模型中的「排队、已领取、已入历史」分别对应到扫描器中的普通队列、待恢复表、驱动记录的入历史标志。每条协议操作执行后，两边仍然对应，所以归纳可覆盖任意长度的该协议操作序列。重启时先计算实际的模型输出 `finish`，再把返回的恢复记录送回同一执行器。恢复错了就无法证明这一步对应。
+
+这条证明追踪同一请求、同一消息、普通队列，覆盖提交、领取、写入历史和重启。重复提交按驱动中的收据位去重，允许的输入是已提交事件。驱动提供下一次领取及写入事件后，第二个定理才保证交付。控制器构建收据索引、Host 何时运行下一轮、写入是否已经落盘仍是边界。仓库主工程固定 Lean 4.36.0，LemmaScript 固定 4.34.0。实验把用到的旧模块源码原样放进临时目录，用 4.34.0 重新编译，随后和生成代码在同一次 Lean 检查中使用。
+
+反向对照在临时副本中让重启跳过恢复记录。Lean 在 `one_event` 的 `claimed.restart` 分支报错：队列应含原消息，扫描器的队列实际为空。正常版本的两条桥接定理均只依赖 `propext`、`Classical.choice` 和 `Quot.sound`。
+
+[全目录实验](../lemmascript-catalog/README.md)继续核对了其余单元。每条旧定理、对应的源码投影、额外适配和缺口列在[逐项结果](../lemmascript-catalog/COVERAGE.md)中。设置同一份 `LSC_ROOT` 后，用 `./experiments/lemmascript-inbox/check.sh --catalog` 运行整套检查。

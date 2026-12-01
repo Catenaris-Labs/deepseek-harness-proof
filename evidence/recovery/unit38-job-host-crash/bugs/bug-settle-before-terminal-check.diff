@@ -1,0 +1,13 @@
+A second settlement overwrites a terminal job.
+
+--- upstream/packages/jobs/jobs-local/src/index.ts
++++ upstream/packages/jobs/jobs-local/src/index.ts
+@@ -617,7 +617,7 @@
+    * left the set, so only a wait still owed the projection counts.
+    */
+   private settle(job: TrackedJob, outcome: JobOutcome, cause: JobSettleCause, producerReported: boolean): void {
+-    if (isTerminal(job.status)) return
++    if (isTerminal(job.status) && job.status === 'failed') return
+     job.status = outcome.status
+     // A killed settlement carries the recorded kill reason in its detail:
+     // producer facts first (`signal: SIGTERM; cancelled by the user`). A job

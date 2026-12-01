@@ -123,6 +123,9 @@ MUTATIONS = {
     "33": ("evidence/recovery/unit33-interrupted-step/bugs", ["packages/core/session/src/repair.ts:53-200"]),
     # The original reproduces issues 3 and 4 here (cards); the Host side is unit 33's recovery.
     "36": ("evidence/recovery/unit33-interrupted-step/bugs", ["packages/core/session/src/repair.ts:53-200"]),
+    # The original reproduces issue 9 here (no settlement for a job running at the crash).
+    "38": ("evidence/recovery/unit38-job-host-crash/bugs",
+           ["packages/jobs/jobs-local/src/index.ts:500-512", "packages/jobs/jobs-local/src/index.ts:619-645"]),
     "13": ("evidence/turns/unit13-prompt-dedup/bugs",
            ["packages/api/session-controller/src/commands.ts:323-416"]),
 }

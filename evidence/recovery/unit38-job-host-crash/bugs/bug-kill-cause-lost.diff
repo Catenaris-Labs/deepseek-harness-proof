@@ -1,0 +1,13 @@
+A killed job is recorded as settled by its producer.
+
+--- upstream/packages/jobs/jobs-local/src/index.ts
++++ upstream/packages/jobs/jobs-local/src/index.ts
+@@ -504,7 +504,7 @@
+     job.status = 'stopping'
+     // Last writer wins on purpose: the detail reports the latest kill intent.
+     if (reason !== undefined) job.killReason = reason
+-    job.settleCause = 'kill'
++    job.settleCause = undefined
+     this.emit({ type: 'stopping', job: this.view(job) }, job.owner)
+     return 'requested'
+   }

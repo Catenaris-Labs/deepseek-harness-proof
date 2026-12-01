@@ -1,0 +1,89 @@
+[
+  {
+    "semantics": "J1 a job outlives the Turn that started it",
+    "source": {
+      "path": "packages/jobs/jobs-local/README.md",
+      "lines": [
+        55,
+        57
+      ],
+      "sha256": "1691f2c6f68c52362759780cdd6206fd2e010536f594b9910d4b88e9572bf45f",
+      "firstLine": "### Lifecycle",
+      "lastLine": "Jobs belong to their owner and backend, not to the producer tool, so producer or controller reloads do not stop them. When an agent that owns jobs is disposed, its jobs are cancelled, their producers awaited, and their snapshots removed; service disposal does the same for every remaining job. A cancellation that throws during teardown force-fails the record and warns that the work may be orphaned, so teardown never deadlocks."
+    },
+    "model": [
+      "Unit38.step",
+      "Unit38.Rules.j1"
+    ]
+  },
+  {
+    "semantics": "J2 J3 registration and settlement records in the Session log",
+    "source": {
+      "path": "packages/jobs/jobs-local/README.md",
+      "lines": [
+        59,
+        63
+      ],
+      "sha256": "7b065662deab5287c8b9cff53ae0a85b75af431f1aaab8acbfb30df6222b51e2",
+      "firstLine": "### Session timing records",
+      "lastLine": "Lifecycle facts are appended synchronously at the registration or settlement commit, before live hub subscribers and completion waiters react. Append failures warn without abandoning execution or blocking cleanup; consumers must retain incomplete histories as incomplete."
+    },
+    "model": [
+      "Unit38.beforeCrash",
+      "Unit38.Rules.recordOk"
+    ]
+  },
+  {
+    "semantics": "J4 a restart drops the live registry and buffers",
+    "source": {
+      "path": "packages/jobs/jobs-local/README.md",
+      "lines": [
+        65,
+        67
+      ],
+      "sha256": "b4351ab777184c19ffacc579e524bc5564498e39bbe9d7c2e474d191c318947f",
+      "firstLine": "### What can go wrong",
+      "lastLine": "Starting work fails without a controller that serves the owner — loading `dsh-tool-jobs` attaches one, and `start()` otherwise refuses with a message naming it. Refusals are `JobError` instances: `JOB_CONTROLLER_UNAVAILABLE`, `JOB_LIMIT_REACHED`, `JOB_OWNER_NOT_LIVE`, `JOB_NOT_FOUND`, and `JOB_FOREIGN_SESSION`; an owned registration without the agent registry throws `JOB_OWNER_REGISTRY_UNAVAILABLE`. A wait whose signal aborts rejects with an error named `AbortError`. A producer cancel that returns without settling `done` stays indistinguishable from a slow stop and can stall teardown while holding one capacity slot. Live registry records disappear when the harness process exits; persisted lifecycle events remain."
+    },
+    "model": [
+      "Unit38.restart",
+      "Unit38.retained",
+      "Unit38.Rules.coldOk"
+    ]
+  },
+  {
+    "semantics": "J2 a kill records its cause; a settlement is recorded once",
+    "source": {
+      "path": "packages/jobs/jobs-local/src/index.ts",
+      "lines": [
+        500,
+        510
+      ],
+      "sha256": "23ae1efe59938c5620a95f8fc6dfaceac07396b3606589d6297d4fcb066b2b01",
+      "firstLine": "  private killJob(job: TrackedJob, reason?: string): 'requested' | 'already-finished' {",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit38.step",
+      "Unit38.Rules.settlementOk"
+    ]
+  },
+  {
+    "semantics": "J1–J4 rules snapshot",
+    "source": {
+      "path": "proof/spec/recovery/unit38-job-host-crash.md",
+      "lines": [
+        1,
+        10
+      ],
+      "sha256": "d7c60fc9f31cf21db9b7a3ea7a204bb4ae2067a0ae3c90fa9f107a537da824fc",
+      "firstLine": "# 单元 38 · 后台 Job 跨 Host 崩溃",
+      "lastLine": "组件比较驱动三个真实 Host 进程、一个本地模型服务和 WebSocket 跟读，在每个阶段读取会话日志、生产者执行记录和实时接口。J1–J4 都在这条轨迹中观察。原版不为崩溃中断的 Job 追加结算，在 Job 仍运行的用例中违反 J3（问题 #9）。"
+    },
+    "model": [
+      "Unit38.judge",
+      "Unit38.observe",
+      "Unit38.Rules.Spec"
+    ]
+  }
+]

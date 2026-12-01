@@ -1,0 +1,13 @@
+A settled job writes no settlement record.
+
+--- upstream/packages/jobs/jobs-local/src/index.ts
++++ upstream/packages/jobs/jobs-local/src/index.ts
+@@ -634,7 +634,7 @@
+     job.exitCode = outcome.exitCode
+     job.result = outcome.result
+     job.finishedAt = Date.now()
+-    this.recordSessionEvent(job, {
++    if (job.finishedAt < 0) this.recordSessionEvent(job, {
+       finishedAt: job.finishedAt, status: outcome.status, cause, producerReported,
+       ...job.detail !== undefined ? { detail: job.detail } : {},
+     })

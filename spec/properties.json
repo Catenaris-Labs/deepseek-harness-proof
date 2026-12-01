@@ -596,7 +596,7 @@
     "id": "recovery.job-host-crash",
     "unit": 38,
     "claim": "持久注册、结算与已保存输出独立于进程内注册表和缓冲；重启后旧生产者事件无效。",
-    "rules": "docs/history/recovery/unit38-job-host-crash.md",
+    "rules": "spec/recovery/unit38-job-host-crash.md",
     "theorems": [
       "Unit38.cold_job_ignores_stale_producer"
     ],

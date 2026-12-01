@@ -309,3 +309,165 @@ export async function runStepCrash(scenario: Scenario) {
     }
   }
 }
+
+/** Cards as displayed: wait for the expected count, but report whatever the page shows. */
+async function shownCards(page: Page, count = 2) {
+  const rows = page.locator('[data-chat-flow]:visible [data-chat-call-id]:visible')
+  try { return await cards(page, count) } catch {
+    const observed = []
+    for (const row of await rows.all()) {
+      const body = await row.innerText()
+      observed.push({ args: [...new Set(body.match(/ARG_[A-Z]+/gu) ?? [])], values: values(body) })
+    }
+    return observed
+  }
+}
+
+/**
+ * The same crash, cold read, adoption and second restart as `runStepCrash`, observed
+ * rather than asserted: nothing here consults the model or checks a rule. Host processes
+ * are reported as `first`, `second` and `third`; sequence relations are kept as event
+ * positions so the observation does not depend on absolute numbers.
+ */
+export async function observeStepCrash(scenario: Omit<Scenario, 'checkPrefix' | 'checkRepair' | 'executed'>) {
+  const { number, unit, boundary } = scenario
+  const id = `u${number}-reused`
+  const script = { id, firstTool: scenario.firstTool ?? probe, secondTool: probe, firstArg: 'ARG_ALPHA',
+    secondArg: 'ARG_FRESH', firstValue: 'RESULT_ALPHA', secondStarted: boundary === 'returned-RESULT_FRESH' }
+  const prompt = `U${number} run two steps`
+  const world = await realpath(await mkdtemp(join(tmpdir(), `dsh-u${number}-`)))
+  const workspace = join(world, 'workspace')
+  const sessions = join(world, 'sessions')
+  const effects = join(world, 'effects')
+  const provider = await model(script, prompt)
+  const hosts: RealHost[] = []
+  let browser: Browser | undefined
+  try {
+    await mkdir(workspace)
+    await writeFile(effects, '')
+    await copyFile(join(unit, '../../recovery/unit32-call-restart/probe.mjs'), join(world, 'probe.mjs'))
+    await copyFile(join(unit, '../../recovery/unit21-host-crash-recovery/crash-barrier.mjs'), join(world, 'flush.mjs'))
+    await copyFile(join(unit, 'barrier.mjs'), join(world, 'barrier.mjs'))
+    const overlay = join(world, 'local.yml')
+    await writeFile(overlay, `- id: session-persistence-jsonl
+  config:
+    root: ${JSON.stringify(sessions)}
+    compression: none
+- id: session-log-deepseek
+  config:
+    enabled: false
+- id: session-title-llm
+  disabled: true
+- id: workspace-controller
+  config:
+    documentsDirectory: ${JSON.stringify(join(world, 'Documents'))}
+- insert:
+    - id: step-recovery-flush
+      name: ./flush.mjs
+    - id: step-recovery-probe
+      name: ./probe.mjs
+    - id: step-recovery-barrier
+      name: ./barrier.mjs
+`)
+    async function boot(park: boolean) {
+      const host = launchWebHost(world, provider.url, overlay, {
+        [`DSH_UNIT${number}_PARK`]: park ? '1' : '0', DSH_UNIT32_EFFECTS: effects, DSH_UNIT21_CHECKPOINT: 'none',
+        DSH_STEP_FIRST_TOOL: scenario.firstTool ?? '',
+      })
+      hosts.push(host)
+      const url = await host.ready
+      return { host, url, rpc: await authenticate(url) }
+    }
+    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+    const first = await boot(true)
+    const pid = (n: number) => ['first', 'second', 'third'][hosts.findIndex(h => h.pid === n)] ?? 'other'
+    const { workspace: { workspaceId } } = await first.rpc<{workspace: { workspaceId: string } }>('workspace/create', { path: workspace })
+    const { sessionId } = await first.rpc<{sessionId: string}>('session/create', { workspaceId })
+    const request = { sessionId, requestId: randomUUID(), mode: 'queue', content: [{ type: 'text', text: prompt }] }
+    const accepted = await first.rpc('session/prompt', request)
+    await expect.poll(() => first.host.messages, { timeout: wait }).toContainEqual({
+      type: 'checkpoint', boundary, sessionId,
+    })
+    const readEffects = async () => (await readFile(effects, 'utf8')).trim().split('\n').filter(Boolean)
+      .map(s => JSON.parse(s) as [number, string, string]).map(([n, call, arg]) => [pid(n), call, arg])
+    const disk = await physicalLog(sessions, sessionId)
+    const frames: unknown[] = []
+    async function check(op: string, view: SessionEvent[]) {
+      const physical = inspect(await physicalLog(sessions, sessionId))
+      const displayed = inspect(view)
+      frames.push({ op, durable: physical.errorCodes, view: displayed.errorCodes, ends: displayed.terminal,
+        effects: (await readEffects()).map(([, , arg]) => arg), requests: [...provider.requests] })
+    }
+    await check('barrier', disk)
+    const barrierEffects = await readEffects()
+    await first.host.crash()
+    const crashPreserved = same(await physicalLog(sessions, sessionId), disk)
+    await check('kill', await physicalLog(sessions, sessionId))
+    const second = await boot(false)
+    async function history(rpc: typeof first.rpc) {
+      const data = await rpc<{records: {type: string; event: SessionEvent}[]; hasMore: boolean}>('session/events',
+        { address: { kind: 'session', sessionId }, maxMessages: 80 })
+      return { complete: !data.hasMore && data.records.every(r => r.type === 'event'), events: data.records.map(r => r.event) }
+    }
+    const passiveRead = await history(second.rpc)
+    const passive = passiveRead.events
+    const readLeftDisk = same(await physicalLog(sessions, sessionId), disk)
+    const tail = passive.slice(disk.length)
+    const before = inspect(disk)
+    // A source names the call it answers, by the call's position among the recorded calls.
+    const callOf = (seq: number) => before.calls.findIndex(c => c.seq === seq)
+    const repair = tail.map(e => ({ type: e.type,
+      ...e.type === 'tool/result' ? { sources: (e.sourceEventSeqs ?? []).map(callOf), turn: e.data.turn, step: e.data.step,
+        code: e.data.error?.code ?? null, id: e.data.message.toolCallId } : {},
+      ...e.type === 'turn/end' ? { reason: e.data.reason.kind } : {} }))
+    await check('coldRead', passive)
+    const cold = inspect(passive)
+    const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+    browser = await chromium.launch({ executablePath: process.env[`DSH_UNIT${number}_CHROMIUM`] ?? (existsSync(chrome) ? chrome : undefined) })
+    const page = await newEnglishPage(browser)
+    page.setDefaultTimeout(wait)
+    const open = () => openTranscript(page, second.url, workspaceId, sessionId)
+    if (scenario.visitPagedTranscript) await scenario.visitPagedTranscript(page, sessionId, open, passive, script)
+    else await open()
+    const coldCards = await shownCards(page)
+    // Reusing the original request adopts the session for writing without scheduling new work.
+    const adoptAccepted = await second.rpc('session/prompt', request)
+    await second.host.flush(sessionId)
+    const repaired = await physicalLog(sessions, sessionId)
+    const adopt = { accepted: adoptAccepted, prefixKept: same(repaired.slice(0, passive.length), passive),
+      appended: repaired.slice(passive.length).map(e => e.type),
+      running: (await second.rpc<{ running: boolean }>('session/state', { sessionId })).running }
+    await check('adopt', (await history(second.rpc)).events)
+    await page.reload()
+    const refreshed = await shownCards(page)
+    await check('refresh', (await history(second.rpc)).events)
+    await page.context().close()
+    await second.host.crash()
+    await check('kill', await physicalLog(sessions, sessionId))
+    const third = await boot(false)
+    const thirdRead = await history(third.rpc)
+    const reopened = { newProcess: new Set(hosts.map(h => h.pid)).size === 3, served: same(thirdRead.events, repaired),
+      disk: same(await physicalLog(sessions, sessionId), repaired),
+      active: (await third.rpc<{ active: boolean }>('session/state', { sessionId })).active }
+    await check('coldRead', thirdRead.events)
+    const strip = <T extends { seq: number }>(rows: T[]) => rows.map(({ seq: _seq, ...rest }) => rest)
+    const results = (rows: ReturnType<typeof inspect>['results']) => rows.map(({ seq, sources, ...rest }) =>
+      ({ ...rest, recorded: disk.some(e => e.seq === seq), sources: sources.map(callOf) }))
+    return {
+      accepted, frames, barrierEffects, crashPreserved, newProcess: second.host.pid !== first.host.pid,
+      passiveComplete: passiveRead.complete, readLeftDisk, prefixKept: same(passive.slice(0, disk.length), disk), repair,
+      declarations: strip(before.declarations), calls: strip(before.calls), before: results(before.results),
+      cold: results(cold.results),
+      errorCodes: cold.errorCodes, terminal: cold.terminal, cards: coldCards, refreshed, adopt, reopened,
+      finalEffects: await readEffects(), requests: provider.requests, providerErrors: provider.errors,
+    }
+  } catch (error) {
+    throw new Error(`${String(error)}\n${provider.errors.join('\n')}\n${hosts.at(-1)?.log().slice(-1800)}`, { cause: error })
+  } finally {
+    try { await browser?.close() } finally {
+      try { await Promise.all(hosts.map(h => h.close())) } finally {
+        try { await provider.close() } finally { await rm(world, { recursive: true, force: true }) }
+      }
+    }
+  }
+}

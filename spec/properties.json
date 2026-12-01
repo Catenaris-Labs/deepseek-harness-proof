@@ -563,7 +563,7 @@
     "id": "recovery.interrupted-step",
     "unit": 33,
     "claim": "从启动和已结算结果确定未知项；补出的结果必须有尚无结果的启动记录，修复操作不分派工具。",
-    "rules": "docs/history/recovery/unit33-interrupted-step.md",
+    "rules": "spec/recovery/unit33-interrupted-step.md",
     "theorems": [
       "Unit33.every_planned_unknown_has_unsettled_source"
     ],

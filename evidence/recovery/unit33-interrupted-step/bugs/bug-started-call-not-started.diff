@@ -1,0 +1,13 @@
+A started call without a result is recovered as never started.
+
+--- upstream/packages/core/session/src/repair.ts
++++ upstream/packages/core/session/src/repair.ts
+@@ -164,7 +164,7 @@
+     // Close calls before their step: providers reject dangling assistant calls,
+     // and Map insertion order preserves their transcript order.
+     for (const [callId, { turn, step, callSeq }] of this.pendingCalls) {
+-      const started = callSeq !== undefined
++      const started = callSeq === undefined && callSeq !== undefined
+       const message: ToolResultMessage = deepFreeze({
+         id: brandString<MessageId>(`${this.cause.kind}-tool-result-${callId}-${seq}`),
+         role: 'tool',

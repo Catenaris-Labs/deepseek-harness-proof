@@ -90,6 +90,11 @@ def restart_findings(row):
     return row["input"]["scenario"] in ("rejected", "split")
 
 
+def merged_step_cards(row):
+    """Units 33 and 36 on the original, issue 4: the two steps reusing one call ID share a card."""
+    return row["input"]["boundary"] in ("returned-RESULT_FRESH", "declared-before-start")
+
+
 def admitted_then_invalid(row):
     """Unit 13 strict D4: an invalid retry after its request ID was admitted, answered as accepted."""
     admitted = False
@@ -285,6 +290,16 @@ COMPARISONS = {
                expect={"original": (2, restart_findings, 2)},
                # run.sh loads unit 21's flush barrier.
                **{"with": ["evidence/recovery/unit21-host-crash-recovery"]}),
+    "33": dict(unit="evidence/recovery/unit33-interrupted-step", e2e="run.sh", flag="--observe",
+               binary="lean/properties/recovery/unit33-interrupted-step/.lake/build/bin/unit33-judge",
+               adapter=None, judge="judge-observe", cases=1,
+               observe=["accepted", "frames", "barrierEffects", "crashPreserved", "newProcess", "passiveComplete",
+                        "readLeftDisk", "prefixKept", "repair", "declarations", "calls", "before", "cold", "errorCodes",
+                        "terminal", "cards", "refreshed", "adopt", "reopened", "finalEffects", "requests",
+                        "providerErrors"],
+               expect={"original": (1, merged_step_cards, 1)},
+               # step-crash.ts loads unit 32's probe and unit 21's flush barrier.
+               **{"with": ["evidence/recovery/unit21-host-crash-recovery", "evidence/recovery/unit32-call-restart"]}),
     "26": dict(unit="evidence/shared", script="compare-call-visits.mjs", flag="--visits",
                binary="lean/properties/gate/unit26-call-identity/.lake/build/bin/unit26-judge",
                adapter=[], judge="judge-visits", cases=8),

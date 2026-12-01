@@ -1,0 +1,15 @@
+{
+  "unit": "evidence/recovery/unit33-interrupted-step",
+  "rules": "spec/recovery/unit33-interrupted-step.md",
+  "rulesSemantics": "U1–U5 rules snapshot",
+  "rulesModel": ["Unit33.judge", "Unit33.observe", "Unit33.Rules.Spec"],
+  "entries": [
+    {"semantics": "U2 crash recovery replays the prefix and closes unanswered calls", "path": "packages/core/session/README.md",
+     "section": "### Shared recovery", "model": ["Unit31.recoverySteps", "Unit33.Rules.u2"]},
+    {"semantics": "U2 a started call without a result becomes TOOL_OUTCOME_UNKNOWN linked to its tool/call", "path": "packages/core/session/src/repair.ts",
+     "from": "  results(): SessionEvent<'tool/result'>[] {", "until": "  }",
+     "model": ["Unit33.scriptedCards", "Unit33.Rules.u2"]},
+    {"semantics": "U4 cards are assembled per Turn, step and call", "path": "packages/client/ui-conversation/README.md",
+     "section": "## Conversation assembly", "model": ["Unit33.scriptedCards", "Unit33.Rules.u4"]}
+  ]
+}

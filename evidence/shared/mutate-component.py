@@ -51,6 +51,11 @@ MUTATIONS = {
             "packages/api/gateway/src/index.ts:685-705"]),
     "24-interaction": ("evidence/isolation/unit24-web-identity/bugs", ["packages/api/gateway/src/index.ts:468-501"]),
     "24-peer": ("evidence/isolation/unit24-web-identity/bugs", ["packages/api/gateway/src/index.ts:468-501"]),
+    "28": ("evidence/agents/unit28-sibling-agents/bugs",
+           ["packages/subagent/subagent/src/continuation-messages.ts:141-176",
+            "packages/subagent/subagent/src/assistant-output.ts:22-75"]),
+    "29": ("evidence/agents/unit29-sibling-cancel/bugs",
+           ["packages/core/tools/src/pipeline.ts:140-175", "packages/core/tools/src/pipeline.ts:236-300"]),
     "13": ("evidence/turns/unit13-prompt-dedup/bugs",
            ["packages/api/session-controller/src/commands.ts:323-416"]),
 }

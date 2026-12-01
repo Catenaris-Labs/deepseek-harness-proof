@@ -1,0 +1,68 @@
+[
+  {
+    "semantics": "K1 K3 user interrupts address only the child Session",
+    "source": {
+      "path": "packages/subagent/subagent/README.md",
+      "lines": [
+        26,
+        82
+      ],
+      "sha256": "7c0fa81137a263aae02f7e88fc0003414295d506d3cb584c46b9859136f50263",
+      "firstLine": "## Use this package",
+      "lastLine": "Every `SubagentError` carries one code from the closed `SubagentErrorCode` union in [`src/error.ts`](src/error.ts), which documents each condition. Starting without the `agents` service rejects with `CONTINUATION_UNAVAILABLE`; an available runtime rejects a missing or replaced parent with `UNAUTHORIZED`. Providers implementing neither execution method are rejected at registration with `UNSUPPORTED_CAPABILITY`; unsupported requested capabilities reject creation with the same code. If a provider is removed or replaced while directory resolution is pending, creation rejects with `PROVIDER_CHANGED` before invoking either provider; retry the delegation against the current registration. Every creation failure below is a `SubagentError`: a child beyond the requested depth rejects with the `SubagentDepthError` subclass and `DEPTH_EXCEEDED`, an invalid runtime `subagentDepth` with `INVALID_DEPTH`, a selected preset without the preset service with `PRESET_UNAVAILABLE` (an unknown or unloadable selected preset keeps the registry's `RemoteError` code), a local child without the working-directory service with `WORKING_DIRECTORY_UNAVAILABLE`, and an out-of-process child whose cwd is relative or not enterable with `INVALID_CWD`. A cold target whose persisted descriptor is corrupt rejects with `NOT_RESUMABLE`, and `structured_output` called while input is pending fails with `STRUCTURED_OUTPUT_PENDING_INPUT`. The caller signal cancels only unpublished work; after publication, `dispose()` cancels the exact activation and waits for its resource cleanup. Creation descendants continue independently; hosts must await `drainDescendants([root])` before disposing the root handle to stop all members and await pending startup. `result` settles after teardown and notifications, carrying output, optional structured data, and a stop reason; capture failures reject it after teardown. Cleanup failures reject `dispose()` and mark the lifecycle end as failed; the result promise and parent notification retain the captured execution result."
+    },
+    "model": [
+      "Unit29.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "K1 each execution keeps its own caller signal",
+    "source": {
+      "path": "packages/core/tools/src/pipeline.ts",
+      "lines": [
+        162,
+        165
+      ],
+      "sha256": "39cf0899821abab27c12c59ef68c26f841b4f5c559a1234663e04a70fa82d1bb",
+      "firstLine": "      this.cancellationStates.set(execution, {",
+      "lastLine": "      })"
+    },
+    "model": [
+      "Unit29.siblingSteps"
+    ]
+  },
+  {
+    "semantics": "K2 a started body drains before its outcome becomes ABORTED",
+    "source": {
+      "path": "packages/core/tools/src/pipeline.ts",
+      "lines": [
+        263,
+        293
+      ],
+      "sha256": "ed8a6326611be42eb9d8c51c53ec0de9d2e3b9866de2c43faa7917d92f8130c5",
+      "firstLine": "  private async dispatchToolBody(exec: MutableToolRunContext): Promise<ToolExecutionResult> {",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit29.siblingSteps",
+      "Unit29.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "K1–K3 rules snapshot",
+    "source": {
+      "path": "proof/spec/agents/unit29-sibling-cancel.md",
+      "lines": [
+        1,
+        9
+      ],
+      "sha256": "05080016f793c70d5d21df58d2d921d6aed41fb0bc750d2990d1567f10703409",
+      "firstLine": "# 单元 29 · 兄弟子会话复用调用 ID 时的取消与迟到结果",
+      "lastLine": "组件比较在一条真实工具管线上运行两个共享调用 ID 的调用，覆盖 K1–K3 的工具结果部分。真实 agent 管理器与父收件箱由 Chrome 用例检查。"
+    },
+    "model": [
+      "Unit29.judge",
+      "Unit29.Rules.Spec"
+    ]
+  }
+]

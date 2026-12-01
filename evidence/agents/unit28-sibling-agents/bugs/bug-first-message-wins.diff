@@ -1,0 +1,13 @@
+The first non-empty assistant message, not the last, becomes the child's output.
+
+--- upstream/packages/subagent/subagent/src/assistant-output.ts
++++ upstream/packages/subagent/subagent/src/assistant-output.ts
+@@ -32,7 +32,7 @@
+   push(event: SessionEvent): void {
+     if (event.type === 'assistant/message') {
+       const content = event.data.message.content
+-      if (content.length > 0) this.message = content
++      if (content.length > 0) this.message ??= content
+     }
+     if (event.type === 'assistant/message' || event.type === 'assistant/attempt') {
+       this.pushText(joinAssistantStreamText(event.data.stream))

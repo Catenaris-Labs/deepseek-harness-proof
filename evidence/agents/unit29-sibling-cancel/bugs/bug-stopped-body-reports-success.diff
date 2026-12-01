@@ -1,0 +1,15 @@
+A body that finishes after cancellation reports success.
+
+--- upstream/packages/core/tools/src/pipeline.ts
++++ upstream/packages/core/tools/src/pipeline.ts
+@@ -279,9 +279,7 @@
+       state.bodyInvoked = true
+       const returned = await tool.execute(exec.arguments, exec)
+       const result = this.createSuccessResult(exec, tool, returned)
+-      return isAborted(signal)
+-        ? toolAbortedResult(result)
+-        : result
++      return result
+     } catch (error: unknown) {
+       return isAborted(signal) && isUnclassifiedCancellation(error, signal)
+         ? toolErrorResult(error, { name: 'AbortError', code: TOOL_ABORTED })

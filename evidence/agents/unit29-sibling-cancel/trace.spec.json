@@ -1,0 +1,16 @@
+{
+  "unit": "evidence/agents/unit29-sibling-cancel",
+  "rules": "spec/agents/unit29-sibling-cancel.md",
+  "rulesSemantics": "K1–K3 rules snapshot",
+  "rulesModel": ["Unit29.judge", "Unit29.Rules.Spec"],
+  "entries": [
+    {"semantics": "K1 K3 user interrupts address only the child Session", "path": "packages/subagent/subagent/README.md",
+     "section": "## Use this package", "model": ["Unit29.Rules.Spec"]},
+    {"semantics": "K1 each execution keeps its own caller signal", "path": "packages/core/tools/src/pipeline.ts",
+     "from": "      this.cancellationStates.set(execution, {", "to": "      })",
+     "model": ["Unit29.siblingSteps"]},
+    {"semantics": "K2 a started body drains before its outcome becomes ABORTED", "path": "packages/core/tools/src/pipeline.ts",
+     "from": "  private async dispatchToolBody(exec: MutableToolRunContext)", "before": "Run around-dispatch and the tool body.",
+     "model": ["Unit29.siblingSteps", "Unit29.Rules.Spec"]}
+  ]
+}

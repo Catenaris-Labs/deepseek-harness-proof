@@ -655,7 +655,7 @@
     "id": "agents.sibling-agents",
     "unit": 28,
     "claim": "兄弟会话各自投影事件，父邮箱按完成顺序接收带发送者的通知。",
-    "rules": "docs/history/agents/unit28-sibling-agents.md",
+    "rules": "spec/agents/unit28-sibling-agents.md",
     "theorems": [
       "Unit28.mailbox_replay",
       "Unit28.replay_routes_to_child"
@@ -671,7 +671,7 @@
     "id": "agents.sibling-cancel",
     "unit": 29,
     "claim": "取消作用于选中的子调用，迟到返回不能替换终态或混入兄弟、父通知。",
-    "rules": "docs/history/agents/unit29-sibling-cancel.md",
+    "rules": "spec/agents/unit29-sibling-cancel.md",
     "theorems": [
       "Unit29.both_schedules_report_only_sibling_value"
     ],

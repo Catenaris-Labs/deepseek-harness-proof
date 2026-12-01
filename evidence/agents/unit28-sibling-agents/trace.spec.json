@@ -1,0 +1,16 @@
+{
+  "unit": "evidence/agents/unit28-sibling-agents",
+  "rules": "spec/agents/unit28-sibling-agents.md",
+  "rulesSemantics": "C1–C3 rules snapshot",
+  "rulesModel": ["Unit28.judge", "Unit28.Rules.Spec"],
+  "entries": [
+    {"semantics": "C2 C3 completion notices, actual senders and captured results", "path": "packages/subagent/subagent/README.md",
+     "section": "## Use this package", "model": ["Unit28.noticesAfter", "Unit28.Rules.Spec"]},
+    {"semantics": "C2 C3 the settlement notice names its child and carries its closing output", "path": "packages/subagent/subagent/src/continuation-messages.ts",
+     "from": "export function createSettlementMessage(", "to": "      senderSessionId: childId,",
+     "model": ["Unit28.noticesAfter"]},
+    {"semantics": "C3 the child's final output is its last non-empty assistant message", "path": "packages/subagent/subagent/src/assistant-output.ts",
+     "from": " * Canonical selection of a child's final assistant output.", "to": " * run's stop reason.",
+     "model": ["Unit28.noticesAfter", "Unit28.Rules.Spec"]}
+  ]
+}

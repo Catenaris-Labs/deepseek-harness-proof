@@ -1,0 +1,18 @@
+Cancellation state is shared by every call with the same call ID.
+
+--- upstream/packages/core/tools/src/pipeline.ts
++++ upstream/packages/core/tools/src/pipeline.ts
+@@ -159,10 +159,9 @@
+       this.deferredContexts.set(execution, deferredContexts)
+       this.contentFinalizers.set(execution, finalizerFor())
+       if (!rejected) this.contentProjectors.set(execution, capturedProjector)
+-      this.cancellationStates.set(execution, {
+-        callerSignal: signal,
+-        bodyInvoked: false,
+-      })
++      const byCall: Map<string, ToolCancellationState> = ((this as unknown as { byCall?: Map<string, ToolCancellationState> }).byCall ??= new Map())
++      if (!byCall.has(execution.callId)) byCall.set(execution.callId, { callerSignal: signal, bodyInvoked: false })
++      this.cancellationStates.set(execution, byCall.get(execution.callId) as ToolCancellationState)
+       if (rejected) {
+         // Cancellation takes precedence over an executor refusal.
+         if (signal.aborted) {

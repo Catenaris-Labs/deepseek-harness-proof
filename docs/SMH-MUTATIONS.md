@@ -279,6 +279,28 @@ Measured with smh `a1f8d71` from 2026-12-01. These units compare production comp
 | 29 | `bug-cancellation-by-call-id` | killed | killed | killed |
 | 29 | `bug-dispatch-ignores-wrapper-abort` | survived | survived | survived |
 | 29 | `bug-stopped-body-reports-success` | survived | survived | survived |
+| 39 framing | `bug-fragment-dropped-between-chunks` | killed | killed | killed |
+| 39 framing / physical | `bug-commit-before-decode` | survived | survived | survived |
+| 39 physical | `bug-strict-skips-malformed` | killed | killed | killed |
+| 39 physical | `bug-rows-after-damage-admitted` | killed | killed | killed |
+| 42 | `bug-system-message-admits` | killed | killed | killed |
+| 42 | `bug-stopped-turn-continuable` | killed | killed | killed |
+| 42 | `bug-earlier-step-failure-counts` | killed | killed | killed |
+| 42 | `bug-ending-survives-new-turn` | killed | killed | killed |
+| 42 | `bug-unknown-error-continuable` | killed | survived | killed |
+| 44 | `bug-admit-after-truncation` | killed | killed | killed |
+| 44 | `bug-no-separator-bytes` | killed | killed | killed |
+| 44 | `bug-truncated-flag-not-set` | killed | killed | killed |
+| 44 | `bug-array-brackets-free` | crashed | crashed | crashed |
+| 44 | `bug-diagnostic-not-reserved` | crashed | crashed | crashed |
+| 45 | `bug-cap-exclusive` | killed | killed | killed |
+| 45 | `bug-cap-one-over` | killed | killed | killed |
+| 45 | `bug-oversize-truncated` | killed | killed | killed |
+| 47 | `bug-local-fallback` | killed | killed | killed |
+| 47 | `bug-lost-transport-empty` | killed | killed | killed |
+| 52 | `bug-result-settles-oldest` | killed | killed | killed |
+| 52 | `bug-settled-event-stays-pending` | killed | killed | killed |
+| 52 | `bug-sender-only-delivery` | survived | survived | survived |
 
 Each unit 20 fixture reaches only its own source file, so the other fixture's patches are not reached and are listed once. The unit 14 claim fixture does not call the queue commands, so the three command patches are not reached there; they are listed under the changes fixture.
 
@@ -301,6 +323,13 @@ Unit 9's `bug-replay-new-event-id` is detected by the fixture's own assertion th
 | 24 peer | `api/gateway/src/index.ts:468-501` | 7/10 | 1 | 2 | 0 |
 | 28 | `subagent/subagent/src/continuation-messages.ts:141-176`, `assistant-output.ts:22-75` | 10/22 | 8 | 2 | 0 |
 | 29 | `core/tools/src/pipeline.ts:140-175, 236-300` | 5/23 | 12 | 6 | 0 |
+| 39 framing | `session/session-persistence-jsonl/src/format.ts:417-522` | 23/50 | 13 | 14 | 0 |
+| 39 physical | same range | 18/50 | 17 | 15 | 0 |
+| 42 | `api/session-controller/src/continuation.ts:9-60` | 23/24 | 0 | 0 | 0 |
+| 44 | `ptc-runtime/ptc-runtime-node/src/output-ledger.ts:5-70` | 33/39 | 6 | 0 | 0 |
+| 45 | `api/workspace-files/src/index.ts:303-319`, `fs/fs-local/src/index.ts:198-222` | 7/19 | 5 | 7 | 0 |
+| 47 | `ssh/fs-ssh/src/index.ts:66-68, 116-123` | 1/5 | 3 | 1 | 0 |
+| 52 | `api/gateway/src/index.ts:679-740` | 12/25 | 4 | 9 | 0 |
 
 Unit 17 also has two mutants whose reach smh could not decide (`pipeline.ts:222-223`, the final dispatch decision after the guards); reading them, the fixture's single call has no guards, so the changed condition decides the same way.
 
@@ -341,3 +370,10 @@ Unit 17 also has two mutants whose reach smh could not decide (`pipeline.ts:222-
 - **Unit 28, `bug-first-message-wins` and the output-selection mutants.** Each fixture child has one non-empty assistant message, so first, last and streamed fallback agree. Lines 145 and 163 (reach unknown) are default parameters and the structured-result branch, which the fixture never uses.
 - **Unit 29, `bug-dispatch-ignores-wrapper-abort`.** Both bodies have started before any stop, so the pre-dispatch check is never the deciding one.
 - **Unit 29, `bug-stopped-body-reports-success`.** The pipeline's completion stage also turns a body finishing after cancellation into `ABORTED`. The remaining survivors repeat unit 17's preparation and wrapper checks.
+- **Unit 39, `bug-commit-before-decode`.** It advances the committed byte count before a row decodes. The framing fixture has no undecodable rows, and the physical fixture observes event counts, not bytes. Each fixture reaches only some patches: framing never writes a malformed row, physical feeds whole lines.
+- **Unit 39, source.** Fragment buffering arithmetic (429–441), the finished flag (466–468) and the line counter (479) do not change the observed counts; the structural-admission and turn-end branches (485–516) need a damaged row followed by a turn end, which only the physical fixture's last case has.
+- **Unit 42, `bug-unknown-error-continuable`.** Which errors qualify is open (Q42a), so the judge accepts either answer; the model detects the change. The source mutant at line 28 (reach unknown) changes the projection's state version, which this fold never reads.
+- **Unit 44, crashed patches.** Without the array brackets or the diagnostic reservation, the ledger's own invariants fail and the fixture throws. The surviving source mutants change the image-entry branch (21), the empty-prefix push (31) and the success path with a completion value (41–43); the fixture has text entries only and no completion value.
+- **Unit 45, source.** Line 314's error-code test and 319's result fields concern errors other than `FS_TOO_LARGE` and the `offset`/`eof` fields, which the fixture does not observe; the byte-window branch (309, 317) and the local provider's size probe for special files (fs-local 212–213) are not reached.
+- **Unit 47, source.** Lines 118–119 map helper errors that carry a shared filesystem code; the fixture's only failure is a lost transport.
+- **Unit 52, `bug-sender-only-delivery`.** The fixture has one client, so the sender's delivery is the only one. Other survivors repeat unit 9's.

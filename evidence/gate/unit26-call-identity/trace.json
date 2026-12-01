@@ -1,0 +1,68 @@
+[
+  {
+    "semantics": "the call pipeline stages and their identity",
+    "source": {
+      "path": "packages/core/tools/README.md",
+      "lines": [
+        26,
+        98
+      ],
+      "sha256": "1928c7fc4cda4b19c72a94c9597f0d60df4d4acaed8fcc200e39ddaca74db714",
+      "firstLine": "## Use this package",
+      "lastLine": "A tool can retain pure `presentCall()` and `presentResult()` methods for Host-local consumers. The built-in Web Client does not consume those values. It selects a renderer through `tool.call.toolview` and derives card props from raw call arguments, result content, failure state, and persisted metadata. The [Client-derived presentation decision](../../../.agents/notes/implemented/architecture/2026-08-23-client-derived-tool-presentation.md) owns this transport split."
+    },
+    "model": [
+      "Unit26.stages",
+      "Unit26.trace",
+      "Unit26.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "an execution's identity is fixed when it is created",
+    "source": {
+      "path": "packages/core/tools/src/pipeline.ts",
+      "lines": [
+        117,
+        139
+      ],
+      "sha256": "862aabda5770bf7f6211f095c7bc29cb7a13d8c9b8a4089049233d716409e7b6",
+      "firstLine": "  private createExecution(exec: ToolExecutionInput): ScheduledToolPreparation | { kind: 'ready'; exec: MutableToolRunContext } {",
+      "lastLine": "      ...parent !== undefined ? { parent } : {},"
+    },
+    "model": [
+      "Unit26.stages"
+    ]
+  },
+  {
+    "semantics": "policy and guards decide before dispatch",
+    "source": {
+      "path": "packages/core/tools/src/pipeline.ts",
+      "lines": [
+        191,
+        230
+      ],
+      "sha256": "19239ad012ed1a8197eb1024a6679ec84eb1ed3d3843780f936ace7a633342b8",
+      "firstLine": "  async prepare(input: ToolExecutionInput): Promise<ScheduledToolPreparation> {",
+      "lastLine": "      return { kind: 'dispatch', exec }"
+    },
+    "model": [
+      "Unit26.trace"
+    ]
+  },
+  {
+    "semantics": "rules snapshot",
+    "source": {
+      "path": "proof/spec/gate/unit26-call-identity.md",
+      "lines": [
+        1,
+        9
+      ],
+      "sha256": "e28f81ac4d4629cf8f648fb4af1564c6214d282cd3830145a3b6ab71e7341e2c",
+      "firstLine": "# 单元 26 · 工具调用各阶段的身份",
+      "lastLine": "组件比较驱动生产工具管线，覆盖 I1、I2。I3 由真实 Web 用例检查。"
+    },
+    "model": [
+      "Unit26.Rules.Spec"
+    ]
+  }
+]

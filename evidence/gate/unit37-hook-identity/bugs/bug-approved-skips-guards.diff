@@ -1,0 +1,13 @@
+A call approved by a human skips the guards.
+
+--- upstream/packages/core/tools/src/pipeline.ts
++++ upstream/packages/core/tools/src/pipeline.ts
+@@ -211,7 +211,7 @@
+       if (decision.kind === 'cancel') {
+         return { kind: 'post-result', exec, result: toolAbortedBeforeDispatchResult() }
+       }
+-      const denial = decision.kind === 'allow' ? this.tools.checkGuards(exec) : decision
++      const denial = decision.kind === 'allow' ? (gate.kind === 'ask' ? undefined : this.tools.checkGuards(exec)) : decision
+       if (denial !== undefined) {
+         const { reason: denialReason, info: denialInfo } = denial
+         return {

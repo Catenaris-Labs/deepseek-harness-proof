@@ -97,6 +97,10 @@ MUTATIONS = {
                   ["packages/client/connection/src/rpc-host.ts"]),
     "25-jobs": ("evidence/isolation/unit25-revocation/bugs-jobs",
                 ["packages/experimental/liveshare/src/host/viewer-access-policy.ts:120-180"]),
+    "26": ("evidence/gate/unit26-call-identity/bugs",
+           ["packages/core/tools/src/pipeline.ts:117-235", "packages/core/tools/src/pipeline.ts:300-345"]),
+    "37": ("evidence/gate/unit37-hook-identity/bugs",
+           ["packages/core/tools/src/pipeline.ts:117-235", "packages/core/tools/src/pipeline.ts:300-345"]),
     "13": ("evidence/turns/unit13-prompt-dedup/bugs",
            ["packages/api/session-controller/src/commands.ts:323-416"]),
 }

@@ -94,7 +94,7 @@
     "id": "gate.call-identity",
     "unit": 26,
     "claim": "Native 和 PTC 身份按会话、调用、父与根核对；允许轨迹关联工具体和审计，拒绝没有工具体。",
-    "rules": "docs/history/gate/unit26-call-identity.md",
+    "rules": "spec/gate/unit26-call-identity.md",
     "theorems": [
       "Unit26.accepted_row_binds_execution_and_audit"
     ],
@@ -108,7 +108,7 @@
     "id": "gate.hook-identity",
     "unit": 37,
     "claim": "将审批、工具体入口、日志三方投影分别比较；可见字段冲突可判错配，缺少引用时判证据不足。",
-    "rules": "docs/history/gate/unit37-hook-identity.md",
+    "rules": "spec/gate/unit37-hook-identity.md",
     "theorems": [
       "Unit37.journal_cannot_decide_binding",
       "Unit37.Attribution.Native.toolSet_changed_after_approval"

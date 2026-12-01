@@ -1,0 +1,38 @@
+{
+  "unit": "evidence/gate/unit37-hook-identity",
+  "rules": "spec/gate/unit37-hook-identity.md",
+  "rulesSemantics": "rules snapshot",
+  "rulesModel": [
+    "Unit37.Rules.Spec"
+  ],
+  "entries": [
+    {
+      "semantics": "the call pipeline stages and their identity",
+      "path": "packages/core/tools/README.md",
+      "section": "## Use this package",
+      "model": [
+        "Unit37.stageBinding",
+        "Unit37.authorized",
+        "Unit37.Rules.Spec"
+      ]
+    },
+    {
+      "semantics": "an execution's identity is fixed when it is created",
+      "path": "packages/core/tools/src/pipeline.ts",
+      "from": "  private createExecution(exec: ToolExecutionInput)",
+      "to": "      ...parent !== undefined ? { parent } : {},",
+      "model": [
+        "Unit37.stageBinding"
+      ]
+    },
+    {
+      "semantics": "policy and guards decide before dispatch",
+      "path": "packages/core/tools/src/pipeline.ts",
+      "from": "  async prepare(input: ToolExecutionInput)",
+      "to": "      return { kind: 'dispatch', exec }",
+      "model": [
+        "Unit37.authorized"
+      ]
+    }
+  ]
+}

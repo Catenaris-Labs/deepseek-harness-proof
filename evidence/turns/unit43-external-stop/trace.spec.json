@@ -1,0 +1,13 @@
+{
+  "unit": "evidence/turns/unit43-external-stop",
+  "rules": "spec/turns/unit43-external-stop.md",
+  "rulesSemantics": "X1–X4 rules snapshot",
+  "rulesModel": ["Unit43.judge", "Unit43.observe", "Unit43.Rules.Spec"],
+  "entries": [
+    {"semantics": "X1–X4 cancellation is cooperative and quiescent; a success after cancellation is ABORTED", "path": "packages/core/tools/README.md",
+     "section": "## Use this package", "model": ["Unit43.trace", "Unit43.Rules.frames"]},
+    {"semantics": "X1 X3 the body receives the fused caller signal; a late success becomes ABORTED", "path": "packages/core/tools/src/pipeline.ts",
+     "from": "  private async dispatchToolBody(exec: MutableToolRunContext): Promise<ToolExecutionResult> {", "to": "      exec.signal = wrapperSignal",
+     "model": ["Unit43.trace", "Unit43.Rules.Spec"]}
+  ]
+}

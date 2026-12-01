@@ -1,0 +1,54 @@
+[
+  {
+    "semantics": "X1–X4 cancellation is cooperative and quiescent; a success after cancellation is ABORTED",
+    "source": {
+      "path": "packages/core/tools/README.md",
+      "lines": [
+        26,
+        98
+      ],
+      "sha256": "1928c7fc4cda4b19c72a94c9597f0d60df4d4acaed8fcc200e39ddaca74db714",
+      "firstLine": "## Use this package",
+      "lastLine": "A tool can retain pure `presentCall()` and `presentResult()` methods for Host-local consumers. The built-in Web Client does not consume those values. It selects a renderer through `tool.call.toolview` and derives card props from raw call arguments, result content, failure state, and persisted metadata. The [Client-derived presentation decision](../../../.agents/notes/implemented/architecture/2026-08-23-client-derived-tool-presentation.md) owns this transport split."
+    },
+    "model": [
+      "Unit43.trace",
+      "Unit43.Rules.frames"
+    ]
+  },
+  {
+    "semantics": "X1 X3 the body receives the fused caller signal; a late success becomes ABORTED",
+    "source": {
+      "path": "packages/core/tools/src/pipeline.ts",
+      "lines": [
+        263,
+        291
+      ],
+      "sha256": "e01052da51abfb9c051334701b98e2090d67e2334764aac271e15acdd7b4164c",
+      "firstLine": "  private async dispatchToolBody(exec: MutableToolRunContext): Promise<ToolExecutionResult> {",
+      "lastLine": "      exec.signal = wrapperSignal"
+    },
+    "model": [
+      "Unit43.trace",
+      "Unit43.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "X1–X4 rules snapshot",
+    "source": {
+      "path": "proof/spec/turns/unit43-external-stop.md",
+      "lines": [
+        1,
+        10
+      ],
+      "sha256": "440605fe9e2eadc8864ebbb3ee0330fec6619ed6eefa811adce1ef3727ce6348",
+      "firstLine": "# 单元 43 · 停止一个不响应取消的外部工具",
+      "lastLine": "组件比较在 vitest 中驱动生产 AgentLoop 和真实子进程，在每次写入、取消和结束后读取会话日志、信号和文件。X1–X4 都在这条轨迹中观察。"
+    },
+    "model": [
+      "Unit43.judge",
+      "Unit43.observe",
+      "Unit43.Rules.Spec"
+    ]
+  }
+]

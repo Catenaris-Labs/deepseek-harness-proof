@@ -1,0 +1,13 @@
+The body receives the wrapper's signal, not the caller's cancellation.
+
+--- upstream/packages/core/tools/src/pipeline.ts
++++ upstream/packages/core/tools/src/pipeline.ts
+@@ -272,7 +272,7 @@
+       fused.dispose()
+       return toolAbortedBeforeDispatchResult()
+     }
+-    exec.signal = signal
++    exec.signal = wrapperSignal
+     try {
+       const tool = this.resolveExecution(exec.name, exec.agent, exec.parent !== undefined, exec.toolSet)
+       if (!tool) throw new ToolNotFoundError(exec.name)

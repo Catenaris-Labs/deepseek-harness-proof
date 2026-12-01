@@ -318,6 +318,11 @@ COMPARISONS = {
                # Issue 9: a job still running at the crash gets no settlement record.
                expect={"original": (1, lambda row: row["input"]["mode"] == "running", 1)},
                **{"with": ["evidence/recovery/unit21-host-crash-recovery"]}),
+    "43": dict(unit="evidence/turns/unit43-external-stop", e2e="run.sh", flag="--observe",
+               binary="lean/properties/turns/unit43-external-stop/.lake/build/bin/unit43-judge",
+               adapter=None, judge="judge-observe", cases=3,
+               observe=["frames", "abortedMidway", "pendingEnds", "pendingResults", "starts", "results", "ends",
+                        "external", "requests"]),
     "26": dict(unit="evidence/shared", script="compare-call-visits.mjs", flag="--visits",
                binary="lean/properties/gate/unit26-call-identity/.lake/build/bin/unit26-judge",
                adapter=[], judge="judge-visits", cases=8),

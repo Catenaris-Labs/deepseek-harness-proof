@@ -468,7 +468,7 @@
     "id": "turns.external-stop",
     "unit": 43,
     "claim": "停止后等待外部工作排空；已落地的外部写入保留，取消结算后的迟到事件无效。",
-    "rules": "docs/history/turns/unit43-external-stop.md",
+    "rules": "spec/turns/unit43-external-stop.md",
     "theorems": [
       "Unit43.drained_run_ignores_late_events",
       "Unit43.cancellation_does_not_undo_external_write"

@@ -740,7 +740,7 @@
     "id": "ui.paged-unknown",
     "unit": 36,
     "claim": "区分磁盘上已有启动与浏览器窗口尚无启动；本步声明足以补卡头，结算仍未知，恢复操作不派发。",
-    "rules": "docs/history/ui/unit36-paged-unknown.md",
+    "rules": "spec/ui/unit36-paged-unknown.md",
     "theorems": [
       "Unit36.declaration_only_separates_card_policies",
       "Unit36.history_preserves_both"

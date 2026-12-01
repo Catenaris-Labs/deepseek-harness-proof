@@ -1,0 +1,15 @@
+{
+  "unit": "evidence/ui/unit36-paged-unknown",
+  "rules": "spec/ui/unit36-paged-unknown.md",
+  "rulesSemantics": "N1–N4 rules snapshot",
+  "rulesModel": ["Unit36.judge", "Unit36.observe", "Unit36.Rules.Spec"],
+  "entries": [
+    {"semantics": "N1 a started call without a result becomes TOOL_OUTCOME_UNKNOWN linked to its tool/call", "path": "packages/core/session/src/repair.ts",
+     "from": "  results(): SessionEvent<'tool/result'>[] {", "until": "  }",
+     "model": ["Unit31.recoverySteps", "Unit36.Rules.recovery"]},
+    {"semantics": "N2 N3 a card's head comes from its own step's start or declaration", "path": "packages/client/ui-chat/README.md",
+     "section": "## Summary", "model": ["Unit35.browserPages", "Unit36.Rules.stages"]},
+    {"semantics": "N4 cards are assembled per Turn, step and call", "path": "packages/client/ui-conversation/README.md",
+     "section": "## Conversation assembly", "model": ["Unit34.scriptedCards", "Unit36.Rules.both"]}
+  ]
+}

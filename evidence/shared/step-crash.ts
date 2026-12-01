@@ -311,7 +311,7 @@ export async function runStepCrash(scenario: Scenario) {
 }
 
 /** Cards as displayed: wait for the expected count, but report whatever the page shows. */
-async function shownCards(page: Page, count = 2) {
+export async function shownCards(page: Page, count = 2) {
   const rows = page.locator('[data-chat-flow]:visible [data-chat-call-id]:visible')
   try { return await cards(page, count) } catch {
     const observed = []

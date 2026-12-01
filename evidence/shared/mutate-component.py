@@ -121,6 +121,8 @@ MUTATIONS = {
            ["packages/session/session-persistence-jsonl/src/format.ts:417-522"]),
     # The original reproduces issue 4 here (cards); patches and mutants change cold repair.
     "33": ("evidence/recovery/unit33-interrupted-step/bugs", ["packages/core/session/src/repair.ts:53-200"]),
+    # The original reproduces issues 3 and 4 here (cards); the Host side is unit 33's recovery.
+    "36": ("evidence/recovery/unit33-interrupted-step/bugs", ["packages/core/session/src/repair.ts:53-200"]),
     "13": ("evidence/turns/unit13-prompt-dedup/bugs",
            ["packages/api/session-controller/src/commands.ts:323-416"]),
 }

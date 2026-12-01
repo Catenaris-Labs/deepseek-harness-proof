@@ -3,7 +3,7 @@ import { type StepScript } from './step-crash.ts'
 import { expect } from 'vitest'
 import type { Page } from 'playwright'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
-import { cards, inspect } from './step-crash.ts'
+import { cards, inspect, shownCards } from './step-crash.ts'
 
 const limit = 15000
 type HistoryPage = { cursor: number; hasMore: boolean; records: { type: string; event: SessionEvent }[] }
@@ -86,9 +86,9 @@ async function loadEarlierChatPage(page: Page) {
   await page.keyboard.press('Enter')
 }
 
-async function windowView(page: Page, events: SessionEvent[], count: number) {
+async function windowView(page: Page, events: SessionEvent[], count: number, observing = false) {
   const { declarations, calls, results } = inspect(events)
-  return { declarations, calls, results, cards: await cards(page, count) }
+  return { declarations, calls, results, cards: await (observing ? shownCards : cards)(page, count) }
 }
 
 function readPage(data: HistoryPage) {
@@ -98,14 +98,16 @@ function readPage(data: HistoryPage) {
 
 export async function observePagedCards(page: Page, sessionId: string, open: () => Promise<void>, journal: SessionEvent[],
     mode: 'together' | 'separate' | 'declaration-only', code: 'TOOL_NOT_STARTED' | 'TOOL_OUTCOME_UNKNOWN',
-    binary: string, script: StepScript) {
+    binary: string | null, script: StepScript) {
   const split = mode !== 'together'
-  const plan = JSON.parse(execFileSync(binary, ['--browser-pages'], {
+  // With no binary, the cards of each paging stage are reported instead of compared.
+  const plan = binary === null ? null : JSON.parse(execFileSync(binary, ['--browser-pages'], {
     input: JSON.stringify({id:1, input:{script, split, hideStart:mode === 'declaration-only'}}) + '\n', encoding:'utf8',
   })).output
   let index = 0
+  const stages: unknown[] = []
   function check(actual: Awaited<ReturnType<typeof cards>>) {
-    expect(actual).toEqual(plan[index++])
+    if (plan === null) { stages.push(actual); index++ } else expect(actual).toEqual(plan[index++])
   }
   const header = mode === 'declaration-only' ? journal.find(e => e.type === 'request/header') : undefined
   if (mode === 'declaration-only' && !header) throw new Error('Missing log-only control event')
@@ -118,7 +120,7 @@ export async function observePagedCards(page: Page, sessionId: string, open: () 
   const end = readPage(opening)
   expect(opening.hasMore).toBe(true)
   expect(end[header ? 1 : 0]).toMatchObject({ type: 'tool/result', data: { step: 2, error: { code } } })
-  const tail = await windowView(page, end, 1)
+  const tail = await windowView(page, end, 1, plan === null)
   check(tail.cards)
   await loadEarlierChatPage(page)
   await expect.poll(() => wire.older.length, { timeout: limit }).toBeGreaterThanOrEqual(1)
@@ -143,7 +145,7 @@ export async function observePagedCards(page: Page, sessionId: string, open: () 
     expect(oldest.before).toBe(previousEvents[0].seq)
     expect(oldest.response.cursor).toBe(oldest.through)
     expect(oldest.response.hasMore).toBe(false)
-    own = await windowView(page, [...previousEvents,...end], 1)
+    own = await windowView(page, [...previousEvents,...end], 1, plan === null)
     check(own.cards)
     wire.releaseOldest()
     olderEvents = [...readPage(oldest.response),...previousEvents]
@@ -154,7 +156,7 @@ export async function observePagedCards(page: Page, sessionId: string, open: () 
   // Apart from the single masked start in the isolated control, every event comes from the real journal.
   const expected = journal.filter(e => e.seq <= opening.cursor).map(e => header && e.seq === end[0].seq ? end[0] : e)
   expect(all).toEqual(expected)
-  const full = await windowView(page, all, 2)
+  const full = await windowView(page, all, 2, plan === null)
   check(full.cards)
   let naturalCards: Awaited<ReturnType<typeof cards>> | null = null
   if (split) {
@@ -163,14 +165,14 @@ export async function observePagedCards(page: Page, sessionId: string, open: () 
     await page.reload()
     await expect.poll(() => wire.natural.length, { timeout: limit }).toBe(2)
     expect(inspect(readPage(wire.natural[1]))).toEqual(inspect(natural))
-    const native = await cards(page, 1)
+    const native = await (plan === null ? shownCards : cards)(page, 1)
     check(native)
     naturalCards = native
     wire.allowNativePrepend()
     await loadEarlierChatPage(page)
-    check(await cards(page, 2))
+    check(await (plan === null ? shownCards : cards)(page, 2))
   }
-  expect(index).toBe(plan.length)
+  if (plan !== null) expect(index).toBe(plan.length)
   wire.finish()
-  return { tail, own, full, naturalCards }
+  return { tail, own, full, naturalCards, stages }
 }

@@ -1,0 +1,13 @@
+A step that ends with an unresolved call is accepted.
+
+--- upstream/packages/session/session-format-v3-to-v4/src/relationships.ts
++++ upstream/packages/session/session-format-v3-to-v4/src/relationships.ts
+@@ -89,7 +89,7 @@
+   }
+ 
+   closeTools(type: string): void {
+-    if (this.tools.size !== 0) throw new SessionFormatError(`${type} leaves unresolved tool call ${String(this.tools.keys().next().value)}`)
++    this.tools.clear()
+     this.tools.clear()
+   }
+ 

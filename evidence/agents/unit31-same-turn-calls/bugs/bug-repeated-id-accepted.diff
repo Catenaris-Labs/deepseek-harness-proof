@@ -1,0 +1,13 @@
+A batch that repeats an advertised call ID is accepted.
+
+--- upstream/packages/session/session-format-v3-to-v4/src/relationships.ts
++++ upstream/packages/session/session-format-v3-to-v4/src/relationships.ts
+@@ -157,7 +157,7 @@
+         const block = record(value, 'assistant content block')
+         if (block['type'] !== 'tool-call') continue
+         const id = text(block['id'], 'tool call id')
+-        if (this.tools.has(id)) throw new SessionFormatError(`assistant/message repeats advertised tool call ${id}`)
++        if (this.tools.has(id)) continue
+         this.tools.set(id, { name: block['name'], arguments: block['arguments'], started: false })
+       }
+       return

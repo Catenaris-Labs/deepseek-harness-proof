@@ -1,0 +1,52 @@
+[
+  {
+    "semantics": "I1 lifecycle relationship checks on readback",
+    "source": {
+      "path": "packages/session/session-format-v3-to-v4/src/relationships.ts",
+      "lines": [
+        160,
+        168
+      ],
+      "sha256": "92403001f09c92a7c6fbe3acc3c5345c6b7b78da7cfb8b3847b2ed6015ac8f9b",
+      "firstLine": "        if (this.tools.has(id)) throw new SessionFormatError(`assistant/message repeats advertised tool call ${id}`)",
+      "lastLine": "    if (pending === undefined) throw new SessionFormatError(`${event.type} ${id} has no advertised tool lifecycle`)"
+    },
+    "model": [
+      "Unit31.replayable",
+      "Unit31.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "I1 an ending step leaves no unresolved call",
+    "source": {
+      "path": "packages/session/session-format-v3-to-v4/src/relationships.ts",
+      "lines": [
+        92,
+        92
+      ],
+      "sha256": "a4ffc7f7b27dd472e5a75bb43004a0002ba7d74b071f30a98024d11d3c9247e1",
+      "firstLine": "    if (this.tools.size !== 0) throw new SessionFormatError(`${type} leaves unresolved tool call ${String(this.tools.keys().next().value)}`)",
+      "lastLine": "    if (this.tools.size !== 0) throw new SessionFormatError(`${type} leaves unresolved tool call ${String(this.tools.keys().next().value)}`)"
+    },
+    "model": [
+      "Unit31.replayable"
+    ]
+  },
+  {
+    "semantics": "I1–I3 rules snapshot",
+    "source": {
+      "path": "proof/spec/agents/unit31-same-turn-calls.md",
+      "lines": [
+        1,
+        9
+      ],
+      "sha256": "3b26f590668a9bb724e265dd4f9923c2e7c16b65ad9edf595b37e6cec97aea92",
+      "firstLine": "# 单元 31 · 同一轮的重复调用 ID 与工具卡",
+      "lastLine": "组件比较对回读校验器覆盖 I1 的判定条件。I2 和 I3 由真实 Host 与 Chrome 用例及运行时证书检查。"
+    },
+    "model": [
+      "Unit31.judge",
+      "Unit31.Rules.Spec"
+    ]
+  }
+]

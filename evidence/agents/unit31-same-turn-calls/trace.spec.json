@@ -1,0 +1,14 @@
+{
+  "unit": "evidence/agents/unit31-same-turn-calls",
+  "rules": "spec/agents/unit31-same-turn-calls.md",
+  "rulesSemantics": "I1–I3 rules snapshot",
+  "rulesModel": ["Unit31.judge", "Unit31.Rules.Spec"],
+  "entries": [
+    {"semantics": "I1 lifecycle relationship checks on readback", "path": "packages/session/session-format-v3-to-v4/src/relationships.ts",
+     "from": "        if (this.tools.has(id)) throw new SessionFormatError", "to": "    if (pending === undefined) throw new SessionFormatError",
+     "model": ["Unit31.replayable", "Unit31.Rules.Spec"]},
+    {"semantics": "I1 an ending step leaves no unresolved call", "path": "packages/session/session-format-v3-to-v4/src/relationships.ts",
+     "from": "    if (this.tools.size !== 0) throw new SessionFormatError", "to": "    if (this.tools.size !== 0) throw new SessionFormatError",
+     "model": ["Unit31.replayable"]}
+  ]
+}

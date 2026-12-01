@@ -1,0 +1,13 @@
+Eviction stops one chunk early, leaving the ring over capacity.
+
+--- upstream/packages/jobs/jobs-local/src/ring.ts
++++ upstream/packages/jobs/jobs-local/src/ring.ts
+@@ -74,7 +74,7 @@
+    * @param cap - retention cap in UTF-8 bytes.
+    */
+   trim(cap: number): void {
+-    while (this.retainedBytes > cap && this.chunks.length > 1) {
++    while (this.retainedBytes > cap && this.chunks.length > 2) {
+       const dropped = this.chunks.shift()
+       /* v8 ignore next -- the length guard proves shift() returns a chunk; the check only satisfies noUncheckedIndexedAccess. */
+       if (dropped === undefined) break

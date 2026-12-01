@@ -625,7 +625,7 @@
     "id": "recovery.job-follow",
     "unit": 40,
     "claim": "按 UTF-8 字节预算淘汰旧块，计算保留区间和续读文本；游标早于最早保留位置才报告缺口。",
-    "rules": "docs/history/recovery/unit40-job-follow.md",
+    "rules": "spec/recovery/unit40-job-follow.md",
     "theorems": [
       "Unit40.trimmed_end_is_original_end",
       "Unit40.reconnect_gap_iff"
@@ -705,7 +705,7 @@
     "id": "agents.same-turn-calls",
     "unit": 31,
     "claim": "批次写入与读取分别建模。任意完成排列下原日志可回读当且仅当批内 ID 唯一；拒绝重复批次保留可读历史。按发生位置分卡可分辨同轮分步复用。",
-    "rules": "docs/history/agents/unit31-same-turn-calls.md",
+    "rules": "spec/agents/unit31-same-turn-calls.md",
     "theorems": [
       "Unit31.original_batch_readable_iff_unique",
       "Unit31.occurrence_keys_separate_both_rows"

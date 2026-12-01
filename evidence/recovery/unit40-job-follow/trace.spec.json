@@ -1,0 +1,39 @@
+{
+  "unit": "evidence/recovery/unit40-job-follow",
+  "rules": "spec/recovery/unit40-job-follow.md",
+  "rulesSemantics": "J1\u2013J4 rules snapshot",
+  "rulesModel": [
+    "Unit40.judge",
+    "Unit40.Rules.Spec"
+  ],
+  "entries": [
+    {
+      "semantics": "J1\u2013J3 the bounded ring, absolute reads and evicted-output reporting",
+      "path": "docs/subsystems/jobs.md",
+      "section": "## The output ring",
+      "model": [
+        "Unit40.writeRing",
+        "Unit40.Rules.Spec"
+      ]
+    },
+    {
+      "semantics": "J1 eviction keeps the ring within its cap",
+      "path": "packages/jobs/jobs-local/src/ring.ts",
+      "from": "  trim(cap: number): void {",
+      "until": "  }",
+      "model": [
+        "Unit40.trim"
+      ]
+    },
+    {
+      "semantics": "J2 J3 reading from a byte offset",
+      "path": "packages/jobs/jobs-local/src/ring.ts",
+      "from": "  readFrom(from: number): JobOutputRead {",
+      "until": "  }",
+      "model": [
+        "Unit40.readChunks",
+        "Unit40.lost"
+      ]
+    }
+  ]
+}

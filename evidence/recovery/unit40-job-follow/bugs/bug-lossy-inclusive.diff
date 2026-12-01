@@ -1,0 +1,12 @@
+A read starting exactly at the earliest retained byte is reported as lossy.
+
+--- upstream/packages/jobs/jobs-local/src/ring.ts
++++ upstream/packages/jobs/jobs-local/src/ring.ts
+@@ -108,6 +108,6 @@
+         ...chunk.gapBefore !== undefined ? { gapBefore: chunk.gapBefore } : {},
+       })
+     }
+-    return { chunks, next: this.total, lossy: from < this.earliest }
++    return { chunks, next: this.total, lossy: from <= this.earliest }
+   }
+ }

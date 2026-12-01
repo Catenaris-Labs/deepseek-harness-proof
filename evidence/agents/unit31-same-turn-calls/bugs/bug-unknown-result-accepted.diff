@@ -1,0 +1,13 @@
+A result for an unadvertised call is accepted.
+
+--- upstream/packages/session/session-format-v3-to-v4/src/relationships.ts
++++ upstream/packages/session/session-format-v3-to-v4/src/relationships.ts
+@@ -165,7 +165,7 @@
+     const message = event.type === 'tool/result' ? record(data['message'], 'tool result message') : undefined
+     const id = text(message === undefined ? data['callId'] : message['toolCallId'], 'tool call id')
+     const pending = this.tools.get(id)
+-    if (pending === undefined) throw new SessionFormatError(`${event.type} ${id} has no advertised tool lifecycle`)
++    if (pending === undefined) return
+     if (message === undefined) {
+       if (pending.started || pending.name !== data['name'] || pending.arguments !== data['arguments']) {
+         throw new SessionFormatError(`tool/call ${id} does not match one advertised tool call`)

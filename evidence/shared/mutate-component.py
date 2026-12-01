@@ -81,6 +81,9 @@ MUTATIONS = {
             "packages/client/ui-conversation/src/client/conversation/location-index.ts"]),
     "34": ("evidence/recovery/unit34-unstarted-step/bugs",
            ["packages/core/session/src/fork.ts:21-30", "packages/core/session/src/repair.ts:53-200"]),
+    "31": ("evidence/agents/unit31-same-turn-calls/bugs",
+           ["packages/session/session-format-v3-to-v4/src/relationships.ts:85-200"]),
+    "40": ("evidence/recovery/unit40-job-follow/bugs", ["packages/jobs/jobs-local/src/ring.ts:25-112"]),
     "13": ("evidence/turns/unit13-prompt-dedup/bugs",
            ["packages/api/session-controller/src/commands.ts:323-416"]),
 }

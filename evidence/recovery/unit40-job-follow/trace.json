@@ -1,0 +1,69 @@
+[
+  {
+    "semantics": "J1–J3 the bounded ring, absolute reads and evicted-output reporting",
+    "source": {
+      "path": "docs/subsystems/jobs.md",
+      "lines": [
+        238,
+        271
+      ],
+      "sha256": "a5a0ee96a6b67ec2733e490d9d83278ae21a8f6a1c5a41e02d48bc7d47f456d3",
+      "firstLine": "## The output ring",
+      "lastLine": "```"
+    },
+    "model": [
+      "Unit40.writeRing",
+      "Unit40.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "J1 eviction keeps the ring within its cap",
+    "source": {
+      "path": "packages/jobs/jobs-local/src/ring.ts",
+      "lines": [
+        76,
+        93
+      ],
+      "sha256": "2ad2c46032b15e7d44096ee5a72bd2b0f35758e9c2350df5cf4ca20fc5947107",
+      "firstLine": "  trim(cap: number): void {",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit40.trim"
+    ]
+  },
+  {
+    "semantics": "J2 J3 reading from a byte offset",
+    "source": {
+      "path": "packages/jobs/jobs-local/src/ring.ts",
+      "lines": [
+        100,
+        112
+      ],
+      "sha256": "6e223e69a9db1e490751d2f7c217806e9bbfec02546d2a67e852be18b19a1dfa",
+      "firstLine": "  readFrom(from: number): JobOutputRead {",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit40.readChunks",
+      "Unit40.lost"
+    ]
+  },
+  {
+    "semantics": "J1–J4 rules snapshot",
+    "source": {
+      "path": "proof/spec/recovery/unit40-job-follow.md",
+      "lines": [
+        1,
+        10
+      ],
+      "sha256": "3e5394b912a5ca7de52edf2401b3ee261b65325b4681e610af63d1cf26d20eb6",
+      "firstLine": "# 单元 40 · 后台输出断线续读",
+      "lastLine": "组件比较对生产 `OutputRing` 覆盖 J1–J3。J4 和真实 WebSocket 由 Web 用例检查。"
+    },
+    "model": [
+      "Unit40.judge",
+      "Unit40.Rules.Spec"
+    ]
+  }
+]

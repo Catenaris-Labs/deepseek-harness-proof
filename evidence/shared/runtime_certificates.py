@@ -276,6 +276,7 @@ end ToolIdentityCertificate
         rows.append(((word(row["input"], ctor),), tup(*fields, boolean(o["readable"]), string(o["end"]))))
     check(31, "Batch", tag+"Writer", ["Word"], "WriterFrame", "writer "+flag, rows, controls=True,
           regression=fix(patched, "trigger x0", "writer false", "(frame x0).mpr h"))
+    stage_probe("evidence/shared/compare-predictions.mjs")
     readback = stage_probe("evidence/agents/unit31-same-turn-calls/compare-readback.mjs")
     rows = [(tuple(word(w, ctor) for w in row["input"]), boolean(row["output"]))
             for row in probe(host, readback, args=["--record"])]

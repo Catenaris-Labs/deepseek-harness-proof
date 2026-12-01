@@ -1,8 +1,6 @@
 // Compare the outstanding-ID projection in memory; no sessions are written.
-import { deepStrictEqual } from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
 import { assertV4LifecycleRelationships } from '../../../upstream/packages/session/session-format-v3-to-v4/src/relationships.ts'
+import { compareInputs } from '../../shared/compare-predictions.mjs'
 
 function words(alphabet, depth) {
   let layer = [[]]
@@ -39,21 +37,10 @@ function readable(ids, completions) {
 }
 
 const domain = words(['a', 'b', 'c'], 3)
-const record = process.argv.includes('--record')
-const requests = []
-const actual = []
-for (const ids of domain) {
-  for (const order of domain) {
-    const id = requests.length
-    requests.push(JSON.stringify({ id, input: { ids, order } }))
-    const output = readable(ids, order)
-    actual.push({ id, output })
-    if (record) console.log(JSON.stringify({input: [ids, order], output}))
-  }
-}
-if (!record) {
-  const binary = fileURLToPath(new URL('../../../lean/properties/agents/unit31-same-turn-calls/.lake/build/bin/unit31-judge', import.meta.url))
-  const raw = execFileSync(binary, ['--readable'], { input: requests.join('\n') + '\n', encoding: 'utf8' })
-  deepStrictEqual(raw.trimEnd().split('\n').map(line => JSON.parse(line)), actual)
-  console.log(`Compared ${actual.length} declaration/settlement pairs with the v4 relationship reader`)
+const inputs = domain.flatMap(ids => domain.map(order => ({ ids, order })))
+if (process.argv.includes('--record')) {
+  for (const { ids, order } of inputs) console.log(JSON.stringify({ input: [ids, order], output: readable(ids, order) }))
+} else {
+  await compareInputs(new URL('../../../lean/properties/agents/unit31-same-turn-calls/.lake/build/bin/unit31-judge', import.meta.url),
+    '--readable', inputs, ({ ids, order }) => readable(ids, order))
 }

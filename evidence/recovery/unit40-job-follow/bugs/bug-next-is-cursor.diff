@@ -1,0 +1,12 @@
+A read reports the requested cursor as the next position.
+
+--- upstream/packages/jobs/jobs-local/src/ring.ts
++++ upstream/packages/jobs/jobs-local/src/ring.ts
+@@ -108,6 +108,6 @@
+         ...chunk.gapBefore !== undefined ? { gapBefore: chunk.gapBefore } : {},
+       })
+     }
+-    return { chunks, next: this.total, lossy: from < this.earliest }
++    return { chunks, next: from, lossy: from < this.earliest }
+   }
+ }

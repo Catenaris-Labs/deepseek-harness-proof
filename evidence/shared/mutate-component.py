@@ -130,6 +130,7 @@ MUTATIONS = {
     # D1 shares unit 13's request deduplication; D3 shares unit 33's cold repair.
     "46": ("evidence/turns/unit13-prompt-dedup/bugs",
            ["packages/api/session-controller/src/commands.ts:323-416", "packages/core/session/src/repair.ts:53-200"]),
+    "50": ("evidence/isolation/unit50-ptc-network/bugs", ["packages/ptc-runtime/ptc-runtime-node/src/worker.ts:300-320"]),
     "13": ("evidence/turns/unit13-prompt-dedup/bugs",
            ["packages/api/session-controller/src/commands.ts:323-416"]),
 }

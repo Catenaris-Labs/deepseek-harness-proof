@@ -1,0 +1,13 @@
+Only a read-only Worker is confined; workspace-write runs unconfined.
+
+--- upstream/packages/ptc-runtime/ptc-runtime-node/src/worker.ts
++++ upstream/packages/ptc-runtime/ptc-runtime-node/src/worker.ts
+@@ -303,7 +303,7 @@
+     const argv = [executable, ...packaged ? [] : [heapFlag],
+       ...bootstrapArgs(this.ctx.fs, this.config.launch, this.config.maxMessageBytes)]
+     const policy = this.policy
+-    this.confined = policy.mode === 'danger-full-access' ? undefined : await this.ctx.sandbox.confine(argv, { ...policy, mode: policy.mode }, this.controller.signal)
++    this.confined = policy.mode !== 'read-only' ? undefined : await this.ctx.sandbox.confine(argv, { ...policy, mode: policy.mode }, this.controller.signal)
+     // oxlint-disable-next-line typescript/no-unnecessary-condition -- Confinement may yield while disposal closes the process.
+     if (this.closed) return
+     const env: NodeJS.ProcessEnv = Object.fromEntries(Object.keys(process.env)

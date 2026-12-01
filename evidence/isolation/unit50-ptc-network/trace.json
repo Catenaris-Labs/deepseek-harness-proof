@@ -1,0 +1,54 @@
+[
+  {
+    "semantics": "P1–P3 the PTC Worker runs under the resolved sandbox policy",
+    "source": {
+      "path": "packages/ptc-runtime/ptc-runtime-node/README.md",
+      "lines": [
+        26,
+        137
+      ],
+      "sha256": "8ee5b95619fae3eb7a9238d37b7bd941f6a74d5d7eb2f9155d952e9e5fe550c0",
+      "firstLine": "## Use this package",
+      "lastLine": "Program parse errors and thrown exceptions are `exception`; deadline expiry is `timeout`; cancellation is `abort`; unparsable or oversized control traffic and invalid program messages are `protocol`; unavailable confinement is `sandbox-unavailable`; early process exit, lost control transport or failed managed cleanup is `worker-exit`. Control I/O failures retain the transport diagnostic alongside the observed process exit status. An output-suppression send that rejects while the evaluation and control channel remain active fails the run as `protocol`. Output drained during termination remains bounded locally without sending further suppression notifications. The substrate-independent failure name remains `worker-exit` for process providers. When completion capture is enabled, lossy values are `invalid-output`, and a completion that cannot fit even without captured output is `output-limit`. Neither failure clears retained variables. Diagnostic truncation preserves the failure kind. Invalid or unsupported options and calls after disposal reject as caller misuse."
+    },
+    "model": [
+      "Unit50.routeRequest",
+      "Unit50.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "P1 a Worker outside danger-full-access is confined before it starts",
+    "source": {
+      "path": "packages/ptc-runtime/ptc-runtime-node/src/worker.ts",
+      "lines": [
+        306,
+        316
+      ],
+      "sha256": "f4791a8c992aad1b6140ae5e1b17e4a0c4bb72c8b33fb6a639194cc74b15c3c7",
+      "firstLine": "    this.confined = policy.mode === 'danger-full-access' ? undefined : await this.ctx.sandbox.confine(argv, { ...policy, mode: policy.mode }, this.controller.signal)",
+      "lastLine": "    const handle = this.ctx.subprocess.spawn({ argv: this.confined?.argv ?? argv, cwd, env, stdio: { stdin: 'ignore', stdout: 'pipe', stderr: 'pipe', control: 'pipe' }, graceMs: this.config.graceMs })"
+    },
+    "model": [
+      "Unit50.resolveRoute",
+      "Unit50.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "P1–P3 rules snapshot",
+    "source": {
+      "path": "proof/spec/isolation/unit50-ptc-network.md",
+      "lines": [
+        1,
+        9
+      ],
+      "sha256": "0fd954a1ff8626fd5ef523b4ca3b5fb48f097e83b1159581afae2761408ec229",
+      "firstLine": "# 单元 50 · Node PTC、固定资源代理与非回环目的端",
+      "lastLine": "组件比较在 vitest 中驱动真实 Node PTC 工作进程、Seatbelt、本地代理和目的服务，读取各跳的请求和 Worker 的结果。P1–P3 都在这条轨迹中观察。"
+    },
+    "model": [
+      "Unit50.judge",
+      "Unit50.observe",
+      "Unit50.Rules.Spec"
+    ]
+  }
+]

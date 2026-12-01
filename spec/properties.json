@@ -249,7 +249,7 @@
     "id": "isolation.ptc-network",
     "unit": 50,
     "claim": "先判工作进程的套接字权限，再判代理对资源的授权；两跳都通才可向指定服务交付。",
-    "rules": "docs/history/isolation/unit50-ptc-network.md",
+    "rules": "spec/isolation/unit50-ptc-network.md",
     "theorems": [
       "Unit50.forwarding_uses_only_configured_destination"
     ],

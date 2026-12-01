@@ -112,6 +112,10 @@ MUTATIONS = {
            ["packages/experimental/auto-review/src/index.ts:614-668",
             "packages/experimental/auto-review/src/index.ts:700-780"]),
     "27": ("evidence/agents/unit27-concurrent-lineage/bugs", ["packages/core/tool-executor-ptc/src/ptc.ts:470-560"]),
+    # The original reproduces issue 4 here (cards); patches and mutants change the Host only.
+    "30": ("evidence/agents/unit30-child-rewake/bugs",
+           ["packages/core/tools/src/pipeline.ts:263-292",
+            "packages/subagent/subagent/src/continuation-messages.ts:141-176"]),
     "13": ("evidence/turns/unit13-prompt-dedup/bugs",
            ["packages/api/session-controller/src/commands.ts:323-416"]),
 }

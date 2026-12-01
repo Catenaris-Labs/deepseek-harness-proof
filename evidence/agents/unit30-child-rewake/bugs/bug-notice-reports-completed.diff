@@ -1,0 +1,13 @@
+Every settlement notice reports the child as completed.
+
+--- upstream/packages/subagent/subagent/src/continuation-messages.ts
++++ upstream/packages/subagent/subagent/src/continuation-messages.ts
+@@ -169,7 +169,7 @@
+       kind: 'subagent-settled' as const,
+       form: 'notice' as const,
+       summary: boundContextSummary(summary),
+-      stopReason: terminal.stopReason,
++      stopReason: 'completed',
+       senderSessionId: childId,
+     },
+   })

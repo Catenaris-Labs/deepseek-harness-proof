@@ -1,0 +1,13 @@
+The settlement notice omits the child's closing output.
+
+--- upstream/packages/subagent/subagent/src/continuation-messages.ts
++++ upstream/packages/subagent/subagent/src/continuation-messages.ts
+@@ -157,7 +157,7 @@
+       { type: 'text' as const, text: summary },
+       ...omitClosingText
+         ? [{ type: 'text' as const, text: 'It sent you a message just before finishing, so its closing message is omitted.' }]
+-        : closingText.length === 0
++        : closingText.length >= 0
+           ? [{ type: 'text' as const, text: 'It left no closing message.' }]
+           : [{ type: 'text' as const, text: 'Its closing message:' }, ...closingText],
+       ...terminal.structured !== undefined

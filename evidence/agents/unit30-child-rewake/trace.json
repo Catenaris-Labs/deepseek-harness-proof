@@ -1,0 +1,106 @@
+[
+  {
+    "semantics": "W1 a body finishing after cancellation becomes ABORTED",
+    "source": {
+      "path": "packages/core/tools/README.md",
+      "lines": [
+        26,
+        98
+      ],
+      "sha256": "1928c7fc4cda4b19c72a94c9597f0d60df4d4acaed8fcc200e39ddaca74db714",
+      "firstLine": "## Use this package",
+      "lastLine": "A tool can retain pure `presentCall()` and `presentResult()` methods for Host-local consumers. The built-in Web Client does not consume those values. It selects a renderer through `tool.call.toolview` and derives card props from raw call arguments, result content, failure state, and persisted metadata. The [Client-derived presentation decision](../../../.agents/notes/implemented/architecture/2026-08-23-client-derived-tool-presentation.md) owns this transport split."
+    },
+    "model": [
+      "Unit30.finish",
+      "Unit30.Rules.w1"
+    ]
+  },
+  {
+    "semantics": "W2 a browser prompt addresses the child; a cold target resumes",
+    "source": {
+      "path": "packages/subagent/subagent/README.md",
+      "lines": [
+        76,
+        78
+      ],
+      "sha256": "e7218758e8d7665390c195e6a7859968dab8dbe47031189e274d31ec6e736b5f",
+      "firstLine": "### Messaging, interrupting, and discovering",
+      "lastLine": "`sendMessage()` lets the live root and resident continuable subagents contact any other root or continuable member in the same tree by Session id. The target receives Steer input at its next step or starts an idle turn. Only the cold target resumes, under the subagent tree root; its creation ancestors stay offline and the message retains its actual sender. `rootOf()` resolves the caller’s live root. Agent interruption requires ancestor authority. Browser prompts and user interrupts address only the child Session; the Gateway checks the corresponding action on that Session before any side effect. Parent or global grants do not imply child access. Prompts require a live subagent tree root; the creator may be offline. User interrupts perform no restoration and accept absent targets as no-ops. They select Queue or Steer and admit image batches through the attachment store; incompatible target models reject images. `listDescendants()` discovers members recursively through parent-owned `subagentCatalog` projections. It preserves catalog order, reads each reachable Session once, skips external leaves, and reports unreadable branches without activating Agents."
+    },
+    "model": [
+      "Unit30.wake",
+      "Unit30.Rules.w2"
+    ]
+  },
+  {
+    "semantics": "W3 the parent receives one completion notice per settled activation",
+    "source": {
+      "path": "packages/subagent/subagent/README.md",
+      "lines": [
+        32,
+        45
+      ],
+      "sha256": "27aa39eec8b820a410b8931b3b0df80c4bac257095f89db90dfd0d9dc2ee1536",
+      "firstLine": "### Enabling delegation",
+      "lastLine": "The tool returns the child's name immediately. The parent receives a completion notice when the background activation settles. Mounting the service alone enables no delegation."
+    },
+    "model": [
+      "Unit30.publish",
+      "Unit30.predict",
+      "Unit30.Rules.w3"
+    ]
+  },
+  {
+    "semantics": "W3 the notice carries the stop reason, sender and closing output",
+    "source": {
+      "path": "packages/subagent/subagent/src/continuation-messages.ts",
+      "lines": [
+        141,
+        176
+      ],
+      "sha256": "d25b2c98333a0d6fa41b36c6295d653fbce8c7ce37638d9f9b310e744d1d6ffd",
+      "firstLine": "export function createSettlementMessage(",
+      "lastLine": "}"
+    },
+    "model": [
+      "Unit30.publish",
+      "Unit30.Rules.notices"
+    ]
+  },
+  {
+    "semantics": "W4 tool cards are assembled per Turn and call",
+    "source": {
+      "path": "packages/client/ui-conversation/README.md",
+      "lines": [
+        29,
+        53
+      ],
+      "sha256": "1cd65bc95695d663450f9df12d3c9cb504f7a7e60ed56c4038243da44c0b4005",
+      "firstLine": "## Conversation assembly",
+      "lastLine": "Target packages declaration-merge their snapshot and Location data maps, then register with `ctx.uiConversation.events.register(...)` and `ctx.uiConversation.views.register(...)`. A target reads its Session-owned source with `ctx.uiConversation.binding(binding).target(targetId)`. Registrations are Cordis effects and their returned disposers remove the contribution from the same registry. The shared request inspection serves every target: `ctx.uiConversation.inspectSystemPrompt(previous, event)` interprets system messages and positional replacements as immutable loaded-surface state. It selects the last nonempty surviving system node in surface order, retains only surviving replacement positions for chained rewrites, and withholds the prompt after an unindexed older endpoint until prepend replay supplies its order. Target-owned Definitions retain historical cards independently. `ctx.uiConversation.inspectRequestPrompt(previous, header, system)` classifies request changes against that effective prompt; ordinary messages and stream chunks require no system-state work."
+    },
+    "model": [
+      "Unit30.render",
+      "Unit30.Rules.cards"
+    ]
+  },
+  {
+    "semantics": "W1–W4 rules snapshot",
+    "source": {
+      "path": "proof/spec/agents/unit30-child-rewake.md",
+      "lines": [
+        1,
+        10
+      ],
+      "sha256": "c66f8e0ed0aed8bb9b5a82aa4b68078c37a325a6aa1dab73c47a766f8c9ea9b7",
+      "firstLine": "# 单元 30 · 取消后唤醒同一子会话并复用调用 ID",
+      "lastLine": "组件比较驱动真实 Web Host 和 Chrome，在停止、唤醒、新工具启动和完成时读取父子两份持久化日志，并读取实时与刷新后的工具卡。原版在复用调用 ID 的 4 例中把两轮合成一张卡，违反 W4（问题 #4）。"
+    },
+    "model": [
+      "Unit30.judge",
+      "Unit30.observe",
+      "Unit30.Rules.Spec"
+    ]
+  }
+]

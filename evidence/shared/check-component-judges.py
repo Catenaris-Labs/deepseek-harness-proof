@@ -79,6 +79,11 @@ def owner_inspects(row):
     return "inspectOwner" in row["input"]["ops"]
 
 
+def reused_call_id(row):
+    """Unit 30 on the original, issue 4: the wake call reuses the cancelled call's ID."""
+    return row["input"]["reuse"]
+
+
 def admitted_then_invalid(row):
     """Unit 13 strict D4: an invalid retry after its request ID was admitted, answered as accepted."""
     admitted = False
@@ -255,6 +260,14 @@ COMPARISONS = {
                binary="lean/properties/agents/unit27-concurrent-lineage/.lake/build/bin/unit27-judge",
                adapter=None, judge="judge-observe", cases=4,
                observe=["paths", "checkpoints", "whileHeld", "a", "b", "distinctTokens"]),
+    "30": dict(unit="evidence/agents/unit30-child-rewake", e2e="run.sh", flag="--observe",
+               binary="lean/properties/agents/unit30-child-rewake/.lake/build/bin/unit30-judge",
+               adapter=None, judge="judge-observe", cases=5,
+               observe=["frames", "stopAccepted", "afterStop", "released", "woken", "whileDraining", "barrier",
+                        "bodies", "order", "requests", "returned", "header", "descriptors", "keys", "audit", "ends",
+                        "diskNotices", "modelNotices", "modelValues", "modelResults", "oldValueToModel",
+                        "oldValueOnDisk", "oldValueShown", "shown", "reloaded"],
+               expect={"original": (4, reused_call_id, 4)}),
     "26": dict(unit="evidence/shared", script="compare-call-visits.mjs", flag="--visits",
                binary="lean/properties/gate/unit26-call-identity/.lake/build/bin/unit26-judge",
                adapter=[], judge="judge-visits", cases=8),

@@ -1,0 +1,13 @@
+A body that returns after cancellation keeps its success value.
+
+--- upstream/packages/core/tools/src/pipeline.ts
++++ upstream/packages/core/tools/src/pipeline.ts
+@@ -279,7 +279,7 @@
+       state.bodyInvoked = true
+       const returned = await tool.execute(exec.arguments, exec)
+       const result = this.createSuccessResult(exec, tool, returned)
+-      return isAborted(signal)
++      return isAborted(signal) && false
+         ? toolAbortedResult(result)
+         : result
+     } catch (error: unknown) {

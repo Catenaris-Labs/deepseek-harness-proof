@@ -686,7 +686,7 @@
     "id": "agents.child-rewake",
     "unit": 30,
     "claim": "唤醒生成新轮，旧返回沿用旧槽；即使两个 callId 相等，两张卡仍各属自己的轮次。",
-    "rules": "docs/history/agents/unit30-child-rewake.md",
+    "rules": "spec/agents/unit30-child-rewake.md",
     "theorems": [
       "Unit30.stale_return_preserves_new_slot",
       "Unit30.reused_call_renders_cancel_then_success"

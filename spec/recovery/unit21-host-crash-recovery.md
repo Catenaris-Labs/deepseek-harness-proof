@@ -15,3 +15,7 @@
 恢复追加事件并保留已有日志前缀。对已完成冷恢复的同一份日志再次恢复，不重复追加事件。后续正常执行时，模型输入应包含保留下来的用户消息和原调用对应的工具结果，包括恢复生成的错误结果。
 
 [Lean 模型](../../lean/properties/recovery/unit21-host-crash-recovery/Unit21/Proofs.lean)把工具调用分为 `requested`、`recorded`、`result`，把输入分为 `queued`、`claimed`、`admitted`。`closeInterrupted` 定义轮次和工具结果修复，`restoreAdmission` 定义未完成输入领取的恢复。判定器将规格应用于五个实测崩溃窗口。复现步骤和实验范围见[验证报告](../../docs/history/recovery/unit21-host-crash-recovery.md)。
+
+## 问题
+
+- **Q21a**　已领取的输入所在步骤已经结束、却没有落盘对应的 `user/message` 时，冷恢复要不要恢复它？上表只说“已领取，尚无对应 `user/message`”时恢复。修复版在步骤已结束时不恢复。组件比较中的独立 judge 在这种情况下两种结果都接受。

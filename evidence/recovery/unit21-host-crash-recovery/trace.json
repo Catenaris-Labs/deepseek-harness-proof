@@ -1,0 +1,54 @@
+[
+  {
+    "semantics": "cold recovery closes interrupted turns and keeps the committed prefix",
+    "source": {
+      "path": "packages/core/agent-loop/README.md",
+      "lines": [
+        128,
+        136
+      ],
+      "sha256": "1fcd30bf65c975f388ab16f4a659be6880aa9e999e127169c1f6fca95a161155",
+      "firstLine": "### Failure and cancellation",
+      "lastLine": "</details>"
+    },
+    "model": [
+      "Unit21.restoredPrompts",
+      "Unit21.Rules.RestoreSpec"
+    ]
+  },
+  {
+    "semantics": "the closer restores claimed input and closes open tool calls",
+    "source": {
+      "path": "packages/core/session/src/repair.ts",
+      "lines": [
+        53,
+        98
+      ],
+      "sha256": "ce666cae084c0ef2bf485e833c8b80929300e0d39ea804f40096137d5145cfbe",
+      "firstLine": "export function openTurnClosers(events: readonly SessionEvent[], cause: OpenTurnCloseCause): SessionEvent[] {",
+      "lastLine": "}"
+    },
+    "model": [
+      "Unit21.restoredPrompts",
+      "Unit21.targetFrames"
+    ]
+  },
+  {
+    "semantics": "cold recovery table and Q21a rules snapshot",
+    "source": {
+      "path": "proof/spec/recovery/unit21-host-crash-recovery.md",
+      "lines": [
+        1,
+        21
+      ],
+      "sha256": "38eb5690e82cddd64dc167dd29e346e9d87353af817eae04b448ad5f7e6bb1dc",
+      "firstLine": "# 单元 21 · Host 崩溃与冷恢复规格",
+      "lastLine": "- **Q21a**　已领取的输入所在步骤已经结束、却没有落盘对应的 `user/message` 时，冷恢复要不要恢复它？上表只说“已领取，尚无对应 `user/message`”时恢复。修复版在步骤已结束时不恢复。组件比较中的独立 judge 在这种情况下两种结果都接受。"
+    },
+    "model": [
+      "Unit21.judge",
+      "Unit21.Rules.RestoreSpec",
+      "Unit21.Rules.TargetSpec"
+    ]
+  }
+]

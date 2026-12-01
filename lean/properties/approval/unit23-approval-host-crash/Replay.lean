@@ -9,4 +9,5 @@ def main (args : List String) : IO Unit :=
   | ["--decisions"] => Smh.serve Unit23.recoveredDecisions
   | ["--host"] => Smh.serve Unit23.hostFrames
   | ["judge-windows"] => Smh.serveSpec Unit23.Rules.Spec
+  | ["judge-decisions"] => Smh.serveSpec Unit23.Rules.RepairSpec
   | _ => throw (IO.userError "unknown mode")

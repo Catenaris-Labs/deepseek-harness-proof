@@ -1,0 +1,87 @@
+[
+  {
+    "semantics": "an approval pairs its asked and decided records by approval ID",
+    "source": {
+      "path": "docs/subsystems/approval.md",
+      "lines": [
+        81,
+        87
+      ],
+      "sha256": "3903c2cbc07269e138419910ef6c1e11e650f32e552d762acafffa31e0a7cdf3",
+      "firstLine": "## Dispatch and audit",
+      "lastLine": "<!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->"
+    },
+    "model": [
+      "Unit23.recoveredDecisions"
+    ]
+  },
+  {
+    "semantics": "a reply is valid only on the event stream that delivered its request",
+    "source": {
+      "path": "packages/api/gateway/src/index.ts",
+      "lines": [
+        468,
+        500
+      ],
+      "sha256": "24f793c7cf42dd5298d6262afb762a8706f062e54a790c6d81253468116499a3",
+      "firstLine": "  private async dispatchRpc(",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit23.windowDecisions",
+      "Unit23.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "results from a superseded delivery are no-ops",
+    "source": {
+      "path": "packages/api/gateway/src/index.ts",
+      "lines": [
+        685,
+        704
+      ],
+      "sha256": "1274ad0b720d3493f8692048f15115e337e12a5d8deda7bc8fdf93cb6353b698",
+      "firstLine": "  private receiveRemoteEventResult(",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit23.windowDecisions",
+      "Unit23.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "cold repair cancels approvals that were asked and not decided",
+    "source": {
+      "path": "packages/core/session/src/repair.ts",
+      "lines": [
+        100,
+        164
+      ],
+      "sha256": "afd3213e2c67d42c03670ee8e775f9a3d74e0db84a977f89a85a1036753b3e0e",
+      "firstLine": "export function openTurnClosers(events: readonly SessionEvent[], cause: OpenTurnCloseCause): SessionEvent[] {",
+      "lastLine": "}"
+    },
+    "model": [
+      "Unit23.recoveredDecisions",
+      "Unit23.Rules.RepairSpec"
+    ]
+  },
+  {
+    "semantics": "cold approval recovery and old-window rules snapshot",
+    "source": {
+      "path": "proof/spec/approval/unit23-approval-host-crash.md",
+      "lines": [
+        1,
+        9
+      ],
+      "sha256": "ce860c3ec2f402ea398f34c35eaffa4e509242a9f49d41a05e0cf5e7f5d37f54",
+      "firstLine": "# 单元 23 · 待批审批的 Host 冷恢复规格",
+      "lastLine": "[Lean 模型](../../lean/properties/approval/unit23-approval-host-crash/Unit23/Proofs.lean)定义审批的待批与终态、按身份接收答复、冷恢复和分派条件。实验使用普通 Native Bash 提权审批，在真实 `dsh web` 上复投真实 Chrome 窗口捕获的旧请求，独立读取持久化日志和工作区文件。"
+    },
+    "model": [
+      "Unit23.judge",
+      "Unit23.Rules.Spec",
+      "Unit23.Rules.RepairSpec"
+    ]
+  }
+]

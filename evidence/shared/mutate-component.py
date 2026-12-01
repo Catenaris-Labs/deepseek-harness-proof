@@ -84,6 +84,10 @@ MUTATIONS = {
     "31": ("evidence/agents/unit31-same-turn-calls/bugs",
            ["packages/session/session-format-v3-to-v4/src/relationships.ts:85-200"]),
     "40": ("evidence/recovery/unit40-job-follow/bugs", ["packages/jobs/jobs-local/src/ring.ts:25-112"]),
+    # The original reproduces issues 2 and 6 here; generated mutants only, against that baseline.
+    "21-restores": ("evidence/recovery/unit21-host-crash-recovery/bugs", ["packages/core/session/src/repair.ts:53-200"]),
+    "21-targets": ("evidence/recovery/unit21-host-crash-recovery/bugs", ["packages/core/session/src/repair.ts:53-200"]),
+    "23-decisions": ("evidence/approval/unit23-approval-host-crash/bugs-repair", ["packages/core/session/src/repair.ts:53-200"]),
     "13": ("evidence/turns/unit13-prompt-dedup/bugs",
            ["packages/api/session-controller/src/commands.ts:323-416"]),
 }

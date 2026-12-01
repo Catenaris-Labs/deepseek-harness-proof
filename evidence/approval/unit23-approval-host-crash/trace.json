@@ -50,6 +50,23 @@
     ]
   },
   {
+    "semantics": "cold repair cancels approvals that were asked and not decided",
+    "source": {
+      "path": "packages/core/session/src/repair.ts",
+      "lines": [
+        53,
+        98
+      ],
+      "sha256": "ce666cae084c0ef2bf485e833c8b80929300e0d39ea804f40096137d5145cfbe",
+      "firstLine": "export function openTurnClosers(events: readonly SessionEvent[], cause: OpenTurnCloseCause): SessionEvent[] {",
+      "lastLine": "}"
+    },
+    "model": [
+      "Unit23.recoveredDecisions",
+      "Unit23.Rules.RepairSpec"
+    ]
+  },
+  {
     "semantics": "cold approval recovery and old-window rules snapshot",
     "source": {
       "path": "proof/spec/approval/unit23-approval-host-crash.md",
@@ -63,7 +80,8 @@
     },
     "model": [
       "Unit23.judge",
-      "Unit23.Rules.Spec"
+      "Unit23.Rules.Spec",
+      "Unit23.Rules.RepairSpec"
     ]
   }
 ]

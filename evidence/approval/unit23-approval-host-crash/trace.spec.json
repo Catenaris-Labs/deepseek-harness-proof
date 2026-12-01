@@ -2,15 +2,49 @@
   "unit": "evidence/approval/unit23-approval-host-crash",
   "rules": "spec/approval/unit23-approval-host-crash.md",
   "rulesSemantics": "cold approval recovery and old-window rules snapshot",
-  "rulesModel": ["Unit23.judge", "Unit23.Rules.Spec"],
+  "rulesModel": [
+    "Unit23.judge",
+    "Unit23.Rules.Spec",
+    "Unit23.Rules.RepairSpec"
+  ],
   "entries": [
-    {"semantics": "an approval pairs its asked and decided records by approval ID", "path": "docs/subsystems/approval.md",
-     "section": "## Dispatch and audit", "model": ["Unit23.recoveredDecisions"]},
-    {"semantics": "a reply is valid only on the event stream that delivered its request", "path": "packages/api/gateway/src/index.ts",
-     "from": "  private async dispatchRpc(", "before": "  private async openWireStream(",
-     "model": ["Unit23.windowDecisions", "Unit23.Rules.Spec"]},
-    {"semantics": "results from a superseded delivery are no-ops", "path": "packages/api/gateway/src/index.ts",
-     "from": "  private receiveRemoteEventResult(", "before": "  private removeRemoteEventDelivery(",
-     "model": ["Unit23.windowDecisions", "Unit23.Rules.Spec"]}
+    {
+      "semantics": "an approval pairs its asked and decided records by approval ID",
+      "path": "docs/subsystems/approval.md",
+      "section": "## Dispatch and audit",
+      "model": [
+        "Unit23.recoveredDecisions"
+      ]
+    },
+    {
+      "semantics": "a reply is valid only on the event stream that delivered its request",
+      "path": "packages/api/gateway/src/index.ts",
+      "from": "  private async dispatchRpc(",
+      "before": "  private async openWireStream(",
+      "model": [
+        "Unit23.windowDecisions",
+        "Unit23.Rules.Spec"
+      ]
+    },
+    {
+      "semantics": "results from a superseded delivery are no-ops",
+      "path": "packages/api/gateway/src/index.ts",
+      "from": "  private receiveRemoteEventResult(",
+      "before": "  private removeRemoteEventDelivery(",
+      "model": [
+        "Unit23.windowDecisions",
+        "Unit23.Rules.Spec"
+      ]
+    },
+    {
+      "semantics": "cold repair cancels approvals that were asked and not decided",
+      "path": "packages/core/session/src/repair.ts",
+      "from": "export function openTurnClosers(",
+      "until": "}",
+      "model": [
+        "Unit23.recoveredDecisions",
+        "Unit23.Rules.RepairSpec"
+      ]
+    }
   ]
 }

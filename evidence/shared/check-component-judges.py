@@ -48,6 +48,25 @@ def fork_card_issues(row):
     return i["declarations"][1]["id"] == i["declarations"][0]["id"] or unstarted
 
 
+def claimed_unrecorded(row):
+    """Units 21 and 23 on the original, issue 2: a claimed message lacks its user/message."""
+    ops = row["input"]["ops"]
+    return "claim" in ops and "admit" not in ops
+
+
+def restorable_batch(row):
+    """Unit 21 on the original, issue 2: the claimed batch has input to restore."""
+    i = row["input"]
+    return not (i["admittedStep"] and i["admittedTurn"]) or bool(i.get("extraSteps") or i.get("extraTurns"))
+
+
+def open_approval(row):
+    """Unit 23 on the original, issue 6: an asked approval has no decision."""
+    ops = row["input"]["ops"]
+    decided = {op["id"] for op in ops if op["answer"] is not None}
+    return any(op["answer"] is None and op["id"] not in decided for op in ops)
+
+
 def admitted_then_invalid(row):
     """Unit 13 strict D4: an invalid retry after its request ID was admitted, answered as accepted."""
     admitted = False
@@ -173,6 +192,18 @@ COMPARISONS = {
     "40": dict(unit="evidence/recovery/unit40-job-follow", script="compare-ring.mjs", flag="--ring",
                binary="lean/properties/recovery/unit40-job-follow/.lake/build/bin/unit40-judge",
                adapter=None, judge="judge-ring", cases=1278, observe=["earliest", "next", "lossy", "texts"]),
+    "21-restores": dict(unit="evidence/shared", script="compare-cold-repair.mjs", flag="--restores",
+                        binary="lean/properties/recovery/unit21-host-crash-recovery/.lake/build/bin/unit21-judge",
+                        adapter=["--ops"], judge="judge-restores", cases=7,
+                        expect={"original": (1, claimed_unrecorded, 1)}),
+    "21-targets": dict(unit="evidence/shared", script="compare-cold-repair.mjs", flag="--targets",
+                       binary="lean/properties/recovery/unit21-host-crash-recovery/.lake/build/bin/unit21-judge",
+                       adapter=[], judge="judge-targets", cases=20,
+                       expect={"original": (18, restorable_batch, 18)}),
+    "23-decisions": dict(unit="evidence/shared", script="compare-cold-repair.mjs", flag="--decisions",
+                         binary="lean/properties/approval/unit23-approval-host-crash/.lake/build/bin/unit23-judge",
+                         adapter=["--ops"], judge="judge-decisions", cases=25,
+                         expect={"original": (16, open_approval, 16)}),
     "14-claims": dict(unit="evidence/turns/unit14-queue-claim", script="compare-claims.mjs", flag="--claims",
                       binary="lean/properties/turns/unit14-queue-claim/.lake/build/bin/unit14-judge",
                       adapter=[], judge="judge-claims", cases=496),

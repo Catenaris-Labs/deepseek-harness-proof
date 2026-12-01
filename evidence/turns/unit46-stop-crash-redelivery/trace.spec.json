@@ -1,0 +1,13 @@
+{
+  "unit": "evidence/turns/unit46-stop-crash-redelivery",
+  "rules": "spec/turns/unit46-stop-crash-redelivery.md",
+  "rulesSemantics": "D1–D4 rules snapshot",
+  "rulesModel": ["Unit46.judge", "Unit46.observe", "Unit46.Rules.Spec"],
+  "entries": [
+    {"semantics": "D3 cancellation is quiescent; a body cut by the crash has no result", "path": "packages/core/tools/README.md",
+     "section": "## Use this package", "model": ["Unit46.checkpoints", "Unit46.Rules.Spec"]},
+    {"semantics": "D3 a started call without a result becomes TOOL_OUTCOME_UNKNOWN linked to its tool/call", "path": "packages/core/session/src/repair.ts",
+     "from": "  results(): SessionEvent<'tool/result'>[] {", "until": "  }",
+     "model": ["Unit46.checkpoints", "Unit46.Rules.Spec"]}
+  ]
+}

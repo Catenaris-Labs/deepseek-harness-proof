@@ -1,17 +1,18 @@
-import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { tmpdir } from 'node:os'
 import { expect,it } from 'vitest'
 import WebSocket from 'ws'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
 import { model } from './unknown-result-provider.ts'
 import { authenticate, launchWebHost, physicalLog, type RealHost } from './web-host.ts'
+import { compareInputs, requestedInputs } from './compare-predictions.mjs'
 
 const unit = process.env.DSH_UNIT46_DIR!
 const wait = {timeout:12000}
-async function observe(url:string,sessionId:string) {
+async function follow(url:string,sessionId:string) {
   const login = await fetch(url,{redirect:'manual'})
   const cookie = login.headers.get('set-cookie')!.split(';')[0]
   const endpoint = new URL('/api/remote.mux',url)
@@ -31,10 +32,9 @@ async function observe(url:string,sessionId:string) {
     return socket
   } catch (error) {socket.terminate();throw error}
 }
-it.each(['pending','settled'])('keeps a single admission across disconnect, stop, crash and redelivery (%s)',async mode => {
-  const plan = JSON.parse(execFileSync(join(unit, '../../../lean/properties/turns/unit46-stop-crash-redelivery/.lake/build/bin/unit46-judge'), ['--predict'], {
-    input: JSON.stringify({id: 1, input: mode === 'settled'}) + '\n', encoding: 'utf8',
-  })).output
+// Observe one stop/crash interleaving. Hosts are reported as `first`, `second`, `third`;
+// nothing here consults the model.
+async function observe({ mode }: { mode: string }) {
   const world = await realpath(await mkdtemp(join(tmpdir(),'u46-')))
   const provider = await model()
   const hosts:RealHost[] = [], sockets:WebSocket[] = []
@@ -70,32 +70,26 @@ it.each(['pending','settled'])('keeps a single admission across disconnect, stop
     const req = {sessionId,requestId:randomUUID(),mode:'queue',content:[{type:'text',text:'U39_ORIGINAL'}]}
     const ops = ['deliver','disconnect','deliver','stop', ...(mode === 'settled' ? ['drain'] : []),
       'crash','reconnect','deliver','crash','reconnect','deliver']
-    const frames = JSON.parse(execFileSync(join(unit,'../../../lean/properties/turns/unit46-stop-crash-redelivery/.lake/build/bin/unit46-judge'), ['--steps'], {
-      input: JSON.stringify({id: 1, input: ops}) + '\n', encoding: 'utf8',
-    })).output
-    let cursor = 0
+    const frames: unknown[] = []
+    const receipts: unknown[] = []
     let messageId: string | undefined
     async function check(op: string, h: Awaited<ReturnType<typeof boot>>) {
-      expect(ops[cursor]).toBe(op)
       const {records} = await h.rpc<{records:{event:SessionEvent}[]}>('session/events',
         {address:{kind:'session',sessionId}, maxMessages:80})
       const log = records.map(r => r.event)
       const users = log.flatMap(e => e.type === 'user/message' && e.data.source.kind === 'user' ? [e.data] : [])
       messageId ??= users[0]?.id
-      for (const user of users) {
-        expect(user.id).toBe(messageId)
-        expect(user.source).toMatchObject({rpcId: req.requestId})
-      }
       const effects = (await readFile(join(world,'effects'),'utf8')).trim().split('\n').filter(Boolean).map(line => JSON.parse(line)[1])
-      expect({users: users.length, requests:provider.seen.length, effects,
+      frames.push({op, users: users.length, sameMessage: users.every(u => u.id === messageId && u.source.kind === 'user' && u.source.rpcId === req.requestId),
+        requests:provider.seen.length, effects,
         calls:log.flatMap(e => e.type === 'tool/call' ? [e.data.callId] : []),
         codes:log.flatMap(e => e.type === 'tool/result' ? [e.data.error?.code] : []),
         ends:log.flatMap(e => e.type === 'turn/end' ? [e.data.reason.kind] : []),
-      }).toEqual(frames[cursor++])
+      })
     }
-    const socket = await observe(a.url,sessionId)
+    const socket = await follow(a.url,sessionId)
     sockets.push(socket)
-    expect(await a.rpc('session/prompt',req)).toEqual({accepted:true})
+    receipts.push(await a.rpc('session/prompt',req))
     const checkpoint = (boundary:string) => a.host.messages.some(m => m.sessionId === sessionId && m.boundary === boundary)
     await expect.poll(() => checkpoint('effect-durable'),wait).toBe(true)
     await check('deliver', a)
@@ -103,9 +97,9 @@ it.each(['pending','settled'])('keeps a single admission across disconnect, stop
     socket.terminate()
     await disconnected
     await check('disconnect', a)
-    expect(await a.rpc('session/prompt',req)).toEqual({accepted:true})
+    receipts.push(await a.rpc('session/prompt',req))
     await check('deliver', a)
-    expect(await a.rpc('session/cancel',{sessionId})).toEqual({accepted:true})
+    receipts.push(await a.rpc('session/cancel',{sessionId}))
     await expect.poll(() => checkpoint('abort-received'),wait).toBe(true)
     await check('stop', a)
     if (mode === 'settled') {
@@ -116,54 +110,35 @@ it.each(['pending','settled'])('keeps a single admission across disconnect, stop
     await a.host.flush(sessionId)
     const original = await physicalLog(sessions,sessionId)
     const human = (events:readonly SessionEvent[]) => events.filter(e => e.type === 'user/message' && e.data.source.kind === 'user')
-    const source = human(original)[0].data
-    expect(source.source.rpcId).toBe(req.requestId)
-    expect(original.filter(e => e.type === 'turn/end')).toHaveLength(mode === 'settled' ? 1 : 0)
-    const checkpointRows = (rows: SessionEvent[]) => ({users: human(rows).length,
-      code: rows.flatMap(e => e.type === 'tool/result' ? [e.data.error?.code] : []).at(-1) ?? null})
-    expect(checkpointRows(original)).toEqual(plan[0])
+    const summary = (rows: SessionEvent[]) => ({users: human(rows).length,
+      code: rows.flatMap(e => e.type === 'tool/result' ? [e.data.error?.code] : []).at(-1) ?? null,
+      ends: rows.flatMap(e => e.type === 'turn/end' ? [e.data.reason.kind] : [])})
+    const beforeCrash = summary(original)
     await a.host.crash()
     const recovered:SessionEvent[][] = []
+    const reopened: unknown[] = []
     for (let n=0;n<2;n++) {
       const b = await boot()
       await check('crash', b) // first readable prefix of the new Host
-      sockets.push(await observe(b.url,sessionId))
+      sockets.push(await follow(b.url,sessionId))
       await check('reconnect', b)
-      expect(await b.rpc('session/prompt',req)).toEqual({accepted:true})
+      receipts.push(await b.rpc('session/prompt',req))
       await check('deliver', b)
       await b.host.flush(sessionId)
       const rows = await physicalLog(sessions,sessionId)
-      expect(rows.slice(0,original.length)).toEqual(original)
-      expect(human(rows)).toEqual(human(original))
-      expect(checkpointRows(rows)).toEqual(plan[n+1])
+      reopened.push({ prefixKept: JSON.stringify(rows.slice(0,original.length)) === JSON.stringify(original),
+        sameUsers: JSON.stringify(human(rows)) === JSON.stringify(human(original)), ...summary(rows) })
       recovered.push(rows)
       if (n === 0) await b.host.crash()
     }
-    expect(cursor).toBe(ops.length)
-    const [first,last] = recovered
-    const endings = (rows:SessionEvent[]) => rows.flatMap(e => e.type === 'turn/end' ? [e.data.reason.kind] : [])
-    expect(endings(first)).toHaveLength(1)
-    expect(endings(last)).toHaveLength(1)
+    const last = recovered[1]
     const calls = last.filter(e => e.type === 'tool/call'), results = last.filter(e => e.type === 'tool/result')
-    expect(calls).toHaveLength(1)
-    expect(results).toHaveLength(1)
-    expect(results[0].data.message.toolCallId).toBe(calls[0].data.callId)
-    expect(results[0].sourceEventSeqs).toHaveLength(1)
-    const physicalEffects = (await readFile(join(world,'effects'),'utf8')).trim().split('\n').map(line => JSON.parse(line))
-    expect(physicalEffects.map(([pid]) => pid)).toEqual([a.host.pid])
-    expect(provider.errors).toEqual([])
-    const trace = {admitted:human(last).length,modelRequests:provider.seen.length,effectIds:physicalEffects.map(([,id]) => id),
-      resultCode:results[0].data.error?.code,resultSource:results[0].sourceEventSeqs![0],callSeq:calls[0].seq,
-      ending:endings(first)[0],lastEnding:endings(last)[0],oldId:source.id,restoredId:human(last)[0].data.id}
-    function judge(output:object,reason?:string) {
-      const reply=execFileSync(join(unit,'../../../lean/properties/turns/unit46-stop-crash-redelivery/.lake/build/bin/unit46-judge'),{encoding:'utf8',input:JSON.stringify({id:1,input:mode,output})+'\n'})
-      expect(JSON.parse(reply),JSON.stringify(output)).toMatchObject(reason ? {verdict:'reject',reason} : {verdict:'accept'})
-    }
-    judge(trace)
-    judge({...trace,restoredId:'changed'},'admission')
-    judge({...trace,effectIds:[...trace.effectIds,'u39-old']},'replay')
-    judge({...trace,lastEnding:'completed'},'terminal')
-    judge({...trace,resultSource:trace.callSeq+1},'result')
+    const pid = (n: number) => ['first', 'second', 'third'][hosts.findIndex(h => h.pid === n)] ?? 'other'
+    const physicalEffects = (await readFile(join(world,'effects'),'utf8')).trim().split('\n').map(line => JSON.parse(line) as [number, string])
+    return { receipts, frames, beforeCrash, reopened, calls: calls.length,
+      results: results.map(r => ({ sameCall: r.data.message.toolCallId === calls[0]?.data.callId,
+        linked: JSON.stringify(r.sourceEventSeqs) === JSON.stringify([calls[0]?.seq]), code: r.data.error?.code ?? null })),
+      effects: physicalEffects.map(([n, id]) => [pid(n), id]), modelRequests: provider.seen.length, providerErrors: provider.errors }
   } finally {
     for (const socket of sockets) socket.terminate()
     await writeFile(join(world,'release'),'cleanup')
@@ -171,4 +146,10 @@ it.each(['pending','settled'])('keeps a single admission across disconnect, stop
       try {await provider.close()} finally {await rm(world,{recursive:true,force:true})}
     }
   }
-},65000)
+}
+
+const modes = ['pending', 'settled'].map(mode => ({ mode }))
+const inputs = (requestedInputs() as typeof modes | undefined) ?? modes
+it.each(inputs)('keeps a single admission across disconnect, stop, crash and redelivery ($mode)', input =>
+  compareInputs(pathToFileURL(join(unit, '../../../lean/properties/turns/unit46-stop-crash-redelivery/.lake/build/bin/unit46-judge')),
+    '--observe', [input], observe), 65_000)

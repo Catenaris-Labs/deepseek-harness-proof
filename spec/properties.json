@@ -483,7 +483,7 @@
     "id": "turns.stop-crash-redelivery",
     "unit": 46,
     "claim": "断线、重投、停止、排空及崩溃可交错；去重身份保持，落盘前后决定恢复未知或已取消，后来事件不能改写终态。",
-    "rules": "docs/history/turns/unit46-stop-crash-redelivery.md",
+    "rules": "spec/turns/unit46-stop-crash-redelivery.md",
     "theorems": [
       "Unit46.admission_bound",
       "Unit46.terminal_settlement_survives_every_suffix"

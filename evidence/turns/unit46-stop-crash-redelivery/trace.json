@@ -1,0 +1,54 @@
+[
+  {
+    "semantics": "D3 cancellation is quiescent; a body cut by the crash has no result",
+    "source": {
+      "path": "packages/core/tools/README.md",
+      "lines": [
+        26,
+        98
+      ],
+      "sha256": "1928c7fc4cda4b19c72a94c9597f0d60df4d4acaed8fcc200e39ddaca74db714",
+      "firstLine": "## Use this package",
+      "lastLine": "A tool can retain pure `presentCall()` and `presentResult()` methods for Host-local consumers. The built-in Web Client does not consume those values. It selects a renderer through `tool.call.toolview` and derives card props from raw call arguments, result content, failure state, and persisted metadata. The [Client-derived presentation decision](../../../.agents/notes/implemented/architecture/2026-08-23-client-derived-tool-presentation.md) owns this transport split."
+    },
+    "model": [
+      "Unit46.checkpoints",
+      "Unit46.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "D3 a started call without a result becomes TOOL_OUTCOME_UNKNOWN linked to its tool/call",
+    "source": {
+      "path": "packages/core/session/src/repair.ts",
+      "lines": [
+        157,
+        197
+      ],
+      "sha256": "9719fe91d48c28cd8e1e78515987ffdf8f49324100245bc46f639a423bde38bb",
+      "firstLine": "  results(): SessionEvent<'tool/result'>[] {",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit46.checkpoints",
+      "Unit46.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "D1–D4 rules snapshot",
+    "source": {
+      "path": "proof/spec/turns/unit46-stop-crash-redelivery.md",
+      "lines": [
+        1,
+        10
+      ],
+      "sha256": "043854ed71ddaa9c3a8113f2bb1832deefa99f02117b5a3028d37302a893c1af",
+      "firstLine": "# 单元 46 · 断线、同请求重投、停止与崩溃的组合",
+      "lastLine": "组件比较驱动三个真实 Host 进程、WebSocket 订阅和本地模型服务，在每次投递、断线、停止、排空、崩溃和重连后读取日志、工具效果和模型请求。D1–D4 都在这条轨迹中观察。"
+    },
+    "model": [
+      "Unit46.judge",
+      "Unit46.observe",
+      "Unit46.Rules.Spec"
+    ]
+  }
+]

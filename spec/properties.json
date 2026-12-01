@@ -548,7 +548,7 @@
     "id": "recovery.call-restart",
     "unit": 32,
     "claim": "从已关闭日志恢复会话后可追加合法的新轮；分步复用的两次调用恢复各自的卡片。",
-    "rules": "docs/history/recovery/unit32-call-restart.md",
+    "rules": "spec/recovery/unit32-call-restart.md",
     "theorems": [
       "Unit32.rejected_history_accepts_valid_followup",
       "Unit32.recovered_steps_keep_two_cards"

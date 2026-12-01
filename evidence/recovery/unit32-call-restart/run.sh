@@ -7,7 +7,8 @@ upstream_dir=$(CDPATH='' cd -- "${DSH_UNIT32_UPSTREAM:-$unit_dir/../../../upstre
 
 stage=$(mktemp -d "$upstream_dir/apps/web/tests/call-restart-proof.XXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
-cp -- "$unit_dir/call-restart.e2e.ts" "$unit_dir/../../shared/web-host.ts" "$stage/"
+cp -- "$unit_dir/call-restart.e2e.ts" "$unit_dir/../../shared/web-host.ts" "$unit_dir/../../shared/compare-predictions.mjs" \
+  "$unit_dir/../../shared/probe-stream.mjs" "$stage/"
 
 cd -- "$upstream_dir"
 DSH_SNAPSHOT=replay DSH_UNIT32_PROBE="$unit_dir/probe.mjs" DSH_UNIT32_JUDGE="$unit_dir/../../../lean/properties/recovery/unit32-call-restart/.lake/build/bin/unit32-judge" \

@@ -1,0 +1,88 @@
+[
+  {
+    "semantics": "K1 the log is read back as recorded",
+    "source": {
+      "path": "packages/core/session/README.md",
+      "lines": [
+        64,
+        68
+      ],
+      "sha256": "d04d7c00fc6706408a872771a197327251212745740c24a8811ebcda782fabc1",
+      "firstLine": "### Read the log",
+      "lastLine": "Session log positions use two numeric types. `SessionSeq` identifies an existing event or inclusive event watermark; `SessionLogOffset` identifies a gap, prefix length, or read boundary and may equal the event count. `SessionSeqCursor` adds the `-1` “no event yet” value, while `OptionalSessionSeq` uses `null` when absence is data. The constructors validate non-negative safe integers, and the brands disappear at runtime, so durable JSON and wire values remain ordinary numbers."
+    },
+    "model": [
+      "Unit32.recover",
+      "Unit32.Rules.k1"
+    ]
+  },
+  {
+    "semantics": "K4 history is derived from the recorded events",
+    "source": {
+      "path": "packages/core/session/README.md",
+      "lines": [
+        44,
+        62
+      ],
+      "sha256": "ade6df2ca032e851baa76de22fe9e678a317e5b1cb53ff09a3e5be939f95f7ce",
+      "firstLine": "### Append and derive",
+      "lastLine": "`system/message` holds the rendered system prompt: the first one is surface node 0, the prepared call capability governs admission, with a non-empty rendering consolidated at the first system node on an incapable route or appended after cached history inside a continuing `in-history` series; empty system nodes project to no message, so clearing the prompt requires logged empty replacements of all active system nodes, not just the latest; the surface fold rejects a replacement covering node 0 while it is a `system/message` unless the replacing event is itself a `system/message` over exactly that node, while later system nodes carry no protection and a compaction range may shadow them ([decision](../../../.agents/notes/implemented/architecture/2026-09-02-system-prompt-as-surface-node.md))."
+    },
+    "model": [
+      "Unit32.applyTurn",
+      "Unit32.Rules.k4"
+    ]
+  },
+  {
+    "semantics": "K3 cards are assembled from the recorded calls and results",
+    "source": {
+      "path": "packages/client/ui-conversation/README.md",
+      "lines": [
+        29,
+        53
+      ],
+      "sha256": "1cd65bc95695d663450f9df12d3c9cb504f7a7e60ed56c4038243da44c0b4005",
+      "firstLine": "## Conversation assembly",
+      "lastLine": "Target packages declaration-merge their snapshot and Location data maps, then register with `ctx.uiConversation.events.register(...)` and `ctx.uiConversation.views.register(...)`. A target reads its Session-owned source with `ctx.uiConversation.binding(binding).target(targetId)`. Registrations are Cordis effects and their returned disposers remove the contribution from the same registry. The shared request inspection serves every target: `ctx.uiConversation.inspectSystemPrompt(previous, event)` interprets system messages and positional replacements as immutable loaded-surface state. It selects the last nonempty surviving system node in surface order, retains only surviving replacement positions for chained rewrites, and withholds the prompt after an unindexed older endpoint until prepend replay supplies its order. Target-owned Definitions retain historical cards independently. `ctx.uiConversation.inspectRequestPrompt(previous, header, system)` classifies request changes against that effective prompt; ordinary messages and stream chunks require no system-state work."
+    },
+    "model": [
+      "Unit32.predictedCards",
+      "Unit32.Rules.k3"
+    ]
+  },
+  {
+    "semantics": "K1 the JSONL reader decodes committed records on cold open",
+    "source": {
+      "path": "packages/session/session-persistence-jsonl/src/format.ts",
+      "lines": [
+        414,
+        443
+      ],
+      "sha256": "8acf52bdcc45fe31778df82b29b39480237ef875bd0a1aed7c9938396ccc772f",
+      "firstLine": "   * Consume the next raw plaintext chunk, retaining only an incomplete final record.",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit32.recover",
+      "Unit32.Rules.k1"
+    ]
+  },
+  {
+    "semantics": "K1–K4 rules snapshot",
+    "source": {
+      "path": "proof/spec/recovery/unit32-call-restart.md",
+      "lines": [
+        1,
+        10
+      ],
+      "sha256": "0f8fb1c2b3423a7c6ee273de4c2c2cfadae88fe305cdc6eb926dc52429860e2a",
+      "firstLine": "# 单元 32 · 重启后继续会话与恢复工具卡片",
+      "lastLine": "组件比较驱动两个真实 Host 进程、一个本地模型服务和 Chrome，在每个阶段读取日志、工具体执行记录和模型请求。K1–K4 都在这条轨迹中观察。原版在两个场景都违反规则：被拒绝批次的日志在重启后无法冷读（违反 K1，问题 [#1](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/1)），分步复用 ID 的两张卡合成一张（违反 K3，问题 [#4](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/4)）。"
+    },
+    "model": [
+      "Unit32.judge",
+      "Unit32.observe",
+      "Unit32.Rules.Spec"
+    ]
+  }
+]

@@ -1,16 +1,17 @@
-import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { chromium, type Browser, type Page } from 'playwright'
 import { expect, it } from 'vitest'
 import { expandAssistantStream } from '@deepseek-ai/dsh-llm'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
 import { expandTurnProcesses, newEnglishPage, revealNavigationDrawer } from '../support.ts'
 import { authenticate, launchWebHost, physicalLog, type RealHost } from './web-host.ts'
+import { compareInputs, requestedInputs } from './compare-predictions.mjs'
 
 const wait = 18_000
 const probe = 'unit32_probe'
@@ -37,7 +38,7 @@ function wire(blocks: string[]) {
 
 async function startProvider() {
   let generation = 1
-  const requests: { generation: number; prompt: string; results: string[] }[] = []
+  const requests: { generation: number; prompt: string; results: string[]; earlierTools?: number; foreignResults: number }[] = []
   const errors: string[] = []
   const server = createServer(async (req, res) => {
     try {
@@ -53,15 +54,15 @@ async function startProvider() {
         const promptIndex = blocks.findLastIndex(b => b.type === 'text' && Object.values(prompts).some(p => p === b.text))
         const prompt = blocks[promptIndex]?.text
         if (!prompt) throw new Error('Missing fixture prompt')
-        if (prompt === prompts.fresh) {
-          const old = blocks.slice(0, promptIndex)
-          expect(old.filter(b => b.type === 'text' && b.text === prompts.rejected)).toHaveLength(1)
-          expect(old.filter(b => b.type === 'tool_use' || b.type === 'tool_result')).toEqual([])
-        }
+        // After restart: whether the earlier prompt is kept and its rejected calls are left out.
+        const old = blocks.slice(0, promptIndex)
+        const earlier = prompt === prompts.fresh ? {
+          earlierPrompts: old.filter(b => b.type === 'text' && b.text === prompts.rejected).length,
+          earlierTools: old.filter(b => b.type === 'tool_use' || b.type === 'tool_result').length } : {}
         const results = blocks.slice(promptIndex + 1).filter(b => b.type === 'tool_result')
-        expect(results.every(b => b.tool_use_id === shared)).toBe(true)
         const values = results.flatMap(b => JSON.stringify(b.content).match(/RESULT_(?:ALPHA|BETA|FRESH)/gu) ?? [])
-        requests.push({ generation, prompt, results: values })
+        requests.push({ generation, prompt, results: values, ...earlier,
+          foreignResults: results.filter(b => b.tool_use_id !== shared).length })
         if (prompt === prompts.rejected) calls.push('ARG_ALPHA','ARG_BETA')
         else if (prompt === prompts.split && !results.length) calls.push('ARG_ALPHA')
         else if (prompt === prompts.split && results.length === 1) calls.push('ARG_BETA')
@@ -101,22 +102,21 @@ function turns(es: readonly SessionEvent[]) {
   })
 }
 
-async function cards(page: Page, expectedArgs: string[]) {
-  if (expectedArgs.length) await expandTurnProcesses(page)
+async function cards(page: Page, expanded: boolean) {
+  if (expanded) await expandTurnProcesses(page)
   const rows = page.locator('[data-chat-flow]:visible [data-chat-call-id]:visible')
-  expect(await rows.count()).toBe(expectedArgs.length)
   const observed = []
-  for (const [i, row] of (await rows.all()).entries()) {
+  for (const row of await rows.all()) {
     const toggle = row.locator('[aria-expanded]').first()
     if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click()
     const body = await row.innerText()
-    expect([...new Set(body.match(/ARG_(?:ALPHA|BETA|FRESH)/gu) ?? [])]).toEqual([expectedArgs[i]])
+    const args = [...new Set(body.match(/ARG_(?:ALPHA|BETA|FRESH)/gu) ?? [])]
     const fields = await row.evaluate(el => ({
       turn: Number(el.closest('[data-chat-turn]')?.getAttribute('data-chat-turn')),
       id: el.getAttribute('data-chat-call-id'), name: el.querySelector('[data-tool]')?.getAttribute('data-tool'),
       state: el.querySelector('[data-state]')?.getAttribute('data-state'),
     }))
-    observed.push({ ...fields, values: [...new Set(markers(body))] })
+    observed.push({ ...fields, args, values: [...new Set(markers(body))] })
   }
   return observed
 }
@@ -135,16 +135,9 @@ async function select(page: Page, workspaceId: string, sessionId: string) {
   await expect.poll(() => item.getAttribute('aria-selected')).toBe('true')
 }
 
-function judge(scenario: Scenario, output: object, reason?: string) {
-  const raw = execFileSync(process.env.DSH_UNIT32_JUDGE!, { encoding: 'utf8',
-    input: JSON.stringify({ id: 1, input: scenario, output }) + '\n', timeout: 3000 })
-  expect(JSON.parse(raw), JSON.stringify(output)).toMatchObject(reason ? { verdict: 'reject', reason } : { verdict: 'accept' })
-}
-
-it.each(['rejected','split'] as const)('%s survives a fresh Host and browser context', async scenario => {
-  const plan = JSON.parse(execFileSync(process.env.DSH_UNIT32_JUDGE!, ['--cards'], {
-    input: JSON.stringify({id: 1, input: scenario}) + '\n', encoding: 'utf8',
-  })).output
+// Observe one restart scenario. Host PIDs are reported as `first` and `second`; nothing
+// here consults the model.
+async function observe({ scenario }: { scenario: Scenario }) {
   const world = await realpath(await mkdtemp(join(tmpdir(), 'dsh-unit32-')))
   const workspace = join(world, 'workspace')
   const sessions = join(world, 'sessions')
@@ -211,53 +204,54 @@ it.each(['rejected','split'] as const)('%s survives a fresh Host and browser con
     await select(warm, workspaceId, sessionId)
     const terminal = (p: Page) => scenario === 'rejected' ? p.getByRole('status').filter({ hasText: 'This turn failed' }) : p.getByText(done, { exact: true })
     await terminal(warm).waitFor({ timeout: wait })
-    const args = scenario === 'split' ? ['ARG_ALPHA','ARG_BETA'] : []
-    const warmCards = await cards(warm, args)
+    const expanded = scenario === 'split'
+    const warmCards = await cards(warm, expanded)
     await first.host.flush(sessionId)
     const disk = await physicalLog(sessions, sessionId)
-    expect(await history(first.rpc)).toEqual(disk)
-    const readEffects = async () => (await readFile(effectsFile, 'utf8')).trimEnd().split('\n').filter(Boolean).map(s => JSON.parse(s))
-    const schedule = JSON.parse(execFileSync(process.env.DSH_UNIT32_JUDGE!, ['--restart'], {
-      input: JSON.stringify({id:1,input:scenario}) + '\n', encoding:'utf8',
-    })).output
-    let frame = 0
+    const servedBeforeCrash = JSON.stringify(await history(first.rpc)) === JSON.stringify(disk)
+    const pid = (n: number) => n === first.host.pid ? 'first' : hosts[1] && n === hosts[1].pid ? 'second' : 'other'
+    const readEffects = async () => (await readFile(effectsFile, 'utf8')).trimEnd().split('\n').filter(Boolean)
+      .map(s => JSON.parse(s) as [number, string, string]).map(([n, id, arg]) => [pid(n), id, arg])
+    const frames: unknown[] = []
     async function check(events: readonly SessionEvent[]) {
-      expect({ends: turns(events).map(t => t.terminal), effects:(await readEffects()).map(row => row[2]),
-        rounds:provider.requests.length}).toEqual(schedule[frame++])
+      frames.push({ends: turns(events).map(t => t.terminal), effects:(await readEffects()).map(row => row[2]),
+        rounds:provider.requests.length})
     }
     await check(disk)
-    const originalEffects = args.map(arg => [first.host.pid, shared, arg])
-    expect(await readEffects()).toEqual(originalEffects)
-    const preRequests = provider.requests.map(r => [r.generation, r.prompt, r.results])
-    expect(preRequests).toEqual((scenario === 'rejected' ? [[]] : [[],['RESULT_ALPHA'],['RESULT_ALPHA','RESULT_BETA']])
-      .map(values => [1,prompts[scenario],values]))
+    const effectsBeforeCrash = await readEffects()
+    const requestsBeforeCrash = provider.requests.length
 
     stage = 'SIGKILL and passive reopen'
     await first.host.crash()
     await warm.context().close()
-    expect(await physicalLog(sessions, sessionId)).toEqual(disk)
-    await check(await physicalLog(sessions, sessionId))
+    const crashed = await physicalLog(sessions, sessionId)
+    await check(crashed)
     provider.restarted()
     const second = await boot()
-    expect(second.host.pid).not.toBe(first.host.pid)
-    const cold = await history(second.rpc)
-    expect(cold).toEqual(disk)
+    let cold: SessionEvent[]
+    try { cold = await history(second.rpc) } catch (error) {
+      // A stored log the new Host cannot read back is the observation, not a fixture failure.
+      const message = String(error)
+      return { frames, servedBeforeCrash, crashPreserved: JSON.stringify(crashed) === JSON.stringify(disk),
+        coldReadError: message.includes('is corrupt') ? message.slice(message.indexOf('SessionFormatError')).split(' (raw log')[0] : message,
+        before: turns(disk), warmCards, effectsBeforeCrash }
+    }
     await check(cold)
     const right = await open(second.url, false)
     await select(right, workspaceId, sessionId)
     await terminal(right).waitFor({ timeout: wait })
-    const coldCards = await cards(right, args)
+    const coldCards = await cards(right, expanded)
     await check(await history(second.rpc))
     await right.reload()
     await terminal(right).waitFor({ timeout: wait })
-    const refreshed = await cards(right, args)
+    const refreshed = await cards(right, expanded)
     await check(await history(second.rpc))
-    expect(await readEffects()).toEqual(originalEffects)
-    expect(provider.requests).toHaveLength(preRequests.length)
+    const effectsAfterReopen = await readEffects()
+    const requestsAfterReopen = provider.requests.length
 
-    for (const observed of [warmCards, coldCards, refreshed]) expect(observed).toEqual(plan[0])
     const requestIds = [requestId]
     let finalCards = refreshed
+    let followup: unknown = null
     if (scenario === 'rejected') {
       stage = 'continuing in the recovered session'
       const receipt = right.waitForResponse('**/api/session/prompt', { timeout: wait })
@@ -266,38 +260,27 @@ it.each(['rejected','split'] as const)('%s survives a fresh Host and browser con
       await input.press('Enter')
       const response = await receipt
       const request = response.request().postDataJSON().payload.args.request
-      expect(request.sessionId).toBe(sessionId)
-      expect(request.requestId).toBeTruthy()
-      expect(request.requestId).not.toBe(requestId)
       requestIds.push(request.requestId)
-      expect(await response.json()).toMatchObject({ result: { ok: true, value: { accepted: true } } })
+      const accepted = (await response.json()).result?.value?.accepted === true
       await right.getByText(done, { exact: true }).waitFor({ timeout: wait })
       await second.host.flush(sessionId)
-      finalCards = await cards(right, ['ARG_FRESH'])
-      expect(await readEffects()).toEqual([[second.host.pid, shared, 'ARG_FRESH']])
-      expect(provider.requests.slice(preRequests.length)).toEqual([[],['RESULT_FRESH']].map(results =>
-        ({ generation: 2, prompt: prompts.fresh, results })))
+      finalCards = await cards(right, true)
+      followup = { sameSession: request.sessionId === sessionId, newRequestId: !!request.requestId && request.requestId !== requestId,
+        accepted, effects: await readEffects(), requests: provider.requests.slice(requestsBeforeCrash) }
     }
-    stage = 'checking final history and Lean projection'
+    stage = 'checking final history'
     const final = await history(second.rpc)
-    expect(final).toEqual(await physicalLog(sessions, sessionId))
-    expect(final.slice(0, disk.length)).toEqual(disk)
-    expect(final.flatMap(e => e.type === 'user/message' && e.data.source.kind === 'user'
-      ? [e.data.source.rpcId] : [])).toEqual(requestIds)
+    const finalDisk = await physicalLog(sessions, sessionId)
     if (scenario === 'rejected') await check(final)
-    expect(frame).toBe(schedule.length)
-    const out = { before: turns(disk), cold: turns(cold), after: turns(final), warmCards, coldCards, refreshed, finalCards }
-    expect(finalCards).toEqual(plan[1])
-    judge(scenario, out)
-    judge(scenario, { ...out, cold: [] }, 'cold history changed')
-    if (scenario === 'split') {
-      judge(scenario, { ...out, coldCards: coldCards.slice(1) }, 'restored cards differ from audit')
-      judge(scenario, { ...out, refreshed: refreshed.toReversed() }, 'restored cards differ from audit')
-    } else {
-      judge(scenario, { ...out, after: out.cold }, 'followup did not complete')
-      judge(scenario, { ...out, finalCards: [] }, 'wrong final results')
-    }
-    expect(provider.errors).toEqual([])
+    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+    return { frames, servedBeforeCrash, crashPreserved: same(crashed, disk), coldEqualsDisk: same(cold, disk),
+      newProcess: second.host.pid !== first.host.pid, effectsBeforeCrash, effectsAfterReopen,
+      requests: provider.requests.slice(0, requestsBeforeCrash), requestsAfterReopen: requestsAfterReopen - requestsBeforeCrash,
+      followup, finalServed: same(final, finalDisk), prefixKept: same(final.slice(0, disk.length), disk),
+      requestIds: final.flatMap(e => e.type === 'user/message' && e.data.source.kind === 'user'
+        ? [requestIds.indexOf(e.data.source.rpcId)] : []),
+      before: turns(disk), cold: turns(cold), after: turns(final), warmCards, coldCards, refreshed, finalCards,
+      providerErrors: provider.errors }
   } catch (error) {
     throw new Error(`${stage}: ${String(error)}\n${hosts.at(-1)?.log().slice(-1800)}`, { cause: error })
   } finally {
@@ -307,4 +290,9 @@ it.each(['rejected','split'] as const)('%s survives a fresh Host and browser con
       }
     }
   }
-}, 120_000)
+}
+
+const scenarios = (['rejected', 'split'] as const).map(scenario => ({ scenario }))
+const inputs = (requestedInputs() as typeof scenarios | undefined) ?? scenarios
+it.each(inputs)('$scenario survives a fresh Host and browser context', input =>
+  compareInputs(pathToFileURL(process.env.DSH_UNIT32_JUDGE!), '--observe', [input], observe), 120_000)

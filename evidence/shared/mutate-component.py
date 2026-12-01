@@ -116,6 +116,9 @@ MUTATIONS = {
     "30": ("evidence/agents/unit30-child-rewake/bugs",
            ["packages/core/tools/src/pipeline.ts:263-292",
             "packages/subagent/subagent/src/continuation-messages.ts:141-176"]),
+    # The original reproduces issues 1 and 4 here; K1's cold read shares unit 39's reader.
+    "32": ("evidence/recovery/unit39-torn-result/bugs",
+           ["packages/session/session-persistence-jsonl/src/format.ts:417-522"]),
     "13": ("evidence/turns/unit13-prompt-dedup/bugs",
            ["packages/api/session-controller/src/commands.ts:323-416"]),
 }
@@ -137,7 +140,23 @@ def stage_original(stage, host, rev, e2e=False):
     archive.stdout.close()
     if archive.wait():
         raise RuntimeError("git archive failed")
-    (tree / "node_modules").symlink_to(host / "node_modules")
+    if e2e:
+        # A suite on the real Host imports workspace packages by name through pnpm's
+        # relative links. Copy the links themselves, so they resolve inside the stage and
+        # a mutated package is the one every importer loads; third-party packages stay linked.
+        (tree / "node_modules").mkdir()
+        for entry in (host / "node_modules").iterdir():
+            if entry.name == "@deepseek-ai":
+                shutil.copytree(entry, tree / "node_modules" / entry.name, symlinks=True)
+            else:
+                (tree / "node_modules" / entry.name).symlink_to(entry)
+        for sub in [*host.glob("packages/*/*/node_modules"), *host.glob("vendor/*/node_modules"),
+                    *host.glob("apps/*/node_modules"), *host.glob("native/*/packages/*/node_modules")]:
+            dest = tree / sub.relative_to(host)
+            if dest.parent.is_dir() and not dest.exists():
+                shutil.copytree(sub, dest, symlinks=True)
+    else:
+        (tree / "node_modules").symlink_to(host / "node_modules")
     for sub in [*host.glob("packages/*/*/node_modules"), *host.glob("packages/*/*/lib"),
                 *host.glob("vendor/*/node_modules"), *host.glob("vendor/*/lib"),
                 *(sub for pattern in ("apps/*/node_modules", "apps/*/dist", "apps/*/lib",
@@ -197,6 +216,9 @@ def run(key, out, modes):
         # A shared comparison lives in evidence/shared, which the stage already holds.
         shutil.copytree(ROOT / unit, work, ignore=shutil.ignore_patterns("mutate.*", "*.log", "bugs"),
                         dirs_exist_ok=True)
+        for other in c.get("with", []):
+            shutil.copytree(ROOT / other, stage / other, ignore=shutil.ignore_patterns("mutate.*", "*.log", "bugs"),
+                            dirs_exist_ok=True)
         depth = "/".join([".."] * len(Path(unit).parts))
         cases = work / "cases.jsonl"
         if "e2e" in c:

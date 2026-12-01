@@ -84,6 +84,12 @@ def reused_call_id(row):
     return row["input"]["reuse"]
 
 
+def restart_findings(row):
+    """Unit 32 on the original: the rejected batch's log cannot be read back after restart
+    (issue 1), and the split Turn's two steps merge into one card (issue 4)."""
+    return row["input"]["scenario"] in ("rejected", "split")
+
+
 def admitted_then_invalid(row):
     """Unit 13 strict D4: an invalid retry after its request ID was admitted, answered as accepted."""
     admitted = False
@@ -268,6 +274,17 @@ COMPARISONS = {
                         "diskNotices", "modelNotices", "modelValues", "modelResults", "oldValueToModel",
                         "oldValueOnDisk", "oldValueShown", "shown", "reloaded"],
                expect={"original": (4, reused_call_id, 4)}),
+    "32": dict(unit="evidence/recovery/unit32-call-restart", e2e="run.sh", flag="--observe",
+               binary="lean/properties/recovery/unit32-call-restart/.lake/build/bin/unit32-judge",
+               adapter=None, judge="judge-observe", cases=2,
+               # Turn projections carry Host sequence numbers; the rule judge reads them.
+               observe=["frames", "servedBeforeCrash", "crashPreserved", "coldReadError", "coldEqualsDisk", "newProcess",
+                        "effectsBeforeCrash", "effectsAfterReopen", "requests", "requestsAfterReopen", "followup",
+                        "finalServed", "prefixKept", "requestIds", "warmCards", "coldCards", "refreshed", "finalCards",
+                        "providerErrors"],
+               expect={"original": (2, restart_findings, 2)},
+               # run.sh loads unit 21's flush barrier.
+               **{"with": ["evidence/recovery/unit21-host-crash-recovery"]}),
     "26": dict(unit="evidence/shared", script="compare-call-visits.mjs", flag="--visits",
                binary="lean/properties/gate/unit26-call-identity/.lake/build/bin/unit26-judge",
                adapter=[], judge="judge-visits", cases=8),
@@ -294,6 +311,13 @@ def stage(directory, host, unit):
     if not target.exists():
         shutil.copytree(ROOT / unit, target, ignore=shutil.ignore_patterns("mutate.*", "*.log"))
     return target
+
+
+def stage_comparison(directory, host, c):
+    """Stage a comparison's unit and the other unit directories it reads (`with`)."""
+    for other in c.get("with", []):
+        stage(directory, host, other)
+    return stage(directory, host, c["unit"])
 
 
 def node_command(host, script, flag, mode):
@@ -353,7 +377,7 @@ def smh_check(target, config, args=()):
 def check(directory, host, label, which, names):
     for name in names:
         c = COMPARISONS[name]
-        target = stage(directory, host, c["unit"])
+        target = stage_comparison(directory, host, c)
         tag = c["flag"].replace("-", "_")
         cases = target / f"cases{tag}.jsonl"
         cases.unlink(missing_ok=True)

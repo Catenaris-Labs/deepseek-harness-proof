@@ -1,0 +1,70 @@
+[
+  {
+    "semantics": "F1 F2 the fork seed copies the prefix, marks it and closes its open tail",
+    "source": {
+      "path": "packages/core/session/src/fork.ts",
+      "lines": [
+        11,
+        30
+      ],
+      "sha256": "33eb1f5332d17ada7e46dcdab5b8cd9071e8df7aff7906b848d1de56c699527b",
+      "firstLine": " * Copy an inclusive event prefix, mark its inherited cut, and close its open tail with forked results",
+      "lastLine": "}"
+    },
+    "model": [
+      "Unit34.forkView",
+      "Unit34.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "F2 recovery codes and sources for started and unstarted calls",
+    "source": {
+      "path": "packages/core/session/src/repair.ts",
+      "lines": [
+        100,
+        164
+      ],
+      "sha256": "afd3213e2c67d42c03670ee8e775f9a3d74e0db84a977f89a85a1036753b3e0e",
+      "firstLine": "export function openTurnClosers(events: readonly SessionEvent[], cause: OpenTurnCloseCause): SessionEvent[] {",
+      "lastLine": "}"
+    },
+    "model": [
+      "Unit34.repairedRows",
+      "Unit34.forkView"
+    ]
+  },
+  {
+    "semantics": "F2 F4 cold recovery closes interrupted turns",
+    "source": {
+      "path": "packages/core/agent-loop/README.md",
+      "lines": [
+        130,
+        138
+      ],
+      "sha256": "1fcd30bf65c975f388ab16f4a659be6880aa9e999e127169c1f6fca95a161155",
+      "firstLine": "### Failure and cancellation",
+      "lastLine": "</details>"
+    },
+    "model": [
+      "Unit34.repairedRows",
+      "Unit34.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "F1–F4 rules snapshot",
+    "source": {
+      "path": "proof/spec/recovery/unit34-unstarted-step.md",
+      "lines": [
+        1,
+        10
+      ],
+      "sha256": "aeae57c11fef83d7cc20803c0cdb398ef1779a951af180b1546220f918190179",
+      "firstLine": "# 单元 34 · 同轮复用 callId，第二步已声明但尚未启动",
+      "lastLine": "组件比较对生产 `buildForkSeed` 和 Chat 组装器覆盖 F1–F3。F4 和真实冷恢复由 Web Host 用例检查。"
+    },
+    "model": [
+      "Unit34.judge",
+      "Unit34.Rules.Spec"
+    ]
+  }
+]

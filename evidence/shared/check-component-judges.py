@@ -40,6 +40,14 @@ def card_issues(row):
             or len(ids) != len(set(ids)))
 
 
+def fork_card_issues(row):
+    """Unit 34 on the original: issue 4 (the second step reuses the first call ID) or
+    issue 3 (an unstarted call whose header must come from its declaration)."""
+    i = row["input"]
+    unstarted = i["declarations"][1]["seq"] <= i["boundary"] < i["starts"][1]["seq"]
+    return i["declarations"][1]["id"] == i["declarations"][0]["id"] or unstarted
+
+
 def admitted_then_invalid(row):
     """Unit 13 strict D4: an invalid retry after its request ID was admitted, answered as accepted."""
     admitted = False
@@ -155,6 +163,10 @@ COMPARISONS = {
                binary="lean/properties/ui/unit35-paged-card/.lake/build/bin/unit35-judge",
                adapter=["--ops"], judge="judge-windows", cases=172,
                expect={"original": (122, card_issues, 122)}),
+    "34": dict(unit="evidence/recovery/unit34-unstarted-step", script="compare-fork.mjs", flag="--fork",
+               binary="lean/properties/recovery/unit34-unstarted-step/.lake/build/bin/unit34-judge",
+               adapter=None, judge="judge-fork", cases=8, observe=["marker", "repairs", "cards"],
+               expect={"original": (4, fork_card_issues, 4)}),
     "14-claims": dict(unit="evidence/turns/unit14-queue-claim", script="compare-claims.mjs", flag="--claims",
                       binary="lean/properties/turns/unit14-queue-claim/.lake/build/bin/unit14-judge",
                       adapter=[], judge="judge-claims", cases=496),

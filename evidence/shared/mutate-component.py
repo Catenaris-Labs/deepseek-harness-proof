@@ -79,6 +79,8 @@ MUTATIONS = {
     "35": ("evidence/ui/unit35-paged-card/bugs",
            ["packages/client/ui-chat/src/client/conversation-nodes/tool.ts",
             "packages/client/ui-conversation/src/client/conversation/location-index.ts"]),
+    "34": ("evidence/recovery/unit34-unstarted-step/bugs",
+           ["packages/core/session/src/fork.ts:21-30", "packages/core/session/src/repair.ts:53-200"]),
     "13": ("evidence/turns/unit13-prompt-dedup/bugs",
            ["packages/api/session-controller/src/commands.ts:323-416"]),
 }

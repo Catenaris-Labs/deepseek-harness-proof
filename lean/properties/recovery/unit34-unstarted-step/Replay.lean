@@ -1,5 +1,6 @@
 import Smh
 import Unit34
+import Unit34.Rules
 
 def main (args : List String) : IO Unit :=
   match args with
@@ -8,4 +9,5 @@ def main (args : List String) : IO Unit :=
   | ["--fork"] => Smh.serve Unit34.forkView
   | ["--repair"] => Smh.serve Unit34.repairedRows
   | ["--restart-steps"] => Smh.serve Unit31.recoverySteps
+  | ["judge-fork"] => Smh.serveSpec Unit34.Rules.Spec
   | _ => throw (IO.userError "usage: unit34-judge [--cold-cards]")

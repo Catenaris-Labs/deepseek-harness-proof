@@ -1,0 +1,15 @@
+Started and unstarted calls receive each other's recovery code.
+
+--- upstream/packages/core/session/src/repair.ts
++++ upstream/packages/core/session/src/repair.ts
+@@ -185,8 +185,8 @@
+           step,
+           message,
+           error: started
+-            ? { name: 'ToolOutcomeUnknownError', code: TOOL_OUTCOME_UNKNOWN }
+-            : { name: 'ToolNotStartedError', code: TOOL_NOT_STARTED },
++            ? { name: 'ToolNotStartedError', code: TOOL_NOT_STARTED }
++            : { name: 'ToolOutcomeUnknownError', code: TOOL_OUTCOME_UNKNOWN },
+         },
+         surfaceOp: 'append',
+         ...started ? { sourceEventSeqs: [callSeq] } : {},

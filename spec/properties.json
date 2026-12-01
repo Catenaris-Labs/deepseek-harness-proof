@@ -577,7 +577,7 @@
     "id": "recovery.unstarted-step",
     "unit": 34,
     "claim": "区分已声明与已启动；第二步未启动时，从同一步声明恢复卡头，第一步的结果保持原归属。",
-    "rules": "docs/history/recovery/unit34-unstarted-step.md",
+    "rules": "spec/recovery/unit34-unstarted-step.md",
     "theorems": [
       "Unit34.missing_start_separates_head_policies",
       "Unit34.repaired_head_matches_projection"

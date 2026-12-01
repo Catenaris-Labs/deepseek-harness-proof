@@ -1,0 +1,13 @@
+A recovered result of a started call does not name its start.
+
+--- upstream/packages/core/session/src/repair.ts
++++ upstream/packages/core/session/src/repair.ts
+@@ -189,7 +189,7 @@
+             : { name: 'ToolNotStartedError', code: TOOL_NOT_STARTED },
+         },
+         surfaceOp: 'append',
+-        ...started ? { sourceEventSeqs: [callSeq] } : {},
++        ...{},
+       })
+     }
+ 

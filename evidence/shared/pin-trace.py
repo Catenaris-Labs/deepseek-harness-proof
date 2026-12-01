@@ -39,8 +39,16 @@ def locate(lines, entry):
     if "before" in entry:
         end = next(i for i in range(start + 1, len(lines)) if entry["before"] in lines[i]) - 1
         # The next declaration's doc comment and blank lines precede it.
-        while end > start and (not lines[end].strip() or lines[end].strip() == "/**"):
-            end -= 1
+        while end > start:
+            text = lines[end].strip()
+            if text.endswith("*/") and "/**" not in text:
+                while end > start and not lines[end].strip().startswith("/**"):
+                    end -= 1
+                end -= 1
+            elif not text or text == "/**" or text.startswith("/**"):
+                end -= 1
+            else:
+                break
     else:
         end = next(i for i in range(start, len(lines)) if entry["to"] in lines[i])
     return [start + 1, end + 1]

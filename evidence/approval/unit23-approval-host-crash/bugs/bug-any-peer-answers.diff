@@ -1,0 +1,13 @@
+A reply is accepted from a Peer other than the stream's owner.
+
+--- upstream/packages/api/gateway/src/index.ts
++++ upstream/packages/api/gateway/src/index.ts
+@@ -484,7 +484,7 @@
+         if (client === undefined) {
+           throw new Error('typert gateway: Remote event result identifies no active event stream')
+         }
+-        if (client.peer !== peer) {
++        if (client.peer !== peer && false) {
+           throw new TypertGatewayError(
+             'gateway/interactions-forbidden', endpoint,
+             'Remote event result belongs to another Peer',

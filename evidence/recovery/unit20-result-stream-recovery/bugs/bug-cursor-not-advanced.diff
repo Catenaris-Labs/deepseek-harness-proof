@@ -1,0 +1,12 @@
+Publishing an entry does not advance the window's last cursor.
+
+--- upstream/packages/api/gateway/src/client/journal-stream.ts
++++ upstream/packages/api/gateway/src/client/journal-stream.ts
+@@ -338,7 +338,6 @@
+       return
+     }
+     if (this.firstCursor === undefined) this.firstCursor = first
+-    this.lastCursor = cursor
+     this.setResumeCursor(cursor)
+     this.options.publish({ type: 'append', entry })
+   }

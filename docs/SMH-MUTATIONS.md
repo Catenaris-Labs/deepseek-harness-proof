@@ -259,8 +259,16 @@ Measured with smh `a1f8d71` from 2026-12-01. These units compare production comp
 | 19 | `bug-observer-moves-cursor` | killed | killed | killed |
 | 19 | `bug-read-ignores-cursor` | killed | killed | killed |
 | 19 | `bug-last-terminal-wins` | survived | survived | survived |
+| 20 journal | `bug-cursor-not-advanced` | killed | killed | killed |
+| 20 journal | `bug-duplicate-entry-published` | killed | killed | killed |
+| 20 journal | `bug-gap-published` | killed | killed | killed |
+| 20 frames | `bug-interrupted-retained` | killed | killed | killed |
+| 20 frames | `bug-success-not-retained` | killed | survived | killed |
+| 23 | `bug-retired-reply-rerouted` | killed | killed | killed |
+| 23 | `bug-retired-stream-decides` | survived | survived | survived |
+| 23 | `bug-any-peer-answers` | survived | survived | survived |
 
-The unit 14 claim fixture does not call the queue commands, so the three command patches are not reached there; they are listed under the changes fixture.
+Each unit 20 fixture reaches only its own source file, so the other fixture's patches are not reached and are listed once. The unit 14 claim fixture does not call the queue commands, so the three command patches are not reached there; they are listed under the changes fixture.
 
 Unit 9's `bug-replay-new-event-id` is detected by the fixture's own assertion that a replay keeps its event ID, not by the judge. Unit 13's `bug-no-early-acceptance-check` changes only the answer to an invalid retry under an admitted request ID (question Q13a). The judge's governing reading allows either answer; the model detects the change.
 
@@ -274,6 +282,9 @@ Unit 9's `bug-replay-new-event-id` is detected by the fixture's own assertion th
 | 17 | `core/tools/src/pipeline.ts:185-235, 255-300` | 7/19 | 9 | 1 | 0 |
 | 18 | `llm/llm-retry/src/index.ts:121-240` | 19/40 | 13 | 8 | 0 |
 | 19 | `jobs/jobs-local/src/index.ts:330-345, 486-498, 555-568, 619-660` | 8/36 | 24 | 4 | 0 |
+| 20 journal | `api/gateway/src/client/journal-stream.ts:313-345` | 7/13 | 3 | 3 | 0 |
+| 20 frames | `api/session-controller/src/client/sessions/assistant-stream.ts:109-220` | 36/67 | 15 | 10 | 0 |
+| 23 | `api/gateway/src/index.ts:468-501, 521-574, 685-705` | 23/39 | 10 | 6 | 0 |
 
 Unit 17 also has two mutants whose reach smh could not decide (`pipeline.ts:222-223`, the final dispatch decision after the guards); reading them, the fixture's single call has no guards, so the changed condition decides the same way.
 
@@ -303,3 +314,9 @@ Unit 17 also has two mutants whose reach smh could not decide (`pipeline.ts:222-
 - **Unit 18, lines 161, 197, 225–235.** Always-mode fields, the projection-ready and lifetime checks, and provider `Retry-After` handling; the fixture uses normal mode without a provider delay. Lines 204–210 and 228–232 are the always-mode and `Retry-After` branches themselves.
 - **Unit 19, `bug-last-terminal-wins`.** The fixture's producer outcome is a promise that resolves once, and a kill of a settled job returns before settling, so `settle` runs once per job.
 - **Unit 19, lines 341, 489–495, 562–566, 626–653.** Offset validation, one-time result delivery, the settled-append warning, kill-reason merging, exit codes, the `finishedAt` stamp and the settled retention trim. The observed rows contain status and output text only, and the retained output is far below every cap. Lines 342 and 627–631 are not reached: no read uses an invalid offset and no kill carries a reason.
+- **Unit 20 frames, `bug-success-not-retained`.** The JSDoc says when transient rows retire, and the judge checks only that none retires early; it does not require a successful attempt to retire at its step end. The model detects the change. Unit 20 frames also has six mutants of reach unknown at `assistant-stream.ts:158`, the arithmetic of a rebaseline's expected index; reading it, every rebaseline in the domain is caused by a skipped index whose size these mutants do not change.
+- **Unit 20 journal, lines 321–342.** A partially overlapping entry (322) and a superseded repair (336) do not occur; the publish order of `firstCursor` and the resume cursor (340–342) only matters after a reconnect.
+- **Unit 20 frames, lines 111–216.** Bookkeeping of published sequence numbers, the pending settlement map and settlement identity checks; the fixture settles one attempt with one sequence number. Lines 132–140 and 178 handle frames for another revision and a stale index, which the fixture does not send.
+- **Unit 23, `bug-retired-stream-decides`.** As in unit 15, the HTTP entry already refuses a reply naming a retired stream (line 485).
+- **Unit 23, `bug-any-peer-answers`.** The fixture has one owner Peer, so no reply comes from another Peer; unit 24's peer fixture covers that case.
+- **Unit 23, other survivors.** The same peer, argument and outcome-kind checks as units 9 and 15.

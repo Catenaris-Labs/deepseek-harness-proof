@@ -1,0 +1,71 @@
+[
+  {
+    "semantics": "R1 R3 session follow, snapshot and ordered live records",
+    "source": {
+      "path": "packages/api/session-controller/README.md",
+      "lines": [
+        28,
+        83
+      ],
+      "sha256": "c36518fb3fddc15821e79410d3eabf0fddfa32b071c205f0fbf60a0b5ca8c805",
+      "firstLine": "## Use this package",
+      "lastLine": "The controller composes `ArchivedSessionGate` through `ctx.plugin`: it loads once the Agent registry, Session store, and Workspace registry exist and unwinds with the controller. Its `agent/pre-step` listener rejects a step proposed for an archived Session or for a subagent descendant of one — read through available Session headers, never a fork — so a late waking delivery ends its turn as `blocked` without a model request; unarchiving lifts the gate for the whole lineage. The Subagent runtime separately checks retained creation ancestors, covering managed descendants whose intermediate creators are offline. The work an archived Session still runs is reported and stopped by its owners through the Workspace registry's archive admission ([seam](../../workspace/workspace/README.md)): the running turn by the [Agent registry](../../core/agent/README.md), owned jobs by the [job registry seam](../../jobs/jobs/README.md), subagent descendants by the [Subagent](../../subagent/subagent/README.md) runtime, reminders by the [Schedule](../../schedule/schedule/README.md) plugin; this controller reports nothing itself."
+    },
+    "model": [
+      "Unit20.durableSteps",
+      "Unit20.Rules.JournalSpec"
+    ]
+  },
+  {
+    "semantics": "R1 snapshot-first opening, ordered delivery and gap repair",
+    "source": {
+      "path": "packages/api/gateway/src/client/journal-stream.ts",
+      "lines": [
+        313,
+        343
+      ],
+      "sha256": "6dc70b3224eb77da0f6421c9f8ff4a71047204ccb179f5fc63fd242d46c53cfa",
+      "firstLine": "  private async acceptEntry(",
+      "lastLine": "    this.options.publish({ type: 'append', entry })"
+    },
+    "model": [
+      "Unit20.durableSteps",
+      "Unit20.Rules.JournalSpec"
+    ]
+  },
+  {
+    "semantics": "R2 R5 transient rows retire at settlement or at the owning step end",
+    "source": {
+      "path": "packages/api/session-controller/src/client/sessions/assistant-stream.ts",
+      "lines": [
+        123,
+        197
+      ],
+      "sha256": "4a9c9df3f282e51a4ecaed8771fa769e61ee9d22faacc481edf1f80b9db91efb",
+      "firstLine": "   * Fold one dense transient frame and release its named durable settlement.",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit20.frameOutputs",
+      "Unit20.Rules.FramesSpec"
+    ]
+  },
+  {
+    "semantics": "R1–R5 rules snapshot",
+    "source": {
+      "path": "proof/spec/recovery/unit20-result-stream-recovery.md",
+      "lines": [
+        1,
+        11
+      ],
+      "sha256": "781d4ffa3203a1230912c0adc14ba7e44dd1b200a4d8f5562ff97a0354ff1559",
+      "firstLine": "# 单元 20 · Web 结果流重连",
+      "lastLine": "Lean 规格以一个选定会话、下一期望序号和独立的临时尝试表示客户端。用例分别比较实际 Follow、独立读取的持久化日志、真实 Bash 文件写入和界面中的消息、调用 ID、输出及终态。"
+    },
+    "model": [
+      "Unit20.judge",
+      "Unit20.Rules.JournalSpec",
+      "Unit20.Rules.FramesSpec"
+    ]
+  }
+]

@@ -1,0 +1,16 @@
+{
+  "unit": "evidence/approval/unit23-approval-host-crash",
+  "rules": "spec/approval/unit23-approval-host-crash.md",
+  "rulesSemantics": "cold approval recovery and old-window rules snapshot",
+  "rulesModel": ["Unit23.judge", "Unit23.Rules.Spec"],
+  "entries": [
+    {"semantics": "an approval pairs its asked and decided records by approval ID", "path": "docs/subsystems/approval.md",
+     "section": "## Dispatch and audit", "model": ["Unit23.recoveredDecisions"]},
+    {"semantics": "a reply is valid only on the event stream that delivered its request", "path": "packages/api/gateway/src/index.ts",
+     "from": "  private async dispatchRpc(", "before": "  private async openWireStream(",
+     "model": ["Unit23.windowDecisions", "Unit23.Rules.Spec"]},
+    {"semantics": "results from a superseded delivery are no-ops", "path": "packages/api/gateway/src/index.ts",
+     "from": "  private receiveRemoteEventResult(", "before": "  private removeRemoteEventDelivery(",
+     "model": ["Unit23.windowDecisions", "Unit23.Rules.Spec"]}
+  ]
+}

@@ -1,0 +1,13 @@
+An entry after a gap is published without repairing the gap.
+
+--- upstream/packages/api/gateway/src/client/journal-stream.ts
++++ upstream/packages/api/gateway/src/client/journal-stream.ts
+@@ -321,7 +321,7 @@
+     if (this.options.compare(first, last) <= 0) {
+       throw protocolViolation(`${this.options.name} emitted a partially overlapping entry`)
+     }
+-    if (!this.options.follows(last, first)) {
++    if (!this.options.follows(last, first) && false) {
+       const request = this.repairPageRequest()
+       const superseded = await this.replaceThrough(
+         request,

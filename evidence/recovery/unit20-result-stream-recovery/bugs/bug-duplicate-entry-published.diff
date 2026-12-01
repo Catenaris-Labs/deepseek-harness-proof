@@ -1,0 +1,13 @@
+An entry at the last published cursor is published again.
+
+--- upstream/packages/api/gateway/src/client/journal-stream.ts
++++ upstream/packages/api/gateway/src/client/journal-stream.ts
+@@ -317,7 +317,7 @@
+   ): Promise<void> {
+     const { first, last: cursor } = this.entryRange(entry)
+     const last = this.lastCursor as Cursor
+-    if (this.options.compare(cursor, last) <= 0) return
++    if (this.options.compare(cursor, last) < 0) return
+     if (this.options.compare(first, last) <= 0) {
+       throw protocolViolation(`${this.options.name} emitted a partially overlapping entry`)
+     }

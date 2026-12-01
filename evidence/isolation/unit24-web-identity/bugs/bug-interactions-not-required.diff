@@ -1,0 +1,13 @@
+Answering a forwarded event does not require the interaction capability.
+
+--- upstream/packages/api/gateway/src/index.ts
++++ upstream/packages/api/gateway/src/index.ts
+@@ -474,7 +474,7 @@
+     if (endpoint === REMOTE_EVENT_RESULT_ENDPOINT) {
+       try {
+         assertPeerLive(peer, endpoint)
+-        requireInteractions(peer, endpoint)
++        void requireInteractions
+         // oxlint-disable-next-line typescript/no-unnecessary-condition -- other packages merge non-owner kinds into PrincipalMap.
+         if (peer.principal.kind !== 'owner') {
+           throw new TypertGatewayError('gateway/invocation-unavailable', endpoint, 'only owner Peers answer forwarded Remote events')

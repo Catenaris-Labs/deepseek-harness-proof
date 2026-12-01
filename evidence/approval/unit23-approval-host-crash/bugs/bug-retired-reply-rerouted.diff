@@ -1,0 +1,12 @@
+A reply naming a retired stream is routed to the same Peer's live stream.
+
+--- upstream/packages/api/gateway/src/index.ts
++++ upstream/packages/api/gateway/src/index.ts
+@@ -481,6 +481,7 @@
+         }
+         const result = parseRemoteEventResultPayload(payload)
+         const client = this.remoteEventClients.get(result.clientId)
++          ?? [...this.remoteEventClients.values()].find(live => live.peer === peer)
+         if (client === undefined) {
+           throw new Error('typert gateway: Remote event result identifies no active event stream')
+         }

@@ -1,0 +1,13 @@
+Any authenticated principal may answer forwarded events, not only owners.
+
+--- upstream/packages/api/gateway/src/index.ts
++++ upstream/packages/api/gateway/src/index.ts
+@@ -476,7 +476,7 @@
+         assertPeerLive(peer, endpoint)
+         requireInteractions(peer, endpoint)
+         // oxlint-disable-next-line typescript/no-unnecessary-condition -- other packages merge non-owner kinds into PrincipalMap.
+-        if (peer.principal.kind !== 'owner') {
++        if (peer.principal.kind !== 'owner' && false) {
+           throw new TypertGatewayError('gateway/invocation-unavailable', endpoint, 'only owner Peers answer forwarded Remote events')
+         }
+         const result = parseRemoteEventResultPayload(payload)

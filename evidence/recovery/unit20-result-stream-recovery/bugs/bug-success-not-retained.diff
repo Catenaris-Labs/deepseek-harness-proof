@@ -1,0 +1,13 @@
+A successful message retires its transient rows at once instead of at the step end.
+
+--- upstream/packages/api/session-controller/src/client/sessions/assistant-stream.ts
++++ upstream/packages/api/session-controller/src/client/sessions/assistant-stream.ts
+@@ -186,7 +186,7 @@
+           return { type: 'rebaseline' }
+         }
+         this.pending.delete(frame.outcome.seq)
+-        if (entry.event.type === 'assistant/message' && entry.event.data.interrupted !== true) {
++        if (entry.event.type === 'assistant/message' && entry.event.data.interrupted !== true && false) {
+           this.retainedAttempt = { attemptId: attempt.attemptId, turn: attempt.turn, step: attempt.step }
+           return this.publish(entry)
+         }

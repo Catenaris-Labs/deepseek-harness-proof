@@ -1,5 +1,6 @@
 import Smh
 import Unit24
+import Unit24.Rules
 
 def main (args : List String) : IO Unit :=
   match args with
@@ -10,4 +11,6 @@ def main (args : List String) : IO Unit :=
   | [] => Smh.serveJudge Unit24.judge
   | ["--web-files"] => Smh.serve Unit24.webFiles
   | ["--policy"] => Smh.serve Unit24.policyView
+  | ["judge-interaction"] => Smh.serveSpec Unit24.Rules.InteractionSpec
+  | ["judge-peer"] => Smh.serveSpec Unit24.Rules.PeerSpec
   | _ => throw (IO.userError "unknown mode")

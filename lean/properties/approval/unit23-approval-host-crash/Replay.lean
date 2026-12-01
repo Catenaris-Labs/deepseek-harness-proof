@@ -1,5 +1,6 @@
 import Smh
 import Unit23
+import Unit23.Rules
 
 def main (args : List String) : IO Unit :=
   match args with
@@ -7,4 +8,5 @@ def main (args : List String) : IO Unit :=
   | ["--windows"] => Smh.serve Unit23.windowDecisions
   | ["--decisions"] => Smh.serve Unit23.recoveredDecisions
   | ["--host"] => Smh.serve Unit23.hostFrames
+  | ["judge-windows"] => Smh.serveSpec Unit23.Rules.Spec
   | _ => throw (IO.userError "unknown mode")

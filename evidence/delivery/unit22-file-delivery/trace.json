@@ -1,0 +1,53 @@
+[
+  {
+    "semantics": "D1 D2 per-Session workspace resolution and complete-file reads",
+    "source": {
+      "path": "packages/api/workspace-files/README.md",
+      "lines": [
+        26,
+        98
+      ],
+      "sha256": "a2258664962a787fe697b4e5e79ab032e5a57eec7ff50bf802f784aa1c1dbc1a",
+      "firstLine": "## Use this package",
+      "lastLine": "One supervised `changes` stream serves each Session and requested path; consumers of that target share it. Followers match absolute paths with backslashes normalized to slashes. Carrier loss reconnects through the Gateway supervisor and a new ready frame triggers stat again; a Host-ended or terminally failed feed ends its followers and leaves their last metadata readable until reopened. The last follower leaving disposes the stream, a successor waits for that disposal, and plugin teardown awaits all pending closes. The provider declares `ResourceProtocolMap.file`; the text preview declares its Sidebar line-navigation parameters."
+    },
+    "model": [
+      "Unit22.workspaceSource",
+      "Unit22.readCurrent",
+      "Unit22.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "D2 a read returns current bytes or fails as not found",
+    "source": {
+      "path": "packages/api/workspace-files/src/index.ts",
+      "lines": [
+        312,
+        319
+      ],
+      "sha256": "ea8e337833d2e52e9cc76f662f0b6c91f6b67eb83c3d60a5c7cd144a83a59d3e",
+      "firstLine": "    const limit = this.config.maxFileBytes",
+      "lastLine": "    return { ...this.statOf(target, info), offset: 0, data, eof: true }"
+    },
+    "model": [
+      "Unit22.readCurrent"
+    ]
+  },
+  {
+    "semantics": "D1–D4 rules snapshot",
+    "source": {
+      "path": "proof/spec/delivery/unit22-file-delivery.md",
+      "lines": [
+        1,
+        18
+      ],
+      "sha256": "b5068d006def9117bb7e17deef05033dd1660eae4cb41fcbb001b63e44852e5c",
+      "firstLine": "# 单元 22 · 文件交付规格",
+      "lastLine": "组件比较在两个独立工作区上直接读取，覆盖 D1、D2。D3、D4 由真实 Web 测试检查。"
+    },
+    "model": [
+      "Unit22.judgeDelivery",
+      "Unit22.Rules.Spec"
+    ]
+  }
+]

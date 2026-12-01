@@ -1,0 +1,13 @@
+The redirect omits the current version.
+
+--- upstream/packages/api/session-controller/src/media-references.ts
++++ upstream/packages/api/session-controller/src/media-references.ts
+@@ -38,7 +38,7 @@
+     if (info.size !== undefined && info.size > maxBytes) return fail(413, 'file exceeds byte limit')
+     if (params.get('v') !== info.version) {
+       // Relative to the request URL, so deployment prefixes and the Desktop scheme are kept.
+-      const location = `?${new URLSearchParams({ path, v: info.version }).toString()}`
++      const location = `?${new URLSearchParams({ path }).toString()}`
+       return new Response(null, { status: 302, headers: { ...NO_STORE, Location: location } })
+     }
+     const headers: Record<string, string> = {

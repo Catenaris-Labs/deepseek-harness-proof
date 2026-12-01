@@ -1,0 +1,13 @@
+An index past the delivery opens its last file.
+
+--- upstream/packages/client/ui-deliverables/src/present-open.ts
++++ upstream/packages/client/ui-deliverables/src/present-open.ts
+@@ -113,7 +113,7 @@
+     const read = await readTarget(ctx, request, id, seq)
+     if (read instanceof Response) return read
+     const { target } = read
+-    const file = target.type === 'deliverables/presented' && isPresentedData(target.data) ? target.data.files[index] : undefined
++    const file = target.type === 'deliverables/presented' && isPresentedData(target.data) ? target.data.files[Math.min(index, target.data.files.length - 1)] : undefined
+     if (!isPresentedFile(file)) return new Response('Presented file not found in this Session result.', { status: 404 })
+     request.signal.throwIfAborted()
+     const scope = await ctx.workspaceFiles.scopeOf(id as SessionId, request.signal)

@@ -1,0 +1,13 @@
+{
+  "unit": "evidence/isolation/unit25-revocation",
+  "rules": "spec/isolation/unit25-revocation.md",
+  "rulesSemantics": "V1–V3 rules snapshot",
+  "rulesModel": ["Unit25.UrlBindsBody", "Unit25.Rules.Spec"],
+  "entries": [
+    {"semantics": "V1 versioned session media URLs", "path": "packages/api/session-controller/README.md",
+     "section": "## Session media references", "model": ["Unit25.serveSnapshot", "Unit25.Rules.Spec"]},
+    {"semantics": "V1 a request without the current version is redirected to it", "path": "packages/api/session-controller/src/media-references.ts",
+     "from": "    if (params.get('v') !==", "until": "    }",
+     "model": ["Unit25.serveSnapshot", "Unit25.serveSeparateReads"]}
+  ]
+}

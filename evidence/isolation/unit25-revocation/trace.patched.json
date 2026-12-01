@@ -1,0 +1,53 @@
+[
+  {
+    "semantics": "V1 versioned session media URLs",
+    "source": {
+      "path": "packages/api/session-controller/README.md",
+      "lines": [
+        95,
+        101
+      ],
+      "sha256": "0a5e7f9f69dea998c59ce7ce84d8c3af9cc177758abb88cb5dd0993e131587f8",
+      "firstLine": "## Session media references",
+      "lastLine": "A successful `selectModel` response acknowledges the recorded Session selection without waiting for the default profile setting to save. The loop registers its projection; a change applies to the next step while a prepared step retains its captured choice. Default saves run in the background in submission order; a failure logs a warning and leaves the Session selection intact. A Session with no recorded selection or request reads the last successfully saved default through live `AgentOptions` accessors. An explicit choice is recorded even when it equals that default. Omitting reasoning effort clears the explicit effort and lets each request use the adapter default."
+    },
+    "model": [
+      "Unit25.serveSnapshot",
+      "Unit25.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "V1 a request without the current version is redirected to it",
+    "source": {
+      "path": "packages/api/session-controller/src/media-references.ts",
+      "lines": [
+        44,
+        48
+      ],
+      "sha256": "21bafff73bd7820b00275f5f085b82c60af595895248bba575f6f791cb32ead1",
+      "firstLine": "    if (params.get('v') !== version) {",
+      "lastLine": "    }"
+    },
+    "model": [
+      "Unit25.serveSnapshot",
+      "Unit25.serveSeparateReads"
+    ]
+  },
+  {
+    "semantics": "V1–V3 rules snapshot",
+    "source": {
+      "path": "proof/spec/isolation/unit25-revocation.md",
+      "lines": [
+        1,
+        9
+      ],
+      "sha256": "d09ee0389669973b5df2c3729fd5ca5b7cfbc02708c67286ecea68d54e80c9e0",
+      "firstLine": "# 单元 25 · 会话授权撤销与文件版本",
+      "lastLine": "组件比较对生产会话媒体路由覆盖 V1。原版的版本号由文件元数据（设备、inode、大小、修改时间）组成，不由内容决定，组件比较的 24 个输入全部违反 V1；Chrome 用例另在元数据检查与读取之间替换文件，复现返回新字节的情况（问题 #7）。修复版以内容摘要为版本号，全部满足。V2、V3 由真实 Web Host 用例检查。"
+    },
+    "model": [
+      "Unit25.UrlBindsBody",
+      "Unit25.Rules.Spec"
+    ]
+  }
+]

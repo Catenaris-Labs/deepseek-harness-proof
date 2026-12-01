@@ -67,6 +67,12 @@ def open_approval(row):
     return any(op["answer"] is None and op["id"] not in decided for op in ops)
 
 
+def version_not_content(row):
+    """Unit 25 on the original, issue 7: the served version is not the content's digest."""
+    redirects, (final, _) = row["implementation"]["value"]
+    return final != row["input"]["file"]["version"]
+
+
 def admitted_then_invalid(row):
     """Unit 13 strict D4: an invalid retry after its request ID was admitted, answered as accepted."""
     admitted = False
@@ -204,6 +210,16 @@ COMPARISONS = {
                          binary="lean/properties/approval/unit23-approval-host-crash/.lake/build/bin/unit23-judge",
                          adapter=["--ops"], judge="judge-decisions", cases=25,
                          expect={"original": (16, open_approval, 16)}),
+    "22": dict(unit="evidence/shared", script="compare-delivery.mjs", flag="--read",
+               binary="lean/properties/delivery/unit22-file-delivery/.lake/build/bin/unit22-judge",
+               adapter=[], judge="judge-read", cases=6),
+    "25-version": dict(unit="evidence/shared", script="compare-delivery.mjs", flag="--version",
+                       binary="lean/properties/isolation/unit25-revocation/.lake/build/bin/unit25-judge",
+                       adapter=[], judge="judge-version", cases=24,
+                       expect={"original": (24, version_not_content, 24)}),
+    "48": dict(unit="evidence/shared", script="compare-delivery.mjs", flag="--offers",
+               binary="lean/properties/delivery/unit48-desktop-handoff/.lake/build/bin/unit48-judge",
+               adapter=[], judge="judge-offers", cases=36),
     "14-claims": dict(unit="evidence/turns/unit14-queue-claim", script="compare-claims.mjs", flag="--claims",
                       binary="lean/properties/turns/unit14-queue-claim/.lake/build/bin/unit14-judge",
                       adapter=[], judge="judge-claims", cases=496),

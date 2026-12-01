@@ -1,5 +1,6 @@
 import Smh
 import Unit25
+import Unit25.Rules
 
 def main (args : List String) : IO Unit :=
   match args with
@@ -9,4 +10,5 @@ def main (args : List String) : IO Unit :=
   | [] => Smh.serveJudge Unit25.judge
   | ["--version"] => Smh.serve Unit25.followVersion
   | ["--job-visibility"] => Smh.serve Unit25.jobVisibility
+  | ["judge-version"] => Smh.serveSpec Unit25.Rules.Spec
   | _ => throw (IO.userError "usage: unit25-judge [--version]")

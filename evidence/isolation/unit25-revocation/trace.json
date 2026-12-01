@@ -1,0 +1,53 @@
+[
+  {
+    "semantics": "V1 versioned session media URLs",
+    "source": {
+      "path": "packages/api/session-controller/README.md",
+      "lines": [
+        95,
+        101
+      ],
+      "sha256": "d0d4919d18ec8e4c01813628eafd8fb47cd5baf7fd01714bb633eb5915641293",
+      "firstLine": "## Session media references",
+      "lastLine": "A successful `selectModel` response acknowledges the recorded Session selection without waiting for the default profile setting to save. The loop registers its projection; a change applies to the next step while a prepared step retains its captured choice. Default saves run in the background in submission order; a failure logs a warning and leaves the Session selection intact. A Session with no recorded selection or request reads the last successfully saved default through live `AgentOptions` accessors. An explicit choice is recorded even when it equals that default. Omitting reasoning effort clears the explicit effort and lets each request use the adapter default."
+    },
+    "model": [
+      "Unit25.serveSnapshot",
+      "Unit25.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "V1 a request without the current version is redirected to it",
+    "source": {
+      "path": "packages/api/session-controller/src/media-references.ts",
+      "lines": [
+        39,
+        43
+      ],
+      "sha256": "1cd288c2a0d5cd3c881d27280eff04fea8c104360766a6c64357d78e8f89b9b1",
+      "firstLine": "    if (params.get('v') !== info.version) {",
+      "lastLine": "    }"
+    },
+    "model": [
+      "Unit25.serveSnapshot",
+      "Unit25.serveSeparateReads"
+    ]
+  },
+  {
+    "semantics": "V1–V3 rules snapshot",
+    "source": {
+      "path": "proof/spec/isolation/unit25-revocation.md",
+      "lines": [
+        1,
+        9
+      ],
+      "sha256": "d09ee0389669973b5df2c3729fd5ca5b7cfbc02708c67286ecea68d54e80c9e0",
+      "firstLine": "# 单元 25 · 会话授权撤销与文件版本",
+      "lastLine": "组件比较对生产会话媒体路由覆盖 V1。原版的版本号由文件元数据（设备、inode、大小、修改时间）组成，不由内容决定，组件比较的 24 个输入全部违反 V1；Chrome 用例另在元数据检查与读取之间替换文件，复现返回新字节的情况（问题 #7）。修复版以内容摘要为版本号，全部满足。V2、V3 由真实 Web Host 用例检查。"
+    },
+    "model": [
+      "Unit25.UrlBindsBody",
+      "Unit25.Rules.Spec"
+    ]
+  }
+]

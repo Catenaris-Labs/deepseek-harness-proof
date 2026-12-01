@@ -3,12 +3,12 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { writeFile, readFile, realpath } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { openWorkspace, signal } from '../../upstream/packages/api/workspace-files/tests/harness.ts'
 import { remoteErrorOf } from '../../upstream/packages/typert/protocol/src/index.ts'
 import { SessionMediaReferences } from '../../upstream/packages/api/session-controller/src/media-references.ts'
 import { registerPresentOpen } from '../../upstream/packages/client/ui-deliverables/src/present-open.ts'
-import { compareInputs, judgeBinary } from './compare-predictions.mjs'
+import { compareInputs, judgeBinary, settled } from './compare-predictions.mjs'
 
 const binary = (dir, n) => judgeBinary(n, dir)
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -63,7 +63,8 @@ try {
       })
     const handoffs = []
     const root = await realpath(a.workspace)
-    const files = ['one.txt', 'two.txt'].map(name => join(root, name))
+    // Inputs and observations name files relative to the workspace, which differs per run.
+    const files = ['one.txt', 'two.txt']
     let records
     const service = a.endpoint()
     registerPresentOpen({
@@ -72,16 +73,16 @@ try {
       workspaceFiles: { scopeOf: async () => a.scope, stat: (...args) => service.stat(...args) },
       sessionController: {
         workspaceDesktop: () => ({ available: true }), async openWorkspacePath({ path }) {
-          handoffs.push([path, digest(await readFile(path))])
+          handoffs.push([relative(root, path), digest(await readFile(path))])
         }
       }
     })
-    const manifest = await Promise.all(files.map(async path => [path, digest(await readFile(path))]))
+    const manifest = await Promise.all(files.map(async name => [name, digest(await readFile(join(root, name)))]))
     const slots = [0, 1, 2]
     await compareInputs(binary('desktop-handoff', 48), '--offers',
       [manifest, [...manifest].reverse(), manifest.slice(1), []].flatMap(files =>
         slots.flatMap(i => slots.map(j => ({ files, slots: [i, j] })))), async ({ files, slots }) => {
-          records = { type: 'deliverables/presented', data: { turn: 1, callId: 'present', files: files.map(([path]) => ({ path })) } }
+          records = { type: 'deliverables/presented', data: { turn: 1, callId: 'present', files: files.map(([name]) => ({ path: join(root, name) })) } }
           const rows = []
           for (const index of slots) {
             handoffs.length = 0
@@ -92,6 +93,7 @@ try {
           }
           return rows
         })
+    await settled()
     for (const dispose of installed.reverse()) await dispose?.()
   } finally { await b.dispose() }
 } finally { await a.dispose() }

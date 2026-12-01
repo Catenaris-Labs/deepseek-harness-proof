@@ -1,0 +1,53 @@
+[
+  {
+    "semantics": "O1 O2 an open request selects one presented file by index",
+    "source": {
+      "path": "packages/client/ui-deliverables/src/present-open.ts",
+      "lines": [
+        110,
+        117
+      ],
+      "sha256": "b0419bcf4668dadfcb0a7f34f388fdabd045991bda8275277716c6604e8e2764",
+      "firstLine": "  const index = coordinate(query.get('index'))",
+      "lastLine": "    if (!isPresentedFile(file)) return new Response('Presented file not found in this Session result.', { status: 404 })"
+    },
+    "model": [
+      "Unit48.openSlot",
+      "Unit48.offers"
+    ]
+  },
+  {
+    "semantics": "O1 O3 the Host hands one verified path to the desktop opener",
+    "source": {
+      "path": "packages/client/ui-deliverables/src/present-open.ts",
+      "lines": [
+        78,
+        99
+      ],
+      "sha256": "a9ad9e2ea746005c8119d7bb70fe4671e989cffb5a74573fa2ad1989a76e0348",
+      "firstLine": "  if (!ctx.sessionController.workspaceDesktop().available) return new Response('Host desktop unavailable.', { status: 409 })",
+      "lastLine": "  await ctx.sessionController.openWorkspacePath({ path, ...(action === 'reveal' ? { action }"
+    },
+    "model": [
+      "Unit48.dispatch",
+      "Unit48.handoffReceipt"
+    ]
+  },
+  {
+    "semantics": "O1–O3 rules snapshot",
+    "source": {
+      "path": "proof/spec/delivery/unit48-desktop-handoff.md",
+      "lines": [
+        1,
+        9
+      ],
+      "sha256": "d7e7e058ee5214f02b20334e3caf1357a38290173941fb03b6d310d0fe1b39f8",
+      "firstLine": "# 单元 48 · 交付文件的桌面打开",
+      "lastLine": "组件比较对生产 `present.open` 路由覆盖 O1、O2。O3 和真实 Launch Services 接收方由 macOS 用例检查。"
+    },
+    "model": [
+      "Unit48.judge",
+      "Unit48.Rules.Spec"
+    ]
+  }
+]

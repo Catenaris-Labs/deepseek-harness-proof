@@ -215,7 +215,7 @@
     "id": "isolation.revocation",
     "unit": 25,
     "claim": "区分撤销前已交付、等待发布和后续新读；后台任务继续，查看权单独撤销。分别建模元数据与正文分读、同一快照取摘要及正文。",
-    "rules": "docs/history/isolation/unit25-revocation.md",
+    "rules": "spec/isolation/unit25-revocation.md",
     "theorems": [
       "Unit25.snapshot_binds_but_split_read_can_violate",
       "Unit25.two_snapshot_reads_at_same_url"
@@ -817,7 +817,7 @@
     "id": "delivery.desktop-handoff",
     "unit": 48,
     "claim": "先按交付槽发起打开，再按实际路径关联应用回执；槽不存在不会产生回执。",
-    "rules": "docs/history/delivery/unit48-desktop-handoff.md",
+    "rules": "spec/delivery/unit48-desktop-handoff.md",
     "theorems": [
       "Unit48.wrong_receipt_preserves_pending",
       "Unit48.missing_slot_cannot_produce_receipt"

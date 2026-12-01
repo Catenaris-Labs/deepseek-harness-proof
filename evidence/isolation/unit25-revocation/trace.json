@@ -34,6 +34,23 @@
     ]
   },
   {
+    "semantics": "V2 viewers follow jobs only through an admitting share",
+    "source": {
+      "path": "packages/experimental/liveshare/src/host/viewer-access-policy.ts",
+      "lines": [
+        138,
+        160
+      ],
+      "sha256": "779b0f6c2e9b76288b8f211c006e6b23fbda4757d63829ad5f9dc4f65e736f2d",
+      "firstLine": "    'fileUploads/upload',",
+      "lastLine": "    'userQuestions/answer',"
+    },
+    "model": [
+      "Unit25.revoke",
+      "Unit25.Rules.VisibilitySpec"
+    ]
+  },
+  {
     "semantics": "V1–V3 rules snapshot",
     "source": {
       "path": "proof/spec/isolation/unit25-revocation.md",
@@ -46,8 +63,9 @@
       "lastLine": "组件比较对生产会话媒体路由覆盖 V1。原版的版本号由文件元数据（设备、inode、大小、修改时间）组成，不由内容决定，组件比较的 24 个输入全部违反 V1；Chrome 用例另在元数据检查与读取之间替换文件，复现返回新字节的情况（问题 #7）。修复版以内容摘要为版本号，全部满足。V2、V3 由真实 Web Host 用例检查。"
     },
     "model": [
-      "Unit25.UrlBindsBody",
-      "Unit25.Rules.Spec"
+      "Unit25.Rules.Spec",
+      "Unit25.Rules.VisibilitySpec",
+      "Unit25.UrlBindsBody"
     ]
   }
 ]

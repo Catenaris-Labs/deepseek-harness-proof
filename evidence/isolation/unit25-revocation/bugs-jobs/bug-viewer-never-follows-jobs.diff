@@ -1,0 +1,13 @@
+Share viewers cannot follow jobs even while the share admits them.
+
+--- upstream/packages/experimental/liveshare/src/host/viewer-access-policy.ts
++++ upstream/packages/experimental/liveshare/src/host/viewer-access-policy.ts
+@@ -144,7 +144,7 @@
+     'goals/pause',
+     'goals/resume',
+     'job/list',
+-    'job/follow',
++    'job/follow-disabled',
+     'session/attachment',
+     'session/control',
+     'session/events',

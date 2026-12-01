@@ -29,4 +29,21 @@ def Spec (i : Input) (o : Answer) : Prop :=
 
 instance (i : Input) (o : Answer) : Decidable (Spec i o) := by unfold Spec; infer_instance
 
+/-! ### V2: job subscriptions follow the share -/
+
+structure VisibilityInput where
+  ops : List Bool
+  deriving FromJson
+
+structure VisibilityAnswer where
+  value : List (Bool × Bool)
+  deriving FromJson
+
+/-- The owner may always follow jobs; a viewer only while the share is not withdrawn. -/
+def VisibilitySpec (i : VisibilityInput) (o : VisibilityAnswer) : Prop :=
+  o.value = i.ops.map fun withdrawn => (true, !withdrawn)
+
+instance (i : VisibilityInput) (o : VisibilityAnswer) : Decidable (VisibilitySpec i o) := by
+  unfold VisibilitySpec; infer_instance
+
 end Unit25.Rules

@@ -1,13 +1,41 @@
 {
   "unit": "evidence/isolation/unit25-revocation",
   "rules": "spec/isolation/unit25-revocation.md",
-  "rulesSemantics": "V1–V3 rules snapshot",
-  "rulesModel": ["Unit25.UrlBindsBody", "Unit25.Rules.Spec"],
+  "rulesSemantics": "V1\u2013V3 rules snapshot",
+  "rulesModel": [
+    "Unit25.Rules.Spec",
+    "Unit25.Rules.VisibilitySpec",
+    "Unit25.UrlBindsBody"
+  ],
   "entries": [
-    {"semantics": "V1 versioned session media URLs", "path": "packages/api/session-controller/README.md",
-     "section": "## Session media references", "model": ["Unit25.serveSnapshot", "Unit25.Rules.Spec"]},
-    {"semantics": "V1 a request without the current version is redirected to it", "path": "packages/api/session-controller/src/media-references.ts",
-     "from": "    if (params.get('v') !==", "until": "    }",
-     "model": ["Unit25.serveSnapshot", "Unit25.serveSeparateReads"]}
+    {
+      "semantics": "V1 versioned session media URLs",
+      "path": "packages/api/session-controller/README.md",
+      "section": "## Session media references",
+      "model": [
+        "Unit25.serveSnapshot",
+        "Unit25.Rules.Spec"
+      ]
+    },
+    {
+      "semantics": "V1 a request without the current version is redirected to it",
+      "path": "packages/api/session-controller/src/media-references.ts",
+      "from": "    if (params.get('v') !==",
+      "until": "    }",
+      "model": [
+        "Unit25.serveSnapshot",
+        "Unit25.serveSeparateReads"
+      ]
+    },
+    {
+      "semantics": "V2 viewers follow jobs only through an admitting share",
+      "path": "packages/experimental/liveshare/src/host/viewer-access-policy.ts",
+      "from": "    'fileUploads/upload',",
+      "to": "    'userQuestions/answer',",
+      "model": [
+        "Unit25.revoke",
+        "Unit25.Rules.VisibilitySpec"
+      ]
+    }
   ]
 }

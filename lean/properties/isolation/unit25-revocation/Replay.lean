@@ -11,4 +11,5 @@ def main (args : List String) : IO Unit :=
   | ["--version"] => Smh.serve Unit25.followVersion
   | ["--job-visibility"] => Smh.serve Unit25.jobVisibility
   | ["judge-version"] => Smh.serveSpec Unit25.Rules.Spec
+  | ["judge-job-visibility"] => Smh.serveSpec Unit25.Rules.VisibilitySpec
   | _ => throw (IO.userError "usage: unit25-judge [--version]")

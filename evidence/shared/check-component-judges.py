@@ -73,6 +73,12 @@ def version_not_content(row):
     return final != row["input"]["file"]["version"]
 
 
+def owner_inspects(row):
+    """Unit 24 on the original, issue 7: the owner opens a content-versioned media URL,
+    which the original's metadata versions redirect."""
+    return "inspectOwner" in row["input"]["ops"]
+
+
 def admitted_then_invalid(row):
     """Unit 13 strict D4: an invalid retry after its request ID was admitted, answered as accepted."""
     admitted = False
@@ -220,6 +226,16 @@ COMPARISONS = {
     "48": dict(unit="evidence/shared", script="compare-delivery.mjs", flag="--offers",
                binary="lean/properties/delivery/unit48-desktop-handoff/.lake/build/bin/unit48-judge",
                adapter=[], judge="judge-offers", cases=36),
+    "24-policy": dict(unit="evidence/shared", script="compare-viewer-policy.mjs", flag="--policy",
+                      binary="lean/properties/isolation/unit24-web-identity/.lake/build/bin/unit24-judge",
+                      adapter=None, judge="judge-policy", cases=4, observe=["timeline", "answer", "files"]),
+    "24-routes": dict(unit="evidence/shared", script="compare-viewer-policy.mjs", flag="--routeSteps",
+                      binary="lean/properties/isolation/unit24-web-identity/.lake/build/bin/unit24-judge",
+                      adapter=["--ops"], judge="judge-route-steps", cases=85,
+                      expect={"original": (45, owner_inspects, 45)}),
+    "25-jobs": dict(unit="evidence/shared", script="compare-viewer-policy.mjs", flag="--job-visibility",
+                    binary="lean/properties/isolation/unit25-revocation/.lake/build/bin/unit25-judge",
+                    adapter=["--ops"], judge="judge-job-visibility", cases=31),
     "14-claims": dict(unit="evidence/turns/unit14-queue-claim", script="compare-claims.mjs", flag="--claims",
                       binary="lean/properties/turns/unit14-queue-claim/.lake/build/bin/unit14-judge",
                       adapter=[], judge="judge-claims", cases=496),

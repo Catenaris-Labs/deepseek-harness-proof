@@ -33,6 +33,23 @@
     ]
   },
   {
+    "semantics": "1 3 viewer read actions exclude workspace files and event answers",
+    "source": {
+      "path": "packages/experimental/liveshare/src/host/viewer-access-policy.ts",
+      "lines": [
+        138,
+        160
+      ],
+      "sha256": "779b0f6c2e9b76288b8f211c006e6b23fbda4757d63829ad5f9dc4f65e736f2d",
+      "firstLine": "    'fileUploads/upload',",
+      "lastLine": "    'userQuestions/answer',"
+    },
+    "model": [
+      "Unit24.Rules.PolicySpec",
+      "Unit24.Rules.RouteSpec"
+    ]
+  },
+  {
     "semantics": "rules 1–3 snapshot",
     "source": {
       "path": "proof/spec/isolation/unit24-web-identity.md",
@@ -45,9 +62,11 @@
       "lastLine": "[Lean 模型](../../lean/properties/isolation/unit24-web-identity/Unit24/Proofs.lean)区分认证主体、交互能力、Peer 和事件 ID。审批模型把本用例的单次批准及对应副作用计数合并成一个状态转换。文件模型区分共享时间线访问与原文件访问，并分别表示拒绝、元数据和内容。定理适用于该模型。真实 Chrome 用例检查部署观测是否满足同一规格。"
     },
     "model": [
-      "Unit24.judge",
       "Unit24.Rules.InteractionSpec",
-      "Unit24.Rules.PeerSpec"
+      "Unit24.Rules.PeerSpec",
+      "Unit24.Rules.PolicySpec",
+      "Unit24.Rules.RouteSpec",
+      "Unit24.judge"
     ]
   }
 ]

@@ -91,6 +91,12 @@ MUTATIONS = {
     "22": ("evidence/delivery/unit22-file-delivery/bugs", ["packages/api/workspace-files/src/index.ts:296-319"]),
     "25-version": ("evidence/isolation/unit25-revocation/bugs", ["packages/api/session-controller/src/media-references.ts:25-60"]),
     "48": ("evidence/delivery/unit48-desktop-handoff/bugs", ["packages/client/ui-deliverables/src/present-open.ts:70-127"]),
+    "24-policy": ("evidence/isolation/unit24-web-identity/bugs-policy",
+                  ["packages/experimental/liveshare/src/host/viewer-access-policy.ts:120-180"]),
+    "24-routes": ("evidence/isolation/unit24-web-identity/bugs-policy",
+                  ["packages/client/connection/src/rpc-host.ts"]),
+    "25-jobs": ("evidence/isolation/unit25-revocation/bugs-jobs",
+                ["packages/experimental/liveshare/src/host/viewer-access-policy.ts:120-180"]),
     "13": ("evidence/turns/unit13-prompt-dedup/bugs",
            ["packages/api/session-controller/src/commands.ts:323-416"]),
 }

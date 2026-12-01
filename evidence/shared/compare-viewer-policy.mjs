@@ -9,7 +9,7 @@ import { HostConnectionService } from '../../upstream/packages/client/connection
 import RemoteAccess from '../../upstream/packages/api/remote-access/src/index.ts'
 import { createViewerAccessPolicy } from '../../upstream/packages/experimental/liveshare/src/host/viewer-access-policy.ts'
 import { shareViewerPrincipal } from '../../upstream/packages/experimental/liveshare/src/host/viewer-principal.ts'
-import { compareInputs, words } from './compare-predictions.mjs'
+import { compareInputs, settled, words } from './compare-predictions.mjs'
 
 const ctx = new Context()
 const files = await openWorkspace('unit24-media-')
@@ -89,4 +89,5 @@ try {
       shared = !withdrawn
       return [allowed(owner, 'job/follow'), allowed(viewer, 'job/follow')]
     }))
+  await settled()
 } finally { try { await ctx.fiber.dispose() } finally { await files.dispose() } }

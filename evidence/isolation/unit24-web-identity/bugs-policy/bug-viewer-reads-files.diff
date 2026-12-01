@@ -1,0 +1,14 @@
+Share viewers are allowed to read workspace files.
+
+--- upstream/packages/experimental/liveshare/src/host/viewer-access-policy.ts
++++ upstream/packages/experimental/liveshare/src/host/viewer-access-policy.ts
+@@ -146,6 +146,9 @@
+     'job/list',
+     'job/follow',
+     'session/attachment',
++    'workspaceFiles/stat',
++    'workspaceFiles/read',
++    'workspaceFiles/readBytes',
+     'session/control',
+     'session/events',
+     'session/follow',

@@ -1,0 +1,12 @@
+Share viewers are allowed to answer forwarded events.
+
+--- upstream/packages/experimental/liveshare/src/host/viewer-access-policy.ts
++++ upstream/packages/experimental/liveshare/src/host/viewer-access-policy.ts
+@@ -146,6 +146,7 @@
+     'job/list',
+     'job/follow',
+     'session/attachment',
++    '$events/result',
+     'session/control',
+     'session/events',
+     'session/follow',

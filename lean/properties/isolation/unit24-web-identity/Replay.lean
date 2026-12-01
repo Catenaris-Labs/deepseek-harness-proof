@@ -13,4 +13,6 @@ def main (args : List String) : IO Unit :=
   | ["--policy"] => Smh.serve Unit24.policyView
   | ["judge-interaction"] => Smh.serveSpec Unit24.Rules.InteractionSpec
   | ["judge-peer"] => Smh.serveSpec Unit24.Rules.PeerSpec
+  | ["judge-policy"] => Smh.serveSpec Unit24.Rules.PolicySpec
+  | ["judge-route-steps"] => Smh.serveSpec Unit24.Rules.RouteSpec
   | _ => throw (IO.userError "unknown mode")

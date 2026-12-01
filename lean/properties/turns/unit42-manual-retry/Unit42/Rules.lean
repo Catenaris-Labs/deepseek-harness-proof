@@ -16,12 +16,12 @@ structure Message where
   deriving FromJson
 
 /-- A journal event: a bare event name, a user message, or a turn end. -/
-inductive Event where
+inductive LogEvent where
   | named (name : String)
   | message (m : Message)
   | endTurn (failed : Bool) (stopped : Bool)
 
-instance : FromJson Event where
+instance : FromJson LogEvent where
   fromJson? j := match j with
     | .str s => pure (.named s)
     | _ => do
@@ -33,7 +33,7 @@ instance : FromJson Event where
       | _ => pure (.endTurn true false)
 
 structure Input where
-  ops : List Event
+  ops : List LogEvent
   deriving FromJson
 
 structure Answer where
@@ -47,7 +47,7 @@ structure Fold where
   open_ : Bool := false
 
 /-- M1 M2: what the journal prefix allows `ending` to be. -/
-def fold (f : Fold) (seq : Nat) : Event → Fold
+def fold (f : Fold) (seq : Nat) : LogEvent → Fold
   | .named "turnStart" => { ending := none, open_ := true }
   | .named "attempt" => { f with failedLast := true }
   | .named "stepStart" | .named "assistantMessage" => { f with failedLast := false }

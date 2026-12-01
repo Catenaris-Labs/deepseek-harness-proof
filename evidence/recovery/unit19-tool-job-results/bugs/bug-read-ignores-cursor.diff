@@ -1,0 +1,13 @@
+The model read returns all retained output instead of what it has not consumed.
+
+--- upstream/packages/jobs/jobs-local/src/index.ts
++++ upstream/packages/jobs/jobs-local/src/index.ts
+@@ -484,7 +484,7 @@
+    * to the settled cap: settlement kept every unconsumed byte for it.
+    */
+   private readJob(job: TrackedJob): JobRead {
+-    const read = job.ring.readFrom(job.modelCursor)
++    const read = job.ring.readFrom(0)
+     job.modelCursor = job.ring.total
+     const result = isTerminal(job.status) && !job.resultDelivered ? job.result : undefined
+     if (result !== undefined) job.resultDelivered = true

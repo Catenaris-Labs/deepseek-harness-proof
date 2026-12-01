@@ -234,6 +234,33 @@ Measured with smh `a1f8d71` from 2026-12-01. These units compare production comp
 | 13 | `bug-history-never-refreshed` | killed | killed | killed |
 | 13 | `bug-invalid-files-dropped` | killed | killed | killed |
 | 13 | `bug-no-early-acceptance-check` | killed | survived | killed |
+| 14 changes | `bug-claim-leaves-step` | killed | killed | killed |
+| 14 changes | `bug-turn-claims-every-prompt` | killed | killed | killed |
+| 14 changes | `bug-edit-moves-to-end` | killed | killed | killed |
+| 14 changes | `bug-steer-keeps-queued` | killed | killed | killed |
+| 14 changes | `bug-steer-from-next-step` | killed | survived | killed |
+| 14 claims | `bug-claim-leaves-step` | killed | killed | killed |
+| 14 claims | `bug-turn-claims-every-prompt` | killed | killed | killed |
+| 15 | `bug-no-withdrawal` | killed | killed | killed |
+| 15 | `bug-sender-only-delivery` | killed | killed | killed |
+| 15 | `bug-settled-event-stays-pending` | killed | killed | killed |
+| 15 | `bug-retired-stream-decides` | survived | survived | survived |
+| 17 | `bug-dispatch-ignores-wrapper-abort` | killed | killed | killed |
+| 17 | `bug-no-recheck-before-dispatch` | killed | killed | killed |
+| 17 | `bug-no-entry-abort-check` | survived | survived | survived |
+| 17 | `bug-stopped-body-reports-success` | survived | survived | survived |
+| 18 | `bug-any-code-retries` | killed | killed | killed |
+| 18 | `bug-budget-off-by-one` | killed | killed | killed |
+| 18 | `bug-budget-per-turn` | killed | killed | killed |
+| 18 | `bug-retry-after-cancelled-wait` | killed | killed | killed |
+| 18 | `bug-retry-recorded-after-wait` | killed | killed | killed |
+| 19 | `bug-kill-settles-completed` | killed | killed | killed |
+| 19 | `bug-late-output-retained` | killed | killed | killed |
+| 19 | `bug-observer-moves-cursor` | killed | killed | killed |
+| 19 | `bug-read-ignores-cursor` | killed | killed | killed |
+| 19 | `bug-last-terminal-wins` | survived | survived | survived |
+
+The unit 14 claim fixture does not call the queue commands, so the three command patches are not reached there; they are listed under the changes fixture.
 
 Unit 9's `bug-replay-new-event-id` is detected by the fixture's own assertion that a replay keeps its event ID, not by the judge. Unit 13's `bug-no-early-acceptance-check` changes only the answer to an invalid retry under an admitted request ID (question Q13a). The judge's governing reading allows either answer; the model detects the change.
 
@@ -241,6 +268,14 @@ Unit 9's `bug-replay-new-event-id` is detected by the fixture's own assertion th
 | --- | --- | ---: | ---: | ---: | ---: |
 | 9 | `api/gateway/src/index.ts:521-574, 616-746` | 27/53 | 16 | 10 | 4 |
 | 13 | `api/session-controller/src/commands.ts:323-416` | 18/47 | 8 | 21 | 0 |
+| 14 claims | `core/agent-loop/src/inbox.ts:108-118, 166-215` | 12/28 | 13 | 3 | 0 |
+| 14 changes | `api/session-controller/src/commands.ts:449-520`, `core/agent-loop/src/inbox.ts:139-156` | 27/41 | 5 | 9 | 0 |
+| 15 | `api/gateway/src/index.ts:468-501, 521-574, 679-740` | 32/54 | 14 | 8 | 0 |
+| 17 | `core/tools/src/pipeline.ts:185-235, 255-300` | 7/19 | 9 | 1 | 0 |
+| 18 | `llm/llm-retry/src/index.ts:121-240` | 19/40 | 13 | 8 | 0 |
+| 19 | `jobs/jobs-local/src/index.ts:330-345, 486-498, 555-568, 619-660` | 8/36 | 24 | 4 | 0 |
+
+Unit 17 also has two mutants whose reach smh could not decide (`pipeline.ts:222-223`, the final dispatch decision after the guards); reading them, the fixture's single call has no guards, so the changed condition decides the same way.
 
 ### Why each undetected change survives
 
@@ -256,3 +291,15 @@ Unit 9's `bug-replay-new-event-id` is detected by the fixture's own assertion th
 - **Unit 13, line 377.** The fixture's upload binding has an empty `commit`.
 - **Unit 13, line 350.** The acceptance check at the start of admission never returns here: earlier acceptance is found either before (325) or after (365) content preparation.
 - **Unit 13, not reached.** Empty-content continuation (330–339), image modality (353–355) and errors thrown after preparation (379–384) do not occur; an invalid attachment is rejected before admission starts.
+- **Unit 14, `bug-steer-from-next-step`.** Only the target is ever steered, so `next-step` holds just that message; moving it to the end leaves the list unchanged. The patch changes only the receipt of a repeated steer (Q14a), which the judge leaves open.
+- **Unit 14, inbox lines 109–110, 172 and 196–214.** They change the `discardRemoved` flag or the normalisation of splice arguments. The fixture claims from position 0 with in-range counts and never records a removal, so every normalisation decides the same way. Lines 179–180 locate an identity that is not pending, which the claim fixture never asks for.
+- **Unit 14, commands lines 471–482, 508 and 518.** They validate edit content, restore a cold Agent or retire upload receipts. The fixture edits with plain text on a live Agent without uploads. Line 507 distinguishes a user source, which every queued message has. Inbox lines 141–155 return `false` or `true` for a message that is or is not pending; the controller looks the message up first, so these returns are not read.
+- **Unit 15, `bug-retired-stream-decides`.** The HTTP entry already refuses a result naming a retired stream (`gateway/src/index.ts:485`), and deleting that refusal also survives because the delivery check at line 692 refuses it. Either check alone suffices at this entry point.
+- **Unit 15, lines 476–477 and 480.** The fixture's peer is a live owner with interactions. The remaining survivors repeat unit 9's: argument validation, cleanup and unanswered outcome kinds.
+- **Unit 17, `bug-no-entry-abort-check`.** The fixture's call has entered preparation before any `stop`, so the entry check never sees an aborted signal.
+- **Unit 17, `bug-stopped-body-reports-success`.** The surrounding execution wrapper also turns a body that finished after cancellation into `ABORTED`; either conversion alone suffices. The judge leaves a body that ignores cancellation unconstrained, as the rule file says.
+- **Unit 17, lines 206–208, 272–291.** They concern a policy rejection's identity, the wrapper's signal fusion and listener disposal. The fixture's policy always allows and its wrapper does not replace the signal.
+- **Unit 18, lines 122–143.** Config validation, the projection's state version and duplicate-event deduplication; the fixture uses one valid policy and records each event once.
+- **Unit 18, lines 161, 197, 225–235.** Always-mode fields, the projection-ready and lifetime checks, and provider `Retry-After` handling; the fixture uses normal mode without a provider delay. Lines 204–210 and 228–232 are the always-mode and `Retry-After` branches themselves.
+- **Unit 19, `bug-last-terminal-wins`.** The fixture's producer outcome is a promise that resolves once, and a kill of a settled job returns before settling, so `settle` runs once per job.
+- **Unit 19, lines 341, 489–495, 562–566, 626–653.** Offset validation, one-time result delivery, the settled-append warning, kill-reason merging, exit codes, the `finishedAt` stamp and the settled retention trim. The observed rows contain status and output text only, and the retained output is far below every cap. Lines 342 and 627–631 are not reached: no read uses an invalid offset and no kill carries a reason.

@@ -1,7 +1,7 @@
 import { setImmediate as drain } from 'node:timers/promises'
 import { Context } from '../../../upstream/vendor/cordis/lib/index.js'
-import SystemPrompt from '../../../upstream/packages/core/system-prompt/lib/index.js'
-import Tools, { defineTool } from '../../../upstream/packages/core/tools/lib/index.js'
+import SystemPrompt from '../../../upstream/packages/core/system-prompt/src/index.ts'
+import Tools, { defineTool } from '../../../upstream/packages/core/tools/src/index.ts'
 import { executeToolFixture } from '../../../upstream/packages/test-support/tool-testkit/src/index.ts'
 import { compareTrace } from '../../shared/compare-predictions.mjs'
 

@@ -1,0 +1,13 @@
+The retry count resets only at the end of a turn, not at each step.
+
+--- upstream/packages/llm/llm-retry/src/index.ts
++++ upstream/packages/llm/llm-retry/src/index.ts
+@@ -126,7 +126,7 @@
+     stateSchema: llmRetryStateSchema,
+     init: () => ({}),
+     apply: (state, event) => {
+-      if (event.type === 'step/start' || event.type === 'turn/end') return {}
++      if (event.type === 'turn/end') return {}
+       if (event.type !== 'llm/retry') return state
+       const key = retryStateKey(event.data.provider, event.data.policyKey)
+       const entry = state[key]

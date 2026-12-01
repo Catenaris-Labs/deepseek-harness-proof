@@ -1,0 +1,13 @@
+Normal mode allows one retry more than its budget.
+
+--- upstream/packages/llm/llm-retry/src/index.ts
++++ upstream/packages/llm/llm-retry/src/index.ts
+@@ -218,7 +218,7 @@
+     const retryState = llmRetryProjectionHandle.stateOf(agent.session)
+     const previous = retryState[retryStateKey(provider, policyKey)]
+     const previousRetry = previous?.retry ?? 0
+-    if (policy.mode === 'normal' && previousRetry >= policy.maxRetries) return next()
++    if (policy.mode === 'normal' && previousRetry > policy.maxRetries) return next()
+     const retry = previousRetry + 1
+     const retryId = previous?.retryId ?? brandString<RetryId>(randomUUID())
+     let delayMs: number

@@ -1,0 +1,16 @@
+{
+  "unit": "evidence/turns/unit17-stop-boundary",
+  "rules": "spec/turns/unit17-stop-boundary.md",
+  "rulesSemantics": "S1–S4 rules snapshot",
+  "rulesModel": ["Unit17.judge", "Unit17.Rules.Spec"],
+  "entries": [
+    {"semantics": "S1 S2 S4 tool batches under cancellation", "path": "packages/core/agent-loop/README.md",
+     "section": "### Failure and cancellation", "model": ["Unit17.drainingStep", "Unit17.active_tool_must_drain_before_close", "Unit17.Rules.Spec"]},
+    {"semantics": "S1 cancellation before dispatch skips a body that has not started", "path": "packages/core/tools/src/pipeline.ts",
+     "from": "  async prepare(input: ToolExecutionInput)", "to": "      return { kind: 'dispatch', exec }",
+     "model": ["Unit17.liveStep", "Unit17.approved_but_undispatched_call_is_skipped", "Unit17.pipelineSteps"]},
+    {"semantics": "S1 S2 dispatch rechecks cancellation and a started body drains", "path": "packages/core/tools/src/pipeline.ts",
+     "from": "  private async dispatchToolBody(exec: MutableToolRunContext)", "before": "Run around-dispatch and the tool body.",
+     "model": ["Unit17.drainingStep", "Unit17.resultCode", "Unit17.pipelineSteps"]}
+  ]
+}

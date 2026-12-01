@@ -1,0 +1,12 @@
+Steering copies the message into next-step and leaves it queued.
+
+--- upstream/packages/api/session-controller/src/commands.ts
++++ upstream/packages/api/session-controller/src/commands.ts
+@@ -510,7 +510,6 @@
+         break
+       }
+       case 'steer':
+-        agent.inbox.remove(request.itemId)
+         agent.steer(message)
+         break
+       /* v8 ignore next 2 -- closed-union exhaustiveness guard */

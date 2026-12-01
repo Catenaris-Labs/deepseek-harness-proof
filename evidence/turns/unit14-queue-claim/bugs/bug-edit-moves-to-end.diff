@@ -1,0 +1,14 @@
+An edit removes the message and appends the new version at the end of its list.
+
+--- upstream/packages/core/agent-loop/src/inbox.ts
++++ upstream/packages/core/agent-loop/src/inbox.ts
+@@ -139,7 +139,8 @@
+   replace(messageId: MessageId, newMessage: UserMessage): boolean {
+     const location = this.locate(messageId)
+     if (location === undefined) return false
+-    this.splice(location.target, location.index, 1, [newMessage])
++    this.splice(location.target, location.index, 1, [])
++    this.append(location.target, newMessage)
+     return true
+   }
+ 

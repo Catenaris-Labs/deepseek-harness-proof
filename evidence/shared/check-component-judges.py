@@ -36,6 +36,15 @@ def admitted_then_invalid(row):
     return False
 
 
+def retried_after_new_step(row):
+    """Unit 18 per-turn budget (Q18a): retries were used before a new step and the step fails again."""
+    ops = row["input"]["ops"]
+    if "nextStep" not in ops:
+        return False
+    before = ops[:ops.index("nextStep")]
+    return before.count("transport") > 0 and "transport" in ops[ops.index("nextStep"):]
+
+
 # Each comparison: the unit directory, its script and Lean flag, the Lean binary, how the
 # adapter wraps the model's representation, the judge entry for the governing reading,
 # the number of recorded cases, and further readings with their expected rejections.
@@ -47,6 +56,33 @@ COMPARISONS = {
                binary="lean/properties/turns/unit13-prompt-dedup/.lake/build/bin/unit13-judge",
                adapter=["--steps-output"], judge="judge-admission", cases=204,
                readings={"judge-admission-strict": ({"original": 20, "patched": 20}, admitted_then_invalid)}),
+    "15": dict(unit="evidence/approval/unit15-approval-recovery", script="compare-replies.mjs", flag="--steps",
+               binary="lean/properties/approval/unit15-approval-recovery/.lake/build/bin/unit15-judge",
+               adapter=["--ops", "--steps-output"], judge="judge-replies", cases=32),
+    "17": dict(unit="evidence/turns/unit17-stop-boundary", script="compare-pipeline.mjs", flag="--pipeline",
+               binary="lean/properties/turns/unit17-stop-boundary/.lake/build/bin/unit17-judge",
+               adapter=["--ops", "--steps-output"], judge="judge-pipeline", cases=15),
+    "18": dict(unit="evidence/turns/unit18-model-stream-retry", script="compare-retry.mjs", flag="--retry",
+               binary="lean/properties/turns/unit18-model-stream-retry/.lake/build/bin/unit18-judge",
+               adapter=["--steps-output"], judge="judge-retry", cases=50,
+               readings={"judge-retry-per-turn": ({"original": 6, "patched": 6}, retried_after_new_step)}),
+    "19": dict(unit="evidence/recovery/unit19-tool-job-results", script="compare-jobs.mjs", flag="--jobs",
+               binary="lean/properties/recovery/unit19-tool-job-results/.lake/build/bin/unit19-judge",
+               adapter=["--ops"], judge="judge-jobs", cases=61),
+    "20-journal": dict(unit="evidence/recovery/unit20-result-stream-recovery", script="compare-journal.mjs",
+                       flag="--journal",
+                       binary="lean/properties/recovery/unit20-result-stream-recovery/.lake/build/bin/unit20-judge",
+                       adapter=["--ops", "--steps-output"], judge="judge-journal", cases=6),
+    "20-frames": dict(unit="evidence/recovery/unit20-result-stream-recovery", script="compare-frames.mjs",
+                      flag="--frames",
+                      binary="lean/properties/recovery/unit20-result-stream-recovery/.lake/build/bin/unit20-judge",
+                      adapter=["--ops"], judge="judge-frames", cases=108),
+    "14-claims": dict(unit="evidence/turns/unit14-queue-claim", script="compare-claims.mjs", flag="--claims",
+                      binary="lean/properties/turns/unit14-queue-claim/.lake/build/bin/unit14-judge",
+                      adapter=[], judge="judge-claims", cases=496),
+    "14-changes": dict(unit="evidence/turns/unit14-queue-claim", script="compare-claims.mjs", flag="--changes",
+                       binary="lean/properties/turns/unit14-queue-claim/.lake/build/bin/unit14-judge",
+                       adapter=["--ops"], judge="judge-changes", cases=781),
 }
 
 
@@ -69,9 +105,15 @@ def node_command(host, script, flag, mode):
             "node", "--import", str(loader), script]
 
 
+def observed(c):
+    """Compared output fields: a unit may name them; otherwise the wrapper's single field."""
+    return c.get("observe") or (["steps"] if "--steps-output" in (c["adapter"] or []) else ["value"])
+
+
 def semantics_command(c):
     lean = str(ROOT / c["binary"])
-    return ["python3", str(ADAPTER), *c["adapter"], lean, c["flag"]] if c["adapter"] else [lean, c["flag"]]
+    # `adapter` None: the Lean entry already speaks smh's object representation.
+    return ["python3", str(ADAPTER), *c["adapter"], lean, c["flag"]] if c["adapter"] is not None else [lean, c["flag"]]
 
 
 def config_for(name, label, host, cases_file, judge=None, live=True):
@@ -80,8 +122,7 @@ def config_for(name, label, host, cases_file, judge=None, live=True):
               "semantics": shlex.join(semantics_command(c)),
               # Rule judges read the smh representation directly.
               "judge": shlex.join([str(ROOT / c["binary"]), judge or c["judge"]])}
-    if "--steps-output" in c["adapter"]:
-        config["observe"] = ["steps"]
+    config["observe"] = observed(c)
     if live:
         config["implementations"] = {"live-" + label: shlex.join(node_command(host, c["script"], c["flag"], "probe"))}
     return config

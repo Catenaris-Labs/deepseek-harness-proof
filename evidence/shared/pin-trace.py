@@ -30,8 +30,9 @@ def locate(lines, entry):
         level = len(entry["section"]) - len(entry["section"].lstrip("#"))
         end = next((i for i in range(start + 1, len(lines))
                     if lines[i].startswith("#") and len(lines[i]) - len(lines[i].lstrip("#")) <= level), len(lines))
-        # Blank lines and the next section's HTML anchor belong to no section.
-        while end - 1 > start and (not lines[end - 1].strip() or lines[end - 1].startswith("<a id=")):
+        # Blank lines, rules and the next section's HTML anchor belong to no section.
+        while end - 1 > start and (not lines[end - 1].strip() or lines[end - 1].startswith("<a id=")
+                                   or set(lines[end - 1].strip()) == {"-"}):
             end -= 1
         return [start + 1, end]
     start = next(i for i, line in enumerate(lines) if entry["from"] in line)

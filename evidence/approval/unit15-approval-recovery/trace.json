@@ -1,0 +1,89 @@
+[
+  {
+    "semantics": "R1 pending scoped waterfalls are replayed after reconnection",
+    "source": {
+      "path": "packages/api/remotes/README.md",
+      "lines": [
+        73,
+        92
+      ],
+      "sha256": "2fbf6c4dc12cdaa8aa7f6d5b7bd334f9ec7fbe9d4d0902fff015d1001983993c",
+      "firstLine": "## Known Limitations and Deferred Work",
+      "lastLine": "The Client assembly includes the account namespace for login commands and reconnectable account snapshots."
+    },
+    "model": [
+      "Unit15.reconnect_replays_pending",
+      "Unit15.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "R3 the HTTP result entry for a remote event",
+    "source": {
+      "path": "packages/api/gateway/src/index.ts",
+      "lines": [
+        468,
+        500
+      ],
+      "sha256": "24f793c7cf42dd5298d6262afb762a8706f062e54a790c6d81253468116499a3",
+      "firstLine": "  private async dispatchRpc(",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit15.answer",
+      "Unit15.stale_generation_has_no_effect"
+    ]
+  },
+  {
+    "semantics": "R1 a connecting window receives every pending event",
+    "source": {
+      "path": "packages/api/gateway/src/index.ts",
+      "lines": [
+        521,
+        573
+      ],
+      "sha256": "630056687a1f26fc7f80c2ca4c1aff6c557a27a3173c1ac6cb1f0b5b9de9f217",
+      "firstLine": "  private async *openRemoteEvents(",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit15.setGeneration",
+      "Unit15.traceSteps"
+    ]
+  },
+  {
+    "semantics": "R2 R3 first valid reply settles; settled events are withdrawn",
+    "source": {
+      "path": "packages/api/gateway/src/index.ts",
+      "lines": [
+        679,
+        739
+      ],
+      "sha256": "f37518284e9be64fabc35a0ef1f01d4ecefe6e28ecb5c3eabc8a33864c62c47a",
+      "firstLine": "  private deliverRemoteEvent(pending: PendingRemoteEvent, client: RemoteEventClient): void {",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit15.answer",
+      "Unit15.close",
+      "Unit15.first_reply_wins",
+      "Unit15.traceSteps"
+    ]
+  },
+  {
+    "semantics": "R1–R3 rules snapshot",
+    "source": {
+      "path": "proof/spec/approval/unit15-approval-recovery.md",
+      "lines": [
+        1,
+        9
+      ],
+      "sha256": "5db5529afa4ebdb5beaed0b0777215ae3e167a46dcac5c4310de9d11221a763d",
+      "firstLine": "# 单元 15 · 刷新、多窗口和迟到审批答复",
+      "lastLine": "Lean 把浏览器流是否当前有效建模为窗口的连接代次，把每个请求的审批决策记在对应状态。真实浏览器测试另外核对 HTTP、Remote Event、持久化审批审计，以及原生 Bash 的实际文件行数。"
+    },
+    "model": [
+      "Unit15.judge",
+      "Unit15.Rules.Spec"
+    ]
+  }
+]

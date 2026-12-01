@@ -1,0 +1,13 @@
+A cancelled wait still starts the retry.
+
+--- upstream/packages/llm/llm-retry/src/index.ts
++++ upstream/packages/llm/llm-retry/src/index.ts
+@@ -183,7 +183,7 @@
+         failure,
+       }
+     agent.session.append('llm/retry', eventData)
+-    if (!await cancellableDelay(delayMs, fusedSignal)) return
++    await cancellableDelay(delayMs, fusedSignal)
+     agent.session.append('llm/retry-started', { retryId, turn, step, retry })
+     return { kind: 'retry' }
+   }

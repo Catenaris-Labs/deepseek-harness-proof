@@ -1,0 +1,13 @@
+A turn boundary claims every queued prompt instead of one.
+
+--- upstream/packages/core/agent-loop/src/inbox.ts
++++ upstream/packages/core/agent-loop/src/inbox.ts
+@@ -107,7 +107,7 @@
+    */
+   claim(target: InboxTarget, turn: number): UserMessage[] {
+     const claimed = this.mutate('next-step', 0, this.nextStep.length, [], false)
+-    if (target === 'next-turn') claimed.push(...this.mutate('next-turn', 0, 1, [], false))
++    if (target === 'next-turn') claimed.push(...this.mutate('next-turn', 0, this.nextTurn.length, [], false))
+     for (const message of claimed) this.dispatch.emit('agent/inbox/claimed', { message, turn })
+     return claimed
+   }

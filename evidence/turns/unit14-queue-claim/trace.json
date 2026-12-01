@@ -1,0 +1,91 @@
+[
+  {
+    "semantics": "Q4 Q5 a turn boundary claims next-step plus one queued prompt; a step claims next-step",
+    "source": {
+      "path": "packages/core/agent-loop/README.md",
+      "lines": [
+        120,
+        126
+      ],
+      "sha256": "ac40eaf355cbaba51a4190bbed69c392f41ae3c233be93d1d8b9b014bca2ce32",
+      "firstLine": "### Turn and step flow",
+      "lastLine": "The runtime-context projection compares the ordered names and text in committed `source.sections`, independently of reminder wording. Uncommitted proposals do not advance its state. Closing `system-reminder` tags, including case and trailing-whitespace variants, are escaped in message text while recorded sections retain their original text; this framing is a formatting convention, not a security boundary."
+    },
+    "model": [
+      "Unit14.claim",
+      "Unit14.Rules.ClaimSpec"
+    ]
+  },
+  {
+    "semantics": "Q1 Q4 Q5 claiming a batch",
+    "source": {
+      "path": "packages/core/agent-loop/src/inbox.ts",
+      "lines": [
+        108,
+        113
+      ],
+      "sha256": "66a316e130d9fab1ede5bc38d0937b8c0621ffba5fffc4cb58d7d841db3cbdaf",
+      "firstLine": "  claim(target: InboxTarget, turn: number): UserMessage[] {",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit14.claim",
+      "Unit14.claimSchedule",
+      "Unit14.claims_conserve_order"
+    ]
+  },
+  {
+    "semantics": "Q2 Q3 in-place replacement and removal of a pending message",
+    "source": {
+      "path": "packages/core/agent-loop/src/inbox.ts",
+      "lines": [
+        139,
+        156
+      ],
+      "sha256": "92162b63ba679a86c3203dd709dc81ad6178e9ca6a611e82d16277544ddf6c02",
+      "firstLine": "  replace(messageId: MessageId, newMessage: UserMessage): boolean {",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit14.mutate",
+      "Unit14.edit_preserves_queue_membership",
+      "Unit14.removed_item_cannot_be_claimed"
+    ]
+  },
+  {
+    "semantics": "Q1–Q4 queue edit, removal and steering commands",
+    "source": {
+      "path": "packages/api/session-controller/src/commands.ts",
+      "lines": [
+        449,
+        520
+      ],
+      "sha256": "16000347db46dd3f0ea928c0f14ead8c00f7b1d16d798cd9960efcf3524e8aa5",
+      "firstLine": "  async updateQueue(request: SessionUpdateQueueRequest): Promise<SessionUpdateQueueValue> {",
+      "lastLine": "    return { accepted: true }"
+    },
+    "model": [
+      "Unit14.QueueOp.mutation",
+      "Unit14.queueTrace",
+      "Unit14.Rules.ChangeSpec"
+    ]
+  },
+  {
+    "semantics": "Q1–Q5 and Q14a rules snapshot",
+    "source": {
+      "path": "proof/spec/turns/unit14-queue-claim.md",
+      "lines": [
+        1,
+        15
+      ],
+      "sha256": "d2ba54b4a9f75a32711f5f2bff1a361ef9b09419ba9cade97181058ede4c1061",
+      "firstLine": "# 单元 14 · Web 队列领取和插话",
+      "lastLine": "- **Q14a**　消息已经插话进 `next-step` 后再次插话，应返回什么？文档只规定 `next-turn` 中的消息插话后移入 `next-step`；设计笔记把 `steer-unavailable` 写作当前轮不再接受插话时的错误。实现对这种情况返回 `session/steer-unavailable` 且不改变队列。独立 judge 只要求队列不变，不限定回执。"
+    },
+    "model": [
+      "Unit14.judge",
+      "Unit14.Rules.ClaimSpec",
+      "Unit14.Rules.ChangeSpec"
+    ]
+  }
+]

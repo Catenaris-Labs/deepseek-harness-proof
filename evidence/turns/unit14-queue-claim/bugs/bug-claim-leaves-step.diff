@@ -1,0 +1,13 @@
+A claim returns next-step input without removing it.
+
+--- upstream/packages/core/agent-loop/src/inbox.ts
++++ upstream/packages/core/agent-loop/src/inbox.ts
+@@ -106,7 +106,7 @@
+    * @returns next-step input followed by the queued turn, when requested.
+    */
+   claim(target: InboxTarget, turn: number): UserMessage[] {
+-    const claimed = this.mutate('next-step', 0, this.nextStep.length, [], false)
++    const claimed = [...this.nextStep]
+     if (target === 'next-turn') claimed.push(...this.mutate('next-turn', 0, 1, [], false))
+     for (const message of claimed) this.dispatch.emit('agent/inbox/claimed', { message, turn })
+     return claimed

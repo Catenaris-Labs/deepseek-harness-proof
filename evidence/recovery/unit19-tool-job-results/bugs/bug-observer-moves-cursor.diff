@@ -1,0 +1,15 @@
+An observer read advances the model's cursor.
+
+--- upstream/packages/jobs/jobs-local/src/index.ts
++++ upstream/packages/jobs/jobs-local/src/index.ts
+@@ -341,7 +341,9 @@
+     if (!Number.isSafeInteger(from) || from < 0) {
+       throw new Error(`invalid output read offset: expected a non-negative safe integer, got ${JSON.stringify(from)}`)
+     }
+-    return job.ring.readFrom(from)
++    const read = job.ring.readFrom(from)
++    job.modelCursor = job.ring.total
++    return read
+   }
+ 
+   kill(id: JobId, caller?: SessionId, reason?: string): 'requested' | 'already-finished' {

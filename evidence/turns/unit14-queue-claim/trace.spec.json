@@ -1,0 +1,19 @@
+{
+  "unit": "evidence/turns/unit14-queue-claim",
+  "rules": "spec/turns/unit14-queue-claim.md",
+  "rulesSemantics": "Q1–Q5 and Q14a rules snapshot",
+  "rulesModel": ["Unit14.judge", "Unit14.Rules.ClaimSpec", "Unit14.Rules.ChangeSpec"],
+  "entries": [
+    {"semantics": "Q4 Q5 a turn boundary claims next-step plus one queued prompt; a step claims next-step", "path": "packages/core/agent-loop/README.md",
+     "section": "### Turn and step flow", "model": ["Unit14.claim", "Unit14.Rules.ClaimSpec"]},
+    {"semantics": "Q1 Q4 Q5 claiming a batch", "path": "packages/core/agent-loop/src/inbox.ts",
+     "from": "  claim(target: InboxTarget, turn: number", "before": "Append one message to a pending list.",
+     "model": ["Unit14.claim", "Unit14.claimSchedule", "Unit14.claims_conserve_order"]},
+    {"semantics": "Q2 Q3 in-place replacement and removal of a pending message", "path": "packages/core/agent-loop/src/inbox.ts",
+     "from": "  replace(messageId: MessageId", "before": "Apply standard splice semantics",
+     "model": ["Unit14.mutate", "Unit14.edit_preserves_queue_membership", "Unit14.removed_item_cannot_be_claimed"]},
+    {"semantics": "Q1–Q4 queue edit, removal and steering commands", "path": "packages/api/session-controller/src/commands.ts",
+     "from": "  async updateQueue(request: SessionUpdateQueueRequest)", "to": "    return { accepted: true }",
+     "model": ["Unit14.QueueOp.mutation", "Unit14.queueTrace", "Unit14.Rules.ChangeSpec"]}
+  ]
+}

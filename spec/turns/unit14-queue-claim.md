@@ -9,3 +9,7 @@
 - **Q5 后续队列保持 FIFO。** 普通步骤边界只领 `next-step`。轮次边界也可领取 `next-turn` 的第一条。当前测试中，两条排在目标之后的普通消息各在自己的轮次处理一次，顺序不变。[领取实现](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/core/agent-loop/src/inbox.ts#L108)
 
 [Lean 模型](../../lean/properties/turns/unit14-queue-claim/Unit14/Proofs.lean)对单一消息的合法状态迁移和任意动作序列证明领取计数上界，并检查成功编辑和插话后到达相应边界时的内容和计数。多个消息的排队顺序及领取到实际执行的对应关系由真实 Web 用例和 Lean 判定器核对。
+
+## 问题
+
+- **Q14a**　消息已经插话进 `next-step` 后再次插话，应返回什么？文档只规定 `next-turn` 中的消息插话后移入 `next-step`；设计笔记把 `steer-unavailable` 写作当前轮不再接受插话时的错误。实现对这种情况返回 `session/steer-unavailable` 且不改变队列。独立 judge 只要求队列不变，不限定回执。

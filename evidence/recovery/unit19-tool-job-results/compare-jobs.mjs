@@ -1,8 +1,8 @@
 import { setImmediate as flush } from 'node:timers/promises'
 import { Context } from '../../../upstream/vendor/cordis/lib/index.js'
-import Projections from '../../../upstream/packages/session/session-projection/lib/index.js'
-import Agents from '../../../upstream/packages/core/agent/lib/index.js'
-import Jobs from '../../../upstream/packages/jobs/jobs-local/lib/index.js'
+import Projections from '../../../upstream/packages/session/session-projection/src/index.ts'
+import Agents from '../../../upstream/packages/core/agent/src/index.ts'
+import Jobs from '../../../upstream/packages/jobs/jobs-local/src/index.ts'
 import { compareInputs } from '../../shared/compare-predictions.mjs'
 
 async function observe(ops) {

@@ -1,0 +1,13 @@
+A user kill settles as completed.
+
+--- upstream/packages/jobs/jobs-local/src/index.ts
++++ upstream/packages/jobs/jobs-local/src/index.ts
+@@ -618,7 +618,7 @@
+    */
+   private settle(job: TrackedJob, outcome: JobOutcome, cause: JobSettleCause, producerReported: boolean): void {
+     if (isTerminal(job.status)) return
+-    job.status = outcome.status
++    job.status = outcome.status === 'killed' ? 'completed' : outcome.status
+     // A killed settlement carries the recorded kill reason in its detail:
+     // producer facts first (`signal: SIGTERM; cancelled by the user`). A job
+     // that outran its kill request (settled `completed`/`failed`) keeps the

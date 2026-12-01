@@ -29,6 +29,19 @@ MUTATIONS = {
     "9": ("evidence/approval/unit9-web-approval/bugs",
           ["packages/api/gateway/src/index.ts:521-574",
            "packages/api/gateway/src/index.ts:616-746"]),
+    "15": ("evidence/approval/unit15-approval-recovery/bugs",
+           ["packages/api/gateway/src/index.ts:468-501", "packages/api/gateway/src/index.ts:521-574",
+            "packages/api/gateway/src/index.ts:679-740"]),
+    "14-claims": ("evidence/turns/unit14-queue-claim/bugs",
+                  ["packages/core/agent-loop/src/inbox.ts:108-118", "packages/core/agent-loop/src/inbox.ts:166-215"]),
+    "14-changes": ("evidence/turns/unit14-queue-claim/bugs",
+                   ["packages/api/session-controller/src/commands.ts:449-520", "packages/core/agent-loop/src/inbox.ts:139-156"]),
+    "17": ("evidence/turns/unit17-stop-boundary/bugs",
+           ["packages/core/tools/src/pipeline.ts:185-235", "packages/core/tools/src/pipeline.ts:255-300"]),
+    "18": ("evidence/turns/unit18-model-stream-retry/bugs", ["packages/llm/llm-retry/src/index.ts:121-240"]),
+    "19": ("evidence/recovery/unit19-tool-job-results/bugs",
+           ["packages/jobs/jobs-local/src/index.ts:330-345", "packages/jobs/jobs-local/src/index.ts:486-498",
+            "packages/jobs/jobs-local/src/index.ts:555-568", "packages/jobs/jobs-local/src/index.ts:619-660"]),
     "13": ("evidence/turns/unit13-prompt-dedup/bugs",
            ["packages/api/session-controller/src/commands.ts:323-416"]),
 }
@@ -79,12 +92,11 @@ def run(key, out, modes):
         recording = ["env", "SMH_MODE=record", f"SMH_RECORD={cases}", *live[2:]]
         subprocess.run(recording, cwd=work, check=True, stdout=subprocess.DEVNULL)
         lean = str(ROOT / binary)
-        semantics = ["python3", str(ADAPTER), *adapter, lean, flag] if adapter else [lean, flag]
+        semantics = ["python3", str(ADAPTER), *adapter, lean, flag] if adapter is not None else [lean, flag]
         config = {"cases": cases.name, "recorded": "recorded-unmutated", "compareErrors": True,
                   "semantics": shlex.join(semantics), "judge": shlex.join([lean, judge]),
                   "implementations": {label: shlex.join(live)}}
-        if "--steps-output" in adapter:
-            config["observe"] = ["steps"]
+        config["observe"] = components["observed"](c)
         (work / "smh.json").write_text(json.dumps(config))
         patches = sorted((ROOT / bugs).glob("*.diff"))
 

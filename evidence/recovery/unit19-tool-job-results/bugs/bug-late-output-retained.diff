@@ -1,0 +1,12 @@
+Output appended after settlement is still retained.
+
+--- upstream/packages/jobs/jobs-local/src/index.ts
++++ upstream/packages/jobs/jobs-local/src/index.ts
+@@ -560,7 +560,6 @@
+     const job = state.job
+     if (job !== undefined && isTerminal(job.status)) {
+       if (writer === 'producer') this.selfCtx.logger.warn(`jobs: append to settled job ${job.id} dropped`)
+-      return
+     }
+     if (!ring.append(text, options, this.retainBytes)) return
+     if (job !== undefined) this.emitOutput(job)

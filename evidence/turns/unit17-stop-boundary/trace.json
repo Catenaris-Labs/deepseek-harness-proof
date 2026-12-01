@@ -1,0 +1,73 @@
+[
+  {
+    "semantics": "S1 S2 S4 tool batches under cancellation",
+    "source": {
+      "path": "packages/core/agent-loop/README.md",
+      "lines": [
+        128,
+        136
+      ],
+      "sha256": "1fcd30bf65c975f388ab16f4a659be6880aa9e999e127169c1f6fca95a161155",
+      "firstLine": "### Failure and cancellation",
+      "lastLine": "</details>"
+    },
+    "model": [
+      "Unit17.drainingStep",
+      "Unit17.active_tool_must_drain_before_close",
+      "Unit17.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "S1 cancellation before dispatch skips a body that has not started",
+    "source": {
+      "path": "packages/core/tools/src/pipeline.ts",
+      "lines": [
+        191,
+        230
+      ],
+      "sha256": "19239ad012ed1a8197eb1024a6679ec84eb1ed3d3843780f936ace7a633342b8",
+      "firstLine": "  async prepare(input: ToolExecutionInput): Promise<ScheduledToolPreparation> {",
+      "lastLine": "      return { kind: 'dispatch', exec }"
+    },
+    "model": [
+      "Unit17.liveStep",
+      "Unit17.approved_but_undispatched_call_is_skipped",
+      "Unit17.pipelineSteps"
+    ]
+  },
+  {
+    "semantics": "S1 S2 dispatch rechecks cancellation and a started body drains",
+    "source": {
+      "path": "packages/core/tools/src/pipeline.ts",
+      "lines": [
+        263,
+        293
+      ],
+      "sha256": "ed8a6326611be42eb9d8c51c53ec0de9d2e3b9866de2c43faa7917d92f8130c5",
+      "firstLine": "  private async dispatchToolBody(exec: MutableToolRunContext): Promise<ToolExecutionResult> {",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit17.drainingStep",
+      "Unit17.resultCode",
+      "Unit17.pipelineSteps"
+    ]
+  },
+  {
+    "semantics": "S1–S4 rules snapshot",
+    "source": {
+      "path": "proof/spec/turns/unit17-stop-boundary.md",
+      "lines": [
+        1,
+        10
+      ],
+      "sha256": "2875790d90ed9e08ca51ff2f263a4b58e1a8b43bc022732d9c18e5c017abdfdc",
+      "firstLine": "# 单元 17 · Web 停止执行的边界",
+      "lastLine": "Lean 规格将正在停止、工具排空及已关闭分别建模。它检查已经保留的文本与写入，以及迟到事件无法触发新的应用动作。对进程的验收使用一个真实可取消的前台 Bash 子进程，后台任务和任意工具忽略取消信号的行为属于单独的规格。"
+    },
+    "model": [
+      "Unit17.judge",
+      "Unit17.Rules.Spec"
+    ]
+  }
+]

@@ -1,0 +1,14 @@
+The scheduled retry is recorded only after its wait.
+
+--- upstream/packages/llm/llm-retry/src/index.ts
++++ upstream/packages/llm/llm-retry/src/index.ts
+@@ -182,8 +182,8 @@
+         delayMs,
+         failure,
+       }
++    if (!await cancellableDelay(delayMs, fusedSignal)) return
+     agent.session.append('llm/retry', eventData)
+-    if (!await cancellableDelay(delayMs, fusedSignal)) return
+     agent.session.append('llm/retry-started', { retryId, turn, step, retry })
+     return { kind: 'retry' }
+   }

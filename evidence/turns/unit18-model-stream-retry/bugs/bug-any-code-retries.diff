@@ -1,0 +1,13 @@
+Normal mode retries failure codes outside its eligible set.
+
+--- upstream/packages/llm/llm-retry/src/index.ts
++++ upstream/packages/llm/llm-retry/src/index.ts
+@@ -210,8 +210,6 @@
+       if (downstream.type === 'decision' && downstream.decision?.kind === 'retry') {
+         return downstream.decision
+       }
+-    } else if (!policy.retryableCodes.includes(failure.code)) {
+-      return next()
+     }
+ 
+     const policyKey = retryPolicyKey(policy)

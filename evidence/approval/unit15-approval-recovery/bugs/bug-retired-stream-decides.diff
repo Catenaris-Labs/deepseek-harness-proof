@@ -1,0 +1,13 @@
+A reply prepared on a retired stream still settles its pending event.
+
+--- upstream/packages/api/gateway/src/index.ts
++++ upstream/packages/api/gateway/src/index.ts
+@@ -689,7 +689,7 @@
+     const pending = this.pendingRemoteEvents.get(result.eventId)
+     // Settlement and Client replacement may race the result request. Results
+     // from a completed event or a superseded delivery are idempotent no-ops.
+-    if (pending === undefined || !pending.deliveries.has(client)) return
++    if (pending === undefined) return
+     this.removeRemoteEventDelivery(pending, client)
+     if (result.outcome.kind === 'result') {
+       this.settleRemoteEvent(pending, {

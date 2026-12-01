@@ -8,3 +8,7 @@
 - **M4 输出上限只留下已输出文本。** 供应商返回 `max_tokens` 时，连同一尝试中已经完整的工具块也不能派发。不完整的参数不能成为后续请求的历史。轮次记录 `max-tokens`，界面保留截断前的文本并给出原因。[组装器舍弃工具块](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/llm/llm/src/assembler.ts#L134) · [轮次终态](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/core/agent-loop/src/agent.ts#L579)
 
 Lean 模型区分暂存工具参数、成功结算的调用批次和已执行历史。Web 验收用实际 HTTP 消息、持久化事件、界面和 Bash 文件行交叉核对。已结束轮次之后的新用户提交，以及新的成功响应主动提出的重复操作，属于不同场景。
+
+## 问题
+
+- **Q18a**　普通模式的重试预算按步计还是按轮计？重试插件的 README 只说“有限预算”，并说重试在同一轮内重新运行失败的那一步。实现在每个新步骤清零计数。按步计的 judge 接受全部 50 个组件序列；按轮计的严格读法在两版各拒绝 6 个，都是上一步用过重试、新的一步再次失败的情况。

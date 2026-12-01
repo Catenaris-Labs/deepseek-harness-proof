@@ -1,0 +1,13 @@
+Steering is accepted for a message that is already in next-step and moves it to the end.
+
+--- upstream/packages/api/session-controller/src/commands.ts
++++ upstream/packages/api/session-controller/src/commands.ts
+@@ -491,7 +491,7 @@
+       throw new RemoteError('session/queue-item-not-found', 'queued item is no longer pending', { itemId: request.itemId })
+     }
+     const { target, message } = located
+-    if (request.action.kind === 'steer' && (target !== 'next-turn' || agent.status !== 'running')) {
++    if (request.action.kind === 'steer' && agent.status !== 'running') {
+       throw new RemoteError('session/steer-unavailable', 'current turn no longer accepts steering', { itemId: request.itemId })
+     }
+     switch (request.action.kind) {

@@ -1,0 +1,13 @@
+Other windows are not told that a request was settled.
+
+--- upstream/packages/api/gateway/src/index.ts
++++ upstream/packages/api/gateway/src/index.ts
+@@ -729,7 +729,7 @@
+     this.pendingRemoteEvents.delete(pending.id)
+     pending.releaseSignal()
+     pending.releaseContext()
+-    const clients = new Set(pending.deliveries)
++    const clients = new Set<RemoteEventClient>()
+     for (const client of clients) this.removeRemoteEventDelivery(pending, client)
+     const cancellation: RemoteEventCancellationFrame = {
+       type: 'cancel',

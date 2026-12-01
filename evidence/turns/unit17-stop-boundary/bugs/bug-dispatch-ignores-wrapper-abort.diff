@@ -1,0 +1,15 @@
+Dispatch runs the body even when cancellation arrived inside the execution wrapper.
+
+--- upstream/packages/core/tools/src/pipeline.ts
++++ upstream/packages/core/tools/src/pipeline.ts
+@@ -268,10 +268,6 @@
+     const fused = fuseToolSignals(state.callerSignal, wrapperSignal)
+     const signal = fused.signal
+ 
+-    if (isAborted(signal)) {
+-      fused.dispose()
+-      return toolAbortedBeforeDispatchResult()
+-    }
+     exec.signal = signal
+     try {
+       const tool = this.resolveExecution(exec.name, exec.agent, exec.parent !== undefined, exec.toolSet)

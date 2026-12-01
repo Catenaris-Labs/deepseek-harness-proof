@@ -9,7 +9,8 @@ Each entry locates its span by content, so the same entry pins on both versions:
                                                of the same or a higher level, or
    "from": "first line text", "to": "text"}    the first line containing `from` and the
                                                first later line containing `to`, or
-   "from": ..., "before": "text"}              up to the line before the next one containing `before`.
+   "from": ..., "before": "text"}              up to the line before the next one containing `before`, or
+   "from": ..., "until": "line"}               up to the first line that equals `until` exactly.
 The rule file is pinned in full. When a span's text differs between the versions,
 `trace.patched.json` is written as well; otherwise it is removed.
 """
@@ -49,6 +50,8 @@ def locate(lines, entry):
                 end -= 1
             else:
                 break
+    elif "until" in entry:
+        end = next(i for i in range(start, len(lines)) if lines[i] == entry["until"])
     else:
         end = next(i for i in range(start, len(lines)) if entry["to"] in lines[i])
     return [start + 1, end + 1]

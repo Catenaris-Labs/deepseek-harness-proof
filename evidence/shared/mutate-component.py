@@ -71,6 +71,14 @@ MUTATIONS = {
     "49-lineage": ("evidence/gate/unit49-tool-contract/bugs", ["packages/core/tools/src/pipeline.ts:117-165"]),
     "49-fixed-view": ("evidence/gate/unit49-tool-contract/bugs",
                       ["packages/core/tools/src/index.ts:282-298", "packages/core/tools/src/index.ts:393-401"]),
+    "41-windows": ("evidence/ui/unit41-live-pagination/bugs",
+                   ["packages/client/ui-conversation/src/client/conversation/assembler.ts:251-380"]),
+    "41-redelivery": ("evidence/ui/unit41-live-pagination/bugs",
+                      ["packages/client/ui-conversation/src/client/conversation/assembler.ts:251-380"]),
+    # The original itself reproduces issues 3 and 4 here; generated mutants only.
+    "35": ("evidence/ui/unit35-paged-card/bugs",
+           ["packages/client/ui-chat/src/client/conversation-nodes/tool.ts",
+            "packages/client/ui-conversation/src/client/conversation/location-index.ts"]),
     "13": ("evidence/turns/unit13-prompt-dedup/bugs",
            ["packages/api/session-controller/src/commands.ts:323-416"]),
 }
@@ -127,7 +135,7 @@ def run(key, out, modes):
                   "implementations": {label: shlex.join(live)}}
         config["observe"] = components["observed"](c)
         (work / "smh.json").write_text(json.dumps(config))
-        patches = sorted((ROOT / bugs).glob("*.diff"))
+        patches = sorted((ROOT / bugs).glob("*.diff")) if (ROOT / bugs).is_dir() else []
 
         def invoke(args, log):
             with log.open("w") as file:
@@ -136,6 +144,14 @@ def run(key, out, modes):
                 raise RuntimeError(log.read_text()[-3000:])
 
         common = ["--impl", label]
+        if c.get("expect", {}).get("original"):
+            # The original reproduces a recorded finding: its known differences and
+            # rejections form the baseline, so only a mutant's further changes count.
+            baseline = out / f"{key}-baseline.json"
+            with (out / f"{key}-baseline.log").open("w") as file:
+                subprocess.run([smh, "check", work / "smh.json", "--report", baseline], cwd=stage,
+                               stdout=file, stderr=subprocess.STDOUT)
+            common += ["--baseline", baseline]
         for mode, overrides in [("model", ["--judge", ""]), ("judge", ["--semantics", ""]), ("both", [])]:
             if mode in modes and patches:
                 report = out / f"{key}-{mode}.json"

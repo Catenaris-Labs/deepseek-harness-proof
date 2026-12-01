@@ -1,0 +1,13 @@
+A redelivered older page is prepended again.
+
+--- upstream/packages/client/ui-conversation/src/client/conversation/assembler.ts
++++ upstream/packages/client/ui-conversation/src/client/conversation/assembler.ts
+@@ -354,7 +354,7 @@
+     let publication: ConversationPublication = 'none'
+     const previousHasMore = this.hasMore
+     const fresh = entries
+-      .filter(entry => !this.inputs.has(entry.event.seq))
++      .filter(() => true)
+       .sort((left, right) => left.event.seq - right.event.seq)
+     for (const entry of fresh) this.inputs.set(entry.event.seq, entry)
+     this.hasMore = hasMore

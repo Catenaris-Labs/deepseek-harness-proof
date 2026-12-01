@@ -26,6 +26,20 @@ SMH = Path(os.environ.get("SMH", ROOT.parent / "semantic-modeling-harness/bin/sm
 ADAPTER = ROOT / "evidence/shared/lean-ops-adapter.py"
 
 
+def card_issues(row):
+    """Unit 35 on the original: issue 3 (the window arrived in more than one page, or a
+    cold-recovery result whose durable start is absent needs its declaration's header) or
+    issue 4 (two results reuse one call ID and must stay separate cards)."""
+    pages = row["input"]["ops"]
+    entries = [e for page in pages for e in page]
+    starts = {e["start"]["call"]["seq"] for e in entries if "start" in e}
+    finishes = [e["finish"] for e in entries if "finish" in e]
+    recovered = [f for f in finishes if f["recovery"]]
+    ids = [f["result"]["payload"]["id"] for f in finishes]
+    return (len(pages) > 1 or any(not starts.intersection(f["result"]["sources"]) for f in recovered)
+            or len(ids) != len(set(ids)))
+
+
 def admitted_then_invalid(row):
     """Unit 13 strict D4: an invalid retry after its request ID was admitted, answered as accepted."""
     admitted = False
@@ -131,6 +145,16 @@ COMPARISONS = {
                           flag="--fixed-view",
                           binary="lean/properties/gate/unit49-tool-contract/.lake/build/bin/unit49-judge",
                           adapter=[], judge="judge-fixed-view", cases=16),
+    "41-windows": dict(unit="evidence/ui/unit41-live-pagination", script="compare-windows.mjs", flag="--windows",
+                       binary="lean/properties/ui/unit41-live-pagination/.lake/build/bin/unit41-judge",
+                       adapter=[], judge="judge-windows", cases=108),
+    "41-redelivery": dict(unit="evidence/ui/unit41-live-pagination", script="compare-windows.mjs", flag="--redelivery",
+                          binary="lean/properties/ui/unit41-live-pagination/.lake/build/bin/unit41-judge",
+                          adapter=[], judge="judge-redelivery", cases=108),
+    "35": dict(unit="evidence/ui/unit35-paged-card", script="compare-windows.mjs", flag="--windows",
+               binary="lean/properties/ui/unit35-paged-card/.lake/build/bin/unit35-judge",
+               adapter=["--ops"], judge="judge-windows", cases=172,
+               expect={"original": (122, card_issues, 122)}),
     "14-claims": dict(unit="evidence/turns/unit14-queue-claim", script="compare-claims.mjs", flag="--claims",
                       binary="lean/properties/turns/unit14-queue-claim/.lake/build/bin/unit14-judge",
                       adapter=[], judge="judge-claims", cases=496),
@@ -205,15 +229,17 @@ def check(directory, host, label, which, names):
         data = smh_check(target, config)
         # A finding reproduced on the original: its model differs from nothing (the model
         # follows that version) but the judge rejects the stated cases of the stated shape.
-        rejections, shape = c.get("expect", {}).get(which, (0, None))
+        # The model follows the patched version, so the original may also differ from it there.
+        rejections, shape, differences = (c.get("expect", {}).get(which, (0, None)) + (None,))[:3]
+        differences = differences or 0
         for subject, result in data["results"].items():
             rows = result["rejections"]
-            if (data["run"]["cases"] != c["cases"] or result["truncated"] or result["mismatchCount"]
+            if (data["run"]["cases"] != c["cases"] or result["truncated"] or result["mismatchCount"] != differences
                     or result["rejectionCount"] != rejections or len(rows) != rejections
                     or (shape is not None and not all(shape(row) for row in rows))):
                 raise ValueError(f"unit {name} {subject}: {result['mismatchCount']} model differences, "
                                  f"{result['rejectionCount']} judge rejections on {data['run']['cases']} cases")
-        print(f"{label} unit {name}: {c['cases']} recorded and live cases, 0 model differences, "
+        print(f"{label} unit {name}: {c['cases']} recorded and live cases, {differences} model differences, "
               f"{rejections} judge rejections", flush=True)
         for judge, (expected, shape) in c.get("readings", {}).items():
             config.write_text(json.dumps(config_for(name, label, host, cases.name, judge, live=False)))

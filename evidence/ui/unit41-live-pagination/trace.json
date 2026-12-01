@@ -1,0 +1,71 @@
+[
+  {
+    "semantics": "P1 P2 replacement windows, historical prepends and live appends",
+    "source": {
+      "path": "packages/client/ui-conversation/README.md",
+      "lines": [
+        29,
+        53
+      ],
+      "sha256": "1cd65bc95695d663450f9df12d3c9cb504f7a7e60ed56c4038243da44c0b4005",
+      "firstLine": "## Conversation assembly",
+      "lastLine": "Target packages declaration-merge their snapshot and Location data maps, then register with `ctx.uiConversation.events.register(...)` and `ctx.uiConversation.views.register(...)`. A target reads its Session-owned source with `ctx.uiConversation.binding(binding).target(targetId)`. Registrations are Cordis effects and their returned disposers remove the contribution from the same registry. The shared request inspection serves every target: `ctx.uiConversation.inspectSystemPrompt(previous, event)` interprets system messages and positional replacements as immutable loaded-surface state. It selects the last nonempty surviving system node in surface order, retains only surviving replacement positions for chained rewrites, and withholds the prompt after an unindexed older endpoint until prepend replay supplies its order. Target-owned Definitions retain historical cards independently. `ctx.uiConversation.inspectRequestPrompt(previous, header, system)` classifies request changes against that effective prompt; ordinary messages and stream chunks require no system-state work."
+    },
+    "model": [
+      "Unit41.windows",
+      "Unit41.Rules.WindowsSpec"
+    ]
+  },
+  {
+    "semantics": "P2 a live entry already loaded is not appended again",
+    "source": {
+      "path": "packages/client/ui-conversation/src/client/conversation/assembler.ts",
+      "lines": [
+        279,
+        281
+      ],
+      "sha256": "7f484dc68177cf094b4c4099532ab564bec679cb38d08471050f548970c1d0ef",
+      "firstLine": "  append(record: SessionEventLikeEntry): ConversationPublication {",
+      "lastLine": "    if (this.inputs.has(event.seq)) return 'none'"
+    },
+    "model": [
+      "Unit41.deliveryTrace",
+      "Unit41.Rules.RedeliverySpec"
+    ]
+  },
+  {
+    "semantics": "P1 P2 a prepended page adds only unseen entries in sequence order",
+    "source": {
+      "path": "packages/client/ui-conversation/src/client/conversation/assembler.ts",
+      "lines": [
+        352,
+        359
+      ],
+      "sha256": "1f501b0aded6a3d25611a003809ff6673df4c0a6bf2d38f01975e22402cd7dd4",
+      "firstLine": "  prepend(entries: readonly SessionEventLikeEntry[], hasMore: boolean): ConversationPublication {",
+      "lastLine": "    for (const entry of fresh) this.inputs.set(entry.event.seq, entry)"
+    },
+    "model": [
+      "Unit41.windows",
+      "Unit41.deliveryTrace"
+    ]
+  },
+  {
+    "semantics": "P1 P2 rules snapshot",
+    "source": {
+      "path": "proof/spec/ui/unit41-live-pagination.md",
+      "lines": [
+        1,
+        8
+      ],
+      "sha256": "85b2f8d053d2f8e2601caef6804fb8dcc7c90776fcba8c89d62c1180f6ee42db",
+      "firstLine": "# 单元 41 · 长历史分页与实时消息",
+      "lastLine": "组件比较用生产组装器和 Chat 视图，覆盖 P1、P2。真实 Host 的翻页与 WebSocket 交错由 Chrome 用例检查。"
+    },
+    "model": [
+      "Unit41.judge",
+      "Unit41.Rules.WindowsSpec",
+      "Unit41.Rules.RedeliverySpec"
+    ]
+  }
+]

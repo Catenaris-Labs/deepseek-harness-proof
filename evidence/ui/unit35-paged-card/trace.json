@@ -1,0 +1,52 @@
+[
+  {
+    "semantics": "C1 C3 windows rebuild from the complete loaded window; prepends refresh locations",
+    "source": {
+      "path": "packages/client/ui-conversation/README.md",
+      "lines": [
+        29,
+        53
+      ],
+      "sha256": "1cd65bc95695d663450f9df12d3c9cb504f7a7e60ed56c4038243da44c0b4005",
+      "firstLine": "## Conversation assembly",
+      "lastLine": "Target packages declaration-merge their snapshot and Location data maps, then register with `ctx.uiConversation.events.register(...)` and `ctx.uiConversation.views.register(...)`. A target reads its Session-owned source with `ctx.uiConversation.binding(binding).target(targetId)`. Registrations are Cordis effects and their returned disposers remove the contribution from the same registry. The shared request inspection serves every target: `ctx.uiConversation.inspectSystemPrompt(previous, event)` interprets system messages and positional replacements as immutable loaded-surface state. It selects the last nonempty surviving system node in surface order, retains only surviving replacement positions for chained rewrites, and withholds the prompt after an unindexed older endpoint until prepend replay supplies its order. Target-owned Definitions retain historical cards independently. `ctx.uiConversation.inspectRequestPrompt(previous, header, system)` classifies request changes against that effective prompt; ordinary messages and stream chunks require no system-state work."
+    },
+    "model": [
+      "Unit35.windowSeries",
+      "Unit35.Rules.Spec"
+    ]
+  },
+  {
+    "semantics": "C2 tool card headers",
+    "source": {
+      "path": "packages/client/ui-chat/src/client/conversation-nodes/tool.ts",
+      "lines": [
+        292,
+        353
+      ],
+      "sha256": "cc5663ea9cbb4db89b52476037ff27374eb43d765a2c44d374c1189f7576ab7b",
+      "firstLine": "export const toolDefinition: ConversationNodeDefinition<ToolState> = {",
+      "lastLine": "}"
+    },
+    "model": [
+      "Unit35.windowSeries"
+    ]
+  },
+  {
+    "semantics": "C1–C3 rules snapshot",
+    "source": {
+      "path": "proof/spec/ui/unit35-paged-card.md",
+      "lines": [
+        1,
+        9
+      ],
+      "sha256": "e529cf68f917f4b28c33963dc2708853700ecf22bb875d2a7d31a5897785e41c",
+      "firstLine": "# 单元 35 · 未启动工具卡的分页恢复",
+      "lastLine": "组件比较把每种分页切法交给生产组装器和 Chat 视图，覆盖 C1–C3。原版违反 C3（问题 #3），修复版全部满足。真实 Chrome 分页由浏览器用例检查。"
+    },
+    "model": [
+      "Unit35.judge",
+      "Unit35.Rules.Spec"
+    ]
+  }
+]

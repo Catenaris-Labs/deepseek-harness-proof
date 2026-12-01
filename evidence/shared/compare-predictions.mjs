@@ -3,8 +3,9 @@
 // Two further modes let smh run the same subjects (`SMH_FLAG` selects the Lean flag):
 //   SMH_MODE=probe   serve smh requests on stdin. The script's own loops only register
 //                    each input's subject; nothing is compared and the Lean binary is not run.
-//   SMH_MODE=record  compare as usual and also append `{name, input, output}` for every
-//                    input of that flag to the JSON Lines file `SMH_RECORD`.
+//   SMH_MODE=record  append `{name, input, output}` for every input of that flag to the
+//                    JSON Lines file `SMH_RECORD`. Nothing is compared: smh compares the
+//                    recording, so a version whose behaviour differs from the model still records.
 // smh inputs and outputs are objects. An operation list travels as `{"ops": [...]}`, a
 // trace's checkpoints as `{"steps": [...]}` and any other non-object output as
 // `{"value": ...}`. `lean-ops-adapter.py` applies the same wrapping to a Lean entry point.
@@ -50,15 +51,25 @@ export function settled() {
   return serving ?? Promise.resolve()
 }
 
-function record(flag, input, output) {
-  if (mode !== 'record' || flag !== selected) return
+/** Record one answer; a thrown subject is recorded by its class name, as a probe reports it. */
+async function record(flag, input, answer) {
   const object = canonical(input)
-  appendFileSync(process.env.SMH_RECORD, JSON.stringify({ name: JSON.stringify(object), input: object, output }) + '\n')
+  let result
+  try {
+    result = { output: await answer() }
+  } catch (error) {
+    result = { error: error == null ? String(error) : Object(error).constructor.name }
+  }
+  appendFileSync(process.env.SMH_RECORD, JSON.stringify({ name: JSON.stringify(object), input: object, ...result }) + '\n')
 }
 
 export async function compareInputs(binary, flag, inputs, observe) {
   if (mode === 'probe') {
     for (const input of inputs) register(flag, input, async () => asObject(structuredClone(await observe(input))))
+    return
+  }
+  if (mode === 'record') {
+    if (flag === selected) for (const input of inputs) await record(flag, input, async () => asObject(structuredClone(await observe(input))))
     return
   }
   for (let start = 0; start < inputs.length; start += 128) {
@@ -71,7 +82,6 @@ export async function compareInputs(binary, flag, inputs, observe) {
       assert.equal(row.id, start + i)
       const actual = structuredClone(await observe(input))
       assert.deepStrictEqual(actual, row.output, JSON.stringify(input))
-      record(flag, input, asObject(actual))
     }
   }
   console.log(flag, inputs.length, 'inputs matched')
@@ -91,13 +101,18 @@ export function words(alphabet, depth) {
 // so it cannot consult the expected state to decide when to release a barrier.
 export async function compareTrace(binary, input, exercise, flag = '--steps') {
   const ops = Array.isArray(input) ? input : input.ops
+  const run = async () => {
+    const actual = []
+    // A subject may keep mutating the objects it reported; keep each checkpoint as observed.
+    await exercise((op, observed) => { actual.push(structuredClone(observed)) })
+    return { steps: actual }
+  }
   if (mode === 'probe') {
-    register(flag, input, async () => {
-      const actual = []
-      // A subject may keep mutating the objects it reported; keep each checkpoint as observed.
-      await exercise((op, observed) => { actual.push(structuredClone(observed)) })
-      return { steps: actual }
-    })
+    register(flag, input, run)
+    return
+  }
+  if (mode === 'record') {
+    if (flag === selected) await record(flag, input, run)
     return
   }
   const line = execFileSync(fileURLToPath(binary), [flag], {
@@ -107,14 +122,11 @@ export async function compareTrace(binary, input, exercise, flag = '--steps') {
   assert.equal(id, 0)
   assert.equal(output.length, ops.length)
   let index = 0
-  const actual = []
   await exercise((op, observed) => {
     const where = `step ${index + 1} (${JSON.stringify(op)}), input ${JSON.stringify(input)}`
     assert.deepStrictEqual(op, ops[index], where)
     assert.deepStrictEqual(observed, output[index], where)
-    actual.push(structuredClone(observed))
     index++
   })
   assert.equal(index, ops.length, 'subject did not visit every input event')
-  record(flag, input, { steps: actual })
 }

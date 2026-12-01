@@ -1,0 +1,16 @@
+{
+  "unit": "evidence/ui/unit41-live-pagination",
+  "rules": "spec/ui/unit41-live-pagination.md",
+  "rulesSemantics": "P1 P2 rules snapshot",
+  "rulesModel": ["Unit41.judge", "Unit41.Rules.WindowsSpec", "Unit41.Rules.RedeliverySpec"],
+  "entries": [
+    {"semantics": "P1 P2 replacement windows, historical prepends and live appends", "path": "packages/client/ui-conversation/README.md",
+     "section": "## Conversation assembly", "model": ["Unit41.windows", "Unit41.Rules.WindowsSpec"]},
+    {"semantics": "P2 a live entry already loaded is not appended again", "path": "packages/client/ui-conversation/src/client/conversation/assembler.ts",
+     "from": "  append(record: SessionEventLikeEntry): ConversationPublication {", "to": "    if (this.inputs.has(event.seq)) return 'none'",
+     "model": ["Unit41.deliveryTrace", "Unit41.Rules.RedeliverySpec"]},
+    {"semantics": "P1 P2 a prepended page adds only unseen entries in sequence order", "path": "packages/client/ui-conversation/src/client/conversation/assembler.ts",
+     "from": "  prepend(entries: readonly SessionEventLikeEntry[], hasMore: boolean)", "to": "    for (const entry of fresh) this.inputs.set(entry.event.seq, entry)",
+     "model": ["Unit41.windows", "Unit41.deliveryTrace"]}
+  ]
+}

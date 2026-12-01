@@ -1,0 +1,29 @@
+{
+  "unit": "evidence/ui/unit35-paged-card",
+  "rules": "spec/ui/unit35-paged-card.md",
+  "rulesSemantics": "C1\u2013C3 rules snapshot",
+  "rulesModel": [
+    "Unit35.judge",
+    "Unit35.Rules.Spec"
+  ],
+  "entries": [
+    {
+      "semantics": "C1 C3 windows rebuild from the complete loaded window; prepends refresh locations",
+      "path": "packages/client/ui-conversation/README.md",
+      "section": "## Conversation assembly",
+      "model": [
+        "Unit35.windowSeries",
+        "Unit35.Rules.Spec"
+      ]
+    },
+    {
+      "semantics": "C2 tool card headers",
+      "path": "packages/client/ui-chat/src/client/conversation-nodes/tool.ts",
+      "from": "export const toolDefinition: ConversationNodeDefinition<ToolState> = {",
+      "model": [
+        "Unit35.windowSeries"
+      ],
+      "until": "}"
+    }
+  ]
+}

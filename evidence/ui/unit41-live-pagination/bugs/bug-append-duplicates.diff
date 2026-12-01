@@ -1,0 +1,13 @@
+A live entry already loaded is appended again.
+
+--- upstream/packages/client/ui-conversation/src/client/conversation/assembler.ts
++++ upstream/packages/client/ui-conversation/src/client/conversation/assembler.ts
+@@ -278,7 +278,7 @@
+    */
+   append(record: SessionEventLikeEntry): ConversationPublication {
+     const event = record.event
+-    if (this.inputs.has(event.seq)) return 'none'
++    if (this.inputs.has(event.seq) && false) return 'none'
+     if (this.revised.size > 0) this.revised.clear()
+     this.inputs.set(event.seq, record)
+     let publication: ConversationPublication = 'none'

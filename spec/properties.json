@@ -725,7 +725,7 @@
     "id": "ui.paged-card",
     "unit": 35,
     "claim": "将历史页前置到当前窗口，按步骤及序号选卡头；已有启动优先，否则取本步声明。缓存须重新发布后界面才能看到卡头。",
-    "rules": "docs/history/ui/unit35-paged-card.md",
+    "rules": "spec/ui/unit35-paged-card.md",
     "theorems": [
       "Unit35.loading_pages_equals_loading_them_together",
       "Unit35.declaration_needs_republication"
@@ -756,7 +756,7 @@
     "id": "ui.live-pagination",
     "unit": 41,
     "claim": "将相邻旧页与实时页按序号接在窗口两端，改变到达顺序得到同一窗口，重复交付同一非空旧页无效。",
-    "rules": "docs/history/ui/unit41-live-pagination.md",
+    "rules": "spec/ui/unit41-live-pagination.md",
     "theorems": [
       "Unit41.indexed_page_and_live_commute",
       "Unit41.rereading_page_is_inert"

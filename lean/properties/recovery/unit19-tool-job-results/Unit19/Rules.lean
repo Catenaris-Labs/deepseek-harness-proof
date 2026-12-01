@@ -34,15 +34,15 @@ structure Job where
   output : List String := []
   cursor : Nat := 0
 
-structure State where
+structure Expected where
   a : Job := {}
   b : Job := {}
 
-def State.get (s : State) (l : String) : Job := if l == "A" then s.a else s.b
-def State.put (s : State) (l : String) (j : Job) : State := if l == "A" then { s with a := j } else { s with b := j }
+def Expected.get (s : Expected) (l : String) : Job := if l == "A" then s.a else s.b
+def Expected.put (s : Expected) (l : String) (j : Job) : Expected := if l == "A" then { s with a := j } else { s with b := j }
 
 /-- The next state and the reply the rules require. -/
-def next (s : State) (op : Op) : State × List String :=
+def next (s : Expected) (op : Op) : Expected × List String :=
   let j := s.get op.label
   match op.action with
   | "appendLine" =>
@@ -61,7 +61,7 @@ def next (s : State) (op : Op) : State × List String :=
       let status := if terminal == "finish" then "completed" else if terminal == "fail" then "failed" else "killed"
       (if j.status == "running" then s.put op.label { j with status := status } else s, [])
 
-def run (s : State) : List Op → List Row → Bool
+def run (s : Expected) : List Op → List Row → Bool
   | [], [] => true
   | op :: ops, r :: rs =>
       let (s', reply) := next s op

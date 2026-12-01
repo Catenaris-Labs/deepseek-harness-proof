@@ -27,7 +27,7 @@ structure Answer where
 
 /-- What the rules imply: request IDs admitted so far, the queue of admitted
 messages by request ID, and how often each ID was inserted and claimed. -/
-structure State where
+structure Expected where
   admitted : List String := []
   queue : List String := []
   inserted : List Nat := [0, 0]
@@ -38,7 +38,7 @@ def bump (xs : List Nat) (id : String) : List Nat := xs.modify (index id) (· + 
 
 /-- D1 D2 D3: a valid submission inserts its request ID once; a later valid
 submission with an admitted ID is answered as accepted without a new insertion. -/
-def admit (s : State) (id : String) : State :=
+def admit (s : Expected) (id : String) : Expected :=
   if s.admitted.contains id then s
   else { s with admitted := s.admitted ++ [id], queue := s.queue ++ [id], inserted := bump s.inserted id }
 
@@ -49,7 +49,7 @@ def removeFirst (id : String) : List String → List String
 /-- One operation: the next state and the results the rules allow at that step.
 With `strict`, D4 governs every submission with an invalid attachment, including a
 retry under an admitted request ID; otherwise D2's replayed acceptance is also allowed. -/
-def next (strict : Bool) (i : Input) (s : State) (op : String) : State × List String :=
+def next (strict : Bool) (i : Input) (s : Expected) (op : String) : Expected × List String :=
   let id := if op.endsWith "B" && !i.sameId then "b" else "a"
   if op.startsWith "begin" then
     -- The fixture holds content preparation open; the request may also be answered at once.
@@ -69,7 +69,7 @@ def next (strict : Bool) (i : Input) (s : State) (op : String) : State × List S
     else (s, ["absent"])
   else (s, ["reopened"])
 
-def run (strict : Bool) (i : Input) (s : State) : List String → List Checkpoint → Bool
+def run (strict : Bool) (i : Input) (s : Expected) : List String → List Checkpoint → Bool
   | [], [] => true
   | op :: ops, c :: cs =>
       let (s', allowed) := next strict i s op

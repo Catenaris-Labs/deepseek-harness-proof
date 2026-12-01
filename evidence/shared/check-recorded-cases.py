@@ -338,7 +338,7 @@ def attribute_ui_fixes(host, directory):
         ["git", "rev-list", "--reverse", f"{original}..{pinned}"], cwd=host, text=True).split()
     stage = directory / "ui-chain"
     for path in ["evidence/ui/unit35-paged-card/compare-windows.mjs", "evidence/shared/compare-predictions.mjs",
-                 "evidence/shared/record-inbox-recovery.mjs"]:
+                 "evidence/shared/probe-stream.mjs", "evidence/shared/record-inbox-recovery.mjs"]:
         (stage / path).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / path, stage / path)
     (stage / "upstream").symlink_to(host, target_is_directory=True)

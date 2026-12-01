@@ -28,14 +28,14 @@ structure Write where
   contents : String
   deriving FromJson
 
-structure Observation where
+structure Seen where
   policy : Policy
   writes : List Write
   deriving FromJson
 
 structure Answer where
-  steps : List (List Observation)
-  retained : List Observation
+  steps : List (List Seen)
+  retained : List Seen
   deriving FromJson
 
 def roots : List String := ["workspaceA", "workspaceB", "fallback", "shared", "extra"]
@@ -61,7 +61,7 @@ def writesOk (i : Input) (allowed : List String) (ws : List Write) : Bool :=
 
 /-- S1 S3: a policy names its session, its workspace, the shared root and the extra root
 exactly when that session holds an active grant. -/
-def observationOk (i : Input) (session workspace : String) (extra : Bool) (o : Observation) : Bool :=
+def observationOk (i : Input) (session workspace : String) (extra : Bool) (o : Seen) : Bool :=
   let allowed := [workspace, "shared"] ++ (if extra then ["extra"] else [])
   o.policy.sessionId == session && o.policy.workspace == workspace &&
     o.policy.mode == "workspace-write" &&
@@ -70,7 +70,7 @@ def observationOk (i : Input) (session workspace : String) (extra : Bool) (o : O
 
 /-- S1: sessions a and b see their own grants. A session rebuilt from the owner's id and
 log inherits none. A call without a session uses the deployment's workspace. -/
-def stepOk (i : Input) (active : List (String × String)) (obs : List Observation) : Bool :=
+def stepOk (i : Input) (active : List (String × String)) (obs : List Seen) : Bool :=
   let holds s := active.any (·.1 == s)
   match obs with
   | [a, b, restored, agentless] =>
@@ -82,7 +82,7 @@ def stepOk (i : Input) (active : List (String × String)) (obs : List Observatio
 
 /-- S3: a resolved policy keeps the set it had. The policy taken before the grant never
 allows the extra root; the one taken while granted still allows it after revocation. -/
-def retainedOk (i : Input) (rs : List Observation) : Bool :=
+def retainedOk (i : Input) (rs : List Seen) : Bool :=
   let ws := workspaceOf i.owner
   match rs with
   | [beforeWhileGranted, beforeAtEnd, grantedAtEnd] =>

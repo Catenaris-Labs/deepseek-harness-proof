@@ -26,7 +26,7 @@ structure Answer where
 
 /-- What the operations alone imply: which calls were asked, which are decided and how,
 and whether a client is connected. Slots are `a` (index 0) and `b` (index 1). -/
-structure State where
+structure Expected where
   online : Bool := true
   asked : List Bool := [false, false]
   decided : List (List String) := [[], []]
@@ -37,7 +37,7 @@ def setAt {α} (xs : List α) (i : Nat) (x : α) : List α := xs.set i x
 
 /-- W2 W3: a click decides only its own pending call, and only while connected.
 A disconnect or reconnect never decides anything. -/
-def next (s : State) (op : String) : State :=
+def next (s : Expected) (op : String) : Expected :=
   if op == "down" then { s with online := false }
   else if op == "up" then { s with online := true }
   else if op.startsWith "ask" then { s with asked := setAt s.asked (slot op) true }
@@ -47,11 +47,11 @@ def next (s : State) (op : String) : State :=
       { s with decided := setAt s.decided k [if op.startsWith "allow" then "allowed-once" else "rejected"] }
     else s
 
-def pendingSlots (s : State) : List Nat :=
+def pendingSlots (s : Expected) : List Nat :=
   [0, 1].filter fun k => s.asked.getD k false && (s.decided.getD k []).isEmpty
 
 /-- W1 W2 W3 at one checkpoint. -/
-def checkpointOk (s : State) (c : Checkpoint) : Bool :=
+def checkpointOk (s : Expected) (c : Checkpoint) : Bool :=
   let pend := pendingSlots s
   c.online == s.online && c.pending == pend.length && c.decisions == s.decided &&
     c.answerable.length == 2 &&
@@ -60,7 +60,7 @@ def checkpointOk (s : State) (c : Checkpoint) : Bool :=
     -- W1 W3: a connected page with pending requests can answer at least one.
     (!s.online || pend.isEmpty || [0, 1].any fun k => c.answerable.getD k false)
 
-def run (s : State) : List String → List Checkpoint → Bool
+def run (s : Expected) : List String → List Checkpoint → Bool
   | [], [] => true
   | op :: ops, c :: cs => let s' := next s op; checkpointOk s' c && run s' ops cs
   | _, _ => false

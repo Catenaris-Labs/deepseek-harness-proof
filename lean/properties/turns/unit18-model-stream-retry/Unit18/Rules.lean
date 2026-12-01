@@ -27,7 +27,7 @@ structure Answer where
   steps : List Checkpoint
   deriving FromJson
 
-structure State where
+structure Expected where
   step : Nat := 1
   used : Nat := 0
   waiting : Option (List Nat) := none
@@ -36,7 +36,7 @@ structure State where
   started : List (List Nat) := []
   outcomes : List String := []
 
-def next (perStep : Bool) (budget : Nat) (s : State) (op : String) : State :=
+def next (perStep : Bool) (budget : Nat) (s : Expected) (op : String) : Expected :=
   match op with
   | "nextStep" => { s with step := s.step + 1, used := if perStep then 0 else s.used }
   | "tick" =>
@@ -57,7 +57,7 @@ def next (perStep : Bool) (budget : Nat) (s : State) (op : String) : State :=
         { s with used := s.used + 1, waiting := some r, scheduled := s.scheduled ++ [r] }
       else { s with outcomes := s.outcomes ++ [if s.cancelled then "cancelled" else "fallback"] }
 
-def run (perStep : Bool) (budget : Nat) (s : State) : List String → List Checkpoint → Bool
+def run (perStep : Bool) (budget : Nat) (s : Expected) : List String → List Checkpoint → Bool
   | [], [] => true
   | op :: ops, c :: cs =>
       let s' := next perStep budget s op

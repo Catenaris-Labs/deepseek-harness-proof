@@ -26,7 +26,7 @@ structure Answer where
   steps : List Checkpoint
   deriving FromJson
 
-structure State where
+structure Expected where
   stopped : Bool := false
   allowed : Bool := false
   stoppedBeforeAllow : Bool := false
@@ -39,7 +39,7 @@ structure State where
 def released (ops : List String) : Bool := ["allow", "enter", "finish"].all ops.contains
 
 /-- Check one checkpoint against what the operations so far allow, and remember it. -/
-def step (s : State) (op : String) (c : Checkpoint) : State :=
+def step (s : Expected) (op : String) (c : Checkpoint) : Expected :=
   let stopped := s.stopped || op == "stop"
   -- S1: before the body starts, the tool has not started.
   let beforeAllow := s.stoppedBeforeAllow || (op == "stop" && !s.allowed)

@@ -40,16 +40,16 @@ structure Saved where
   slot : String
   outcome : String
 
-structure State where
+structure Expected where
   generation : String → Nat := fun _ => 0
   connected : String → Bool := fun _ => false
   saved : String → Option Saved := fun _ => none
   decided : String → List String := fun _ => []
 
-def pending (s : State) (k : String) : Bool := (s.decided k).isEmpty
+def pending (s : Expected) (k : String) : Bool := (s.decided k).isEmpty
 
 /-- The next state and whether the delivered reply must be acknowledged as accepted. -/
-def next (s : State) (op : Op) : State × Bool :=
+def next (s : Expected) (op : Op) : Expected × Bool :=
   match op.cmd with
   | "connect" => ({ s with generation := fun w => if w == op.window then s.generation w + 1 else s.generation w,
                            connected := fun w => w == op.window || s.connected w }, false)
@@ -69,13 +69,13 @@ def next (s : State) (op : Op) : State × Bool :=
           else (s, false)
 
 /-- R1: a connected window shows exactly the requests that are still pending. -/
-def checkpointOk (s : State) (accepted : Bool) (c : Checkpoint) : Bool :=
+def checkpointOk (s : Expected) (accepted : Bool) (c : Checkpoint) : Bool :=
   (!accepted || c.receipt == some "ok") &&
     c.decisions == keys.map s.decided &&
     c.pending == (keys.filter (pending s)).length &&
     c.visible == windows.map (fun w => keys.map fun k => s.connected w && pending s k)
 
-def run (s : State) : List Op → List Checkpoint → Bool
+def run (s : Expected) : List Op → List Checkpoint → Bool
   | [], [] => true
   | op :: ops, c :: cs => let (s', accepted) := next s op; checkpointOk s' accepted c && run s' ops cs
   | _, _ => false

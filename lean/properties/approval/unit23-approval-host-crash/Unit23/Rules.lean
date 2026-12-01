@@ -18,19 +18,19 @@ structure Answer where
   value : List (List Bool)
   deriving FromJson
 
-structure State where
+structure Expected where
   stream : Nat := 1
   a : Bool := false
   b : Bool := false
 
-def next (s : State) (op : String) : State :=
+def next (s : Expected) (op : String) : Expected :=
   match op with
   | "renew" => { s with stream := s.stream + 1 }
   | "allowA" => { s with a := true }
   | "allowB" => { s with b := true }
   | _ => if s.stream == 1 then { s with b := true } else s
 
-def run (s : State) : List String → List (List Bool) → Bool
+def run (s : Expected) : List String → List (List Bool) → Bool
   | [], [] => true
   | op :: ops, row :: rows => let s' := next s op; row == [s'.a, s'.b] && run s' ops rows
   | _, _ => false

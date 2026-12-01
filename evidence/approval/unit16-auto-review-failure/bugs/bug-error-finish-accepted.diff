@@ -1,0 +1,13 @@
+A reviewer stream that finishes with a provider error is read as a decision.
+
+--- upstream/packages/experimental/auto-review/src/index.ts
++++ upstream/packages/experimental/auto-review/src/index.ts
+@@ -648,7 +648,7 @@
+     assembler.push(chunk)
+     if (chunk.type === 'finish') {
+       finished = true
+-      if (chunk.reason.kind === 'error' || chunk.reason.kind === 'aborted') {
++      if (chunk.reason.kind === 'aborted') {
+         const { code, message } = chunk.reason.failure
+         throw new Error(`auto-review: reviewer ended with ${chunk.reason.kind} ${code}: ${message}`)
+       }

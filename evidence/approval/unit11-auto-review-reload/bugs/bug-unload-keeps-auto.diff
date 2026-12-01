@@ -1,0 +1,13 @@
+Unloading Auto review leaves live Sessions on Auto instead of moving them to Full access.
+
+--- upstream/packages/experimental/auto-review/src/index.ts
++++ upstream/packages/experimental/auto-review/src/index.ts
+@@ -791,7 +791,7 @@
+         if (ctx[Context.root].fiber.state === FiberState.ACTIVE) {
+           for (const session of ctx.sessions.list()) {
+             if (permissionPresets.current(session) !== AUTO_PRESET) continue
+-            permissionPresets.set(session, 'danger-full-access')
++            void session
+           }
+         }
+       } finally {

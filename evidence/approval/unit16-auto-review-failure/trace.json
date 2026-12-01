@@ -1,0 +1,87 @@
+[
+  {
+    "semantics": "F1 F2 technical failures fail the call; a denial asks under ask and is final under never",
+    "source": {
+      "path": "packages/experimental/auto-review/README.md",
+      "lines": [
+        64,
+        68
+      ],
+      "sha256": "34a7e5729dac5940fca2ac8450291fc180df87b6beebf8a5eb1306b34cfaf97f",
+      "firstLine": "### What you get",
+      "lastLine": "A final denial uses the ordinary tool card. The collapsed row identifies Auto review; expanded output states that the body did not execute and displays the optional reason. [The Web permission package](../../client/ui-permission-presets/README.md) owns picker interaction, and [the tool UI](../../client/ui-tool/README.md) owns reason display."
+    },
+    "model": [
+      "Unit16.step",
+      "Unit16.Rules.next"
+    ]
+  },
+  {
+    "semantics": "F1 the closed risk/decision protocol",
+    "source": {
+      "path": "packages/experimental/auto-review/src/index.ts",
+      "lines": [
+        614,
+        640
+      ],
+      "sha256": "08cf8a9bf305259aae88ed3714a35f20af99bad5beac1ad89809ce8aefa90dcd",
+      "firstLine": "function parseDecision(text: string): AutoReviewDecision {",
+      "lastLine": "}"
+    },
+    "model": [
+      "Unit16.stimulus",
+      "Unit16.Rules.failures"
+    ]
+  },
+  {
+    "semantics": "F1 a provider error or abort ends the review without a decision",
+    "source": {
+      "path": "packages/experimental/auto-review/src/index.ts",
+      "lines": [
+        643,
+        667
+      ],
+      "sha256": "ea1789364dd6f964ec29af7fad41d7255d18eceeeb4c13733d9cd0a199a7c9f4",
+      "firstLine": "async function readDecision(stream: AsyncIterable<StreamChunk>): Promise<AutoReviewDecision> {",
+      "lastLine": "}"
+    },
+    "model": [
+      "Unit16.stimulus",
+      "Unit16.Rules.failures"
+    ]
+  },
+  {
+    "semantics": "F1 F2 F3 each call is reviewed; failure, never-denial and ask-denial",
+    "source": {
+      "path": "packages/experimental/auto-review/src/index.ts",
+      "lines": [
+        741,
+        781
+      ],
+      "sha256": "429f116c8c559f8e2cbd671216c00c56eb414097130b9a80d0a6b482af8e0f17",
+      "firstLine": "    const stopListener = ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {",
+      "lastLine": "    }, { prepend: true })"
+    },
+    "model": [
+      "Unit16.step",
+      "Unit16.Rules.next"
+    ]
+  },
+  {
+    "semantics": "F1–F3 rules snapshot",
+    "source": {
+      "path": "proof/spec/approval/unit16-auto-review-failure.md",
+      "lines": [
+        1,
+        9
+      ],
+      "sha256": "1e99d680158a4f9db1812a9a1747138463101d2f3720d9a052cc14bd0d0e2618",
+      "firstLine": "# 单元 16 · Auto review 技术失败与人工接续",
+      "lastLine": "Lean 模型把审核判定和人工答复应用到指定调用，证明技术失败终态、人工接续及调用之间的隔离。端到端测试核对两次审核的会话与参数、审批和工具事件、追加的文件行、主模型收到的工具结果，以及浏览器显示的失败原因。"
+    },
+    "model": [
+      "Unit16.judge",
+      "Unit16.Rules.Spec"
+    ]
+  }
+]

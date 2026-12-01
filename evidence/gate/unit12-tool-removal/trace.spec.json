@@ -1,0 +1,14 @@
+{
+  "unit": "evidence/gate/unit12-tool-removal",
+  "rules": "spec/gate/unit12-tool-removal.md",
+  "rulesSemantics": "T1–T4 rules snapshot",
+  "rulesModel": ["Unit12.judge", "Unit12.Rules.Spec"],
+  "entries": [
+    {"semantics": "T1 dispatch re-resolves the tool; a removed binding is UNKNOWN_TOOL", "path": "packages/core/tools/src/pipeline.ts",
+     "from": "  private async dispatchToolBody(exec: MutableToolRunContext): Promise<ToolExecutionResult> {", "to": "      exec.signal = wrapperSignal",
+     "model": ["Unit12.finishAllowedReview", "Unit12.Rules.next"]},
+    {"semantics": "T3 disposal cancels the turn with the disposed cause", "path": "packages/core/agent-loop/src/index.ts",
+     "from": "    const teardown = (): Promise<void> => (disposing ??= (async () => {", "to": "machine.cancel({ kind: 'disposed' }, { keepInbox: !ready })",
+     "model": ["Unit12.withdrawProjections", "Unit12.Rules.next"]}
+  ]
+}

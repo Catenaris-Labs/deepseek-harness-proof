@@ -1,0 +1,71 @@
+[
+  {
+    "semantics": "R1 R2 unload migrates live Auto Sessions to Full access and drains pending reviews",
+    "source": {
+      "path": "packages/experimental/auto-review/README.md",
+      "lines": [
+        73,
+        84
+      ],
+      "sha256": "dc34d447d8db1aa13133aa53e35c7b3cacfb8307f231bbc825683bae78244781",
+      "firstLine": "## Understand the implementation",
+      "lastLine": "</details>"
+    },
+    "model": [
+      "Unit11.unload",
+      "Unit11.enable",
+      "Unit11.Rules.next"
+    ]
+  },
+  {
+    "semantics": "R2 a review settling after unload returns cancel",
+    "source": {
+      "path": "packages/experimental/auto-review/src/index.ts",
+      "lines": [
+        741,
+        781
+      ],
+      "sha256": "429f116c8c559f8e2cbd671216c00c56eb414097130b9a80d0a6b482af8e0f17",
+      "firstLine": "    const stopListener = ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {",
+      "lastLine": "    }, { prepend: true })"
+    },
+    "model": [
+      "Unit11.allowReview",
+      "Unit11.Rules.next"
+    ]
+  },
+  {
+    "semantics": "R1 R2 the unload effect: migrate live Auto Sessions, then abort and drain reviews",
+    "source": {
+      "path": "packages/experimental/auto-review/src/index.ts",
+      "lines": [
+        787,
+        799
+      ],
+      "sha256": "ed8a9a5bd1d06a1dea3da8545fd955e3daf0b01e52b5072a0b6e92abde64a8b1",
+      "firstLine": "    yield async () => {",
+      "lastLine": "        await Promise.allSettled([...active])"
+    },
+    "model": [
+      "Unit11.unload",
+      "Unit11.Rules.next"
+    ]
+  },
+  {
+    "semantics": "R1–R4 rules snapshot",
+    "source": {
+      "path": "proof/spec/approval/unit11-auto-review-reload.md",
+      "lines": [
+        1,
+        10
+      ],
+      "sha256": "773c280e1730422216eb0326809c3d47495008b22ebeb7418ed63edb6a602c54",
+      "firstLine": "# 单元 11 · 同一轮重载 Auto review",
+      "lastLine": "[Lean 模型](../../lean/properties/approval/unit11-auto-review-reload/Unit11/Proofs.lean)用插件加载次数标识审核所属实例，表达卸载、重新激活和会话预设的独立状态变化。判定器比较真实调用结果、预设历史、审核请求和对应副作用。浏览器测试同时确认只有一轮开始与完成，旧实例发出的取消信号源于插件卸载。"
+    },
+    "model": [
+      "Unit11.judge",
+      "Unit11.Rules.Spec"
+    ]
+  }
+]

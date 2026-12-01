@@ -1,0 +1,13 @@
+A high-risk allow outside the protocol is accepted as an allow.
+
+--- upstream/packages/experimental/auto-review/src/index.ts
++++ upstream/packages/experimental/auto-review/src/index.ts
+@@ -623,7 +623,7 @@
+   }
+   const risk = record['risk']
+   const decision = record['decision']
+-  if (keys.length === 2 && decision === 'allow' && (risk === 'low' || risk === 'medium')) {
++  if (keys.length === 2 && decision === 'allow' && (risk === 'low' || risk === 'medium' || risk === 'high')) {
+     return { risk, decision }
+   }
+   if (keys.length === 2 && decision === 'deny' && (risk === 'medium' || risk === 'high')) {

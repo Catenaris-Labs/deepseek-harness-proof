@@ -1,0 +1,13 @@
+A reviewer technical failure asks the user instead of failing the call.
+
+--- upstream/packages/experimental/auto-review/src/index.ts
++++ upstream/packages/experimental/auto-review/src/index.ts
+@@ -764,7 +764,7 @@
+           (error: unknown) => ({ ok: false as const, error }),
+         )
+         if (isAborted(lifecycle.signal)) return { kind: 'cancel' }
+-        if (!review.ok) return failed(exec, review.error)
++        if (!review.ok) return askUser(exec, String(review.error))
+         const { decision } = review
+         // The permission owner pins an approval policy into every published Session.
+         if (decision.decision === 'deny' && ctx.approval.overrideOf(agent.session) === 'never') {

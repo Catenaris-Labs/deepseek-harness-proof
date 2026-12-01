@@ -1,0 +1,16 @@
+{
+  "unit": "evidence/approval/unit11-auto-review-reload",
+  "rules": "spec/approval/unit11-auto-review-reload.md",
+  "rulesSemantics": "R1–R4 rules snapshot",
+  "rulesModel": ["Unit11.judge", "Unit11.Rules.Spec"],
+  "entries": [
+    {"semantics": "R1 R2 unload migrates live Auto Sessions to Full access and drains pending reviews", "path": "packages/experimental/auto-review/README.md",
+     "section": "## Understand the implementation", "model": ["Unit11.unload", "Unit11.enable", "Unit11.Rules.next"]},
+    {"semantics": "R2 a review settling after unload returns cancel", "path": "packages/experimental/auto-review/src/index.ts",
+     "from": "    const stopListener = ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {", "to": "    }, { prepend: true })",
+     "model": ["Unit11.allowReview", "Unit11.Rules.next"]},
+    {"semantics": "R1 R2 the unload effect: migrate live Auto Sessions, then abort and drain reviews", "path": "packages/experimental/auto-review/src/index.ts",
+     "from": "    yield async () => {", "to": "        await Promise.allSettled([...active])",
+     "model": ["Unit11.unload", "Unit11.Rules.next"]}
+  ]
+}

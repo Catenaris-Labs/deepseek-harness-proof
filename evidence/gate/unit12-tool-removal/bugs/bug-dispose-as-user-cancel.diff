@@ -1,0 +1,13 @@
+Disposing the AgentLoop settles its turn as a user cancellation instead of disposed.
+
+--- upstream/packages/core/agent-loop/src/index.ts
++++ upstream/packages/core/agent-loop/src/index.ts
+@@ -512,7 +512,7 @@
+         /* v8 ignore next -- setup failure untracks this disposer before resolving without a machine. */
+         if (machine !== undefined) {
+           try {
+-            machine.cancel({ kind: 'disposed' }, { keepInbox: !ready })
++            machine.cancel({ kind: 'user' }, { keepInbox: !ready })
+           } catch (error: unknown) {
+             failures.push(error)
+           }

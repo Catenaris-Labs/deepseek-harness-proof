@@ -238,6 +238,19 @@ COMPARISONS = {
     "25-jobs": dict(unit="evidence/shared", script="compare-viewer-policy.mjs", flag="--job-visibility",
                     binary="lean/properties/isolation/unit25-revocation/.lake/build/bin/unit25-judge",
                     adapter=["--ops"], judge="judge-job-visibility", cases=31),
+    # Units 10, 11, 12 and 16 drive the real Web Host through the review-trace suite.
+    "10": dict(unit="evidence/shared", e2e="run-review-traces.sh", env=["DSH_REVIEW_UNITS=10"], flag="--steps",
+               binary="lean/properties/approval/unit10-auto-review-switch/.lake/build/bin/unit10-judge",
+               adapter=["--ops", "--steps-output"], judge="judge-steps", cases=5),
+    "11": dict(unit="evidence/shared", e2e="run-review-traces.sh", env=["DSH_REVIEW_UNITS=11"], flag="--steps",
+               binary="lean/properties/approval/unit11-auto-review-reload/.lake/build/bin/unit11-judge",
+               adapter=["--ops", "--steps-output"], judge="judge-steps", cases=4),
+    "12": dict(unit="evidence/shared", e2e="run-review-traces.sh", env=["DSH_REVIEW_UNITS=12"], flag="--steps",
+               binary="lean/properties/gate/unit12-tool-removal/.lake/build/bin/unit12-judge",
+               adapter=["--ops", "--steps-output"], judge="judge-steps", cases=4),
+    "16": dict(unit="evidence/shared", e2e="run-review-traces.sh", env=["DSH_REVIEW_UNITS=16"], flag="--steps",
+               binary="lean/properties/approval/unit16-auto-review-failure/.lake/build/bin/unit16-judge",
+               adapter=["--ops", "--steps-output"], judge="judge-steps", cases=9),
     "26": dict(unit="evidence/shared", script="compare-call-visits.mjs", flag="--visits",
                binary="lean/properties/gate/unit26-call-identity/.lake/build/bin/unit26-judge",
                adapter=[], judge="judge-visits", cases=8),
@@ -272,6 +285,19 @@ def node_command(host, script, flag, mode):
             "node", "--import", str(loader), script]
 
 
+def subject_command(c, host, mode):
+    """The command that records (`record`) or answers smh (`probe`) for comparison `c`.
+
+    A comparison with `e2e` runs a Vitest suite on the real Host instead of a node script:
+    Vitest owns standard input and output, so smh reaches it through `e2e-implementation.py`."""
+    if "e2e" not in c:
+        return node_command(host, c["script"], c["flag"], mode)
+    suite = ["env", *c.get("env", []), "sh", c["e2e"]]
+    if mode == "record":
+        return ["env", "SMH_MODE=record", f"SMH_FLAG={c['flag']}", *suite]
+    return ["python3", str(ROOT / "evidence/shared/e2e-implementation.py"), c["flag"], *suite]
+
+
 def observed(c):
     """Compared output fields: a unit may name them; otherwise the wrapper's single field."""
     return c.get("observe") or (["steps"] if "--steps-output" in (c["adapter"] or []) else ["value"])
@@ -291,7 +317,10 @@ def config_for(name, label, host, cases_file, judge=None, live=True):
               "judge": shlex.join([str(ROOT / c["binary"]), judge or c["judge"]])}
     config["observe"] = observed(c)
     if live:
-        config["implementations"] = {"live-" + label: shlex.join(node_command(host, c["script"], c["flag"], "probe"))}
+        config["implementations"] = {"live-" + label: shlex.join(subject_command(c, host, "probe"))}
+        if "e2e" in c:
+            config["timeout"] = 3600
+            config["jobs"] = 1
     return config
 
 
@@ -311,7 +340,7 @@ def check(directory, host, label, which, names):
         tag = c["flag"].replace("-", "_")
         cases = target / f"cases{tag}.jsonl"
         cases.unlink(missing_ok=True)
-        subprocess.run(node_command(host, c["script"], c["flag"], "record"), cwd=target,
+        subprocess.run(subject_command(c, host, "record"), cwd=target,
                        env={**os.environ, "SMH_RECORD": str(cases)}, check=True, stdout=subprocess.DEVNULL)
         config = target / f"smh{tag}.json"
         config.write_text(json.dumps(config_for(name, label, host, cases.name)))

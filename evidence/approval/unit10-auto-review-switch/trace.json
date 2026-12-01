@@ -1,0 +1,71 @@
+[
+  {
+    "semantics": "A1 a preset switch changes the Session's knobs only",
+    "source": {
+      "path": "packages/interaction/permission-presets/README.md",
+      "lines": [
+        54,
+        56
+      ],
+      "sha256": "4e084c5c2f9bcdfade28f57b47eb3e3246402b816214b27f3fd09bbc1f065a7c",
+      "firstLine": "### Switching presets",
+      "lastLine": "Switching to Auto first runs its synchronous admission check; every preset switch then changes only the knobs whose effective value differs, and selecting the preset already in effect changes nothing. The current value resolves as the still-matching last recorded selection, including a recorded Auto selection under the `never` approval policy, else the first matching configured entry, else `custom`. Users switch through the `/permission` command: a bare invocation reports the current preset and every available entry, and a preset argument switches to it."
+    },
+    "model": [
+      "Unit10.switchToAuto",
+      "Unit10.Rules.next"
+    ]
+  },
+  {
+    "semantics": "A2 every supported call under Auto is reviewed once before its body; a denial asks the user",
+    "source": {
+      "path": "packages/experimental/auto-review/README.md",
+      "lines": [
+        64,
+        68
+      ],
+      "sha256": "34a7e5729dac5940fca2ac8450291fc180df87b6beebf8a5eb1306b34cfaf97f",
+      "firstLine": "### What you get",
+      "lastLine": "A final denial uses the ordinary tool card. The collapsed row identifies Auto review; expanded output states that the body did not execute and displays the optional reason. [The Web permission package](../../client/ui-permission-presets/README.md) owns picker interaction, and [the tool UI](../../client/ui-tool/README.md) owns reason display."
+    },
+    "model": [
+      "Unit10.review",
+      "Unit10.Rules.next"
+    ]
+  },
+  {
+    "semantics": "A2 A3 the review listener: Auto calls are reviewed under the call's signal, a denial delegates to the user",
+    "source": {
+      "path": "packages/experimental/auto-review/src/index.ts",
+      "lines": [
+        741,
+        781
+      ],
+      "sha256": "429f116c8c559f8e2cbd671216c00c56eb414097130b9a80d0a6b482af8e0f17",
+      "firstLine": "    const stopListener = ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {",
+      "lastLine": "    }, { prepend: true })"
+    },
+    "model": [
+      "Unit10.review",
+      "Unit10.cancel",
+      "Unit10.Rules.next"
+    ]
+  },
+  {
+    "semantics": "A1–A4 rules snapshot",
+    "source": {
+      "path": "proof/spec/approval/unit10-auto-review-switch.md",
+      "lines": [
+        1,
+        12
+      ],
+      "sha256": "85572f2f668ed07d5e34d4f9ef3ee116f984f537a8798c4806ed6d2a518ffd02",
+      "firstLine": "# 单元 10 · 同一轮切换 Auto review",
+      "lastLine": "[Lean](../../lean/properties/approval/unit10-auto-review-switch/Unit10/Proofs.lean) 以调用 ID 保存状态。切换修改本轮预设，已有调用仍按其状态结算。待批和待审调用先经过相应状态转移，处于可派发状态的调用才可执行。判定器检查四种场景下的人工答复、进入审核的调用编号、等待期间的副作用、最终副作用和错误码。浏览器测试另外核对日志事件顺序、调用 ID、浏览器中的审批与最终回复。"
+    },
+    "model": [
+      "Unit10.judge",
+      "Unit10.Rules.Spec"
+    ]
+  }
+]

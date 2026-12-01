@@ -1,0 +1,53 @@
+[
+  {
+    "semantics": "T1 dispatch re-resolves the tool; a removed binding is UNKNOWN_TOOL",
+    "source": {
+      "path": "packages/core/tools/src/pipeline.ts",
+      "lines": [
+        263,
+        291
+      ],
+      "sha256": "e01052da51abfb9c051334701b98e2090d67e2334764aac271e15acdd7b4164c",
+      "firstLine": "  private async dispatchToolBody(exec: MutableToolRunContext): Promise<ToolExecutionResult> {",
+      "lastLine": "      exec.signal = wrapperSignal"
+    },
+    "model": [
+      "Unit12.finishAllowedReview",
+      "Unit12.Rules.next"
+    ]
+  },
+  {
+    "semantics": "T3 disposal cancels the turn with the disposed cause",
+    "source": {
+      "path": "packages/core/agent-loop/src/index.ts",
+      "lines": [
+        494,
+        515
+      ],
+      "sha256": "32bc80ba7c867cd932196d9fc7ae1792d9abda6353ce9fa1acc4da86423074ff",
+      "firstLine": "    const teardown = (): Promise<void> => (disposing ??= (async () => {",
+      "lastLine": "            machine.cancel({ kind: 'disposed' }, { keepInbox: !ready })"
+    },
+    "model": [
+      "Unit12.withdrawProjections",
+      "Unit12.Rules.next"
+    ]
+  },
+  {
+    "semantics": "T1–T4 rules snapshot",
+    "source": {
+      "path": "proof/spec/gate/unit12-tool-removal.md",
+      "lines": [
+        1,
+        10
+      ],
+      "sha256": "a445f691efb97ec0bfc13157f77125f4eda541835a692b5f4e0d1d680c6d1a6c",
+      "firstLine": "# 单元 12 · 工具移除与会话投影停用",
+      "lastLine": "[Lean 模型](../../lean/properties/gate/unit12-tool-removal/Unit12/Proofs.lean)区分工具注册、投影服务、权限预设和轮次状态。浏览器将真实的调用 ID、工具移除事件、错误码和文件效果交给判定器。投影停用用例恢复依赖后从持久化存储读取终止事件和最后一条工具结果。"
+    },
+    "model": [
+      "Unit12.judge",
+      "Unit12.Rules.Spec"
+    ]
+  }
+]

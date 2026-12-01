@@ -6,12 +6,15 @@
 //   SMH_MODE=record  append `{name, input, output}` for every input of that flag to the
 //                    JSON Lines file `SMH_RECORD`. Nothing is compared: smh compares the
 //                    recording, so a version whose behaviour differs from the model still records.
+//   SMH_MODE=serve   as record, but only for the inputs listed in the JSON Lines file
+//                    `SMH_REQUESTS`. For runners such as Vitest that own standard input and
+//                    output; `e2e-implementation.py` turns the two files into an smh subject.
 // smh inputs and outputs are objects. An operation list travels as `{"ops": [...]}`, a
 // trace's checkpoints as `{"steps": [...]}` and any other non-object output as
 // `{"value": ...}`. `lean-ops-adapter.py` applies the same wrapping to a Lean entry point.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, globSync } from 'node:fs'
+import { appendFileSync, globSync, readFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { serveProbe } from './probe-stream.mjs'
 
@@ -26,12 +29,26 @@ export function judgeBinary(number, name) {
   return pathToFileURL(`${root}/${dir}/.lake/build/bin/unit${number}-judge`)
 }
 
+const canonical = input => Array.isArray(input) ? { ops: input } : input
+/** JSON text with object keys sorted, so an input matches whatever key order smh sends. */
+const stable = value => JSON.stringify(value, (_key, v) =>
+  v !== null && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : v)
+const requested = mode === 'serve'
+  ? new Set(readFileSync(process.env.SMH_REQUESTS, 'utf8').split('\n').filter(Boolean)
+    .map(line => stable(canonical(JSON.parse(line)))))
+  : undefined
+/** The inputs smh asked for in serve mode, for suites that build their cases from them. */
+export const requestedInputs = () => mode === 'serve'
+  ? readFileSync(process.env.SMH_REQUESTS, 'utf8').split('\n').filter(Boolean).map(line => canonical(JSON.parse(line)))
+  : undefined
+/** In serve mode, whether smh asked for this input. */
+const wanted = (flag, input) => flag === selected && (mode !== 'serve' || requested.has(stable(canonical(input))))
+
 const subjects = new Map()
 let serving
 // smh reads answers on stdout. Scripts report progress with console.log.
 if (mode === 'probe') console.log = (...args) => console.error(...args)
 
-const canonical = input => Array.isArray(input) ? { ops: input } : input
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 const asObject = value => isObject(value) ? value : { value }
 
@@ -68,8 +85,8 @@ export async function compareInputs(binary, flag, inputs, observe) {
     for (const input of inputs) register(flag, input, async () => asObject(structuredClone(await observe(input))))
     return
   }
-  if (mode === 'record') {
-    if (flag === selected) for (const input of inputs) await record(flag, input, async () => asObject(structuredClone(await observe(input))))
+  if (mode === 'record' || mode === 'serve') {
+    for (const input of inputs) if (wanted(flag, input)) await record(flag, input, async () => asObject(structuredClone(await observe(input))))
     return
   }
   for (let start = 0; start < inputs.length; start += 128) {
@@ -111,8 +128,8 @@ export async function compareTrace(binary, input, exercise, flag = '--steps') {
     register(flag, input, run)
     return
   }
-  if (mode === 'record') {
-    if (flag === selected) await record(flag, input, run)
+  if (mode === 'record' || mode === 'serve') {
+    if (wanted(flag, input)) await record(flag, input, run)
     return
   }
   const line = execFileSync(fileURLToPath(binary), [flag], {

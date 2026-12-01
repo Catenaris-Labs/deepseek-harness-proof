@@ -1,0 +1,13 @@
+A call whose tool was removed fails with a generic error instead of UNKNOWN_TOOL.
+
+--- upstream/packages/core/tools/src/pipeline.ts
++++ upstream/packages/core/tools/src/pipeline.ts
+@@ -275,7 +275,7 @@
+     exec.signal = signal
+     try {
+       const tool = this.resolveExecution(exec.name, exec.agent, exec.parent !== undefined, exec.toolSet)
+-      if (!tool) throw new ToolNotFoundError(exec.name)
++      if (!tool) throw new Error(`tool ${exec.name} is not registered`)
+       state.bodyInvoked = true
+       const returned = await tool.execute(exec.arguments, exec)
+       const result = this.createSuccessResult(exec, tool, returned)

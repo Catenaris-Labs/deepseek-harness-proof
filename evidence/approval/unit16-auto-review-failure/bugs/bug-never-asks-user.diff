@@ -1,0 +1,13 @@
+Under the never policy a reviewer denial still asks the user.
+
+--- upstream/packages/experimental/auto-review/src/index.ts
++++ upstream/packages/experimental/auto-review/src/index.ts
+@@ -767,7 +767,7 @@
+         if (!review.ok) return failed(exec, review.error)
+         const { decision } = review
+         // The permission owner pins an approval policy into every published Session.
+-        if (decision.decision === 'deny' && ctx.approval.overrideOf(agent.session) === 'never') {
++        if (decision.decision === 'deny' && ctx.approval.overrideOf(agent.session) === 'never' && exec.parent !== undefined) {
+           return denied(exec, decision.reason)
+         }
+         const downstream = await next()

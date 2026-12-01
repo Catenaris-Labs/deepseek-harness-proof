@@ -1,0 +1,13 @@
+Only child calls are reviewed; a top-level call under Auto runs unreviewed.
+
+--- upstream/packages/experimental/auto-review/src/index.ts
++++ upstream/packages/experimental/auto-review/src/index.ts
+@@ -743,7 +743,7 @@
+       if (agent === undefined || (exec.parent === undefined && exec.name === RUN_CODE_NAME)) {
+         return next()
+       }
+-      if (permissionPresets.current(agent.session) !== AUTO_PRESET) {
++      if (permissionPresets.current(agent.session) !== AUTO_PRESET || exec.parent === undefined) {
+         return next()
+       }
+       if (!accepting || lifecycle.signal.aborted) {

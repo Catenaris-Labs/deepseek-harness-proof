@@ -1,0 +1,13 @@
+The review ignores the call's own signal, so stopping the turn does not abort it.
+
+--- upstream/packages/experimental/auto-review/src/index.ts
++++ upstream/packages/experimental/auto-review/src/index.ts
+@@ -753,7 +753,7 @@
+       const completed = Promise.withResolvers<void>()
+       active.add(completed.promise)
+       try {
+-        const signal = AbortSignal.any([exec.signal, lifecycle.signal])
++        const signal = AbortSignal.any([lifecycle.signal])
+         let shown = shownBySession.get(agent.session)
+         if (shown === undefined) {
+           shown = new Map()

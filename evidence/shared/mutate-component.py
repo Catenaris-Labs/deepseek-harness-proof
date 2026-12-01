@@ -102,29 +102,67 @@ MUTATIONS = {
            ["packages/core/tools/src/pipeline.ts:117-235", "packages/core/tools/src/pipeline.ts:300-345"]),
     "37": ("evidence/gate/unit37-hook-identity/bugs",
            ["packages/core/tools/src/pipeline.ts:117-235", "packages/core/tools/src/pipeline.ts:300-345"]),
+    "10": ("evidence/approval/unit10-auto-review-switch/bugs",
+           ["packages/experimental/auto-review/src/index.ts:700-780"]),
+    "11": ("evidence/approval/unit11-auto-review-reload/bugs",
+           ["packages/experimental/auto-review/src/index.ts:741-802"]),
+    "12": ("evidence/gate/unit12-tool-removal/bugs",
+           ["packages/core/tools/src/pipeline.ts:263-292", "packages/core/agent-loop/src/index.ts:494-530"]),
+    "16": ("evidence/approval/unit16-auto-review-failure/bugs",
+           ["packages/experimental/auto-review/src/index.ts:614-668",
+            "packages/experimental/auto-review/src/index.ts:700-780"]),
     "13": ("evidence/turns/unit13-prompt-dedup/bugs",
            ["packages/api/session-controller/src/commands.ts:323-416"]),
 }
 
 
-def stage_original(stage, host, rev):
+# A Vitest suite on the real Host also needs the applications, the Web lane's config
+# and the snapshot fixtures; built client bundles are linked like `lib`.
+E2E_PATHS = ["apps", "native", "snapshots", "vitest.web.config.ts", "vitest.shared.ts", "tsconfig.host.json",
+             "tsconfig.client.json", "tsconfig.base.client.json", "pnpm-workspace.yaml"]
+
+
+def stage_original(stage, host, rev, e2e=False):
     tree = stage / "upstream"
     tree.mkdir()
     archive = subprocess.Popen(["git", "-C", UPSTREAM, "archive", rev, "packages", "vendor", "scripts",
-                                "package.json", "tsconfig.json", "tsconfig.base.json"], stdout=subprocess.PIPE)
+                                "package.json", "tsconfig.json", "tsconfig.base.json", *(E2E_PATHS if e2e else [])],
+                               stdout=subprocess.PIPE)
     subprocess.run(["tar", "-x", "-C", tree], stdin=archive.stdout, check=True)
     archive.stdout.close()
     if archive.wait():
         raise RuntimeError("git archive failed")
     (tree / "node_modules").symlink_to(host / "node_modules")
     for sub in [*host.glob("packages/*/*/node_modules"), *host.glob("packages/*/*/lib"),
-                *host.glob("vendor/*/node_modules"), *host.glob("vendor/*/lib")]:
+                *host.glob("vendor/*/node_modules"), *host.glob("vendor/*/lib"),
+                *(sub for pattern in ("apps/*/node_modules", "apps/*/dist", "apps/*/lib",
+                                      "native/*/packages/*/node_modules", "native/*/packages/*/lib")
+                  for sub in (host.glob(pattern) if e2e else []))]:
         dest = tree / sub.relative_to(host)
         if dest.parent.is_dir() and not dest.exists():
             dest.symlink_to(sub)
     (stage / "lean").symlink_to(ROOT / "lean", target_is_directory=True)
     shutil.copytree(ROOT / "evidence/shared", stage / "evidence/shared",
                     ignore=shutil.ignore_patterns("__pycache__"))
+
+
+def own_builds(tree, host, packages):
+    """Give each package a writable copy of its Host build, so `rebuild-packages.py`
+    can replace the bundle a suite on the real Host loads with one built from a mutant."""
+    for package in sorted(packages):
+        lib = tree / package / "lib"
+        if lib.is_symlink():
+            lib.unlink()
+        shutil.copytree(host / package / "lib", lib, symlinks=True)
+
+
+def mutated_packages(sources, patches):
+    """Package directories (`packages/<group>/<name>`) that a source range or patch changes."""
+    files = [s.split(":")[0] for s in sources]
+    for patch in patches:
+        files += [line[4:].split()[0].removeprefix("upstream/") for line in patch.read_text().splitlines()
+                  if line.startswith("+++ ")]
+    return {"/".join(Path(f).parts[:3]) for f in files if f.startswith("packages/")}
 
 
 def run(key, out, modes):
@@ -139,21 +177,33 @@ def run(key, out, modes):
     if subprocess.check_output(["git", "-C", smh.parents[1], "rev-parse", "HEAD"], text=True).strip() != (ROOT / "smh.rev").read_text().strip():
         raise ValueError("Wrong smh revision")
     c = COMPARISONS[key]
-    unit, script, flag, binary, adapter, judge = (c[k] for k in ("unit", "script", "flag", "binary", "adapter", "judge"))
+    unit, flag, binary, adapter, judge = (c[k] for k in ("unit", "flag", "binary", "adapter", "judge"))
+    script = c.get("script")
     bugs, sources = MUTATIONS[key]
     label = ("patched-" if patched else "original-") + rev[:7]
     with tempfile.TemporaryDirectory(prefix="component-" + key) as tmp:
         stage = Path(tmp).resolve()
-        stage_original(stage, host, rev)
+        stage_original(stage, host, rev, e2e="e2e" in c)
+        patches = sorted((ROOT / bugs).glob("*.diff")) if (ROOT / bugs).is_dir() else []
+        rebuilt = sorted(mutated_packages(sources, patches)) if "e2e" in c else []
+        if rebuilt:
+            own_builds(stage / "upstream", host, rebuilt)
         work = stage / unit
         # A shared comparison lives in evidence/shared, which the stage already holds.
         shutil.copytree(ROOT / unit, work, ignore=shutil.ignore_patterns("mutate.*", "*.log", "bugs"),
                         dirs_exist_ok=True)
         depth = "/".join([".."] * len(Path(unit).parts))
-        live = ["env", "SMH_MODE=probe", f"SMH_FLAG={flag}", f"TSX_TSCONFIG_PATH={depth}/upstream/tsconfig.json",
-                "node", "--import", f"{depth}/upstream/node_modules/tsx/dist/loader.mjs", script]
         cases = work / "cases.jsonl"
-        recording = ["env", "SMH_MODE=record", f"SMH_RECORD={cases}", *live[2:]]
+        if "e2e" in c:
+            # Vitest owns standard input and output; see e2e-implementation.py.
+            suite = ["python3", f"{depth}/evidence/shared/rebuild-packages.py", f"{depth}/upstream", *rebuilt, "--",
+                     "env", *c.get("env", []), "sh", c["e2e"]]
+            live = ["python3", f"{depth}/evidence/shared/e2e-implementation.py", flag, *suite]
+            recording = ["env", "SMH_MODE=record", f"SMH_FLAG={flag}", f"SMH_RECORD={cases}", *suite]
+        else:
+            live = ["env", "SMH_MODE=probe", f"SMH_FLAG={flag}", f"TSX_TSCONFIG_PATH={depth}/upstream/tsconfig.json",
+                    "node", "--import", f"{depth}/upstream/node_modules/tsx/dist/loader.mjs", script]
+            recording = ["env", "SMH_MODE=record", f"SMH_RECORD={cases}", *live[2:]]
         subprocess.run(recording, cwd=work, check=True, stdout=subprocess.DEVNULL)
         lean = str(ROOT / binary)
         semantics = ["python3", str(ADAPTER), *adapter, lean, flag] if adapter is not None else [lean, flag]
@@ -161,8 +211,9 @@ def run(key, out, modes):
                   "semantics": shlex.join(semantics), "judge": shlex.join([lean, judge]),
                   "implementations": {label: shlex.join(live)}}
         config["observe"] = components["observed"](c)
+        if "e2e" in c:
+            config.update(timeout=3600, jobs=1)
         (work / "smh.json").write_text(json.dumps(config))
-        patches = sorted((ROOT / bugs).glob("*.diff")) if (ROOT / bugs).is_dir() else []
 
         def invoke(args, log):
             with log.open("w") as file:

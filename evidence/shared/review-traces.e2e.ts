@@ -11,7 +11,7 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import { AUTO_REVIEW_FIXTURE } from '../auto-review-fixture.ts'
 import { launchWebScaffold, type WebScaffold } from '../scaffold.ts'
-import { compareTrace } from './compare-predictions.mjs'
+import { compareTrace, requestedInputs } from './compare-predictions.mjs'
 
 const plans = {
   10: [
@@ -271,9 +271,14 @@ async function exercise(unit: Unit, ops: readonly Op[], check: (op: Op, state: o
 }
 
 const directories = { 10: 'lean/properties/approval/unit10-auto-review-switch', 11: 'lean/properties/approval/unit11-auto-review-reload', 12: 'lean/properties/gate/unit12-tool-removal', 16: 'lean/properties/approval/unit16-auto-review-failure' }
+// DSH_REVIEW_UNITS (comma separated) restricts a run to some units, so each records alone.
+const only = process.env.DSH_REVIEW_UNITS?.split(',').map(Number)
 for (const unit of [10, 11, 12, 16] as const) {
+  if (only && !only.includes(unit)) continue
   const binary = pathToFileURL(join(process.env.DSH_PROOF_ROOT!, directories[unit], '.lake/build/bin', `unit${unit}-judge`))
-  for (const ops of plans[unit]) {
+  // Serving smh, run the operation lists it sent instead of the fixed plans.
+  const lists = (requestedInputs()?.map(input => input.ops) ?? plans[unit]) as readonly (readonly Op[])[]
+  for (const ops of lists) {
     it(`unit ${unit}: ${ops.join(' → ')}`, () =>
       compareTrace(binary, ops, (check: (op: Op, state: object) => void) => exercise(unit, ops, check)), 60_000)
   }

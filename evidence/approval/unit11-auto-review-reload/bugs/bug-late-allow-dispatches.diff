@@ -1,0 +1,12 @@
+A review that settles after unload still lets its call proceed.
+
+--- upstream/packages/experimental/auto-review/src/index.ts
++++ upstream/packages/experimental/auto-review/src/index.ts
+@@ -763,7 +763,6 @@
+           decision => ({ ok: true as const, decision }),
+           (error: unknown) => ({ ok: false as const, error }),
+         )
+-        if (isAborted(lifecycle.signal)) return { kind: 'cancel' }
+         if (!review.ok) return failed(exec, review.error)
+         const { decision } = review
+         // The permission owner pins an approval policy into every published Session.

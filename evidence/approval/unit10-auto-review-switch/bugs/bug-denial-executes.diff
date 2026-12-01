@@ -1,0 +1,13 @@
+A reviewer denial lets the call run instead of asking the user.
+
+--- upstream/packages/experimental/auto-review/src/index.ts
++++ upstream/packages/experimental/auto-review/src/index.ts
+@@ -772,7 +772,7 @@
+         }
+         const downstream = await next()
+         if (isAborted(lifecycle.signal)) return { kind: 'cancel' }
+-        if (decision.decision === 'allow' || downstream.kind !== 'allow') return downstream
++        if (decision.decision === 'allow' || decision.decision === 'deny' || downstream.kind !== 'allow') return downstream
+         return askUser(exec, decision.reason)
+       } finally {
+         active.delete(completed.promise)

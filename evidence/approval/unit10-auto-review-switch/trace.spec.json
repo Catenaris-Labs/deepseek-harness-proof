@@ -1,0 +1,15 @@
+{
+  "unit": "evidence/approval/unit10-auto-review-switch",
+  "rules": "spec/approval/unit10-auto-review-switch.md",
+  "rulesSemantics": "A1–A4 rules snapshot",
+  "rulesModel": ["Unit10.judge", "Unit10.Rules.Spec"],
+  "entries": [
+    {"semantics": "A1 a preset switch changes the Session's knobs only", "path": "packages/interaction/permission-presets/README.md",
+     "section": "### Switching presets", "model": ["Unit10.switchToAuto", "Unit10.Rules.next"]},
+    {"semantics": "A2 every supported call under Auto is reviewed once before its body; a denial asks the user", "path": "packages/experimental/auto-review/README.md",
+     "section": "### What you get", "model": ["Unit10.review", "Unit10.Rules.next"]},
+    {"semantics": "A2 A3 the review listener: Auto calls are reviewed under the call's signal, a denial delegates to the user", "path": "packages/experimental/auto-review/src/index.ts",
+     "from": "    const stopListener = ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {", "to": "    }, { prepend: true })",
+     "model": ["Unit10.review", "Unit10.cancel", "Unit10.Rules.next"]}
+  ]
+}

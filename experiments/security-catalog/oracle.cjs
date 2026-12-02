@@ -22,7 +22,7 @@ function oracle(out, name, module = "Remote", definitions = []) {
     },
     write() {
       if (!checks.length) throw Error("No observations for " + name);
-      const namespaces = ["Checkpoint","Approval","Credentials","AuditQueue","WebSearch","Replies","ToolScope","MarkdownExport","ZipExport","ZipAttachments"].includes(module) ? "HarnessSecurity Pure" : "HarnessSecurity HarnessSecurity.Remote Pure";
+      const namespaces = ["ApprovalBinding","Checkpoint","Approval","Credentials","AuditQueue","WebSearch","Replies","ToolScope","MarkdownExport","ZipExport","ZipAttachments"].includes(module) ? "HarnessSecurity Pure" : "HarnessSecurity HarnessSecurity.Remote Pure";
       const header = "import "+module+"\nopen "+namespaces+"\nset_option linter.unusedVariables false\n";
       fs.writeFileSync(path.join(out,name + ".lean"),header + definitions.concat(checks).join("\n") + "\n");
       return checks.length;

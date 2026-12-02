@@ -83,7 +83,15 @@ Web 回复入口另有两个定理。`accepted_value_iff` 证明一次已解码�
 
 [tool_body_iff](Approval.lean) 把 user-approval 的 request/decide、tools 的 serviceAsk、prepare、原生分派和工具体入口接起来。对一次进入原生调度器的调用，工具体能够开始的充要条件是：预策略直接允许，或要求审批并收到有效允许；同时执行上下文创建成功、guard 通过、各个取消检查通过、准备阶段正常结束、wrapper 委托且找到工具。由于这些条件对应不同的源码观察点，可以量化审批等待期间的取消。模型对单次委托观察进入工具体，回调时序以先到的 Promise settlement 表示。
 
-[源码差分](approval-compare.cjs)让真实的审批服务、prepare 和 dispatch 在同一进程中调用，UI 决定与工具体采用内存夹具。覆盖取消、回调抛错、未知回答、服务缺席、缺少 agent 和缺少工具。除进入工具体之外还对照服务最终答复和请求 ID。此命题验证的是这一次调用的放行条件。审批事件对完整参数的约束以及跨请求的授权重用还需各自的机制。
+[源码差分](approval-compare.cjs)让真实的审批服务、prepare 和 dispatch 在同一进程中调用，UI 决定与工具体采用内存夹具。覆盖取消、回调抛错、未知回答、服务缺席、缺少 agent 和缺少工具。除进入工具体之外还对照服务最终答复和请求 ID。此命题验证一次调用的放行条件。
+
+### Web 审批针对哪一次执行
+
+DSH 在 createExecution 中把成功读取的工具参数复制并深度冻结，为每次执行生成本地 Symbol。serviceAsk 把同一次执行的 agent、工具名、callId、signal 和可选说明交给审批服务。网关把 agent 身份放在外层帧，移除请求中的 agent 和 signal；正文只保留工具名、callId 和可选说明。approval/asked 日志使用另一个审批 ID，保留工具名、callId 和可选 reason。no_argument_decoder 证明，固定这些身份和说明时，任何函数都无法仅凭这三份直接字段还原任意完整参数。这个结论允许说明依赖参数，也允许界面通过 callId 另查历史。[字段定理](ApprovalBinding.lean)
+
+register_fresh 证明网关成功登记事件时，选用的 ID 不与仍在等待的事件相同。routed_body_iff 把 owner 的正确流、仍待回答的同一事件、allowed-once、服务策略、guard 和取消检查连到工具体接收的调用。once_per_registered_ask 对任意回复序列证明，同一注册至多放行一次。定理针对 Web 回答者直接返回值、一次原生委托且包装器保留工具名和参数快照的路径。它以成功的 JSON 快照为起点，对 JavaScript 堆复制和随机数生成器的实现依赖差分检查。登记过的事件退出以后，其 ID 是否在系统历史中永久唯一是另一项性质。[组合定理](ApprovalBinding.lean)
+
+对照程序用真实的 createExecution、审批服务、网关登记、回复解码、原生分派和无副作用工具体。两个进行中的审批和之后的一次重试共用同一公开 callId；测试捕捉先回答后发请求、重复答复、仍有请求时事件 ID 抽样碰撞，以及等待期间调用方更新原始参数。逐项核对 Host 请求、Web 请求、审批记录和工具体实际收到的参数。外层 Cordis 的转发、策略选择和下游工具由内存夹具提供。[源码对照](binding-compare.cjs)
 
 ## 凭据公开视图
 

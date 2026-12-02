@@ -28,16 +28,17 @@ node "$here/resource-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/checkpoint-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/writer-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/credential-compare.cjs" "$lsc" "$PI_ROOT" "$root/upstream" "$work"
+node "$here/binding-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/approval-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/../permission-entry/extract.cjs" "$lsc" "$PI_ROOT/packages/agent/src/agent-loop.ts" "$root/upstream" "$work"
-cp "$here/Checkpoint.lean" "$here/PiBranchFile.lean" "$here/ColdRestore.lean" "$here/Fork.lean" "$here/ZipAttachments.lean" "$here/ZipExport.lean" "$here/MarkdownExport.lean" "$here/ToolScope.lean" "$here/Replies.lean" "$here/WebSearch.lean" "$here/Delegation.lean" "$here/Presets.lean" "$here/AuditQueue.lean" "$here/Credentials.lean" "$here/../permission-entry/PermissionProof.lean" "$here/Approval.lean" "$here/Proofs.lean" "$here/Remote.lean" "$here/ResourceResolution.lean" "$work/"
+cp "$here/ApprovalBinding.lean" "$here/Checkpoint.lean" "$here/PiBranchFile.lean" "$here/ColdRestore.lean" "$here/Fork.lean" "$here/ZipAttachments.lean" "$here/ZipExport.lean" "$here/MarkdownExport.lean" "$here/ToolScope.lean" "$here/Replies.lean" "$here/WebSearch.lean" "$here/Delegation.lean" "$here/Presets.lean" "$here/AuditQueue.lean" "$here/Credentials.lean" "$here/../permission-entry/PermissionProof.lean" "$here/Approval.lean" "$here/Proofs.lean" "$here/Remote.lean" "$here/ResourceResolution.lean" "$work/"
 cd "$work"
 node "$lsc/tools/dist/lsc.js" gen --backend=lean SecurityProgram.ts
 node "$lsc/tools/dist/lsc.js" gen --backend=lean PermissionProgram.ts
-for mod in PermissionProgram.types PermissionProof SecurityProgram.types SecurityProgram.def Proofs Remote ResourceResolution Presets Fork PiBranchFile ColdRestore Approval Delegation WebSearch Replies ToolScope ZipExport ZipAttachments MarkdownExport Credentials AuditQueue Checkpoint; do
+for mod in PermissionProgram.types PermissionProof SecurityProgram.types SecurityProgram.def Proofs Remote ResourceResolution Presets Fork PiBranchFile ColdRestore Approval Delegation WebSearch Replies ToolScope ZipExport ZipAttachments MarkdownExport Credentials AuditQueue Checkpoint ApprovalBinding; do
   lean -j 1 -DwarningAsError=true -o "$mod.olean" "$mod.lean"
 done
-for oracle in CatalogObservations RemoteObservations PresetObservations ForkObservations PiBranchObservations ColdObservations DelegationObservations WebSearchObservations ReplyObservations ToolScopeObservations ZipObservations ZipAttachmentObservations MarkdownObservations ResolutionObservations ApprovalObservations CredentialObservations WriterObservations CheckpointObservations; do
+for oracle in CatalogObservations RemoteObservations PresetObservations ForkObservations PiBranchObservations ColdObservations DelegationObservations WebSearchObservations ReplyObservations ToolScopeObservations ZipObservations ZipAttachmentObservations MarkdownObservations ResolutionObservations ApprovalObservations CredentialObservations WriterObservations CheckpointObservations BindingObservations; do
   lean -j 1 -DwarningAsError=true "$oracle.lean"
   echo "$oracle: $(grep -c '^#guard' "$oracle.lean") matched the source"
 done
@@ -52,6 +53,7 @@ done
   echo 'import Delegation'
   echo 'import Approval'
   echo 'import Credentials'
+  echo 'import ApprovalBinding'
   echo 'import Checkpoint'
   echo 'import AuditQueue'
   awk '/^theorem / {print "#print axioms HarnessSecurity." $2}' Proofs.lean
@@ -70,6 +72,7 @@ done
   awk '/^theorem / {print "#print axioms HarnessSecurity.Resolution." $2}' ResourceResolution.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.Approval." $2}' Approval.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.Credentials." $2}' Credentials.lean
+  awk '/^theorem / {print "#print axioms HarnessSecurity.ApprovalBinding." $2}' ApprovalBinding.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.Checkpoint." $2}' Checkpoint.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.AuditQueue." $2}' AuditQueue.lean
 } > Audit.lean

@@ -771,4 +771,55 @@ trace("checkpointFirstOps",[[dirSyncs[0],"root-parent-sync"],[dirSyncs[1],"root-
   [tempCall,"temp-file"],[publishLink,"link"],[dirSyncs[3],"session-dir-sync"]]);
 // Insert the successful temp-file sync between the temp write and publication.
 fn("checkpointTempOps","","string[]",JSON.stringify(tempSteps.map(x=>x[1])));
+// Compile the complete native approval payload, including conditional spreads,
+// into an ordered list of public names and opaque value labels.
+const askObject = call(service,"approval.request").arguments[0];
+const fieldsForBinding = object => object.properties.map(p => {
+  if(ts.isSpreadAssignment(p)) {
+    const c=p.expression;
+    assert.ok(ts.isConditionalExpression(c));
+    assert.equal(c.whenFalse.getText(),"{}");
+    assert.equal(c.whenTrue.properties.length,1);
+    const inner=c.whenTrue.properties[0], value=inner.initializer.getText();
+    assert.equal(c.condition.getText(),value+" !== undefined");
+    return {key:inner.name.text,value,optional:true};
+  }
+  return {key:p.name.text,value:(p.initializer??p.name).getText(),optional:false};
+});
+const namesForBinding = {"exec.agent":"agent","exec.name":"tool","exec.callId":"cid","exec.signal":"signal",
+  "ask.reason":"reason","ask.displayReason":"display","req.toolName":"tool","req.callId":"cid","req.reason":"reason","id":"ticket"};
+const wireJson = dsh("typert/protocol/src/json-value.ts");
+assert.equal(ret(decl(wireJson,"isRemoteJsonValue")).getText(),"visitJsonValue(value, new Set<object>())");
+const bindingWire = dsh("api/gateway/src/stream-protocol.ts");
+const projection = decl(bindingWire,"projectRemoteEventRequest");
+const ignoreField = only(projection,n=>ts.isIfStatement(n) && ts.isContinueStatement(n.thenStatement));
+assert.equal(ignoreField.expression.getText(),"key === 'agent' || key === 'signal'");
+const ignored = [ignoreField.expression.left.right.text,ignoreField.expression.right.right.text];
+assert.equal(call(projection,"Reflect.get").arguments.map(x=>x.getText()).join(","),"value,key");
+function bindingLayout(name,fields,params) {
+  function arm(reason,display) {
+    return "["+fields.filter(f=>!f.optional || (f.key==="reason"?reason:f.key==="displayReason"?display:f.key==="callId"))
+      .flatMap(f=>{assert.ok(namesForBinding[f.value]);return [JSON.stringify(f.key),namesForBinding[f.value]];}).join(",")+"]";
+  }
+  const presence="hasReason: boolean, hasDisplay: boolean";
+  fn(name,params+", "+presence,"string[]","hasReason ? (hasDisplay ? "+arm(true,true)+" : "+arm(true,false)+") : (hasDisplay ? "+arm(false,true)+" : "+arm(false,false)+")");
+}
+const nativeFields=fieldsForBinding(askObject);
+bindingLayout("nativeApprovalHost",nativeFields,"agent: string, tool: string, cid: string, signal: string, reason: string, display: string");
+bindingLayout("nativeApprovalWire",nativeFields.filter(f=>!ignored.includes(f.key)),"tool: string, cid: string, reason: string, display: string");
+bindingLayout("nativeApprovalAudit",fieldsForBinding(asked.arguments[1]),"ticket: string, tool: string, cid: string, reason: string");
+const startRemote = decl(gateway,"startRemoteEvent");
+assert.equal(only(startRemote,ts.isWhileStatement).expression.getText(),"this.pendingRemoteEvents.has(id)");
+assert.equal(call(startRemote,"this.pendingRemoteEvents.set").arguments.map(n=>n.getText()).join(","),"id,pending");
+const reg = decl(startRemote,"pending").initializer;
+assert.equal(reg.properties.find(p=>p.name.text==="id").getText(),"id");
+assert.deepEqual(field(reg,"frame").properties.map(p=>p.getText()),
+  ["type: 'waterfall'","event: source.event","eventId: id","agentId: source.context.agentId","request: projected.request"]);
+const nativePrepare = decl(gate,"createExecution");
+assert.equal(call(nativePrepare,"snapshotJsonValue").arguments[0].getText(),"exec.arguments");
+assert.equal(call(nativePrepare,"deepFreeze").arguments[0].getText(),"detached");
+assert.equal(call(decl(gate,"dispatchToolBody"),"tool.execute").arguments.map(n=>n.getText()).join(","),"exec.arguments,exec");
+assert.ok(decl(gate,"createExecutionToken").body.getText().includes("Symbol("));
+const valueLib = dsh("util/values/src/index.ts");
+assert.equal(call(decl(valueLib,"snapshotJsonValue"),"walkJsonValue").arguments[1].getText(),"true");
 fs.writeFileSync(path.join(out,"SecurityProgram.ts"),lines.join("\n")+"\n");

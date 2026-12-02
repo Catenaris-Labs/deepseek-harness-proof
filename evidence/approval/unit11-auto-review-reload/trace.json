@@ -14,7 +14,10 @@
     "model": [
       "Unit11.unload",
       "Unit11.enable",
-      "Unit11.Rules.next"
+      "Unit11.Rules.next",
+      "Unit11.Spec.r1_migrate",
+      "Unit11.Spec.r2_old_review",
+      "Unit11.Spec.r2_completed"
     ]
   },
   {
@@ -65,7 +68,10 @@
     },
     "model": [
       "Unit11.judge",
-      "Unit11.Rules.Spec"
+      "Unit11.Rules.Spec",
+      "Unit11.Spec.r3_full_access",
+      "Unit11.Spec.r3_new_reviewer",
+      "Unit11.Spec.r4_generations"
     ]
   }
 ]

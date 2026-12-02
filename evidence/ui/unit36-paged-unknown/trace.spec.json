@@ -2,14 +2,75 @@
   "unit": "evidence/ui/unit36-paged-unknown",
   "rules": "spec/ui/unit36-paged-unknown.md",
   "rulesSemantics": "N1–N4 rules snapshot",
-  "rulesModel": ["Unit36.judge", "Unit36.observe", "Unit36.Rules.Spec"],
+  "rulesModel": [
+    "Unit36.judge",
+    "Unit36.observe",
+    "Unit36.Rules.Spec",
+    "Unit36.Spec.N2",
+    "Unit36.Spec.N3",
+    "Unit36.Spec.N4"
+  ],
   "entries": [
-    {"semantics": "N1 a started call without a result becomes TOOL_OUTCOME_UNKNOWN linked to its tool/call", "path": "packages/core/session/src/repair.ts",
-     "from": "  results(): SessionEvent<'tool/result'>[] {", "until": "  }",
-     "model": ["Unit31.recoverySteps", "Unit36.Rules.recovery"]},
-    {"semantics": "N2 N3 a card's head comes from its own step's start or declaration", "path": "packages/client/ui-chat/README.md",
-     "section": "## Summary", "model": ["Unit35.browserPages", "Unit36.Rules.stages"]},
-    {"semantics": "N4 cards are assembled per Turn, step and call", "path": "packages/client/ui-conversation/README.md",
-     "section": "## Conversation assembly", "model": ["Unit34.scriptedCards", "Unit36.Rules.both"]}
+    {
+      "semantics": "N1 a started call without a result becomes TOOL_OUTCOME_UNKNOWN linked to its tool/call",
+      "path": "packages/core/session/src/repair.ts",
+      "from": "  results(): SessionEvent<'tool/result'>[] {",
+      "until": "  }",
+      "model": [
+        "Unit31.recoverySteps",
+        "Unit34.coldResults",
+        "Unit36.Rules.recovery",
+        "Unit36.Spec.n1_recovery",
+        "Unit36.Spec.n1_no_replay"
+      ]
+    },
+    {
+      "semantics": "N2 N3 a card's head comes from its own step's start or declaration",
+      "path": "packages/client/ui-chat/README.md",
+      "section": "## Summary",
+      "model": [
+        "Unit35.browserPages",
+        "Unit35.pagePlan",
+        "Unit36.Rules.stages",
+        "Unit36.Spec.n2_fixed",
+        "Unit36.Spec.n3_fixed"
+      ]
+    },
+    {
+      "semantics": "N4 cards are assembled per Turn, step and call",
+      "path": "packages/client/ui-conversation/README.md",
+      "section": "## Conversation assembly",
+      "model": [
+        "Unit34.scriptedCards",
+        "Unit36.Rules.both",
+        "Unit36.Spec.n4_fixed"
+      ]
+    },
+    {
+      "semantics": "N4 the original keys a tool Context by call ID, so the two steps share a card",
+      "path": "packages/client/ui-conversation/src/client/conversation/assembler.ts",
+      "from": "  private acceptMatch(",
+      "before": "  private applyPendingMatches(",
+      "model": [
+        "Unit31.OriginalChat.contextCard",
+        "Unit31.OriginalChat.windowCards",
+        "Unit35.Original.browserPages",
+        "Unit34.originalCards",
+        "Unit36.Spec.n4_original_fails",
+        "Unit36.Spec.n4_original_merged"
+      ]
+    },
+    {
+      "semantics": "N2 N3 the original renders a start-less result with no head",
+      "path": "packages/client/ui-chat/src/client/conversation-nodes/tool.ts",
+      "from": "function fallbackState(",
+      "before": "/** Root Tool preparation, dispatch, result, and nested PTC calls. */",
+      "model": [
+        "Unit31.OriginalChat.render",
+        "Unit36.Spec.n2_original",
+        "Unit36.Spec.n3_original_fails",
+        "Unit36.Spec.n3_original_separate"
+      ]
+    }
   ]
 }

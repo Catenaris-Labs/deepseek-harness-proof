@@ -13,7 +13,9 @@
     },
     "model": [
       "Unit8.admit",
-      "Unit8.Rules.Spec"
+      "Unit8.Rules.Spec",
+      "Unit8.Spec.n2_enforced",
+      "Unit8.Spec.n3_guard"
     ]
   },
   {
@@ -81,7 +83,10 @@
       "Unit8.permits",
       "Unit8.admit",
       "Unit8.observe",
-      "Unit8.Rules.Spec"
+      "Unit8.Rules.Spec",
+      "Unit8.Spec.n1_allowlist",
+      "Unit8.Spec.n1_narrow",
+      "Unit8.Spec.n4_observed"
     ]
   }
 ]

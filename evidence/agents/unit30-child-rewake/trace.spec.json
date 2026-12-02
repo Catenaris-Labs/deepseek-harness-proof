@@ -2,18 +2,77 @@
   "unit": "evidence/agents/unit30-child-rewake",
   "rules": "spec/agents/unit30-child-rewake.md",
   "rulesSemantics": "W1–W4 rules snapshot",
-  "rulesModel": ["Unit30.judge", "Unit30.observe", "Unit30.Rules.Spec"],
+  "rulesModel": [
+    "Unit30.judge",
+    "Unit30.observeVariant",
+    "Unit30.Rules.Spec",
+    "Unit30.Spec.W4"
+  ],
   "entries": [
-    {"semantics": "W1 a body finishing after cancellation becomes ABORTED", "path": "packages/core/tools/README.md",
-     "section": "## Use this package", "model": ["Unit30.finish", "Unit30.Rules.w1"]},
-    {"semantics": "W2 a browser prompt addresses the child; a cold target resumes", "path": "packages/subagent/subagent/README.md",
-     "section": "### Messaging, interrupting, and discovering", "model": ["Unit30.wake", "Unit30.Rules.w2"]},
-    {"semantics": "W3 the parent receives one completion notice per settled activation", "path": "packages/subagent/subagent/README.md",
-     "section": "### Enabling delegation", "model": ["Unit30.publish", "Unit30.predict", "Unit30.Rules.w3"]},
-    {"semantics": "W3 the notice carries the stop reason, sender and closing output", "path": "packages/subagent/subagent/src/continuation-messages.ts",
-     "from": "export function createSettlementMessage(", "until": "}",
-     "model": ["Unit30.publish", "Unit30.Rules.notices"]},
-    {"semantics": "W4 tool cards are assembled per Turn and call", "path": "packages/client/ui-conversation/README.md",
-     "section": "## Conversation assembly", "model": ["Unit30.render", "Unit30.Rules.cards"]}
+    {
+      "semantics": "W1 a body finishing after cancellation becomes ABORTED",
+      "path": "packages/core/tools/README.md",
+      "section": "## Use this package",
+      "model": [
+        "Unit30.finish",
+        "Unit30.Rules.w1",
+        "Unit30.Spec.w1_stopped",
+        "Unit30.Spec.w1_stale"
+      ]
+    },
+    {
+      "semantics": "W2 a browser prompt addresses the child; a cold target resumes",
+      "path": "packages/subagent/subagent/README.md",
+      "section": "### Messaging, interrupting, and discovering",
+      "model": [
+        "Unit30.wake",
+        "Unit30.Rules.w2",
+        "Unit30.Spec.w2_wake"
+      ]
+    },
+    {
+      "semantics": "W3 the parent receives one completion notice per settled activation",
+      "path": "packages/subagent/subagent/README.md",
+      "section": "### Enabling delegation",
+      "model": [
+        "Unit30.publish",
+        "Unit30.predict",
+        "Unit30.Rules.w3",
+        "Unit30.Spec.w3_notices"
+      ]
+    },
+    {
+      "semantics": "W3 the notice carries the stop reason, sender and closing output",
+      "path": "packages/subagent/subagent/src/continuation-messages.ts",
+      "from": "export function createSettlementMessage(",
+      "until": "}",
+      "model": [
+        "Unit30.publish",
+        "Unit30.Rules.notices"
+      ]
+    },
+    {
+      "semantics": "W4 tool cards are assembled per Turn and call",
+      "path": "packages/client/ui-conversation/README.md",
+      "section": "## Conversation assembly",
+      "model": [
+        "Unit30.render",
+        "Unit30.shownCards",
+        "Unit30.Rules.cards",
+        "Unit30.Spec.w4_fixed"
+      ]
+    },
+    {
+      "semantics": "W4 the original keys a tool Context by call ID, so a re-woken Turn reusing the ID folds into the old Turn's card",
+      "path": "packages/client/ui-conversation/src/client/conversation/assembler.ts",
+      "from": "  private acceptMatch(",
+      "before": "  private applyPendingMatches(",
+      "model": [
+        "Unit30.originalMerge",
+        "Unit30.Spec.w4_original_fails",
+        "Unit30.Spec.w4_original_card",
+        "Unit30.Spec.w4_original_distinct"
+      ]
+    }
   ]
 }

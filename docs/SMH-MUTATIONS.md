@@ -328,11 +328,15 @@ Measured with smh `a1f8d71` from 2026-12-01. These units compare production comp
 | 37 | `bug-policy-denial-runs-guards` | killed | killed | killed |
 | 24 policy | `bug-viewer-answers-events` | killed | killed | killed |
 | 24 policy | `bug-viewer-reads-files` | killed | killed | killed |
+| 24 routes | `bug-viewer-answers-events` | survived | survived | survived |
+| 24 routes | `bug-viewer-reads-files` | survived | survived | survived |
 | 25 version | `bug-redirect-drops-version` | killed | killed | killed |
 | 25 version | `bug-stale-version-served` | killed | killed | killed |
 | 25 jobs | `bug-viewer-never-follows-jobs` | killed | killed | killed |
 
 Each unit 20 fixture reaches only its own source file, so the other fixture's patches are not reached and are listed once. The unit 14 claim fixture does not call the queue commands, so the three command patches are not reached there; they are listed under the changes fixture.
+
+The unit 24 routes fixture shares the policy unit's patch set but only sends Fetch requests through the `/api` handler; it never forwards an event or reads a Workspace file, so both classification patches survive there and are killed by the policy fixture.
 
 Units 34 and 35 reproduce issues 3 and 4 on the original, so their mutation runs use the original's report as the baseline and count only further changes. Units 21 and 23 (cold repair, issues 2 and 6) and unit 24's media routes (issue 7) do the same and have no hand-written patches either; their faulty originals are the realistic bug. Unit 22 has no hand-written patches; only generated mutants of the full-file read are run. Unit 35 has no hand-written patches: the original is itself the realistic faulty version, and both oracles reject its 122 affected windows.
 

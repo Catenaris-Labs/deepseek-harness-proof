@@ -20,3 +20,5 @@ DSH_UNIT23_EXPECT_APPROVAL_GAP=1 ./evidence/approval/unit23-approval-host-crash/
 ```
 
 **复核意见：确认，严重度低。**
+
+**规则定理。** 模型照原版建，修复版是它的 `fixed` 变体。被违反的规则在原版模型上证明为否定（或证明反例运行的结果），反例即上面在真实代码上复现的运行；同一规则在 `fixed` 变体上证明成立：单元 23 [`a1_original_fails`](../../lean/properties/approval/unit23-approval-host-crash/Unit23/Spec.lean#L25)。

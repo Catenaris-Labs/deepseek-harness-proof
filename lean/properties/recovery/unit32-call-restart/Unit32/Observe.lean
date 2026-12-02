@@ -1,4 +1,5 @@
 import Unit32.Model
+import Unit31.OriginalChat
 
 /-! The semantic model's prediction of the Web restart observation for one scenario.
 Checkpoints come from `restartSteps` and cards from `predictedCards`, each card with the
@@ -21,7 +22,7 @@ def request (generation : Nat) (prompt : String) (results : List String) (extra 
   Json.mkObj ([("generation", toJson generation), ("prompt", toJson prompt), ("results", toJson results)] ++ extra ++
     [("foreignResults", toJson (0 : Nat))])
 
-def observe (i : ObserveInput) : Json :=
+def observeFixed (i : ObserveInput) : Json :=
   let id := "u32-reused"
   let rejected := i.scenario == .rejected
   let (restored, final) := match predictedCards i.scenario with
@@ -49,5 +50,27 @@ def observe (i : ObserveInput) : Json :=
     ("warmCards", cards), ("coldCards", cards), ("refreshed", cards),
     ("finalCards", withArgs (final.getD []) (if rejected then ["ARG_FRESH"] else cardArgs)),
     ("providerErrors", toJson ([] : List String))]
+
+/-- The original's observation. Its Chat view keys cards by call ID (`OriginalChat`). In the
+rejected scenario the batch ran and the turn failed with `INVALID_REQUEST`; the new Host
+cannot read the log back, since the assistant message advertised one ID twice
+(`Model.replayable`), so the suite stops at the cold read. -/
+def observeOriginal (i : ObserveInput) : Json :=
+  let id := "u32-reused"
+  let t := originalTurn i.scenario
+  let shown := toJson ((OriginalChat.logCards [] t.calls t.results).map fun (c, args) =>
+    (toJson c).setObjVal! "args" (toJson args))
+  let effects := toJson (t.calls.map fun c => [toJson "first", toJson id, toJson c.arg])
+  let frame := Json.mkObj [("ends", toJson [t.terminal]), ("effects", toJson (t.calls.map Model.LoggedCall.arg)),
+    ("rounds", toJson (if i.scenario == .rejected then 1 else 1 + t.calls.length))]
+  if i.scenario == .rejected && !replayable [] (batchLifecycle t) then
+    Json.mkObj [("frames", toJson [frame, frame]), ("servedBeforeCrash", toJson true), ("crashPreserved", toJson true),
+      ("coldReadError", toJson ("SessionFormatError: assistant/message repeats advertised tool call " ++ id)),
+      ("effectsBeforeCrash", effects), ("warmCards", shown)]
+  else
+    (observeFixed i).setObjVal! "warmCards" shown |>.setObjVal! "coldCards" shown |>.setObjVal! "refreshed" shown
+      |>.setObjVal! "finalCards" shown
+
+def observe := observeOriginal
 
 end Unit32

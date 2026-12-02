@@ -13,3 +13,5 @@
 **修复。** 先读出字节，用字节的 SHA-256 作为版本号，只有请求的版本与它相符才返回 200，否则 302 到新版本。[fix-media-content-version.diff](../../evidence/isolation/unit25-revocation/fix-media-content-version.diff) 代价是 HEAD 请求也要读文件。Chrome 1/1，媒体路由测试 24/24。
 
 **复核意见：机制确认，但实际影响很小。建议降级，不必单独上报。**
+
+**规则定理。** 模型照原版建，修复版是它的 `fixed` 变体。被违反的规则在原版模型上证明为否定（或证明反例运行的结果），反例即上面在真实代码上复现的运行；同一规则在 `fixed` 变体上证明成立：单元 24 [`s3_route_original_fails`](../../lean/properties/isolation/unit24-web-identity/Unit24/Spec.lean#L51)；单元 25 [`v1_original_fails`](../../lean/properties/isolation/unit25-revocation/Unit25/Spec.lean#L34)。

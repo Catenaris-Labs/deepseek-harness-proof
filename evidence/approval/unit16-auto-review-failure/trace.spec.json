@@ -2,18 +2,54 @@
   "unit": "evidence/approval/unit16-auto-review-failure",
   "rules": "spec/approval/unit16-auto-review-failure.md",
   "rulesSemantics": "F1–F3 rules snapshot",
-  "rulesModel": ["Unit16.judge", "Unit16.Rules.Spec"],
+  "rulesModel": [
+    "Unit16.judge",
+    "Unit16.Rules.Spec"
+  ],
   "entries": [
-    {"semantics": "F1 F2 technical failures fail the call; a denial asks under ask and is final under never", "path": "packages/experimental/auto-review/README.md",
-     "section": "### What you get", "model": ["Unit16.step", "Unit16.Rules.next"]},
-    {"semantics": "F1 the closed risk/decision protocol", "path": "packages/experimental/auto-review/src/index.ts",
-     "from": "function parseDecision(text: string): AutoReviewDecision {", "until": "}",
-     "model": ["Unit16.stimulus", "Unit16.Rules.failures"]},
-    {"semantics": "F1 a provider error or abort ends the review without a decision", "path": "packages/experimental/auto-review/src/index.ts",
-     "from": "async function readDecision(stream: AsyncIterable<StreamChunk>): Promise<AutoReviewDecision> {", "until": "}",
-     "model": ["Unit16.stimulus", "Unit16.Rules.failures"]},
-    {"semantics": "F1 F2 F3 each call is reviewed; failure, never-denial and ask-denial", "path": "packages/experimental/auto-review/src/index.ts",
-     "from": "    const stopListener = ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {", "to": "    }, { prepend: true })",
-     "model": ["Unit16.step", "Unit16.Rules.next"]}
+    {
+      "semantics": "F1 F2 technical failures fail the call; a denial asks under ask and is final under never",
+      "path": "packages/experimental/auto-review/README.md",
+      "section": "### What you get",
+      "model": [
+        "Unit16.step",
+        "Unit16.Rules.next",
+        "Unit16.Spec.f1_failure",
+        "Unit16.Spec.f2_human",
+        "Unit16.Spec.f2_denied",
+        "Unit16.Spec.f2_at_most_once"
+      ]
+    },
+    {
+      "semantics": "F1 the closed risk/decision protocol",
+      "path": "packages/experimental/auto-review/src/index.ts",
+      "from": "function parseDecision(text: string): AutoReviewDecision {",
+      "until": "}",
+      "model": [
+        "Unit16.stimulus",
+        "Unit16.Rules.failures"
+      ]
+    },
+    {
+      "semantics": "F1 a provider error or abort ends the review without a decision",
+      "path": "packages/experimental/auto-review/src/index.ts",
+      "from": "async function readDecision(stream: AsyncIterable<StreamChunk>): Promise<AutoReviewDecision> {",
+      "until": "}",
+      "model": [
+        "Unit16.stimulus",
+        "Unit16.Rules.failures"
+      ]
+    },
+    {
+      "semantics": "F1 F2 F3 each call is reviewed; failure, never-denial and ask-denial",
+      "path": "packages/experimental/auto-review/src/index.ts",
+      "from": "    const stopListener = ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {",
+      "to": "    }, { prepend: true })",
+      "model": [
+        "Unit16.step",
+        "Unit16.Rules.next",
+        "Unit16.Spec.f3_next"
+      ]
+    }
   ]
 }

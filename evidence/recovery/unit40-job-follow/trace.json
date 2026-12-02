@@ -13,7 +13,15 @@
     },
     "model": [
       "Unit40.writeRing",
-      "Unit40.Rules.Spec"
+      "Unit40.Rules.Spec",
+      "Unit40.Spec.j1_ring_end",
+      "Unit40.Spec.j1_live",
+      "Unit40.Spec.j2_resume",
+      "Unit40.Spec.j2_eof",
+      "Unit40.Spec.j3_retained",
+      "Unit40.Spec.j3_evicted",
+      "Unit40.Spec.j3_gap_iff",
+      "Unit40.Spec.j3_suffix"
     ]
   },
   {

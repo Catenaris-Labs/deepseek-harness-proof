@@ -15,3 +15,5 @@
 **实测。** 用两个不同 ID 的两步场景，在干净的原版上能单独复现缺字段；只打这个补丁后，第二张卡显示 `unit32_probe / ARG_FRESH` 和「未启动」，刷新后一致。若两步复用同一 ID，还会叠加 #4 的合卡问题，单打此补丁不够。
 
 **复核意见：确认。**
+
+**规则定理。** 模型照原版建，修复版是它的 `fixed` 变体。被违反的规则在原版模型上证明为否定（或证明反例运行的结果），反例即上面在真实代码上复现的运行；同一规则在 `fixed` 变体上证明成立：单元 34 [`f3_original_fails`](../../lean/properties/recovery/unit34-unstarted-step/Unit34/Spec.lean#L58)；单元 35 [`c1_original_fails`](../../lean/properties/ui/unit35-paged-card/Unit35/Spec.lean#L128)；单元 36 [`n3_original_fails`](../../lean/properties/ui/unit36-paged-unknown/Unit36/Spec.lean#L81)。

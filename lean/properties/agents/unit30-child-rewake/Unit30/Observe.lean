@@ -19,14 +19,39 @@ structure ObserveInput where
 def oldId := "unit30-reused"
 def newId (reuse : Bool) := if reuse then "unit30-reused" else "unit30-distinct"
 
-def observe (i : ObserveInput) : Json :=
+/-- One shown card. -/
+structure Shown where
+  turn : Nat
+  id : String
+  state : String
+  cancelled : Bool
+  values : List String
+
+def Shown.json (c : Shown) : Json :=
+  Json.mkObj [("turn", toJson c.turn), ("state", toJson c.state), ("id", toJson c.id),
+    ("cancelled", toJson c.cancelled), ("values", toJson c.values)]
+
+/-- The original `2e39e70`'s Chat view (`assembler.ts` `acceptMatch`, `tool.ts`): one Context
+per call ID whatever its Turn. Each Turn's start replaces the head and its result the
+outcome, so a later Turn reusing the ID folds into the first Turn's card, which keeps the
+first start's turn and shows the last result. -/
+def originalMerge (cards : List Shown) : List Shown :=
+  cards.foldl (fun acc c => if acc.any (·.id == c.id) then
+    acc.map (fun d => if d.id == c.id then { c with turn := d.turn } else d) else acc ++ [c]) []
+
+/-- The Turn cards in order: the old Turn's aborted call, then the new Turn's call. -/
+def turnCards (fresh : String) : List Shown :=
+  [⟨1, oldId, "error", true, []⟩, ⟨2, fresh, "ok", false, ["NEW_GOOD_VALUE"]⟩]
+
+/-- The cards the Web shows: the fork `254a15c` (`fixed`) keeps one card per Turn. -/
+def shownCards (fixed : Bool) (fresh : String) : List Shown :=
+  if fixed then turnCards fresh else originalMerge (turnCards fresh)
+
+def observeVariant (fixed : Bool) (i : ObserveInput) : Json :=
   let s : WakeSchedule := ⟨i.timing, i.reuse⟩
   let draining := i.timing == .draining
   let fresh := newId i.reuse
-  let card (turn : Nat) (id state : String) (cancelled : Bool) (values : List String) :=
-    Json.mkObj [("turn", toJson turn), ("state", toJson state), ("id", toJson id),
-      ("cancelled", toJson cancelled), ("values", toJson values)]
-  let cards := toJson [card 1 oldId "error" true [], card 2 fresh "ok" false ["NEW_GOOD_VALUE"]]
+  let cards := toJson ((shownCards fixed fresh).map Shown.json)
   let notices := toJson (predict s)
   let barrierNotices := toJson ((predict s).dropLast)
   Json.mkObj [
@@ -61,5 +86,8 @@ def observe (i : ObserveInput) : Json :=
     ("modelResults", toJson [Json.mkObj [("callId", toJson fresh), ("isError", toJson false)]]),
     ("oldValueToModel", toJson false), ("oldValueOnDisk", toJson false), ("oldValueShown", toJson (0 : Nat)),
     ("shown", cards), ("reloaded", cards)]
+
+def observe := observeVariant false
+def observeFixed := observeVariant true
 
 end Unit30

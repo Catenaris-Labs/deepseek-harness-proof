@@ -15,7 +15,9 @@
       "model": [
         "Unit28.expected",
         "Unit28.observe",
-        "Unit28.SiblingRules.c1"
+        "Unit28.SiblingRules.c1",
+        "Unit28.Spec.c1_keyed",
+        "Unit28.Spec.c1_routed"
       ]
     },
     {
@@ -26,7 +28,9 @@
         "Unit28.Rules.Spec",
         "Unit28.SiblingRules.c23",
         "Unit28.noticesAfter",
-        "Unit28.observe"
+        "Unit28.observe",
+        "Unit28.Spec.c2_sender",
+        "Unit28.Spec.c3_notices"
       ]
     },
     {

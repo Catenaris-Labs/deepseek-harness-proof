@@ -22,11 +22,20 @@ def plan (known : List LoggedResult) (next : Nat) : List LoggedCall → List (Mo
     if known.any (fun r => r.sources == [c.seq]) then plan known next cs
     else .appendResult (unknown next c) :: plan known (next + 1) cs
 
-def scriptedCards (s : SplitScript) : List (Card × List String) :=
+/-- The cold log after the crash: the scripted prefix and the results recovery appended. -/
+def coldResults (s : SplitScript) : List LoggedResult :=
   let (_, starts, settled) := scriptedPrefix s
-  let results := settled :: (plan [settled] 5 starts).filterMap
-    (fun | .appendResult r => some r | _ => none)
-  results.filterMap fun r => (owner starts r.sources).map fun c => (card c r.payload, [c.arg])
+  settled :: (plan [settled] 5 starts).filterMap (fun | .appendResult r => some r | _ => none)
+
+/-- The cards the original Chat view shows for the cold log (`Unit31.OriginalChat`). -/
+def originalCards (s : SplitScript) : List (Card × List String) :=
+  let (decls, starts, _) := scriptedPrefix s
+  OriginalChat.logCards decls starts (coldResults s)
+
+/-- The fork's cards: each result joined to its own start by the source edge. -/
+def scriptedCards (s : SplitScript) : List (Card × List String) :=
+  let (_, starts, _) := scriptedPrefix s
+  (coldResults s).filterMap fun r => (owner starts r.sources).map fun c => (card c r.payload, [c.arg])
 
 structure InterruptedStepTrace extends Model.ToolCrashObservation where
   cold : List LoggedResult

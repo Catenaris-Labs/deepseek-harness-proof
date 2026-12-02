@@ -14,7 +14,24 @@ A 档在两份固定源码上分别核对规则读法，用 trace 固定规则�
 
 ### 规模
 
-54 个 Lean 工程共 5,641 个定理常量，只依赖 Lean 的三个标准公理，没有 `sorry`。其中单元中手写的定理 733 条，共享模型 171 条。173 条状态机精化和 33 条函数精化全部证完；函数精化都经过检查，没有一条两边按定义直接相等。[公理与身份检查](evidence/shared/check-lean-models.py) · [覆盖清单](docs/LEAN-MODEL-COVERAGE.md)
+54 个 Lean 工程共 6,086 个定理常量，只依赖 Lean 的三个标准公理，没有 `sorry`。其中单元中手写的模型定理 733 条、规则定理 370 条，共享模型 171 条。173 条状态机精化和 33 条函数精化全部证完；函数精化都经过检查，没有一条两边按定义直接相等。[公理与身份检查](evidence/shared/check-lean-models.py) · [覆盖清单](docs/LEAN-MODEL-COVERAGE.md)
+
+### 规则即定理
+
+按 smh 的严格做法，每个单元的模型照原版 `2e39e70` 建，连同其中的 bug；修复版 `254a15c` 是模型的 `fixed` 变体。两版上模型与真实输出的差异都是 0。规格中的每条规则在 `UnitN/Spec.lean` 里写成定理，52 个单元共 370 条。在两版上都成立的规则直接证明；原版违反的规则，在原版模型上证明它的否定（25 条 `¬ 规则`，分布在 14 个单元），反例就是真实代码上复现的那次运行，同一条规则另在 `fixed` 变体上证明成立。第二部分的十个问题，就是这些被证否的规则。每条定理都由该单元的 trace 接到规则原文，只依赖三个标准公理。
+
+| 问题 | 原版上证否的规则定理 |
+| --- | --- |
+| #1 | 单元 31 `i1_original_fails` `i2_original_fails`；单元 32 `k1_original_fails` `k4_original_fails` |
+| #2 | 单元 21 `r2_original_fails` `targets_original_fails` |
+| #3 | 单元 34 `f3_original_fails`；单元 35 `c1_original_fails`；单元 36 `n3_original_fails` |
+| #4 | 单元 30 `w4_original_fails`；单元 31 `i3_original_fails`；单元 32 `k3_original_fails`；单元 33 `u4_original_fails`；单元 35 `c2_original_fails`；单元 36 `n4_original_fails` |
+| #5 | 单元 4 `a1_original_fails` `a2_original_fails` `a4_original_fails` `fields_original_fails` |
+| #6 | 单元 23 `a1_original_fails` |
+| #7 | 单元 24 `s3_route_original_fails`；单元 25 `v1_original_fails` |
+| #8 | 单元 14 `q4_torn_original`（撕裂前缀丢失消息的反例运行） |
+| #9 | 单元 38 `j3_original_fails` |
+| #10 | 单元 17 `window_original_fails`（窗口内停止丢失消息的反例运行） |
 
 ### 证明怎样接到实现上
 

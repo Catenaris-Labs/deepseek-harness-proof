@@ -2,16 +2,99 @@
   "unit": "evidence/recovery/unit32-call-restart",
   "rules": "spec/recovery/unit32-call-restart.md",
   "rulesSemantics": "K1–K4 rules snapshot",
-  "rulesModel": ["Unit32.judge", "Unit32.observe", "Unit32.Rules.Spec"],
+  "rulesModel": [
+    "Unit32.judge",
+    "Unit32.observeOriginal",
+    "Unit32.observeFixed",
+    "Unit32.Rules.Spec",
+    "Unit32.Spec.K3",
+    "Unit32.Spec.K4Rejected"
+  ],
   "entries": [
-    {"semantics": "K1 the log is read back as recorded", "path": "packages/core/session/README.md",
-     "section": "### Read the log", "model": ["Unit32.recover", "Unit32.Rules.k1"]},
-    {"semantics": "K4 history is derived from the recorded events", "path": "packages/core/session/README.md",
-     "section": "### Append and derive", "model": ["Unit32.applyTurn", "Unit32.Rules.k4"]},
-    {"semantics": "K3 cards are assembled from the recorded calls and results", "path": "packages/client/ui-conversation/README.md",
-     "section": "## Conversation assembly", "model": ["Unit32.predictedCards", "Unit32.Rules.k3"]},
-    {"semantics": "K1 the JSONL reader decodes committed records on cold open", "path": "packages/session/session-persistence-jsonl/src/format.ts",
-     "from": "   * Consume the next raw plaintext chunk, retaining only an incomplete final record.", "until": "  }",
-     "model": ["Unit32.recover", "Unit32.Rules.k1"]}
+    {
+      "semantics": "K1 the log is read back as recorded",
+      "path": "packages/core/session/README.md",
+      "section": "### Read the log",
+      "model": [
+        "Unit32.recover",
+        "Unit32.Rules.k1",
+        "Unit32.Spec.k1_fixed"
+      ]
+    },
+    {
+      "semantics": "K4 history is derived from the recorded events",
+      "path": "packages/core/session/README.md",
+      "section": "### Append and derive",
+      "model": [
+        "Unit32.applyTurn",
+        "Unit32.Rules.k4",
+        "Unit32.Spec.k4_fixed",
+        "Unit32.Spec.k4_fixed_rejected"
+      ]
+    },
+    {
+      "semantics": "K3 cards are assembled from the recorded calls and results",
+      "path": "packages/client/ui-conversation/README.md",
+      "section": "## Conversation assembly",
+      "model": [
+        "Unit32.predictedCards",
+        "Unit32.Rules.k3",
+        "Unit32.Spec.k3_fixed",
+        "Unit32.Spec.k3_fixed_recovered"
+      ]
+    },
+    {
+      "semantics": "K1 the JSONL reader decodes committed records on cold open",
+      "path": "packages/session/session-persistence-jsonl/src/format.ts",
+      "from": "   * Consume the next raw plaintext chunk, retaining only an incomplete final record.",
+      "until": "  }",
+      "model": [
+        "Unit32.recover",
+        "Unit32.Rules.k1"
+      ]
+    },
+    {
+      "semantics": "K4 the original dispatches every declared call of a batch, repeated IDs included",
+      "path": "packages/core/agent-loop/src/agent.ts",
+      "from": "        const toolCalls = message.content.filter(block => block.type === 'tool-call')",
+      "to": "        const maxParallelToolCalls = this.loopCtx.agentLoop.config.maxParallelToolCalls.get()",
+      "model": [
+        "Unit32.originalTurn",
+        "Unit32.Spec.k4_original_fails"
+      ]
+    },
+    {
+      "semantics": "K4 the next model request with a repeated call ID fails INVALID_REQUEST",
+      "path": "packages/llm/llm-deepseek/src/serialize.ts",
+      "from": "  let pending = new Set<string>()",
+      "to": "      if (pending.size !== calls.length) throw new LlmError('DeepSeek Messages duplicate tool call id', 'INVALID_REQUEST')",
+      "model": [
+        "Unit32.originalTurn",
+        "Unit32.Spec.k4_original_fails"
+      ]
+    },
+    {
+      "semantics": "K1 the v4 reader refuses an assistant message that repeats an advertised call ID",
+      "path": "packages/session/session-format-v3-to-v4/src/relationships.ts",
+      "from": "    if (event.type === 'assistant/message') {",
+      "to": "        if (this.tools.has(id)) throw new SessionFormatError(`assistant/message repeats advertised tool call ${id}`)",
+      "model": [
+        "Unit32.batchLifecycle",
+        "Unit32.observeOriginal",
+        "Unit32.Spec.k1_original_fails"
+      ]
+    },
+    {
+      "semantics": "K3 the original keys a tool Context by call ID, so two steps reusing one ID share a card",
+      "path": "packages/client/ui-conversation/src/client/conversation/assembler.ts",
+      "from": "  private acceptMatch(",
+      "before": "  private applyPendingMatches(",
+      "model": [
+        "Unit31.OriginalChat.logCards",
+        "Unit32.observeOriginal",
+        "Unit32.Spec.k3_original_fails",
+        "Unit32.Spec.k3_original_card"
+      ]
+    }
   ]
 }

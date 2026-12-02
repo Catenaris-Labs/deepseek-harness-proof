@@ -58,7 +58,7 @@ theorem repaired_head_matches_projection (starts : List LoggedCall) (d : LoggedC
 theorem scripted_second_status_follows_start (s : SplitScript) :
     ((scriptedCards s)[1]?).map (fun c => (c.1.values, c.2)) =
       some ([if s.secondStarted then "unknown" else "notStarted"], [s.secondArg]) := by
-  cases h : s.secondStarted <;> simp [scriptedCards, scriptedPrefix, repair, webCards, key, resultKey,
+  cases h : s.secondStarted <;> simp [scriptedCards, coldResults, scriptedPrefix, repair, webCards, key, resultKey,
     missing, headFor, writeResult, stepKey, Model.occurrence, card, h]
 
 theorem fork_before_start_ignores_parent_completion (d start : LoggedCall) (r : LoggedResult)

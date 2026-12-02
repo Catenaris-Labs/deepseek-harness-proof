@@ -13,7 +13,10 @@
     },
     "model": [
       "Unit31.recoverySteps",
-      "Unit36.Rules.recovery"
+      "Unit34.coldResults",
+      "Unit36.Rules.recovery",
+      "Unit36.Spec.n1_recovery",
+      "Unit36.Spec.n1_no_replay"
     ]
   },
   {
@@ -30,7 +33,10 @@
     },
     "model": [
       "Unit35.browserPages",
-      "Unit36.Rules.stages"
+      "Unit35.pagePlan",
+      "Unit36.Rules.stages",
+      "Unit36.Spec.n2_fixed",
+      "Unit36.Spec.n3_fixed"
     ]
   },
   {
@@ -47,7 +53,48 @@
     },
     "model": [
       "Unit34.scriptedCards",
-      "Unit36.Rules.both"
+      "Unit36.Rules.both",
+      "Unit36.Spec.n4_fixed"
+    ]
+  },
+  {
+    "semantics": "N4 the original keys a tool Context by call ID, so the two steps share a card",
+    "source": {
+      "path": "packages/client/ui-conversation/src/client/conversation/assembler.ts",
+      "lines": [
+        656,
+        696
+      ],
+      "sha256": "86406457b3d8798e726c3920d46de8017d93d72846d9d969f2893b7c41b25294",
+      "firstLine": "  private acceptMatch(",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit31.OriginalChat.contextCard",
+      "Unit31.OriginalChat.windowCards",
+      "Unit35.Original.browserPages",
+      "Unit34.originalCards",
+      "Unit36.Spec.n4_original_fails",
+      "Unit36.Spec.n4_original_merged"
+    ]
+  },
+  {
+    "semantics": "N2 N3 the original renders a start-less result with no head",
+    "source": {
+      "path": "packages/client/ui-chat/src/client/conversation-nodes/tool.ts",
+      "lines": [
+        282,
+        289
+      ],
+      "sha256": "ca597654034f5c53b021835c63eeb375f557dd1af8498ea4edfd2db35d1ad87b",
+      "firstLine": "function fallbackState(context: ConversationNodeContext<ToolState>): ToolState | undefined {",
+      "lastLine": "}"
+    },
+    "model": [
+      "Unit31.OriginalChat.render",
+      "Unit36.Spec.n2_original",
+      "Unit36.Spec.n3_original_fails",
+      "Unit36.Spec.n3_original_separate"
     ]
   },
   {
@@ -65,7 +112,10 @@
     "model": [
       "Unit36.judge",
       "Unit36.observe",
-      "Unit36.Rules.Spec"
+      "Unit36.Rules.Spec",
+      "Unit36.Spec.N2",
+      "Unit36.Spec.N3",
+      "Unit36.Spec.N4"
     ]
   }
 ]

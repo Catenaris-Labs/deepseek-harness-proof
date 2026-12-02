@@ -12,7 +12,8 @@
       "lastLine": "Use this executor when models should call tools through `run_code` programs. Mount a compatible PTC runtime and tool registry first. Scoped restrictions determine the generated SDK; only `run_code` is directly callable. Configure the total tool-call limit per program and concurrency for parallel-safe subcalls."
     },
     "model": [
-      "Unit3.semantics"
+      "Unit3.semantics",
+      "Unit3.Spec.p1_only_run_code"
     ]
   },
   {
@@ -29,7 +30,8 @@
     },
     "model": [
       "Unit3.sub",
-      "Unit3.semantics"
+      "Unit3.semantics",
+      "Unit3.Spec.p7_cancel"
     ]
   },
   {
@@ -45,7 +47,8 @@
       "lastLine": "**SDK prompt section.** In `'ptc'`, the lazy `tools:sdk` section in the tool-guidance order band renders TypeScript declarations plus fixed usage instructions for the scope's visible capabilities. It shares lookup and execution visibility, excludes `run_code`, and sorts tools lexicographically for byte-stable output."
     },
     "model": [
-      "Unit3.bound"
+      "Unit3.bound",
+      "Unit3.Spec.p4_unbound"
     ]
   },
   {
@@ -62,7 +65,8 @@
     },
     "model": [
       "Unit3.sub",
-      "Unit3.semantics"
+      "Unit3.semantics",
+      "Unit3.Spec.p2_p3_pipeline"
     ]
   },
   {
@@ -94,7 +98,8 @@
       "lastLine": "A registration may carry a `when` condition. AgentLoop calls `ctx.tools.resolve()` once per proposed step with the captured model selection; the returned set decides that step's tool declarations, executor sections, and every call in its batch, including PTC program subcalls. `ctx.tools.executable()` applies the set at execution and, without one, excludes conditional registrations. A same-name replacement or a new restriction stops unstarted calls from using an admitted registration, and the loop disposes the set once the step's batch settles."
     },
     "model": [
-      "Unit3.runProgram"
+      "Unit3.runProgram",
+      "Unit3.Spec.p5_revoked"
     ]
   },
   {
@@ -110,7 +115,8 @@
       "lastLine": "PTC bindings freeze their ToolSchema at construction and pass it through the scheduler into `ToolExecution.schema`; it is transient execution metadata. Before policy, each actually started sub-dispatch records only pairing ids, name, and normalized arguments. Neither start nor settle events serialize description, parameters, or schema. The bridge later exposes the settled call to the `tools/ptc-dispatch-log` waterfall, which may change the durable content copy while preserving the program value, model-visible outer result, and structured failure identity:"
     },
     "model": [
-      "Unit3.sub"
+      "Unit3.sub",
+      "Unit3.Spec.p6_log"
     ]
   },
   {

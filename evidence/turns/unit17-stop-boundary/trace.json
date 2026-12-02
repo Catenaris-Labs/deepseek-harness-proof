@@ -14,7 +14,11 @@
     "model": [
       "Unit17.drainingStep",
       "Unit17.active_tool_must_drain_before_close",
-      "Unit17.Rules.Spec"
+      "Unit17.Rules.Spec",
+      "Unit17.Spec.s1_unstarted",
+      "Unit17.Spec.s2_drain",
+      "Unit17.Spec.s4_once",
+      "Unit17.Spec.s4_terminal"
     ]
   },
   {
@@ -67,7 +71,8 @@
     },
     "model": [
       "Unit17.observe",
-      "Unit17.StopRules.s3"
+      "Unit17.StopRules.s3",
+      "Unit17.Spec.s3_late"
     ]
   },
   {
@@ -102,7 +107,9 @@
     "model": [
       "Unit17.judge",
       "Unit17.Rules.Spec",
-      "Unit17.StopRules.Spec"
+      "Unit17.StopRules.Spec",
+      "Unit17.Spec.window_original_fails",
+      "Unit17.Spec.window_fixed"
     ]
   }
 ]

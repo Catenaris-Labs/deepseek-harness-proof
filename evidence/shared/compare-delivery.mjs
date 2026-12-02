@@ -59,7 +59,10 @@ try {
         }
         const response = first.status === 302 ? await media(new Request(url)) : first
         assert.equal(response.status, 200)
-        return [redirects, [url.searchParams.get('v'), await response.text()]]
+        // The original's version is file metadata (fs-local `dev:ino:size:mtimeNs:ctimeNs`). Its
+        // device, inode and times differ per run, so it is observed by its kind and size.
+        const shown = v => /^\d+(:\d+){4}$/u.test(v ?? '') ? 'metadata:' + v.split(':')[2] : v
+        return [redirects.map(shown), [shown(url.searchParams.get('v')), await response.text()]]
       })
     const handoffs = []
     const root = await realpath(a.workspace)

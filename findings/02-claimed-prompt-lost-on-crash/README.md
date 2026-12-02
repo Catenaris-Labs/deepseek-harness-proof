@@ -28,3 +28,5 @@ DSH_UNIT21_EXPECT_CLAIM_LOSS=1 ./evidence/recovery/unit21-host-crash-recovery/ru
 ```
 
 **复核意见：确认。** 窗口真实存在，长度取决于异步准备阶段是否超过 200 ms 的批量间隔；需要进程崩溃（正常退出会先刷盘）。
+
+**规则定理。** 模型照原版建，修复版是它的 `fixed` 变体。被违反的规则在原版模型上证明为否定（或证明反例运行的结果），反例即上面在真实代码上复现的运行；同一规则在 `fixed` 变体上证明成立：单元 21 [`r2_original_fails`](../../lean/properties/recovery/unit21-host-crash-recovery/Unit21/Spec.lean#L32)、[`targets_original_fails`](../../lean/properties/recovery/unit21-host-crash-recovery/Unit21/Spec.lean#L84)。

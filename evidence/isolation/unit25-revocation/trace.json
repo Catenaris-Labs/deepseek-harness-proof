@@ -13,7 +13,9 @@
     },
     "model": [
       "Unit25.serveSnapshot",
-      "Unit25.Rules.Spec"
+      "Unit25.Rules.Spec",
+      "Unit25.followVersion",
+      "Unit25.Spec.v1_fixed"
     ]
   },
   {
@@ -30,7 +32,9 @@
     },
     "model": [
       "Unit25.serveSnapshot",
-      "Unit25.serveSeparateReads"
+      "Unit25.serveSeparateReads",
+      "Unit25.followVersionOriginal",
+      "Unit25.Spec.v1_original_redirects"
     ]
   },
   {
@@ -47,7 +51,8 @@
     },
     "model": [
       "Unit25.revoke",
-      "Unit25.Rules.VisibilitySpec"
+      "Unit25.Rules.VisibilitySpec",
+      "Unit25.Spec.v2_revocation"
     ]
   },
   {
@@ -65,7 +70,26 @@
     "model": [
       "Unit25.producer",
       "Unit25.observe",
-      "Unit25.JobRules.Spec"
+      "Unit25.JobRules.Spec",
+      "Unit25.Spec.v3_job"
+    ]
+  },
+  {
+    "semantics": "V1 the original versions a local file by its metadata, not its content",
+    "source": {
+      "path": "packages/fs/fs-local/src/fsio.ts",
+      "lines": [
+        76,
+        78
+      ],
+      "sha256": "93ea5fb677ba3fa9f0d11685a27ac2853bc710594b3a4140af3ef702c2d45d1c",
+      "firstLine": "function versionOf(info: BigIntStats): FsVersion {",
+      "lastLine": "}"
+    },
+    "model": [
+      "Unit25.metadataVersion",
+      "Unit25.followVersionOriginal",
+      "Unit25.Spec.v1_original_fails"
     ]
   },
   {
@@ -84,7 +108,8 @@
       "Unit25.Rules.Spec",
       "Unit25.Rules.VisibilitySpec",
       "Unit25.UrlBindsBody",
-      "Unit25.JobRules.Spec"
+      "Unit25.JobRules.Spec",
+      "Unit25.Spec.V1"
     ]
   }
 ]

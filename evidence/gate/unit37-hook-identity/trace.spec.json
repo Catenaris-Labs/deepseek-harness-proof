@@ -4,7 +4,11 @@
   "rulesSemantics": "rules snapshot",
   "rulesModel": [
     "Unit37.Rules.Spec",
-    "Unit37.HookRules.Spec"
+    "Unit37.HookRules.Spec",
+    "Unit37.Spec.h1_same_identity",
+    "Unit37.Spec.h1_body",
+    "Unit37.Spec.h2_stages",
+    "Unit37.Spec.h2_denied"
   ],
   "entries": [
     {
@@ -43,7 +47,9 @@
       "model": [
         "Unit37.unchangedStages",
         "Unit37.observe",
-        "Unit37.HookRules.h3"
+        "Unit37.HookRules.h3",
+        "Unit37.Spec.h3_identity",
+        "Unit37.Spec.h3_journal"
       ]
     }
   ]

@@ -9,5 +9,6 @@ def main (args : List String) : IO Unit :=
   | ["--cards"] => Smh.serve Unit32.predictedCards
   | ["--restart"] => Smh.serve Unit32.restartSteps
   | ["--observe"] => Smh.serve Unit32.observe
+  | ["--observe", "fixed"] => Smh.serve Unit32.observeFixed
   | ["judge-observe"] => Smh.serveSpec Unit32.Rules.Spec
   | _ => throw (IO.userError "unknown mode")

@@ -13,7 +13,13 @@
     },
     "model": [
       "Unit41.windows",
-      "Unit41.Rules.WindowsSpec"
+      "Unit41.Rules.WindowsSpec",
+      "Unit41.Spec.p1_commute",
+      "Unit41.Spec.p1_order",
+      "Unit41.Spec.p1_windows",
+      "Unit41.Spec.p2_reread",
+      "Unit41.Spec.p2_split",
+      "Unit41.Spec.p2_length"
     ]
   },
   {

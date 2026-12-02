@@ -122,6 +122,16 @@ def followVersion (i : VersionRead) : List String × String × String :=
   let redirects := if publishVersion i.requested i.file == .refused then [i.file.version] else []
   (redirects, i.file.version, i.file.bytes)
 
+/-- The original `2e39e70` versions a file by its metadata (`fs-local` `fsio.ts`,
+`dev:ino:size:mtimeNs:ctimeNs`), not its content (issue 7). Device, inode and times differ per
+run, so the comparison observes the token by its size. A requested content digest never
+names that version, so every read is redirected to it. -/
+def metadataVersion (f : FileVersion) : String := "metadata:" ++ toString f.bytes.utf8ByteSize
+
+def followVersionOriginal (i : VersionRead) : List String × String × String :=
+  let current := metadataVersion i.file
+  ((if i.requested = current then [] else [current]), current, i.file.bytes)
+
 structure Fixture where
   scenario : RevocationScenario
   initial : String

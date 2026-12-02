@@ -14,7 +14,13 @@
     "model": [
       "Unit39.recover",
       "Unit39.Rules.FramingSpec",
-      "Unit39.Rules.PhysicalSpec"
+      "Unit39.Rules.PhysicalSpec",
+      "Unit39.Spec.t1_chunks",
+      "Unit39.Spec.t1_unterminated",
+      "Unit39.Spec.t1_torn_tail",
+      "Unit39.Spec.t1_complete_result",
+      "Unit39.Spec.t3_no_later_rows",
+      "Unit39.Spec.t2_refused"
     ]
   },
   {
@@ -66,7 +72,11 @@
     "model": [
       "Unit39.recoverRows",
       "Unit39.observe",
-      "Unit39.WebRules.t4"
+      "Unit39.WebRules.t4",
+      "Unit39.Spec.t4_unknown",
+      "Unit39.Spec.t4_idempotent",
+      "Unit39.Spec.t4_old_grant",
+      "Unit39.Spec.t4_fresh_grant"
     ]
   },
   {

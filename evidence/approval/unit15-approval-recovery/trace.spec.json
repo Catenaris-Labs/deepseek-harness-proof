@@ -2,18 +2,56 @@
   "unit": "evidence/approval/unit15-approval-recovery",
   "rules": "spec/approval/unit15-approval-recovery.md",
   "rulesSemantics": "R1–R3 rules snapshot",
-  "rulesModel": ["Unit15.judge", "Unit15.Rules.Spec"],
+  "rulesModel": [
+    "Unit15.judge",
+    "Unit15.Rules.Spec"
+  ],
   "entries": [
-    {"semantics": "R1 pending scoped waterfalls are replayed after reconnection", "path": "packages/api/remotes/README.md",
-     "section": "## Known Limitations and Deferred Work", "model": ["Unit15.reconnect_replays_pending", "Unit15.Rules.Spec"]},
-    {"semantics": "R3 the HTTP result entry for a remote event", "path": "packages/api/gateway/src/index.ts",
-     "from": "  private async dispatchRpc(", "before": "  private async openWireStream(",
-     "model": ["Unit15.answer", "Unit15.stale_generation_has_no_effect"]},
-    {"semantics": "R1 a connecting window receives every pending event", "path": "packages/api/gateway/src/index.ts",
-     "from": "  private async *openRemoteEvents(", "before": "  private async consumeRemoteEvents(",
-     "model": ["Unit15.setGeneration", "Unit15.traceSteps"]},
-    {"semantics": "R2 R3 first valid reply settles; settled events are withdrawn", "path": "packages/api/gateway/src/index.ts",
-     "from": "  private deliverRemoteEvent(", "before": "  private closeRemoteEvents(",
-     "model": ["Unit15.answer", "Unit15.close", "Unit15.first_reply_wins", "Unit15.traceSteps"]}
+    {
+      "semantics": "R1 pending scoped waterfalls are replayed after reconnection",
+      "path": "packages/api/remotes/README.md",
+      "section": "## Known Limitations and Deferred Work",
+      "model": [
+        "Unit15.reconnect_replays_pending",
+        "Unit15.Rules.Spec",
+        "Unit15.Spec.r1_replay"
+      ]
+    },
+    {
+      "semantics": "R3 the HTTP result entry for a remote event",
+      "path": "packages/api/gateway/src/index.ts",
+      "from": "  private async dispatchRpc(",
+      "before": "  private async openWireStream(",
+      "model": [
+        "Unit15.answer",
+        "Unit15.stale_generation_has_no_effect",
+        "Unit15.Spec.r3_late",
+        "Unit15.Spec.r3_stale"
+      ]
+    },
+    {
+      "semantics": "R1 a connecting window receives every pending event",
+      "path": "packages/api/gateway/src/index.ts",
+      "from": "  private async *openRemoteEvents(",
+      "before": "  private async consumeRemoteEvents(",
+      "model": [
+        "Unit15.setGeneration",
+        "Unit15.traceSteps"
+      ]
+    },
+    {
+      "semantics": "R2 R3 first valid reply settles; settled events are withdrawn",
+      "path": "packages/api/gateway/src/index.ts",
+      "from": "  private deliverRemoteEvent(",
+      "before": "  private closeRemoteEvents(",
+      "model": [
+        "Unit15.answer",
+        "Unit15.close",
+        "Unit15.first_reply_wins",
+        "Unit15.traceSteps",
+        "Unit15.Spec.r2_first",
+        "Unit15.Spec.r2_once"
+      ]
+    }
   ]
 }

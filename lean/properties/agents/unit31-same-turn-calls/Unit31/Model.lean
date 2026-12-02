@@ -53,8 +53,15 @@ structure BatchAdmission where
   history : List CallLogAction
   deriving DecidableEq
 
+/-- The fork's admission (`fix-duplicate-tool-batch.diff`): a batch repeating a call ID is
+rejected before dispatch and leaves the history unchanged. -/
 def admit (history : List CallLogAction) (ids : List Model.ToolCallId) : BatchAdmission :=
   if ids.Nodup then ⟨ids, history ++ ids.map (fun id => ⟨true,id⟩)⟩ else ⟨[],history⟩
+
+/-- The original's admission (`2e39e70`, `packages/core/tools` batch dispatch): every
+declared call is advertised and dispatched, repeated IDs included. -/
+def admitOriginal (history : List CallLogAction) (ids : List Model.ToolCallId) : BatchAdmission :=
+  ⟨ids, history ++ ids.map (fun id => ⟨true,id⟩)⟩
 
 /-- Observable writer/reader boundary for a batch; calls are advertised together and
     tool results can settle in any permutation of dispatch order. -/
@@ -178,20 +185,29 @@ structure RecoveryScript where
   ops : List RecoveryAction
   deriving FromJson
 
-/-- Passive opening repairs the reader's view. Adoption makes it durable;
-    killing a process alone cannot synthesize a durable tool result. -/
+/-- Whether the repair is durable and whether the reader sees it. Passive opening repairs
+    the reader's view. Adoption makes it durable; killing a process alone cannot synthesize
+    a durable tool result. -/
+structure RepairView where
+  durable : Bool
+  visible : Bool
+  deriving DecidableEq
+
+def recoveryStep (st : RepairView) : RecoveryAction → RepairView
+  | .coldRead => { st with visible := true }
+  | .adopt => { st with durable := st.visible }
+  | .kill => { st with visible := st.durable }
+  | _ => st
+
 def recoverySteps (i : RecoveryScript) : List Json := Id.run do
   let s := i.script
   let (_, starts, _) := scriptedPrefix s
-  let mut durable := false
-  let mut visible := false
+  let mut st : RepairView := ⟨false, false⟩
   let mut frames := []
   for op in i.ops do
-    match op with
-    | .coldRead => visible := true
-    | .adopt => durable := visible
-    | .kill => visible := durable
-    | _ => pure ()
+    st := recoveryStep st op
+    let durable := st.durable
+    let visible := st.visible
     let codes := fun (repaired : Bool) => [""] ++
       (if repaired then [if s.secondStarted then "TOOL_OUTCOME_UNKNOWN" else "TOOL_NOT_STARTED"] else [])
     frames := frames ++ [Json.mkObj [("durable", toJson (codes durable)), ("view", toJson (codes visible)),

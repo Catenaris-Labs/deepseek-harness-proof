@@ -102,8 +102,9 @@ function turns(es: readonly SessionEvent[]) {
   })
 }
 
-async function cards(page: Page, expanded: boolean) {
-  if (expanded) await expandTurnProcesses(page)
+/** Every tool card shown, with any turn group expanded first. */
+async function cards(page: Page) {
+  if (await page.locator('[data-turn-process]:visible, [data-process-activity]:visible').count()) await expandTurnProcesses(page)
   const rows = page.locator('[data-chat-flow]:visible [data-chat-call-id]:visible')
   const observed = []
   for (const row of await rows.all()) {
@@ -204,8 +205,7 @@ async function observe({ scenario }: { scenario: Scenario }) {
     await select(warm, workspaceId, sessionId)
     const terminal = (p: Page) => scenario === 'rejected' ? p.getByRole('status').filter({ hasText: 'This turn failed' }) : p.getByText(done, { exact: true })
     await terminal(warm).waitFor({ timeout: wait })
-    const expanded = scenario === 'split'
-    const warmCards = await cards(warm, expanded)
+    const warmCards = await cards(warm)
     await first.host.flush(sessionId)
     const disk = await physicalLog(sessions, sessionId)
     const servedBeforeCrash = JSON.stringify(await history(first.rpc)) === JSON.stringify(disk)
@@ -240,11 +240,11 @@ async function observe({ scenario }: { scenario: Scenario }) {
     const right = await open(second.url, false)
     await select(right, workspaceId, sessionId)
     await terminal(right).waitFor({ timeout: wait })
-    const coldCards = await cards(right, expanded)
+    const coldCards = await cards(right)
     await check(await history(second.rpc))
     await right.reload()
     await terminal(right).waitFor({ timeout: wait })
-    const refreshed = await cards(right, expanded)
+    const refreshed = await cards(right)
     await check(await history(second.rpc))
     const effectsAfterReopen = await readEffects()
     const requestsAfterReopen = provider.requests.length
@@ -264,7 +264,7 @@ async function observe({ scenario }: { scenario: Scenario }) {
       const accepted = (await response.json()).result?.value?.accepted === true
       await right.getByText(done, { exact: true }).waitFor({ timeout: wait })
       await second.host.flush(sessionId)
-      finalCards = await cards(right, true)
+      finalCards = await cards(right)
       followup = { sameSession: request.sessionId === sessionId, newRequestId: !!request.requestId && request.requestId !== requestId,
         accepted, effects: await readEffects(), requests: provider.requests.slice(requestsBeforeCrash) }
     }

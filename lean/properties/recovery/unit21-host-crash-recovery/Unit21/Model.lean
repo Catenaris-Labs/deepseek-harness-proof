@@ -86,6 +86,9 @@ def inboxStep (s : InboxView) : InboxEvent → InboxView
 def retryEvents (s : InboxView) (msg : Prompt) : List InboxEvent :=
   if s.seen then [] else [.inserted msg]
 
+/-- Cold recovery of the inbox. `restore` is the fork's fix (`254a15c`): a claimed message
+whose `user/message` is not on disk goes back to its queue. The original `2e39e70` drops it
+at the crash boundary (issue 2): `restore := false`. -/
 def recoverInbox (restore : Bool) (s : InboxView) : InboxView :=
   let requeue := if restore then s.unconsumed.toList.map InboxEvent.inserted else []
   (requeue ++ [InboxEvent.boundary]).foldl inboxStep s
@@ -96,9 +99,10 @@ structure RestoredQueues where
   turn : List Prompt
 
 /-- Repair prepends claims in removal order ahead of messages still queued. -/
-def restoreTargets (stepClaims turnClaims : List InboxView) (queued : RestoredQueues) : RestoredQueues :=
-  let restore := fun (claims : List InboxView) => claims.filterMap fun c => (recoverInbox true c).queued
-  ⟨restore stepClaims ++ queued.step, restore turnClaims ++ queued.turn⟩
+def restoreTargets (stepClaims turnClaims : List InboxView) (queued : RestoredQueues) (restore : Bool := true) :
+    RestoredQueues :=
+  let back := fun (claims : List InboxView) => claims.filterMap fun c => (recoverInbox restore c).queued
+  ⟨back stepClaims ++ queued.step, back turnClaims ++ queued.turn⟩
 
 /-- A step drains steered messages. A turn also takes the first ordinary one. -/
 def takeRestored (q : RestoredQueues) (atTurn : Bool) : List Prompt × RestoredQueues :=
@@ -126,16 +130,20 @@ structure TargetSchedule where
   boundaries : List Bool
   deriving FromJson
 
-def targetFrames (i : TargetSchedule) : List (List (Model.PromptRequestId × Model.MessageId)) := Id.run do
+/-- The queues after recovery and at each later boundary, for the original (`restore :=
+false`) or the fork. -/
+def targetFramesFor (restore : Bool) (i : TargetSchedule) : List (List (Model.PromptRequestId × Model.MessageId)) := Id.run do
   let message := fun (tag : String) => Model.PromptIdentity.mk (⟨"rpc-" ++ tag⟩) (⟨"message-" ++ tag⟩)
   let extras := fun (tag : String) (count : Nat) =>
     (List.range count).map fun n => message (tag ++ toString n)
   let steps := (message "s", i.admittedStep) :: (extras "s" (i.extraSteps.getD 0)).map (·, false)
   let q := restoreTargets (steps.map claimedView) [claimedView (message "t", i.admittedTurn)]
-    ⟨[], extras "t" (i.extraTurns.getD 0)⟩
+    ⟨[], extras "t" (i.extraTurns.getD 0)⟩ restore
   let (batches, remaining) := claimSchedule q i.boundaries
   let tail := if i.observeRemaining.getD false then [remaining.step, remaining.turn] else []
   return (q.step :: q.turn :: (batches ++ tail)).map fun xs => xs.map fun m => (m.requestId, m.messageId)
+
+def targetFrames := targetFramesFor false
 
 inductive InboxRecoveryScenario | queued | claimed | beforeEffect | afterEffect | afterResult
   deriving DecidableEq, FromJson
@@ -262,18 +270,18 @@ structure ObserveInput where
 /-- The semantic model's prediction of the Web crash-recovery observation for one crash
 cut: the frames of `hostSteps` (with restoration) along the suite's operations, ending
 with one more retry when an input was restored, and the facts `judge` accepts. -/
-def observe (i : ObserveInput) : Json :=
+def observeFor (restore : Bool) (i : ObserveInput) : Json :=
   let (effects, users, expected) := crashCut i.scenario
   let inbox : List InboxEvent := match i.scenario with
     | .queued => [.inserted ⟨⟨"request"⟩, ⟨"U21_QUEUED"⟩⟩]
     | .claimed => [.inserted ⟨⟨"request"⟩, ⟨"U21_CLAIMED"⟩⟩, .claimed]
     | _ => []
-  let pending := (recoverInbox true (inbox.foldl inboxStep {})).queued.toList.map (fun m => m.messageId.raw)
+  let pending := (recoverInbox restore (inbox.foldl inboxStep {})).queued.toList.map (fun m => m.messageId.raw)
   let ops : List HostAction := [.cut, .crash, .cold, .retry, .crash, .cold, .retry, .wake] ++
     (if pending.isEmpty then [] else [.retry])
   let later := users ++ pending ++ ["U21_WAKE"]
   Json.mkObj [
-    ("frames", toJson (hostSteps ⟨i.scenario, true, ops⟩)),
+    ("frames", toJson (hostSteps ⟨i.scenario, restore, ops⟩)),
     ("beforeEffects", toJson effects), ("recoveredEffects", toJson effects), ("afterWakeEffects", toJson effects),
     ("beforeUsers", toJson users), ("lastUsers", toJson later), ("recoveredQueue", toJson pending),
     ("recoveredResults", toJson expected), ("nextModelUsers", toJson later), ("nextModelResults", toJson expected),
@@ -286,7 +294,7 @@ inductive PromptOp | insert | claim | admit | remove | closeStep
 
 /-- The original fixture message has two distinct identifiers. Only an unconsumed
     claim contributes a synthetic insertion at the crash boundary. -/
-def restoredPrompts (ops : List PromptOp) : List (Model.PromptRequestId × Model.MessageId) :=
+def restoredPromptsFor (restore : Bool) (ops : List PromptOp) : List (Model.PromptRequestId × Model.MessageId) :=
   let msg : Prompt := ⟨⟨"rpc-A"⟩, ⟨"message-A"⟩⟩
   let events := ops.map fun
     | .insert => InboxEvent.inserted msg
@@ -296,8 +304,11 @@ def restoredPrompts (ops : List PromptOp) : List (Model.PromptRequestId × Model
     | .closeStep => .boundary
   let s := events.foldl inboxStep {}
   if s.unconsumed.isSome then
-    (recoverInbox true s).queued.toList.map fun p => (p.requestId, p.messageId)
+    (recoverInbox restore s).queued.toList.map fun p => (p.requestId, p.messageId)
   else []
+
+def restoredPrompts := restoredPromptsFor false
+def observe := observeFor false
 
 /-- Replay a single request using the unit's actual deduplication, inbox, and repair rules. -/
 def requestMachine (restore : Bool) (msg : Prompt) : Smh.Machine InboxView Model.ClaimRecoveryOp where

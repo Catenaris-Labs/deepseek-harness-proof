@@ -13,7 +13,17 @@
     },
     "model": [
       "Unit49.contractSteps",
-      "Unit49.Rules.ContractSpec"
+      "Unit49.Rules.ContractSpec",
+      "Unit49.Spec.k1_ghost",
+      "Unit49.Spec.k1_scope",
+      "Unit49.Spec.k2_entry_iff",
+      "Unit49.Spec.k2_execute_iff",
+      "Unit49.Spec.k2_wrapper",
+      "Unit49.Spec.k3_same",
+      "Unit49.Spec.k3_parent",
+      "Unit49.Spec.k3_root",
+      "Unit49.Spec.k4_definition",
+      "Unit49.Spec.k4_no_approval"
     ]
   },
   {

@@ -13,7 +13,13 @@
     },
     "model": [
       "Unit43.trace",
-      "Unit43.Rules.frames"
+      "Unit43.Rules.frames",
+      "Unit43.Spec.x2_waits",
+      "Unit43.Spec.x2_external_write",
+      "Unit43.Spec.x2_effects",
+      "Unit43.Spec.x3_aborted",
+      "Unit43.Spec.x3_late_events",
+      "Unit43.Spec.x4_success"
     ]
   },
   {

@@ -13,7 +13,8 @@
     },
     "model": [
       "Unit12.finishAllowedReview",
-      "Unit12.Rules.next"
+      "Unit12.Rules.next",
+      "Unit12.Spec.t1_removed"
     ]
   },
   {
@@ -30,7 +31,8 @@
     },
     "model": [
       "Unit12.withdrawProjections",
-      "Unit12.Rules.next"
+      "Unit12.Rules.next",
+      "Unit12.Spec.t3_withdrawn"
     ]
   },
   {
@@ -48,7 +50,8 @@
     "model": [
       "Unit12.browserStages",
       "Unit12.observeRun",
-      "Unit12.WebRules.lifecycle"
+      "Unit12.WebRules.lifecycle",
+      "Unit12.Spec.t4_distinct"
     ]
   },
   {
@@ -66,7 +69,8 @@
     "model": [
       "Unit12.judge",
       "Unit12.Rules.Spec",
-      "Unit12.WebRules.Spec"
+      "Unit12.WebRules.Spec",
+      "Unit12.Spec.t2_remaining"
     ]
   }
 ]

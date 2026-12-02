@@ -12,7 +12,8 @@
       "path": "docs/subsystems/approval.md",
       "section": "## Identity and outcome",
       "model": [
-        "Unit52.Rules.Spec"
+        "Unit52.Rules.Spec",
+        "Unit52.Spec.p2_denial"
       ]
     },
     {
@@ -31,7 +32,12 @@
       "model": [
         "Unit52.journalSteps",
         "Unit52.observe",
-        "Unit52.ConsentRules.Spec"
+        "Unit52.ConsentRules.Spec",
+        "Unit52.Spec.p1_both",
+        "Unit52.Spec.p1_parent_alone",
+        "Unit52.Spec.p1_parent_refused",
+        "Unit52.Spec.p1_not_banked",
+        "Unit52.Spec.p4_write"
       ]
     }
   ]

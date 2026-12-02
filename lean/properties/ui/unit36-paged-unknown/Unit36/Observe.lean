@@ -1,8 +1,10 @@
 import Unit36.Model
+import Unit35.Original
 
 /-! The semantic model's prediction of the paged Web observation for one paging shape.
-Checkpoints come from `Unit31.recoverySteps`, the restored cards from
-`Unit34.scriptedCards` and the cards of each paging stage from `Unit35.browserPages`.
+Checkpoints come from `Unit31.recoverySteps`; the restored cards and the cards of each
+paging stage from the original Chat view (`Unit34.originalCards`,
+`Unit35.Original.browserPages`) or the fork (`Unit34.scriptedCards`, `Unit35.browserPages`).
 The restart facts follow the same recovery plan as unit 33: the second step's missing
 result is appended as unknown and nothing is replayed. -/
 
@@ -23,14 +25,23 @@ def scriptJson : Json := Json.mkObj [
   ("firstArg", toJson "ARG_ALPHA"), ("secondArg", toJson "ARG_FRESH"), ("firstValue", toJson "RESULT_ALPHA"),
   ("secondStarted", toJson true)]
 
-def observe (i : ObserveInput) : Json := Id.run do
+/-- The implementation the model follows: the original `2e39e70`, or the fixed fork `254a15c`. -/
+inductive Variant | original | fixed
+
+def observe (v : Variant) (i : ObserveInput) : Json := Id.run do
   let some script := (fromJson? scriptJson : Except String SplitScript).toOption | return Json.null
   let some recovery := (fromJson? (Json.mkObj [("script", scriptJson), ("ops", toJson ops)]) :
     Except String RecoveryScript).toOption | return Json.null
   let some pages := (fromJson? (Json.mkObj [("script", scriptJson), ("split", toJson (i.mode != "together")),
     ("hideStart", toJson (i.mode == "declaration-only"))]) : Except String PageScript).toOption | return Json.null
   let frames := (List.zip ops (recoverySteps recovery)).map fun (op, f) => f.setObjVal! "op" (toJson op)
-  let cards := toJson ((scriptedCards script).map fun (c, args) => (toJson c).setObjVal! "args" (toJson args))
+  let shown := match v with | .original => originalCards script | .fixed => scriptedCards script
+  let stages := match v with
+    | .original => match Original.browserPages pages with
+      | .ok s => toJson s
+      | .error e => Json.mkObj [("error", toJson e)]
+    | .fixed => toJson (browserPages pages)
+  let cards := toJson (shown.map fun (c, args) => (toJson c).setObjVal! "args" (toJson args))
   let call (step : Nat) (name arg : String) := Json.mkObj [("turn", toJson (1 : Nat)), ("step", toJson step),
     ("id", toJson id), ("name", toJson name), ("arg", toJson arg)]
   let result (step : Nat) (failed : Bool) (value : String) (recorded : Bool) (source : Nat) :=
@@ -59,6 +70,6 @@ def observe (i : ObserveInput) : Json := Id.run do
     ("reopened", Json.mkObj [("newProcess", toJson true), ("served", toJson true), ("disk", toJson true),
       ("active", toJson false)]),
     ("finalEffects", effects), ("requests", toJson [([] : List String), [id]]),
-    ("providerErrors", toJson ([] : List String)), ("stages", toJson (browserPages pages))]
+    ("providerErrors", toJson ([] : List String)), ("stages", stages)]
 
 end Unit36

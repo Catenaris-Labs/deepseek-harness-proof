@@ -290,7 +290,8 @@ COMPARISONS = {
     "34": dict(unit="evidence/recovery/unit34-unstarted-step", script="compare-fork.mjs", flag="--fork",
                binary="lean/properties/recovery/unit34-unstarted-step/.lake/build/bin/unit34-judge",
                adapter=None, judge="judge-fork", cases=8, observe=["marker", "repairs", "cards"],
-               expect={"original": (4, fork_card_issues, 4)}),
+               # The model follows the original, so only the judge rejects it; the fork has a `fixed` variant.
+               expect={"original": (4, fork_card_issues, 0)}, variant=True),
     # I2 and I3 on the Web: one batch repeating a call ID, and two steps reusing one.
     "31-web": dict(unit="evidence/agents/unit31-same-turn-calls", e2e="run.sh", flag="--observe",
                    binary="lean/properties/agents/unit31-same-turn-calls/.lake/build/bin/unit31-judge",
@@ -298,7 +299,8 @@ COMPARISONS = {
                    observe=["rejected", "frames", "attempts", "advertised", "dispatched", "results", "terminal",
                             "readable", "cards", "calls", "audit", "ordered", "model", "shown", "reloaded", "actions"],
                    # Issues 1 and 4: the original dispatches the repeated batch and merges the step cards.
-                   expect={"original": (2, lambda row: row["input"]["reuse"], 2)}),
+                   # The model follows the original, so only the judge rejects it; the fork has a `fixed` variant.
+                   expect={"original": (2, lambda row: row["input"]["reuse"], 0)}, variant=True),
     "31": dict(unit="evidence/agents/unit31-same-turn-calls", script="compare-readback.mjs", flag="--readable",
                binary="lean/properties/agents/unit31-same-turn-calls/.lake/build/bin/unit31-judge",
                adapter=[], judge="judge-readable", cases=1600),
@@ -319,19 +321,19 @@ COMPARISONS = {
                             "nextModelResults", "repairEnds", "passiveReadPreservedDisk", "prefixUnchanged",
                             "repairIdempotent", "sameRequestAccepted", "restartModelRequests", "crashes"],
                    # Issue 2: the original loses a claimed input that has no user/message.
-                   expect={"original": (1, lambda row: row["input"]["scenario"] == "claimed", 1)}),
+                   expect={"original": (1, lambda row: row["input"]["scenario"] == "claimed", 0)}, variant=True),
     "21-restores": dict(unit="evidence/shared", script="compare-cold-repair.mjs", flag="--restores",
                         binary="lean/properties/recovery/unit21-host-crash-recovery/.lake/build/bin/unit21-judge",
                         adapter=["--ops"], judge="judge-restores", cases=7,
-                        expect={"original": (1, claimed_unrecorded, 1)}),
+                        expect={"original": (1, claimed_unrecorded, 0)}, variant=True),
     "21-targets": dict(unit="evidence/shared", script="compare-cold-repair.mjs", flag="--targets",
                        binary="lean/properties/recovery/unit21-host-crash-recovery/.lake/build/bin/unit21-judge",
                        adapter=[], judge="judge-targets", cases=20,
-                       expect={"original": (18, restorable_batch, 18)}),
+                       expect={"original": (18, restorable_batch, 0)}, variant=True),
     "23-decisions": dict(unit="evidence/shared", script="compare-cold-repair.mjs", flag="--decisions",
                          binary="lean/properties/approval/unit23-approval-host-crash/.lake/build/bin/unit23-judge",
                          adapter=["--ops"], judge="judge-decisions", cases=25,
-                         expect={"original": (16, open_approval, 16)}),
+                         expect={"original": (16, open_approval, 0)}, variant=True),
     # D3 and D4 (failed deliveries, cold restart) through the Web.
     "22-web": dict(unit="evidence/delivery/unit22-file-delivery", e2e="run.sh", flag="--observe",
                    binary="lean/properties/delivery/unit22-file-delivery/.lake/build/bin/unit22-judge",
@@ -351,7 +353,7 @@ COMPARISONS = {
     "25-version": dict(unit="evidence/shared", script="compare-delivery.mjs", flag="--version",
                        binary="lean/properties/isolation/unit25-revocation/.lake/build/bin/unit25-judge",
                        adapter=[], judge="judge-version", cases=24,
-                       expect={"original": (24, version_not_content, 24)},
+                       expect={"original": (24, version_not_content, 0)}, variant=True,
                        # The original's metadata versions change with every write; mutate the patched sources.
                        mutate="patched"),
     # O1–O3 on macOS: a real registered application receives the delivered file.
@@ -368,7 +370,7 @@ COMPARISONS = {
     "24-routes": dict(unit="evidence/shared", script="compare-viewer-policy.mjs", flag="--routeSteps",
                       binary="lean/properties/isolation/unit24-web-identity/.lake/build/bin/unit24-judge",
                       adapter=["--ops"], judge="judge-route-steps", cases=85,
-                      expect={"original": (45, owner_inspects, 45)}),
+                      expect={"original": (45, owner_inspects, 0)}, variant=True),
     # V3 (the owner's job survives a viewer's revocation) through the Web.
     "25-web": dict(unit="evidence/isolation/unit25-revocation", e2e="run.sh", flag="--observe",
                    binary="lean/properties/isolation/unit25-revocation/.lake/build/bin/unit25-judge",
@@ -409,7 +411,7 @@ COMPARISONS = {
                         "bodies", "order", "requests", "returned", "header", "descriptors", "keys", "audit", "ends",
                         "diskNotices", "modelNotices", "modelValues", "modelResults", "oldValueToModel",
                         "oldValueOnDisk", "oldValueShown", "shown", "reloaded"],
-               expect={"original": (4, reused_call_id, 4)}),
+               expect={"original": (4, reused_call_id, 0)}, variant=True),
     "32": dict(unit="evidence/recovery/unit32-call-restart", e2e="run.sh", flag="--observe",
                binary="lean/properties/recovery/unit32-call-restart/.lake/build/bin/unit32-judge",
                adapter=None, judge="judge-observe", cases=2,
@@ -418,7 +420,8 @@ COMPARISONS = {
                         "effectsBeforeCrash", "effectsAfterReopen", "requests", "requestsAfterReopen", "followup",
                         "finalServed", "prefixKept", "requestIds", "warmCards", "coldCards", "refreshed", "finalCards",
                         "providerErrors"],
-               expect={"original": (2, restart_findings, 2)},
+               # The model follows the original, so only the judge rejects it; the fork has a `fixed` variant.
+               expect={"original": (2, restart_findings, 0)}, variant=True,
                # The original lacks the duplicate-ID admission (issue 1); patches and mutants
                # change that fix, so mutation runs on the fixed checkout.
                mutate="patched",
@@ -431,7 +434,8 @@ COMPARISONS = {
                         "readLeftDisk", "prefixKept", "repair", "declarations", "calls", "before", "cold", "errorCodes",
                         "terminal", "cards", "refreshed", "adopt", "reopened", "finalEffects", "requests",
                         "providerErrors"],
-               expect={"original": (1, merged_step_cards, 1)},
+               # The model follows the original, so only the judge rejects it; the fork has a `fixed` variant.
+               expect={"original": (1, merged_step_cards, 0)}, variant=True,
                # step-crash.ts loads unit 32's probe and unit 21's flush barrier.
                **{"with": ["evidence/recovery/unit21-host-crash-recovery", "evidence/recovery/unit32-call-restart"]}),
     # F2–F4 on the Web: the second step's call is declared but never started at the crash.
@@ -443,7 +447,7 @@ COMPARISONS = {
                         "terminal", "cards", "refreshed", "adopt", "reopened", "finalEffects", "requests",
                         "providerErrors"],
                    # Issues 3 and 4: the original loses the unstarted card's header and merges the cards.
-                   expect={"original": (1, lambda row: True, 1)},
+                   expect={"original": (1, lambda row: True, 0)}, variant=True,
                    **{"with": ["evidence/recovery/unit21-host-crash-recovery", "evidence/recovery/unit32-call-restart"]}),
     "36": dict(unit="evidence/ui/unit36-paged-unknown", e2e="run.sh", flag="--observe",
                binary="lean/properties/ui/unit36-paged-unknown/.lake/build/bin/unit36-judge",
@@ -452,7 +456,8 @@ COMPARISONS = {
                         "readLeftDisk", "prefixKept", "repair", "declarations", "calls", "before", "cold", "errorCodes",
                         "terminal", "cards", "refreshed", "adopt", "reopened", "finalEffects", "requests",
                         "providerErrors", "stages"],
-               expect={"original": (3, lambda row: row["input"]["mode"] in ("together", "separate", "declaration-only"), 3)},
+               expect={"original": (3, lambda row: row["input"]["mode"] in ("together", "separate", "declaration-only"), 0)},
+               variant=True,
                **{"with": ["evidence/recovery/unit21-host-crash-recovery", "evidence/recovery/unit32-call-restart",
                            "evidence/recovery/unit33-interrupted-step"]}),
     "38": dict(unit="evidence/recovery/unit38-job-host-crash", e2e="run.sh", flag="--observe",
@@ -525,7 +530,9 @@ def stage(directory, host, unit):
 
 
 def stage_comparison(directory, host, c):
-    """Stage a comparison's unit and the other unit directories it reads (`with`)."""
+    """Stage a comparison's unit and the other unit directories it reads (`with`), and the
+    pinned revisions, by which a unit's run.sh picks the model variant for its checkout."""
+    stage(directory, host, "evidence/baseline")
     for other in c.get("with", []):
         stage(directory, host, other)
     return stage(directory, host, c["unit"])

@@ -103,7 +103,7 @@ theorem c2_fixed (events : List CardEvent) : C2 events (windowCards events) := b
   simp only [Function.comp, pageCard, row, Model.effectiveHead, header]
   rw [find_start]
   by_cases h : recovered code
-  · simp only [h, if_true]; rw [find_decl]
+  · simp only [h, ite_true]; rw [find_decl]
   · simp [h]
 
 /-- C3: after each prepend the shown cards are those of the whole loaded window; nothing

@@ -21,9 +21,15 @@ import { serveProbe } from './probe-stream.mjs'
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const mode = process.env.SMH_MODE
 const selected = process.env.SMH_FLAG
-// A unit whose fork differs by design has a `fixed` model variant; its run.sh names it
-// when the suite runs on the fork, so a direct comparison uses that variant.
-const variant = process.env.SMH_MODEL_VARIANT ? [process.env.SMH_MODEL_VARIANT] : []
+// Each model follows the original `2e39e70`. Where the fork `254a15c` fixes a bug the model
+// has a `fixed` variant for the binary and flag listed here; a run on the fork's checkout
+// sets SMH_MODEL_VARIANT, and a direct comparison of a listed flag uses that variant.
+const variants = new Set(['unit21-judge --targets', 'unit21-judge --restores', 'unit21-judge --observe',
+  'unit31-judge --observe', 'unit33-judge --observe', 'unit34-judge --observe', 'unit34-judge --fork',
+  'unit35-judge --windows', 'unit36-judge --observe', 'unit38-judge --observe', 'unit23-judge --decisions',
+  'unit25-judge --version', 'unit24-judge --routeSteps', 'unit32-judge --observe', 'unit30-judge --observe'])
+const variantOf = (binary, flag) => process.env.SMH_MODEL_VARIANT &&
+  variants.has(`${fileURLToPath(binary).split('/').at(-1)} ${flag}`) ? [process.env.SMH_MODEL_VARIANT] : []
 
 /** Lean judge of unit `number`, wherever its topic folder places its package. */
 export function judgeBinary(number, name) {
@@ -95,7 +101,7 @@ export async function compareInputs(binary, flag, inputs, observe) {
   for (let start = 0; start < inputs.length; start += 128) {
     const batch = inputs.slice(start, start + 128)
     const request = batch.map((input, i) => JSON.stringify({ id: start + i, input })).join('\n') + '\n'
-    const lines = execFileSync(fileURLToPath(binary), [flag, ...variant], { input: request, encoding: 'utf8' }).trimEnd().split('\n')
+    const lines = execFileSync(fileURLToPath(binary), [flag, ...variantOf(binary, flag)], { input: request, encoding: 'utf8' }).trimEnd().split('\n')
     assert.equal(lines.length, batch.length)
     for (const [i, input] of batch.entries()) {
       const row = JSON.parse(lines[i])

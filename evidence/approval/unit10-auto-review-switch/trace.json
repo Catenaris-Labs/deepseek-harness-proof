@@ -13,7 +13,8 @@
     },
     "model": [
       "Unit10.switchToAuto",
-      "Unit10.Rules.next"
+      "Unit10.Rules.next",
+      "Unit10.Spec.a1_switch"
     ]
   },
   {
@@ -30,7 +31,9 @@
     },
     "model": [
       "Unit10.review",
-      "Unit10.Rules.next"
+      "Unit10.Rules.next",
+      "Unit10.Spec.a2_review",
+      "Unit10.Spec.a2_ready"
     ]
   },
   {
@@ -48,7 +51,8 @@
     "model": [
       "Unit10.review",
       "Unit10.cancel",
-      "Unit10.Rules.next"
+      "Unit10.Rules.next",
+      "Unit10.Spec.a3_cancel"
     ]
   },
   {
@@ -65,7 +69,8 @@
     },
     "model": [
       "Unit10.judge",
-      "Unit10.Rules.Spec"
+      "Unit10.Rules.Spec",
+      "Unit10.Spec.a4_attributed"
     ]
   }
 ]

@@ -107,16 +107,17 @@ async function openTranscript(page: Page, url: string, workspaceId: string, sess
   await row.click()
 }
 
-export async function cards(page: Page, count = 2) {
+export async function cards(page: Page, count = 2, strict = true) {
   const groups = page.locator('[data-turn-process]:visible, [data-process-activity]:visible')
   await page.locator('[data-chat-call-id]:visible, [data-turn-process]:visible, [data-process-activity]:visible').first().waitFor()
   if (await groups.count()) await expandTurnProcesses(page)
   const rows = page.locator('[data-chat-flow]:visible [data-chat-call-id]:visible')
-  await expect.poll(() => rows.count(), { timeout: wait }).toBe(count)
+  const shown = expect.poll(() => rows.count(), { timeout: wait }).toBe(count)
+  await (strict ? shown : shown.catch(() => {}))
   const observed = []
   for (const row of await rows.all()) {
     const toggle = row.locator('[aria-expanded]').first()
-    if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click()
+    if (await toggle.count() && await toggle.getAttribute('aria-expanded') === 'false') await toggle.click()
     const body = await row.innerText()
     const args = [...new Set(body.match(/ARG_[A-Z]+/gu) ?? [])]
     const meta = await row.evaluate(el => ({
@@ -127,6 +128,11 @@ export async function cards(page: Page, count = 2) {
     observed.push({ ...meta, args, values: values(body) })
   }
   return observed
+}
+
+/** The model variant to predict with: the original by default, `fixed` on the fork's checkout. */
+export function modelVariant() {
+  return process.env.SMH_MODEL_VARIANT ? [process.env.SMH_MODEL_VARIANT] : []
 }
 
 export function judge(unit: string, number: number, id: string, output: object, reason?: string) {
@@ -157,7 +163,7 @@ export async function runStepCrash(scenario: Scenario) {
   const script = { id, firstTool: scenario.firstTool ?? probe, secondTool: probe, firstArg: 'ARG_ALPHA',
     secondArg: 'ARG_FRESH', firstValue: 'RESULT_ALPHA', secondStarted: boundary === 'returned-RESULT_FRESH' }
   const predictionBinary = scenario.predictionBinary ?? judgeOf(unit, number)
-  const prediction = JSON.parse(execFileSync(predictionBinary, ['--cold-cards'], {
+  const prediction = JSON.parse(execFileSync(predictionBinary, ['--cold-cards', ...modelVariant()], {
     encoding: 'utf8', input: JSON.stringify({ id: 1, input: script }) + '\n',
   })).output
   const ops = ['barrier','kill','coldRead','adopt','refresh','kill','coldRead']
@@ -264,7 +270,7 @@ export async function runStepCrash(scenario: Scenario) {
     const open = () => openTranscript(page, second.url, workspaceId, sessionId)
     if (scenario.visitPagedTranscript) await scenario.visitPagedTranscript(page, sessionId, open, passive, script)
     else await open()
-    const coldCards = await cards(page)
+    const coldCards = await cards(page, prediction.length)
     // Reusing the original request adopts the session for writing without scheduling new work.
     expect(await second.rpc('session/prompt', request)).toEqual({ accepted: true })
     await second.host.flush(sessionId)
@@ -274,7 +280,7 @@ export async function runStepCrash(scenario: Scenario) {
     expect(await second.rpc('session/state', { sessionId })).toMatchObject({ running: false })
     await check('adopt', await history(second.rpc))
     await page.reload()
-    const refreshed = await cards(page)
+    const refreshed = await cards(page, prediction.length)
     for (const rows of [coldCards, refreshed]) {
       expect(rows.map(({args, ...card}) => [card, args])).toEqual(prediction)
     }
@@ -310,17 +316,10 @@ export async function runStepCrash(scenario: Scenario) {
   }
 }
 
-/** Cards as displayed: wait for the expected count, but report whatever the page shows. */
-export async function shownCards(page: Page, count = 2) {
-  const rows = page.locator('[data-chat-flow]:visible [data-chat-call-id]:visible')
-  try { return await cards(page, count) } catch {
-    const observed = []
-    for (const row of await rows.all()) {
-      const body = await row.innerText()
-      observed.push({ args: [...new Set(body.match(/ARG_[A-Z]+/gu) ?? [])], values: values(body) })
-    }
-    return observed
-  }
+/** Every shown tool card, with the same fields as `cards`. It waits up to the timeout for
+ * `count` cards, then reports whatever is shown (the original merges reused call IDs). */
+export function shownCards(page: Page, count = 2) {
+  return cards(page, count, false)
 }
 
 /**

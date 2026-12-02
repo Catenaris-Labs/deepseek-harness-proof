@@ -13,7 +13,12 @@
     },
     "model": [
       "Unit50.routeRequest",
-      "Unit50.Rules.Spec"
+      "Unit50.Rules.Spec",
+      "Unit50.Spec.p1_direct",
+      "Unit50.Spec.p1_both_hops",
+      "Unit50.Spec.p2_admitted",
+      "Unit50.Spec.p2_destination",
+      "Unit50.Spec.p3_unlisted"
     ]
   },
   {

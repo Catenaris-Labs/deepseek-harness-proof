@@ -1,0 +1,97 @@
+[
+  {
+    "semantics": "2 an approval reply needs an interactive owner Peer holding the stream and event",
+    "source": {
+      "path": "packages/api/gateway/src/index.ts",
+      "lines": [
+        468,
+        500
+      ],
+      "sha256": "24f793c7cf42dd5298d6262afb762a8706f062e54a790c6d81253468116499a3",
+      "firstLine": "  private async dispatchRpc(",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit24.Rules.InteractionSpec",
+      "Unit24.Rules.PeerSpec",
+      "Unit24.Spec.s2_owner_once"
+    ]
+  },
+  {
+    "semantics": "1 a share viewer's principal",
+    "source": {
+      "path": "packages/experimental/liveshare/src/host/viewer-principal.ts",
+      "lines": [
+        46,
+        57
+      ],
+      "sha256": "4168e010c8a27e65e61114e8be2932818ffb6d956157f57eea9555341bb31c3a",
+      "firstLine": "export function shareViewerPrincipal(shareId: string, actor: ShareRpcActor): ShareViewerPrincipal {",
+      "lastLine": "}"
+    },
+    "model": [
+      "Unit24.Rules.InteractionSpec"
+    ]
+  },
+  {
+    "semantics": "1 3 viewer read actions exclude workspace files and event answers",
+    "source": {
+      "path": "packages/experimental/liveshare/src/host/viewer-access-policy.ts",
+      "lines": [
+        138,
+        160
+      ],
+      "sha256": "779b0f6c2e9b76288b8f211c006e6b23fbda4757d63829ad5f9dc4f65e736f2d",
+      "firstLine": "    'fileUploads/upload',",
+      "lastLine": "    'userQuestions/answer',"
+    },
+    "model": [
+      "Unit24.Rules.PolicySpec",
+      "Unit24.Rules.RouteSpec",
+      "Unit24.routeFramesFor",
+      "Unit24.Spec.s3_viewer_denied",
+      "Unit24.Spec.s3_shared_timeline",
+      "Unit24.Spec.s3_route_fixed"
+    ]
+  },
+  {
+    "semantics": "3 the original redirects a file request whose version is not the metadata version, so the owner's content-digest link gets a 302",
+    "source": {
+      "path": "packages/api/session-controller/src/media-references.ts",
+      "lines": [
+        27,
+        67
+      ],
+      "sha256": "e972fc51cfbbdd725cf63d40b33efb054585be945e3a6acdf2c3c9cfebaf298f",
+      "firstLine": "async function serveFile(request: Request, fs: FileSystem, maxBytes: number): Promise<Response> {",
+      "lastLine": "}"
+    },
+    "model": [
+      "Unit24.routeFrame",
+      "Unit24.routeStepsFor",
+      "Unit24.Spec.s3_route_original_fails",
+      "Unit24.Spec.s3_route_original_owner"
+    ]
+  },
+  {
+    "semantics": "rules 1–3 snapshot",
+    "source": {
+      "path": "proof/spec/isolation/unit24-web-identity.md",
+      "lines": [
+        1,
+        13
+      ],
+      "sha256": "894e2967cb07e0cb0ee716f0581284772005f9a0ea7f53afb1ab6c4efd7fc6b6",
+      "firstLine": "# 单元 24 · Web 身份与文件授权边界",
+      "lastLine": "[Lean 模型](../../lean/properties/isolation/unit24-web-identity/Unit24/Proofs.lean)区分认证主体、交互能力、Peer 和事件 ID。审批模型把本用例的单次批准及对应副作用计数合并成一个状态转换。文件模型区分共享时间线访问与原文件访问，并分别表示拒绝、元数据和内容。定理适用于该模型。真实 Chrome 用例检查部署观测是否满足同一规格。"
+    },
+    "model": [
+      "Unit24.Rules.InteractionSpec",
+      "Unit24.Rules.PeerSpec",
+      "Unit24.Rules.PolicySpec",
+      "Unit24.Rules.RouteSpec",
+      "Unit24.judge",
+      "Unit24.Spec.S3Route"
+    ]
+  }
+]

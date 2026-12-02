@@ -2,13 +2,35 @@
   "unit": "evidence/isolation/unit50-ptc-network",
   "rules": "spec/isolation/unit50-ptc-network.md",
   "rulesSemantics": "P1–P3 rules snapshot",
-  "rulesModel": ["Unit50.judge", "Unit50.observe", "Unit50.Rules.Spec"],
+  "rulesModel": [
+    "Unit50.judge",
+    "Unit50.observe",
+    "Unit50.Rules.Spec"
+  ],
   "entries": [
-    {"semantics": "P1–P3 the PTC Worker runs under the resolved sandbox policy", "path": "packages/ptc-runtime/ptc-runtime-node/README.md",
-     "section": "## Use this package", "model": ["Unit50.routeRequest", "Unit50.Rules.Spec"]},
-    {"semantics": "P1 a Worker outside danger-full-access is confined before it starts", "path": "packages/ptc-runtime/ptc-runtime-node/src/worker.ts",
-     "from": "    this.confined = policy.mode === 'danger-full-access' ? undefined : await this.ctx.sandbox.confine(argv, { ...policy, mode: policy.mode }, this.controller.signal)",
-     "to": "    const handle = this.ctx.subprocess.spawn(",
-     "model": ["Unit50.resolveRoute", "Unit50.Rules.Spec"]}
+    {
+      "semantics": "P1–P3 the PTC Worker runs under the resolved sandbox policy",
+      "path": "packages/ptc-runtime/ptc-runtime-node/README.md",
+      "section": "## Use this package",
+      "model": [
+        "Unit50.routeRequest",
+        "Unit50.Rules.Spec",
+        "Unit50.Spec.p1_direct",
+        "Unit50.Spec.p1_both_hops",
+        "Unit50.Spec.p2_admitted",
+        "Unit50.Spec.p2_destination",
+        "Unit50.Spec.p3_unlisted"
+      ]
+    },
+    {
+      "semantics": "P1 a Worker outside danger-full-access is confined before it starts",
+      "path": "packages/ptc-runtime/ptc-runtime-node/src/worker.ts",
+      "from": "    this.confined = policy.mode === 'danger-full-access' ? undefined : await this.ctx.sandbox.confine(argv, { ...policy, mode: policy.mode }, this.controller.signal)",
+      "to": "    const handle = this.ctx.subprocess.spawn(",
+      "model": [
+        "Unit50.resolveRoute",
+        "Unit50.Rules.Spec"
+      ]
+    }
   ]
 }

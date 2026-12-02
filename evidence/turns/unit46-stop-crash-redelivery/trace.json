@@ -13,7 +13,9 @@
     },
     "model": [
       "Unit46.checkpoints",
-      "Unit46.Rules.Spec"
+      "Unit46.Rules.Spec",
+      "Unit46.Spec.d3_interrupted",
+      "Unit46.Spec.d3_aborted"
     ]
   },
   {
@@ -48,7 +50,11 @@
     "model": [
       "Unit46.judge",
       "Unit46.observe",
-      "Unit46.Rules.Spec"
+      "Unit46.Rules.Spec",
+      "Unit46.Spec.d1_once",
+      "Unit46.Spec.d1_redelivery",
+      "Unit46.Spec.d2_carrier",
+      "Unit46.Spec.d4_terminal"
     ]
   }
 ]

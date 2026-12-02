@@ -1,0 +1,121 @@
+[
+  {
+    "semantics": "N1 a started call without a result becomes TOOL_OUTCOME_UNKNOWN linked to its tool/call",
+    "source": {
+      "path": "packages/core/session/src/repair.ts",
+      "lines": [
+        223,
+        263
+      ],
+      "sha256": "9719fe91d48c28cd8e1e78515987ffdf8f49324100245bc46f639a423bde38bb",
+      "firstLine": "  results(): SessionEvent<'tool/result'>[] {",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit31.recoverySteps",
+      "Unit34.coldResults",
+      "Unit36.Rules.recovery",
+      "Unit36.Spec.n1_recovery",
+      "Unit36.Spec.n1_no_replay"
+    ]
+  },
+  {
+    "semantics": "N2 N3 a card's head comes from its own step's start or declaration",
+    "source": {
+      "path": "packages/client/ui-chat/README.md",
+      "lines": [
+        11,
+        15
+      ],
+      "sha256": "be8d029c5495dbaf98c406738d6244712cee631914315aff6144561795d48bac",
+      "firstLine": "## Summary",
+      "lastLine": "File-mention providers receive the viewed Session ID with the closing-turn owner, so links into inherited history can address the fork itself."
+    },
+    "model": [
+      "Unit35.browserPages",
+      "Unit35.pagePlan",
+      "Unit36.Rules.stages",
+      "Unit36.Spec.n2_fixed",
+      "Unit36.Spec.n3_fixed"
+    ]
+  },
+  {
+    "semantics": "N4 cards are assembled per Turn, step and call",
+    "source": {
+      "path": "packages/client/ui-conversation/README.md",
+      "lines": [
+        29,
+        53
+      ],
+      "sha256": "1cd65bc95695d663450f9df12d3c9cb504f7a7e60ed56c4038243da44c0b4005",
+      "firstLine": "## Conversation assembly",
+      "lastLine": "Target packages declaration-merge their snapshot and Location data maps, then register with `ctx.uiConversation.events.register(...)` and `ctx.uiConversation.views.register(...)`. A target reads its Session-owned source with `ctx.uiConversation.binding(binding).target(targetId)`. Registrations are Cordis effects and their returned disposers remove the contribution from the same registry. The shared request inspection serves every target: `ctx.uiConversation.inspectSystemPrompt(previous, event)` interprets system messages and positional replacements as immutable loaded-surface state. It selects the last nonempty surviving system node in surface order, retains only surviving replacement positions for chained rewrites, and withholds the prompt after an unindexed older endpoint until prepend replay supplies its order. Target-owned Definitions retain historical cards independently. `ctx.uiConversation.inspectRequestPrompt(previous, header, system)` classifies request changes against that effective prompt; ordinary messages and stream chunks require no system-state work."
+    },
+    "model": [
+      "Unit34.scriptedCards",
+      "Unit36.Rules.both",
+      "Unit36.Spec.n4_fixed"
+    ]
+  },
+  {
+    "semantics": "N4 the original keys a tool Context by call ID, so the two steps share a card",
+    "source": {
+      "path": "packages/client/ui-conversation/src/client/conversation/assembler.ts",
+      "lines": [
+        676,
+        716
+      ],
+      "sha256": "99694ffe518bd8e8ec3e0d2ce51401599161232566ea7bafbae5f023fdd88849",
+      "firstLine": "  private acceptMatch(",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit31.OriginalChat.contextCard",
+      "Unit31.OriginalChat.windowCards",
+      "Unit35.Original.browserPages",
+      "Unit34.originalCards",
+      "Unit36.Spec.n4_original_fails",
+      "Unit36.Spec.n4_original_merged"
+    ]
+  },
+  {
+    "semantics": "N2 N3 the original renders a start-less result with no head",
+    "source": {
+      "path": "packages/client/ui-chat/src/client/conversation-nodes/tool.ts",
+      "lines": [
+        295,
+        302
+      ],
+      "sha256": "ca597654034f5c53b021835c63eeb375f557dd1af8498ea4edfd2db35d1ad87b",
+      "firstLine": "function fallbackState(context: ConversationNodeContext<ToolState>): ToolState | undefined {",
+      "lastLine": "}"
+    },
+    "model": [
+      "Unit31.OriginalChat.render",
+      "Unit36.Spec.n2_original",
+      "Unit36.Spec.n3_original_fails",
+      "Unit36.Spec.n3_original_separate"
+    ]
+  },
+  {
+    "semantics": "N1–N4 rules snapshot",
+    "source": {
+      "path": "proof/spec/ui/unit36-paged-unknown.md",
+      "lines": [
+        1,
+        10
+      ],
+      "sha256": "df20a083bf7026166b12bfe22a1dba394b9e3c83f65406f1a97304674dafc69b",
+      "firstLine": "# 单元 36 · 已执行工具的未知结果如何分页恢复",
+      "lastLine": "组件比较驱动三个真实 Host 进程、Chrome 和受控分页，在每个分页阶段读取可见卡片。原版在三种分页方式下都把两步合成一张卡，违反 N4（问题 [#4](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/4)）；只补声明时还显示空卡头，违反 N3（问题 #3）。"
+    },
+    "model": [
+      "Unit36.judge",
+      "Unit36.observe",
+      "Unit36.Rules.Spec",
+      "Unit36.Spec.N2",
+      "Unit36.Spec.N3",
+      "Unit36.Spec.N4"
+    ]
+  }
+]

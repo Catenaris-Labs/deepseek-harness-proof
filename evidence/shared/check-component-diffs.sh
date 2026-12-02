@@ -3,6 +3,11 @@
 set -eu
 cd "$(dirname "$0")/../.."
 export TSX_TSCONFIG_PATH=upstream/tsconfig.json
+# The models follow the original; on the fork's checkout compare with their `fixed` variants.
+rev=$(git -C upstream rev-parse HEAD 2>/dev/null || true)
+if [ -n "$rev" ] && [ "$rev" != "$(cat evidence/baseline/original.rev)" ]; then
+  export SMH_MODEL_VARIANT=fixed
+fi
 for check in \
   evidence/*/unit9-*/compare-gateway.mjs evidence/*/unit13-*/compare-admission.mjs evidence/*/unit14-*/compare-claims.mjs \
   evidence/*/unit15-*/compare-replies.mjs evidence/*/unit17-*/compare-pipeline.mjs evidence/*/unit18-*/compare-retry.mjs \

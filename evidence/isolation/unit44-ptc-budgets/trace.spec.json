@@ -16,7 +16,14 @@
         "Unit44.RuntimeRules.configured",
         "Unit44.RuntimeRules.lateCallback",
         "Unit44.observe",
-        "Unit44.retained_in_original_order"
+        "Unit44.retained_in_original_order",
+        "Unit44.Spec.b1_prefix",
+        "Unit44.Spec.b2_sealed",
+        "Unit44.Spec.b3_cost",
+        "Unit44.Spec.b3_bounded",
+        "Unit44.Spec.b3_short",
+        "Unit44.Spec.b4_overflow",
+        "Unit44.Spec.b5_deadline"
       ]
     },
     {

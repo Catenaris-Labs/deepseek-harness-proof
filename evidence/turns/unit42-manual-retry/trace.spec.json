@@ -16,7 +16,14 @@
       "model": [
         "Unit42.applyJournal",
         "Unit42.replayJournal",
-        "Unit42.Rules.Spec"
+        "Unit42.Rules.Spec",
+        "Unit42.Spec.m1_eligible_iff",
+        "Unit42.Spec.m1_timeout",
+        "Unit42.Spec.m1_failure_first",
+        "Unit42.Spec.m2_stopped",
+        "Unit42.Spec.m2_completed",
+        "Unit42.Spec.m2_stop_first",
+        "Unit42.Spec.m2_new_step"
       ]
     },
     {
@@ -27,7 +34,9 @@
         "Unit42.RetryRules.outcome",
         "Unit42.observe",
         "Unit42.requestRetry",
-        "Unit42.rpcSteps"
+        "Unit42.rpcSteps",
+        "Unit42.Spec.m3_once",
+        "Unit42.Spec.m3_recorded"
       ],
       "to": "throw new RemoteError('session/agent-busy', 'generation continuation was not accepted'"
     }

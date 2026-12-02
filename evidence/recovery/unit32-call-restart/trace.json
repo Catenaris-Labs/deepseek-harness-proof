@@ -13,7 +13,8 @@
     },
     "model": [
       "Unit32.recover",
-      "Unit32.Rules.k1"
+      "Unit32.Rules.k1",
+      "Unit32.Spec.k1_fixed"
     ]
   },
   {
@@ -30,7 +31,9 @@
     },
     "model": [
       "Unit32.applyTurn",
-      "Unit32.Rules.k4"
+      "Unit32.Rules.k4",
+      "Unit32.Spec.k4_fixed",
+      "Unit32.Spec.k4_fixed_rejected"
     ]
   },
   {
@@ -47,7 +50,9 @@
     },
     "model": [
       "Unit32.predictedCards",
-      "Unit32.Rules.k3"
+      "Unit32.Rules.k3",
+      "Unit32.Spec.k3_fixed",
+      "Unit32.Spec.k3_fixed_recovered"
     ]
   },
   {
@@ -68,6 +73,77 @@
     ]
   },
   {
+    "semantics": "K4 the original dispatches every declared call of a batch, repeated IDs included",
+    "source": {
+      "path": "packages/core/agent-loop/src/agent.ts",
+      "lines": [
+        592,
+        594
+      ],
+      "sha256": "b60fd65885c1d6568d97960695b18e4c9b4ef08f249e23e5c97d43792d0b2a0d",
+      "firstLine": "        const toolCalls = message.content.filter(block => block.type === 'tool-call')",
+      "lastLine": "        const maxParallelToolCalls = this.loopCtx.agentLoop.config.maxParallelToolCalls.get()"
+    },
+    "model": [
+      "Unit32.originalTurn",
+      "Unit32.Spec.k4_original_fails"
+    ]
+  },
+  {
+    "semantics": "K4 the next model request with a repeated call ID fails INVALID_REQUEST",
+    "source": {
+      "path": "packages/llm/llm-deepseek/src/serialize.ts",
+      "lines": [
+        131,
+        136
+      ],
+      "sha256": "7b0fa964359b3ad7e1d45519cbb9a0928b5abf0286f6ef37adc50b7f61c5b560",
+      "firstLine": "  let pending = new Set<string>()",
+      "lastLine": "      if (pending.size !== calls.length) throw new LlmError('DeepSeek Messages duplicate tool call id', 'INVALID_REQUEST')"
+    },
+    "model": [
+      "Unit32.originalTurn",
+      "Unit32.Spec.k4_original_fails"
+    ]
+  },
+  {
+    "semantics": "K1 the v4 reader refuses an assistant message that repeats an advertised call ID",
+    "source": {
+      "path": "packages/session/session-format-v3-to-v4/src/relationships.ts",
+      "lines": [
+        154,
+        160
+      ],
+      "sha256": "218a7e1d1493339be6e4f9253647fcaa3032508ca019b764d5baa78588799992",
+      "firstLine": "    if (event.type === 'assistant/message') {",
+      "lastLine": "        if (this.tools.has(id)) throw new SessionFormatError(`assistant/message repeats advertised tool call ${id}`)"
+    },
+    "model": [
+      "Unit32.batchLifecycle",
+      "Unit32.observeOriginal",
+      "Unit32.Spec.k1_original_fails"
+    ]
+  },
+  {
+    "semantics": "K3 the original keys a tool Context by call ID, so two steps reusing one ID share a card",
+    "source": {
+      "path": "packages/client/ui-conversation/src/client/conversation/assembler.ts",
+      "lines": [
+        656,
+        696
+      ],
+      "sha256": "86406457b3d8798e726c3920d46de8017d93d72846d9d969f2893b7c41b25294",
+      "firstLine": "  private acceptMatch(",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit31.OriginalChat.logCards",
+      "Unit32.observeOriginal",
+      "Unit32.Spec.k3_original_fails",
+      "Unit32.Spec.k3_original_card"
+    ]
+  },
+  {
     "semantics": "K1–K4 rules snapshot",
     "source": {
       "path": "proof/spec/recovery/unit32-call-restart.md",
@@ -81,8 +157,11 @@
     },
     "model": [
       "Unit32.judge",
-      "Unit32.observe",
-      "Unit32.Rules.Spec"
+      "Unit32.observeOriginal",
+      "Unit32.observeFixed",
+      "Unit32.Rules.Spec",
+      "Unit32.Spec.K3",
+      "Unit32.Spec.K4Rejected"
     ]
   }
 ]

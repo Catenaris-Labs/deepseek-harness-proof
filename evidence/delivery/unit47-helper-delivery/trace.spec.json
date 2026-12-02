@@ -13,7 +13,11 @@
       "section": "## Summary",
       "model": [
         "Unit47.expectedArtifact",
-        "Unit47.Rules.Spec"
+        "Unit47.Rules.Spec",
+        "Unit47.Spec.h1_exact",
+        "Unit47.Spec.h1_independent",
+        "Unit47.Spec.h1_selected",
+        "Unit47.Spec.h1_session"
       ]
     },
     {
@@ -22,7 +26,10 @@
       "section": "## Use this package",
       "model": [
         "Unit47.expectedArtifact",
-        "Unit47.Rules.Spec"
+        "Unit47.Rules.Spec",
+        "Unit47.Spec.h2_lost",
+        "Unit47.Spec.h2_no_substitute",
+        "Unit47.Spec.h2_disconnect"
       ]
     },
     {

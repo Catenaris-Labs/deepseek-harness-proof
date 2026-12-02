@@ -13,7 +13,11 @@
     },
     "model": [
       "Unit16.step",
-      "Unit16.Rules.next"
+      "Unit16.Rules.next",
+      "Unit16.Spec.f1_failure",
+      "Unit16.Spec.f2_human",
+      "Unit16.Spec.f2_denied",
+      "Unit16.Spec.f2_at_most_once"
     ]
   },
   {
@@ -64,7 +68,8 @@
     },
     "model": [
       "Unit16.step",
-      "Unit16.Rules.next"
+      "Unit16.Rules.next",
+      "Unit16.Spec.f3_next"
     ]
   },
   {

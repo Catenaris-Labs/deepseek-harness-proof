@@ -14,10 +14,15 @@ cp -- "$unit_dir/same-turn-calls.e2e.ts" "$unit_dir/../../shared/compare-predict
 cd -- "$upstream_dir"
 # The original checkout lacks the duplicate-ID admission check, so the fixture's extra
 # prefix calls and the rejection checks apply to other checkouts only.
-if [ "$(git rev-parse HEAD 2>/dev/null || true)" = "$(cat "$unit_dir/../../baseline/original.rev")" ]; then
-  DSH_UNIT31_BASELINE=${DSH_UNIT31_BASELINE:-1}
-else
+# The model follows the original; on the fork's checkout the suite compares with its `fixed`
+# variant. A staged copy without git is the original (mutation runs there).
+rev=$(git rev-parse HEAD 2>/dev/null || true)
+original=$(cat "$unit_dir/../../baseline/original.rev" 2>/dev/null || true)
+if [ -n "$rev" ] && [ -n "$original" ] && [ "$rev" != "$original" ]; then
   DSH_UNIT31_BASELINE=${DSH_UNIT31_BASELINE:-0}
+  export SMH_MODEL_VARIANT=fixed
+else
+  DSH_UNIT31_BASELINE=${DSH_UNIT31_BASELINE:-1}
 fi
 export DSH_UNIT31_BASELINE
 DSH_SNAPSHOT=replay DSH_SAME_TURN_LEAN="$unit_dir/../../../lean/properties/agents/unit31-same-turn-calls/.lake/build/bin/unit31-judge" \

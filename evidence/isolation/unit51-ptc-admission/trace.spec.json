@@ -2,15 +2,51 @@
   "unit": "evidence/isolation/unit51-ptc-admission",
   "rules": "spec/isolation/unit51-ptc-admission.md",
   "rulesSemantics": "A1–A5 rules snapshot",
-  "rulesModel": ["Unit51.judge", "Unit51.observe", "Unit51.Rules.Spec"],
+  "rulesModel": [
+    "Unit51.judge",
+    "Unit51.observe",
+    "Unit51.Rules.Spec"
+  ],
   "entries": [
-    {"semantics": "A2–A5 runtime limits: heap, pending callbacks and pending bytes", "path": "packages/ptc-runtime/ptc-runtime-node/README.md",
-     "section": "### Configuration", "model": ["Unit51.predict", "Unit51.Rules.Spec"]},
-    {"semantics": "A1 A2 the Worker is confined before it starts", "path": "packages/ptc-runtime/ptc-runtime-node/src/worker.ts",
-     "from": "    this.confined = policy.mode === 'danger-full-access' ? undefined : await this.ctx.sandbox.confine(argv, { ...policy, mode: policy.mode }, this.controller.signal)",
-     "to": "    const handle = this.ctx.subprocess.spawn(", "model": ["Unit51.predict", "Unit51.Rules.Spec"]},
-    {"semantics": "A3–A5 a callback reserves one slot and its wire bytes until it ends", "path": "packages/ptc-runtime/ptc-runtime-node/src/worker.ts",
-     "from": "        const bytes = Buffer.byteLength(JSON.stringify(wire))", "to": "          evaluation.pendingBytes -= bytes",
-     "model": ["Unit51.reserve", "Unit51.bindingSteps", "Unit51.Rules.samples"]}
+    {
+      "semantics": "A2–A5 runtime limits: heap, pending callbacks and pending bytes",
+      "path": "packages/ptc-runtime/ptc-runtime-node/README.md",
+      "section": "### Configuration",
+      "model": [
+        "Unit51.predict",
+        "Unit51.Rules.Spec",
+        "Unit51.Spec.a2_ready",
+        "Unit51.Spec.a3_bounds",
+        "Unit51.Spec.a3_full",
+        "Unit51.Spec.a4_one_byte_over",
+        "Unit51.Spec.a4_reservation",
+        "Unit51.Spec.a5_others",
+        "Unit51.Spec.a5_duplicate",
+        "Unit51.Spec.a5_absent",
+        "Unit51.Spec.a5_recovers"
+      ]
+    },
+    {
+      "semantics": "A1 A2 the Worker is confined before it starts",
+      "path": "packages/ptc-runtime/ptc-runtime-node/src/worker.ts",
+      "from": "    this.confined = policy.mode === 'danger-full-access' ? undefined : await this.ctx.sandbox.confine(argv, { ...policy, mode: policy.mode }, this.controller.signal)",
+      "to": "    const handle = this.ctx.subprocess.spawn(",
+      "model": [
+        "Unit51.predict",
+        "Unit51.Rules.Spec",
+        "Unit51.Spec.a1_no_runner"
+      ]
+    },
+    {
+      "semantics": "A3–A5 a callback reserves one slot and its wire bytes until it ends",
+      "path": "packages/ptc-runtime/ptc-runtime-node/src/worker.ts",
+      "from": "        const bytes = Buffer.byteLength(JSON.stringify(wire))",
+      "to": "          evaluation.pendingBytes -= bytes",
+      "model": [
+        "Unit51.reserve",
+        "Unit51.bindingSteps",
+        "Unit51.Rules.samples"
+      ]
+    }
   ]
 }

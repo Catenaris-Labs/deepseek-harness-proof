@@ -263,7 +263,9 @@ def run(key, out, modes):
             recording = ["env", "SMH_MODE=record", f"SMH_RECORD={cases}", *live[2:]]
         subprocess.run(recording, cwd=work, check=True, stdout=subprocess.DEVNULL)
         lean = str(ROOT / binary)
-        semantics = ["python3", str(ADAPTER), *adapter, lean, flag] if adapter is not None else [lean, flag]
+        # The same model command as the two-version check: a patched checkout of a unit with a
+        # `fixed` variant is compared with that variant.
+        semantics = components["semantics_command"](c, label)
         config = {"cases": cases.name, "recorded": "recorded-unmutated", "compareErrors": True,
                   "semantics": shlex.join(semantics), "judge": shlex.join([lean, judge]),
                   "implementations": {label: shlex.join(live)}}

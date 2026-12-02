@@ -6,6 +6,7 @@ def main (args : List String) : IO Unit :=
   match args with
   | ["--web-stages"] => Smh.serve Unit24.ownerStages
   | ["--routeSteps"] => Smh.serve Unit24.routeSteps
+  | ["--routeSteps", "fixed"] => Smh.serve (Unit24.routeStepsFor true)
   | ["--peer"] => Smh.serve Unit24.peerDecisions
   | ["--interaction"] => Smh.serve Unit24.interactionSteps
   | [] => Smh.serveJudge Unit24.judge

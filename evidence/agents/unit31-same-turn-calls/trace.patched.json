@@ -1,0 +1,132 @@
+[
+  {
+    "semantics": "I1 lifecycle relationship checks on readback",
+    "source": {
+      "path": "packages/session/session-format-v3-to-v4/src/relationships.ts",
+      "lines": [
+        160,
+        168
+      ],
+      "sha256": "92403001f09c92a7c6fbe3acc3c5345c6b7b78da7cfb8b3847b2ed6015ac8f9b",
+      "firstLine": "        if (this.tools.has(id)) throw new SessionFormatError(`assistant/message repeats advertised tool call ${id}`)",
+      "lastLine": "    if (pending === undefined) throw new SessionFormatError(`${event.type} ${id} has no advertised tool lifecycle`)"
+    },
+    "model": [
+      "Unit31.duplicate_while_outstanding",
+      "Unit31.Rules.Spec",
+      "Unit31.Spec.i1_fixed"
+    ]
+  },
+  {
+    "semantics": "I1 an ending step leaves no unresolved call",
+    "source": {
+      "path": "packages/session/session-format-v3-to-v4/src/relationships.ts",
+      "lines": [
+        92,
+        92
+      ],
+      "sha256": "a4ffc7f7b27dd472e5a75bb43004a0002ba7d74b071f30a98024d11d3c9247e1",
+      "firstLine": "    if (this.tools.size !== 0) throw new SessionFormatError(`${type} leaves unresolved tool call ${String(this.tools.keys().next().value)}`)",
+      "lastLine": "    if (this.tools.size !== 0) throw new SessionFormatError(`${type} leaves unresolved tool call ${String(this.tools.keys().next().value)}`)"
+    },
+    "model": [
+      "Unit31.reuse_after_settlement"
+    ]
+  },
+  {
+    "semantics": "I2 a batch is checked before any of its calls is dispatched",
+    "source": {
+      "path": "packages/core/tools/README.md",
+      "lines": [
+        26,
+        98
+      ],
+      "sha256": "1928c7fc4cda4b19c72a94c9597f0d60df4d4acaed8fcc200e39ddaca74db714",
+      "firstLine": "## Use this package",
+      "lastLine": "A tool can retain pure `presentCall()` and `presentResult()` methods for Host-local consumers. The built-in Web Client does not consume those values. It selects a renderer through `tool.call.toolview` and derives card props from raw call arguments, result content, failure state, and persisted metadata. The [Client-derived presentation decision](../../../.agents/notes/implemented/architecture/2026-08-23-client-derived-tool-presentation.md) owns this transport split."
+    },
+    "model": [
+      "Unit31.admit",
+      "Unit31.observeVariant",
+      "Unit31.BatchRules.rejected",
+      "Unit31.Spec.i2_fixed"
+    ]
+  },
+  {
+    "semantics": "I3 the Web assembles one tool card per step occurrence",
+    "source": {
+      "path": "packages/client/ui-conversation/README.md",
+      "lines": [
+        29,
+        53
+      ],
+      "sha256": "1cd65bc95695d663450f9df12d3c9cb504f7a7e60ed56c4038243da44c0b4005",
+      "firstLine": "## Conversation assembly",
+      "lastLine": "Target packages declaration-merge their snapshot and Location data maps, then register with `ctx.uiConversation.events.register(...)` and `ctx.uiConversation.views.register(...)`. A target reads its Session-owned source with `ctx.uiConversation.binding(binding).target(targetId)`. Registrations are Cordis effects and their returned disposers remove the contribution from the same registry. The shared request inspection serves every target: `ctx.uiConversation.inspectSystemPrompt(previous, event)` interprets system messages and positional replacements as immutable loaded-surface state. It selects the last nonempty surviving system node in surface order, retains only surviving replacement positions for chained rewrites, and withholds the prompt after an unindexed older endpoint until prepend replay supplies its order. Target-owned Definitions retain historical cards independently. `ctx.uiConversation.inspectRequestPrompt(previous, header, system)` classifies request changes against that effective prompt; ordinary messages and stream chunks require no system-state work."
+    },
+    "model": [
+      "Unit31.chatCards",
+      "Unit31.observeVariant",
+      "Unit31.BatchRules.accepted",
+      "Unit31.Spec.i3_fixed"
+    ]
+  },
+  {
+    "semantics": "I1 I2 the original dispatches every declared call of a batch, repeated IDs included",
+    "source": {
+      "path": "packages/core/agent-loop/src/agent.ts",
+      "lines": [
+        647,
+        669
+      ],
+      "sha256": "a4cd5460658abb934388b4d3188c7bde9c7def3c8ba0df1c6bea997d4419c0a9",
+      "firstLine": "        const toolCalls = message.content.filter(block => block.type === 'tool-call')",
+      "lastLine": "        const maxParallelToolCalls = this.loopCtx.agentLoop.config.maxParallelToolCalls.get()"
+    },
+    "model": [
+      "Unit31.admitOriginal",
+      "Unit31.Spec.i1_original_fails",
+      "Unit31.Spec.i2_original_fails"
+    ]
+  },
+  {
+    "semantics": "I3 the original keys a tool Context by call ID, so two steps reusing one ID share a card",
+    "source": {
+      "path": "packages/client/ui-conversation/src/client/conversation/assembler.ts",
+      "lines": [
+        676,
+        716
+      ],
+      "sha256": "99694ffe518bd8e8ec3e0d2ce51401599161232566ea7bafbae5f023fdd88849",
+      "firstLine": "  private acceptMatch(",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit31.OriginalChat.contextCard",
+      "Unit31.OriginalChat.logCards",
+      "Unit31.Spec.i3_original_fails",
+      "Unit31.Spec.i3_original_card"
+    ]
+  },
+  {
+    "semantics": "I1–I3 rules snapshot",
+    "source": {
+      "path": "proof/spec/agents/unit31-same-turn-calls.md",
+      "lines": [
+        1,
+        9
+      ],
+      "sha256": "4af35a466f01428d238e76963c97eb95b2d784afb20a05a333d3400869042e97",
+      "firstLine": "# 单元 31 · 同一轮的重复调用 ID 与工具卡",
+      "lastLine": "组件比较对回读校验器覆盖 I1 的判定条件。I2 和 I3 由真实 Host 与 Chrome 用例观察，与模型预测比较，并由独立 judge 判定；运行时证书另行检查。"
+    },
+    "model": [
+      "Unit31.judge",
+      "Unit31.Rules.Spec",
+      "Unit31.BatchRules.Spec",
+      "Unit31.Spec.I1",
+      "Unit31.Spec.I2",
+      "Unit31.Spec.I3"
+    ]
+  }
+]

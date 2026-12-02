@@ -13,7 +13,16 @@
     },
     "model": [
       "Unit51.predict",
-      "Unit51.Rules.Spec"
+      "Unit51.Rules.Spec",
+      "Unit51.Spec.a2_ready",
+      "Unit51.Spec.a3_bounds",
+      "Unit51.Spec.a3_full",
+      "Unit51.Spec.a4_one_byte_over",
+      "Unit51.Spec.a4_reservation",
+      "Unit51.Spec.a5_others",
+      "Unit51.Spec.a5_duplicate",
+      "Unit51.Spec.a5_absent",
+      "Unit51.Spec.a5_recovers"
     ]
   },
   {
@@ -30,7 +39,8 @@
     },
     "model": [
       "Unit51.predict",
-      "Unit51.Rules.Spec"
+      "Unit51.Rules.Spec",
+      "Unit51.Spec.a1_no_runner"
     ]
   },
   {

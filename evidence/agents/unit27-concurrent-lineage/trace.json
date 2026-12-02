@@ -14,7 +14,9 @@
     "model": [
       "Unit27.descend",
       "Unit27.tree",
-      "Unit27.Rules.chainOk"
+      "Unit27.Rules.chainOk",
+      "Unit27.Spec.p2_lineage",
+      "Unit27.Spec.p4_leaf_to_root"
     ]
   },
   {
@@ -31,7 +33,10 @@
     },
     "model": [
       "Unit27.inbox",
-      "Unit27.Rules.finalOk"
+      "Unit27.Rules.finalOk",
+      "Unit27.Spec.p1_isolated",
+      "Unit27.Spec.p1_shared_id",
+      "Unit27.Spec.p3_scope"
     ]
   },
   {
@@ -84,7 +89,8 @@
     "model": [
       "Unit27.judge",
       "Unit27.observe",
-      "Unit27.Rules.Spec"
+      "Unit27.Rules.Spec",
+      "Unit27.Spec.p5_overlap"
     ]
   }
 ]

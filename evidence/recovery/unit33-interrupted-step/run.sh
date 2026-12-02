@@ -8,4 +8,11 @@ trap 'rm -rf -- "$stage"' EXIT
 cp -- "$unit_dir/interrupted-step.e2e.ts" "$unit_dir/../../shared/web-host.ts" "$unit_dir/../../shared/step-crash.ts" \
   "$unit_dir/../../shared/compare-predictions.mjs" "$unit_dir/../../shared/probe-stream.mjs" "$stage/"
 cd -- "$upstream_dir"
+# The model follows the original; on the fork's checkout the suite compares with its `fixed`
+# variant. A staged copy without git is the original (mutation runs there).
+rev=$(git rev-parse HEAD 2>/dev/null || true)
+original=$(cat "$unit_dir/../../baseline/original.rev" 2>/dev/null || true)
+if [ -n "$rev" ] && [ -n "$original" ] && [ "$rev" != "$original" ]; then
+  export SMH_MODEL_VARIANT=fixed
+fi
 DSH_SNAPSHOT=replay DSH_UNIT33_DIR="$unit_dir" ./node_modules/.bin/vitest run --config vitest.web.config.ts "$(basename -- "$stage")/interrupted-step.e2e.ts" "$@"

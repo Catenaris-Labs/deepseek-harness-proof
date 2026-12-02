@@ -13,7 +13,9 @@
     },
     "model": [
       "Unit13.admit",
-      "Unit13.Rules.Spec"
+      "Unit13.Rules.Spec",
+      "Unit13.Spec.d1_once",
+      "Unit13.Spec.d4_invalid"
     ]
   },
   {
@@ -31,7 +33,8 @@
     "model": [
       "Unit13.admit",
       "Unit13.step",
-      "Unit13.traceSteps"
+      "Unit13.traceSteps",
+      "Unit13.Spec.d2_retry"
     ]
   },
   {
@@ -65,7 +68,8 @@
     },
     "model": [
       "Unit13.claim",
-      "Unit13.remove"
+      "Unit13.remove",
+      "Unit13.Spec.d3_identity"
     ]
   },
   {

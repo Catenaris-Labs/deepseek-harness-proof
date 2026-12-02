@@ -14,7 +14,11 @@
     "model": [
       "Unit9.answer",
       "Unit9.answer_is_local",
-      "Unit9.Rules.Spec"
+      "Unit9.Rules.Spec",
+      "Unit9.Spec.w2_binding",
+      "Unit9.Spec.w2_once",
+      "Unit9.Spec.w2_only_allowed",
+      "Unit9.Spec.w2_rejected"
     ]
   },
   {
@@ -49,7 +53,8 @@
     "model": [
       "Unit9.reconnect",
       "Unit9.reconnect_preserves_every_request",
-      "Unit9.Rules.Spec"
+      "Unit9.Rules.Spec",
+      "Unit9.Spec.w3_reconnect"
     ]
   },
   {
@@ -85,7 +90,8 @@
       "Unit9.ask",
       "Unit9.disconnect",
       "Unit9.step",
-      "Unit9.traceSteps"
+      "Unit9.traceSteps",
+      "Unit9.Spec.w1_actionable"
     ]
   },
   {
@@ -102,7 +108,8 @@
     },
     "model": [
       "Unit9.judge",
-      "Unit9.Rules.Spec"
+      "Unit9.Rules.Spec",
+      "Unit9.Spec.w4_progress"
     ]
   }
 ]

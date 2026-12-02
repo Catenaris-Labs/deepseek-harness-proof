@@ -94,9 +94,11 @@ structure PageScript where
   hideStart : Bool
   deriving FromJson
 
-def browserPages (i : PageScript) : List (List Rendered) := Id.run do
+/-- The pages the browser loads, newest first, and, for a split, the pages of the Host's
+unmodified snapshot reloaded afterwards. -/
+def pagePlan (i : PageScript) : List (List CardEvent) × List (List CardEvent) := Id.run do
   let (decls, starts, first) := scriptedPrefix i.script
-  let [a,b] := decls | return []
+  let [a,b] := decls | return ([], [])
   let prior := [CardEvent.declare a] ++ (starts.take 1).map CardEvent.start ++ [.finish first none]
   let started := starts[1]?
   let result := missing 5 b started
@@ -105,7 +107,10 @@ def browserPages (i : PageScript) : List (List Rendered) := Id.run do
   let headPage := [CardEvent.declare b] ++ started.toList.map CardEvent.start
   let offered := if i.hideStart then [CardEvent.declare b] else headPage
   let pages := if i.split then [endPage, offered, prior] else [endPage, prior ++ headPage]
-  let native := if i.split then windowSeries [] [headPage ++ endPage, prior] else []
-  return windowSeries [] pages ++ native
+  return (pages, if i.split then [headPage ++ endPage, prior] else [])
+
+/-- The fork's cards at each paging stage. -/
+def browserPages (i : PageScript) : List (List Rendered) :=
+  windowSeries [] (pagePlan i).1 ++ windowSeries [] (pagePlan i).2
 
 end Unit35

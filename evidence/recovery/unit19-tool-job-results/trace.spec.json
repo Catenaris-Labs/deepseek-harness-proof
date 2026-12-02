@@ -14,7 +14,8 @@
       "section": "## Ids and status",
       "model": [
         "Unit19.finishJob",
-        "Unit19.Rules.Spec"
+        "Unit19.Rules.Spec",
+        "Unit19.Spec.j1_settle"
       ]
     },
     {
@@ -25,7 +26,9 @@
         "Unit19.writeJob",
         "Unit19.consume",
         "Unit19.view",
-        "Unit19.Rules.Spec"
+        "Unit19.Rules.Spec",
+        "Unit19.Spec.j2_cursor",
+        "Unit19.Spec.j2_suffix"
       ]
     },
     {
@@ -77,7 +80,10 @@
       "model": [
         "Unit19.commit",
         "Unit19.observe",
-        "Unit19.ParallelRules.order"
+        "Unit19.ParallelRules.order",
+        "Unit19.Spec.p1_order",
+        "Unit19.Spec.p1_identity",
+        "Unit19.Spec.p1_prefix"
       ]
     },
     {
@@ -88,7 +94,8 @@
       "model": [
         "Unit19.commit",
         "Unit19.observe",
-        "Unit19.ParallelRules.identity"
+        "Unit19.ParallelRules.identity",
+        "Unit19.Spec.p2_subcalls"
       ]
     }
   ]

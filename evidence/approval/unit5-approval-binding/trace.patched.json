@@ -14,7 +14,9 @@
     "model": [
       "Unit5.step",
       "Unit5.approval_origin",
-      "Unit5.Rules.Spec"
+      "Unit5.Rules.Spec",
+      "Unit5.Spec.a1_own_grant",
+      "Unit5.Spec.a1_origin"
     ]
   },
   {
@@ -32,7 +34,10 @@
     "model": [
       "Unit5.cancelled_stays_cancelled",
       "Unit5.observeCall",
-      "Unit5.Rules.Spec"
+      "Unit5.Rules.Spec",
+      "Unit5.Spec.a2_cancel_final",
+      "Unit5.Spec.a2_settled",
+      "Unit5.Spec.a3_one_decision"
     ]
   },
   {

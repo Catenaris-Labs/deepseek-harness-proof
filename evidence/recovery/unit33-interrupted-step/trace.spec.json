@@ -2,14 +2,61 @@
   "unit": "evidence/recovery/unit33-interrupted-step",
   "rules": "spec/recovery/unit33-interrupted-step.md",
   "rulesSemantics": "U1–U5 rules snapshot",
-  "rulesModel": ["Unit33.judge", "Unit33.observe", "Unit33.Rules.Spec"],
+  "rulesModel": [
+    "Unit33.judge",
+    "Unit33.observe",
+    "Unit33.Rules.Spec",
+    "Unit33.Spec.U4"
+  ],
   "entries": [
-    {"semantics": "U2 crash recovery replays the prefix and closes unanswered calls", "path": "packages/core/session/README.md",
-     "section": "### Shared recovery", "model": ["Unit31.recoverySteps", "Unit33.Rules.u2"]},
-    {"semantics": "U2 a started call without a result becomes TOOL_OUTCOME_UNKNOWN linked to its tool/call", "path": "packages/core/session/src/repair.ts",
-     "from": "  results(): SessionEvent<'tool/result'>[] {", "until": "  }",
-     "model": ["Unit33.scriptedCards", "Unit33.Rules.u2"]},
-    {"semantics": "U4 cards are assembled per Turn, step and call", "path": "packages/client/ui-conversation/README.md",
-     "section": "## Conversation assembly", "model": ["Unit33.scriptedCards", "Unit33.Rules.u4"]}
+    {
+      "semantics": "U2 U5 crash recovery replays the prefix and closes unanswered calls",
+      "path": "packages/core/session/README.md",
+      "section": "### Shared recovery",
+      "model": [
+        "Unit31.recoverySteps",
+        "Unit31.recoveryStep",
+        "Unit33.Rules.u2",
+        "Unit33.Spec.u5_adoption"
+      ]
+    },
+    {
+      "semantics": "U1 U2 U3 a started call without a result becomes TOOL_OUTCOME_UNKNOWN linked to its tool/call",
+      "path": "packages/core/session/src/repair.ts",
+      "from": "  results(): SessionEvent<'tool/result'>[] {",
+      "until": "  }",
+      "model": [
+        "Unit33.coldResults",
+        "Unit33.plan",
+        "Unit33.Rules.u2",
+        "Unit33.Spec.u1_settled_kept",
+        "Unit33.Spec.u2_unknown_appended",
+        "Unit33.Spec.u3_no_replay"
+      ]
+    },
+    {
+      "semantics": "U4 cards are assembled per Turn, step and call",
+      "path": "packages/client/ui-conversation/README.md",
+      "section": "## Conversation assembly",
+      "model": [
+        "Unit33.scriptedCards",
+        "Unit33.Rules.u4",
+        "Unit33.Spec.u4_fixed"
+      ]
+    },
+    {
+      "semantics": "U4 the original keys a tool Context by call ID, so two steps reusing one ID share a card",
+      "path": "packages/client/ui-conversation/src/client/conversation/assembler.ts",
+      "from": "  private acceptMatch(",
+      "before": "  private applyPendingMatches(",
+      "model": [
+        "Unit31.OriginalChat.contextCard",
+        "Unit31.OriginalChat.windowCards",
+        "Unit31.OriginalChat.logCards",
+        "Unit33.originalCards",
+        "Unit33.Spec.u4_original_fails",
+        "Unit33.Spec.u4_original_merges"
+      ]
+    }
   ]
 }

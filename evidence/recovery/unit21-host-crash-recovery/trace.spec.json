@@ -6,7 +6,9 @@
     "Unit21.judge",
     "Unit21.Rules.RestoreSpec",
     "Unit21.Rules.TargetSpec",
-    "Unit21.WebRules.Spec"
+    "Unit21.WebRules.Spec",
+    "Unit21.Spec.R2",
+    "Unit21.Spec.Targets"
   ],
   "entries": [
     {
@@ -17,20 +19,34 @@
         "Unit21.Rules.RestoreSpec",
         "Unit21.WebRules.inputs",
         "Unit21.WebRules.turn",
-        "Unit21.observe",
-        "Unit21.restoredPrompts"
+        "Unit21.observeFor",
+        "Unit21.restoredPromptsFor",
+        "Unit21.Spec.r1_queued",
+        "Unit21.Spec.r3_admitted",
+        "Unit21.Spec.r7_turn",
+        "Unit21.Spec.r8_prefix_idempotent",
+        "Unit21.Spec.r2_fixed",
+        "Unit21.Spec.targets_fixed"
       ]
     },
     {
-      "semantics": "the closer restores claimed input and closes open tool calls",
+      "semantics": "the original closer only closes open tool calls, the step and the Turn; a claimed input without its user/message is not restored",
       "path": "packages/core/session/src/repair.ts",
       "from": "export function openTurnClosers(",
       "until": "}",
       "model": [
         "Unit21.WebRules.tools",
+        "Unit21.closeInterrupted",
+        "Unit21.recoverInbox",
         "Unit21.observe",
         "Unit21.restoredPrompts",
-        "Unit21.targetFrames"
+        "Unit21.targetFrames",
+        "Unit21.Spec.r4_r6_outcomes",
+        "Unit21.Spec.r4_r6_no_effect",
+        "Unit21.Spec.r4_r6_no_success",
+        "Unit21.Spec.r2_original_fails",
+        "Unit21.Spec.r2_original_lost",
+        "Unit21.Spec.targets_original_fails"
       ]
     }
   ]

@@ -15,7 +15,11 @@
       "Unit20.Rules.JournalSpec",
       "Unit20.WebRules.a",
       "Unit20.durableSteps",
-      "Unit20.observe"
+      "Unit20.observe",
+      "Unit20.Spec.r1_continuous",
+      "Unit20.Spec.r1_tail",
+      "Unit20.Spec.r1_recover",
+      "Unit20.Spec.r3_covered"
     ]
   },
   {
@@ -51,7 +55,10 @@
       "Unit20.Rules.FramesSpec",
       "Unit20.Rules.strictRetired",
       "Unit20.WebRules.conversation",
-      "Unit20.frameOutputs"
+      "Unit20.frameOutputs",
+      "Unit20.Spec.r2_active",
+      "Unit20.Spec.r5_settle",
+      "Unit20.Spec.r5_cancelled"
     ]
   },
   {
@@ -68,7 +75,8 @@
     },
     "model": [
       "Unit20.observe",
-      "Unit20.WebRules.b"
+      "Unit20.WebRules.b",
+      "Unit20.Spec.r4_switch"
     ]
   },
   {

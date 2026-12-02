@@ -36,7 +36,7 @@
       "from": "  private acceptMatch(",
       "before": "  private applyPendingMatches(",
       "model": [
-        "Unit35.Original.contextCard",
+        "Unit31.OriginalChat.contextCard",
         "Unit35.Original.windowCards",
         "Unit35.Spec.c1_original_fails",
         "Unit35.Spec.original_throws"
@@ -48,7 +48,7 @@
       "from": "function fallbackState(",
       "before": "/** Root Tool preparation, dispatch, result, and nested PTC calls. */",
       "model": [
-        "Unit35.Original.render",
+        "Unit31.OriginalChat.render",
         "Unit35.Spec.c2_original_fails"
       ]
     }

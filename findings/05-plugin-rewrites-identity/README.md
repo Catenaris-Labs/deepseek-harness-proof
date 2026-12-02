@@ -19,3 +19,5 @@
 **PTC 分派顺序。** 对已注册的普通工具，`createExecution` 在包装器之前执行根调用拒绝检查。四个 PTC 回归均核对普通根调用得到 `UNKNOWN_TOOL`、获准的 `run_code` 才进入包装器、指定字段的同值写入被拒绝，以及两次声明与结果各自的调用 ID。此处只测分派与日志，包装器为获准调用返回固定结果。
 
 单独重跑可在 proof 根目录执行 `../semantic-modeling-harness/bin/smh check evidence/gate/unit4-args/smh.json` 和 `sh evidence/gate/unit37-hook-identity/run.sh`。
+
+**规则定理。** 模型照原版建，修复版是它的 `fixed` 变体。被违反的规则在原版模型上证明为否定（或证明反例运行的结果），反例即上面在真实代码上复现的运行；同一规则在 `fixed` 变体上证明成立：单元 4 [`a1_original_fails`](../../evidence/shared/certificates/ToolIdentity.lean#L117)、[`a2_original_fails`](../../evidence/shared/certificates/ToolIdentity.lean#L121)、[`a4_original_fails`](../../evidence/shared/certificates/ToolIdentity.lean#L123)、[`fields_original_fails`](../../evidence/shared/certificates/ToolIdentity.lean#L133)。

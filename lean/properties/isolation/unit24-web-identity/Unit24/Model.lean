@@ -150,32 +150,53 @@ def ownerStages (actions : List Bool) : List Json := Id.run do
 inductive RequestOp | share | unshare | inspectOwner | inspectViewer
   deriving FromJson
 
+structure RouteFrame where
+  timeline : Bool
+  fileBodies : List (Option String)
+  status : List Nat
+  handlerVisits : Nat
+  deriving DecidableEq
+
+/-- One request op on the route, given whether the session is shared and the handler
+visits so far. -/
+def routeFrame (contentVersions shared : Bool) (entered : Nat) (op : RequestOp) : RouteFrame :=
+  let owner := match op with | .inspectOwner => true | _ => false
+  let actor := if owner then Model.SessionPrincipal.owner else .viewer "reader"
+  let file : FileDelivery := ⟨"sample",shared⟩
+  let allowFile := fileResponse .media actor file == .contents "sample"
+  let status := if allowFile then (if contentVersions then 200 else 302) else 403
+  let requested := match op with | .inspectOwner | .inspectViewer => true | _ => false
+  let bodies : List (Option String) := if !requested || !contentVersions then
+      (if requested then [none,none] else []) else
+    match fileResponse .media actor file with
+    | .contents bytes => [some bytes,some ""]
+    | _ => [none,none]
+  ⟨mayReadTimeline actor file, bodies, if requested then [status,status] else [],
+    if requested && allowFile then entered + 2 else entered⟩
+
+def routeFramesFrom (contentVersions shared : Bool) (entered : Nat) : List RequestOp → List RouteFrame
+  | [] => []
+  | op :: rest =>
+    let shared := match op with | .share => true | .unshare => false | _ => shared
+    let frame := routeFrame contentVersions shared entered op
+    frame :: routeFramesFrom contentVersions shared frame.handlerVisits rest
+
+def routeFramesFor (contentVersions : Bool) (ops : List RequestOp) : List RouteFrame :=
+  routeFramesFrom contentVersions false 0 ops
+
+def RouteFrame.json (f : RouteFrame) : Json :=
+  Json.mkObj [("timeline",toJson f.timeline),("fileBodies",toJson f.fileBodies),
+    ("status",toJson f.status),("handlerVisits",toJson f.handlerVisits)]
+
 /-- Once a principal has been identified, the timeline, decision RPC and
-exact file route have independently observable admission decisions. -/
-def routeSteps (ops : List RequestOp) : List Json := Id.run do
-  let mut shared := false
-  let mut entered := 0
-  let mut frames := #[]
-  for op in ops do
-    match op with
-    | .share => shared := true
-    | .unshare => shared := false
-    | _ => pure ()
-    let owner := match op with | .inspectOwner => true | _ => false
-    let actor := if owner then Model.SessionPrincipal.owner else .viewer "reader"
-    let file : FileDelivery := ⟨"sample",shared⟩
-    let allowFile := fileResponse .media actor file == .contents "sample"
-    let status := if allowFile then 200 else 403
-    let requested := match op with | .inspectOwner | .inspectViewer => true | _ => false
-    if requested && allowFile then entered := entered + 2
-    let statuses : List Nat := if requested then [status,status] else []
-    let bodies : List (Option String) := if !requested then [] else
-      match fileResponse .media actor file with
-      | .contents bytes => [some bytes,some ""]
-      | _ => [none,none]
-    frames := frames.push <| Json.mkObj [("timeline",toJson (mayReadTimeline actor file)),("fileBodies",toJson bodies),
-      ("status",toJson statuses),("handlerVisits",toJson entered)]
-  return frames.toList
+exact file route have independently observable admission decisions. The link names the
+file's content digest. The fork `254a15c` versions files by content, so an admitted request
+is served; the original `2e39e70` versions them by metadata (`contentVersions := false`,
+issue 7), so an admitted request is redirected (302) to the metadata version. -/
+def routeStepsFor (contentVersions : Bool) (ops : List RequestOp) : List Json :=
+  (routeFramesFor contentVersions ops).map RouteFrame.json
+
+def routeSteps := routeStepsFor false
 
 inductive InteractionOp | inspectReader | approveOriginal
   deriving FromJson

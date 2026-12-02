@@ -14,7 +14,8 @@
       "section": "### What you can observe",
       "model": [
         "Unit18.retrySteps",
-        "Unit18.Rules.Spec"
+        "Unit18.Rules.Spec",
+        "Unit18.Spec.m3_end"
       ]
     },
     {
@@ -51,7 +52,9 @@
       "section": "### Turn and step flow",
       "model": [
         "Unit18.trace",
-        "Unit18.StreamRules.m2"
+        "Unit18.StreamRules.m2",
+        "Unit18.Spec.m2_retry",
+        "Unit18.Spec.m2_discard"
       ]
     },
     {
@@ -62,7 +65,8 @@
       "model": [
         "Unit18.step",
         "Unit18.observe",
-        "Unit18.StreamRules.m1"
+        "Unit18.StreamRules.m1",
+        "Unit18.Spec.m1_settle_first"
       ]
     },
     {
@@ -73,7 +77,8 @@
       "model": [
         "Unit18.step",
         "Unit18.observe",
-        "Unit18.StreamRules.m4"
+        "Unit18.StreamRules.m4",
+        "Unit18.Spec.m4_truncated"
       ]
     }
   ]

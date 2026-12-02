@@ -99,6 +99,24 @@ private def exampleJournals (scenario : CallRestartScenario) : List (List Restar
   let after := if scenario == .rejected then [first,single 2] else [first]
   [[first],after]
 
+/-- The original `2e39e70`'s first turn. It dispatches both calls of the repeated batch
+(`Unit31.admitOriginal`) and runs them one after the other; serializing the next model
+request then fails on the repeated ID (`llm-deepseek` `serialize.ts`, `INVALID_REQUEST`),
+after one model round. The split scenario's turn is the same as the fork's. -/
+def originalTurn (scenario : CallRestartScenario) : RestartedTurn :=
+  let id := "u32-reused"
+  let call := fun step seq arg => LoggedCall.mk seq 1 step ⟨id⟩ "unit32_probe" arg
+  let result := fun (c : LoggedCall) failed value => LoggedResult.mk (c.seq+1) c.turn c.step [c.seq] ⟨⟨id⟩,failed,[value]⟩
+  let (a, b) := match scenario with
+    | .rejected => (call 1 2 "ARG_ALPHA", call 1 4 "ARG_BETA")
+    | .split => (call 1 2 "ARG_ALPHA", call 2 6 "ARG_BETA")
+  ⟨1, if scenario == .rejected then "INVALID_REQUEST" else "completed", [], [a, b],
+    [result a false "RESULT_ALPHA", result b true "RESULT_BETA"]⟩
+
+/-- The original's batch: both IDs advertised by one assistant message, then both settled. -/
+def batchLifecycle (t : RestartedTurn) : List CallLogAction :=
+  t.calls.map (fun c => ⟨true, c.id⟩) ++ t.calls.map (fun c => ⟨false, c.id⟩)
+
 def predictedCards (scenario : CallRestartScenario) :=
   (exampleJournals scenario).map fun journal => (recover journal).map View.cards
 

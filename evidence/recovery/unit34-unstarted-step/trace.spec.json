@@ -5,7 +5,9 @@
   "rulesModel": [
     "Unit34.judge",
     "Unit34.Rules.Spec",
-    "Unit34.StepRules.Spec"
+    "Unit34.StepRules.Spec",
+    "Unit34.Spec.F3",
+    "Unit34.Spec.F3Fork"
   ],
   "entries": [
     {
@@ -14,8 +16,10 @@
       "from": " * Copy an inclusive event prefix",
       "until": "}",
       "model": [
-        "Unit34.forkView",
-        "Unit34.Rules.Spec"
+        "Unit34.forkViewOf",
+        "Unit34.forkCut",
+        "Unit34.Rules.Spec",
+        "Unit34.Spec.f1_prefix"
       ]
     },
     {
@@ -26,7 +30,10 @@
       "model": [
         "Unit34.StepRules.f2",
         "Unit34.forkView",
-        "Unit34.repairedRows"
+        "Unit34.repairedRows",
+        "Unit34.Spec.f2_classification",
+        "Unit34.Spec.f2_settled_left",
+        "Unit34.Spec.f2_cold"
       ]
     },
     {
@@ -37,7 +44,8 @@
         "Unit34.Rules.Spec",
         "Unit34.StepRules.f4",
         "Unit34.observe",
-        "Unit34.repairedRows"
+        "Unit34.repairedRows",
+        "Unit34.Spec.f4_no_execution"
       ]
     },
     {
@@ -46,8 +54,34 @@
       "section": "## Conversation assembly",
       "model": [
         "Unit34.scriptedCards",
-        "Unit34.observe",
-        "Unit34.StepRules.f3"
+        "Unit34.forkCards",
+        "Unit34.StepRules.f3",
+        "Unit34.Spec.f3_fixed",
+        "Unit34.Spec.f3_fork_fixed"
+      ]
+    },
+    {
+      "semantics": "F3 the original keys a tool Context by call ID and ignores declarations",
+      "path": "packages/client/ui-conversation/src/client/conversation/assembler.ts",
+      "from": "  private acceptMatch(",
+      "before": "  private applyPendingMatches(",
+      "model": [
+        "Unit31.OriginalChat.contextCard",
+        "Unit31.OriginalChat.windowCards",
+        "Unit31.OriginalChat.logCards",
+        "Unit34.originalCards",
+        "Unit34.Spec.f3_original_fails",
+        "Unit34.Spec.f3_fork_original_fails"
+      ]
+    },
+    {
+      "semantics": "F3 the original renders a start-less result with no head",
+      "path": "packages/client/ui-chat/src/client/conversation-nodes/tool.ts",
+      "from": "function fallbackState(",
+      "before": "/** Root Tool preparation, dispatch, result, and nested PTC calls. */",
+      "model": [
+        "Unit31.OriginalChat.render",
+        "Unit34.Spec.f3_original_card"
       ]
     }
   ]

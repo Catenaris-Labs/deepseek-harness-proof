@@ -13,7 +13,8 @@
     },
     "model": [
       "Unit15.reconnect_replays_pending",
-      "Unit15.Rules.Spec"
+      "Unit15.Rules.Spec",
+      "Unit15.Spec.r1_replay"
     ]
   },
   {
@@ -30,7 +31,9 @@
     },
     "model": [
       "Unit15.answer",
-      "Unit15.stale_generation_has_no_effect"
+      "Unit15.stale_generation_has_no_effect",
+      "Unit15.Spec.r3_late",
+      "Unit15.Spec.r3_stale"
     ]
   },
   {
@@ -66,7 +69,9 @@
       "Unit15.answer",
       "Unit15.close",
       "Unit15.first_reply_wins",
-      "Unit15.traceSteps"
+      "Unit15.traceSteps",
+      "Unit15.Spec.r2_first",
+      "Unit15.Spec.r2_once"
     ]
   },
   {

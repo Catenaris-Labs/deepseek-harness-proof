@@ -15,7 +15,10 @@
       "model": [
         "Unit22.workspaceSource",
         "Unit22.readCurrent",
-        "Unit22.Rules.Spec"
+        "Unit22.Rules.Spec",
+        "Unit22.Spec.d1_owner",
+        "Unit22.Spec.d1_isolated",
+        "Unit22.Spec.d2_current"
       ]
     },
     {
@@ -34,7 +37,8 @@
       "model": [
         "Unit22.declare",
         "Unit22.observe",
-        "Unit22.WebRules.d3"
+        "Unit22.WebRules.d3",
+        "Unit22.Spec.d3_failed"
       ]
     },
     {
@@ -44,7 +48,8 @@
       "model": [
         "Unit22.restart",
         "Unit22.cards",
-        "Unit22.WebRules.d4"
+        "Unit22.WebRules.d4",
+        "Unit22.Spec.d4_restart"
       ]
     }
   ]

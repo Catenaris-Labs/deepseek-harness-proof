@@ -110,6 +110,7 @@ def table(props, index):
              "本表由 [`check-properties.py`](../evidence/shared/check-properties.py) 根据 "
              "[`spec/properties.json`](../spec/properties.json) 生成，`check.sh` 核对它与源码一致。"
              "每个性质从规则出发，列出证明它的 Lean 定理、原版的反例定理（如有）、真实实现的证据和结论。"
+             "每个单元的编号规则都在规则定理文件中写成定理：成立的直接证明，原版违反的在原版模型上证明其否定。"
              "定理链接指向它所在的文件和行。问题编号对应 [`findings/`](../findings/) 中的文件夹。", ""]
     counts = {s: sum(1 for p in props if p["status"] == s) for s in STATUS}
     lines += ["| 结论 | 性质数 |", "| --- | ---: |"] + [f"| {STATUS[s]} | {counts[s]} |" for s in STATUS] + [""]
@@ -125,6 +126,11 @@ def table(props, index):
             cex = "、".join(f"[`{n.split('.')[-1]}`]({link(*index[n])})" for n in p.get("counterexamples", [])) or "—"
             ev = "、".join(f"[{Path(e).name}]({link(e)})" for e in p["evidence"]) or "—"
             rules = f"[规则]({link(p['rules'])})" if p["rules"] else "—"
+            # Every unit states its numbered rules as theorems: UnitN/Spec.lean (unit 4: its certificate).
+            if isinstance(p["unit"], int):
+                spec = (Path("evidence/shared/certificates/ToolIdentity.lean") if p["unit"] == 4 else
+                        next(ROOT.glob(f"lean/properties/*/unit{p['unit']}-*/Unit{p['unit']}/Spec.lean")).relative_to(ROOT))
+                rules += f"、[规则定理]({link(spec.as_posix())})"
             label = f"单元 {p['unit']}" if isinstance(p["unit"], int) else ("side-lookup" if p["unit"] else "共享模型")
             status = STATUS[p["status"]]
             if p.get("findings"):

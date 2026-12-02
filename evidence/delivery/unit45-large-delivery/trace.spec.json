@@ -13,7 +13,13 @@
       "section": "### Binary reads",
       "model": [
         "Unit45.downloadBytes",
-        "Unit45.Rules.Spec"
+        "Unit45.Rules.Spec",
+        "Unit45.Spec.l1_at_limit",
+        "Unit45.Spec.l1_exact",
+        "Unit45.Spec.l1_accepted",
+        "Unit45.Spec.l1_chunked",
+        "Unit45.Spec.l2_refused",
+        "Unit45.Spec.l2_stays_refused"
       ]
     },
     {

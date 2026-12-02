@@ -13,7 +13,8 @@
     },
     "model": [
       "Unit31.duplicate_while_outstanding",
-      "Unit31.Rules.Spec"
+      "Unit31.Rules.Spec",
+      "Unit31.Spec.i1_fixed"
     ]
   },
   {
@@ -46,8 +47,9 @@
     },
     "model": [
       "Unit31.admit",
-      "Unit31.observe",
-      "Unit31.BatchRules.rejected"
+      "Unit31.observeVariant",
+      "Unit31.BatchRules.rejected",
+      "Unit31.Spec.i2_fixed"
     ]
   },
   {
@@ -64,8 +66,46 @@
     },
     "model": [
       "Unit31.chatCards",
-      "Unit31.observe",
-      "Unit31.BatchRules.accepted"
+      "Unit31.observeVariant",
+      "Unit31.BatchRules.accepted",
+      "Unit31.Spec.i3_fixed"
+    ]
+  },
+  {
+    "semantics": "I1 I2 the original dispatches every declared call of a batch, repeated IDs included",
+    "source": {
+      "path": "packages/core/agent-loop/src/agent.ts",
+      "lines": [
+        592,
+        594
+      ],
+      "sha256": "b60fd65885c1d6568d97960695b18e4c9b4ef08f249e23e5c97d43792d0b2a0d",
+      "firstLine": "        const toolCalls = message.content.filter(block => block.type === 'tool-call')",
+      "lastLine": "        const maxParallelToolCalls = this.loopCtx.agentLoop.config.maxParallelToolCalls.get()"
+    },
+    "model": [
+      "Unit31.admitOriginal",
+      "Unit31.Spec.i1_original_fails",
+      "Unit31.Spec.i2_original_fails"
+    ]
+  },
+  {
+    "semantics": "I3 the original keys a tool Context by call ID, so two steps reusing one ID share a card",
+    "source": {
+      "path": "packages/client/ui-conversation/src/client/conversation/assembler.ts",
+      "lines": [
+        656,
+        696
+      ],
+      "sha256": "86406457b3d8798e726c3920d46de8017d93d72846d9d969f2893b7c41b25294",
+      "firstLine": "  private acceptMatch(",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit31.OriginalChat.contextCard",
+      "Unit31.OriginalChat.logCards",
+      "Unit31.Spec.i3_original_fails",
+      "Unit31.Spec.i3_original_card"
     ]
   },
   {
@@ -83,7 +123,10 @@
     "model": [
       "Unit31.judge",
       "Unit31.Rules.Spec",
-      "Unit31.BatchRules.Spec"
+      "Unit31.BatchRules.Spec",
+      "Unit31.Spec.I1",
+      "Unit31.Spec.I2",
+      "Unit31.Spec.I3"
     ]
   }
 ]

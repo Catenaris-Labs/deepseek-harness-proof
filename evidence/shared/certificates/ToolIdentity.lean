@@ -79,4 +79,60 @@ theorem fieldFrame (f : Field) (p g w t : Bool) (outside : fieldTrigger f p g w 
     writes true f p g w t = writes false f p g w t :=
   fieldTraceFrame _ outside
 
+/-! The rules of `spec/gate/unit4-args.md` as theorems. `execute false` is the original
+`2e39e70`, `execute true` the fork `254a15c` (the `fixed` variant); both are the recorded
+behaviour of the real pipeline on all 256 action sets (`runtime_certificates.py`). Where
+the original breaks a rule the theorem is its negation with the counterexample. -/
+
+/-- A1: no extension point rewrites the arguments the body runs with or the observer sees. -/
+def A1 (o : Observation) : Prop :=
+  (o.1.map Prod.snd = none ∨ o.1.map Prod.snd = some "hi") ∧ o.2.2.1.2 = "hi"
+
+/-- A2, A3: no extension point replaces the tool identity. -/
+def A2 (o : Observation) : Prop :=
+  (o.1.map Prod.fst = none ∨ o.1.map Prod.fst = some "echo") ∧ o.2.2.1.1 = "echo"
+
+/-- A4: if the body ran, it ran as logged; the observer and the rendered result agree with
+the log; with every extension point keeping the call, it runs as sent. -/
+def A4 (keepAll : Bool) (o : Observation) : Prop :=
+  o.2.1 = ("echo", "hi") ∧ (o.1 = none ∨ o.1 = some o.2.1) ∧ o.2.2.1 = o.2.1 ∧
+    (o.2.2.2.1 = none ∨ o.2.2.2.1 = some o.2.1.2) ∧
+    (keepAll = true → o.1 = some ("echo", "hi") ∧ o.2.2.2.2.1 = false)
+
+instance (o : Observation) : Decidable (A1 o) := by unfold A1; infer_instance
+instance (o : Observation) : Decidable (A2 o) := by unfold A2; infer_instance
+instance (k : Bool) (o : Observation) : Decidable (A4 k o) := by unfold A4; infer_instance
+
+def keeps (p g w t : Action) : Bool := p == .keep && g == .keep && w == .keep && t == .keep
+
+theorem a1_fixed : ∀ p g w t : Action, A1 (execute true p g w t) := by
+  intro p g w t; cases p <;> cases g <;> cases w <;> cases t <;> decide
+theorem a2_fixed : ∀ p g w t : Action, A2 (execute true p g w t) := by
+  intro p g w t; cases p <;> cases g <;> cases w <;> cases t <;> decide
+theorem a4_fixed : ∀ p g w t : Action, A4 (keeps p g w t) (execute true p g w t) := by
+  intro p g w t; cases p <;> cases g <;> cases w <;> cases t <;> decide
+
+/-- A1 fails on the original (issue 5): a post-execute listener replacing the arguments
+changes what the result observer sees. -/
+theorem a1_original_fails : ¬ A1 (execute false .keep .keep .keep .replaceArgs) := by decide
+
+/-- A2 fails on the original (issue 5): a pre-execute listener replacing the name runs the
+other tool. -/
+theorem a2_original_fails : ¬ A2 (execute false .replaceName .keep .keep .keep) := by decide
+
+theorem a4_original_fails : ¬ A4 false (execute false .replaceArgs .keep .keep .keep) := by decide
+
+/-- A2 on the identity fields: only the signal is writable on the fork; on the original
+the parent token (and every other slot) is. -/
+def FieldsFrozen (fixed : Bool) : Prop :=
+  ∀ f p g w t, f ≠ .signal → (writes fixed f p g w t).all (· != some true) = true
+
+theorem fields_fixed : FieldsFrozen true := by
+  intro f p g w t _; cases f <;> cases p <;> cases g <;> cases w <;> cases t <;> simp_all [writes, fieldWrites, stages]
+
+theorem fields_original_fails : ¬ FieldsFrozen false := by
+  intro h
+  have := h .parent false false true false (by decide)
+  revert this; decide
+
 end ToolIdentityCertificate

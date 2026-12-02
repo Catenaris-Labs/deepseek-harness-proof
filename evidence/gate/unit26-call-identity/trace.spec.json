@@ -4,7 +4,11 @@
   "rulesSemantics": "rules snapshot",
   "rulesModel": [
     "Unit26.Rules.Spec",
-    "Unit26.CallRules.Spec"
+    "Unit26.CallRules.Spec",
+    "Unit26.Spec.i1_identity",
+    "Unit26.Spec.i1_child",
+    "Unit26.Spec.i1_siblings",
+    "Unit26.Spec.i2_denied"
   ],
   "entries": [
     {
@@ -42,7 +46,9 @@
       "model": [
         "Unit26.callPlan",
         "Unit26.observe",
-        "Unit26.CallRules.rowOk"
+        "Unit26.CallRules.rowOk",
+        "Unit26.Spec.i3_audit",
+        "Unit26.Spec.i3_child_key"
       ]
     }
   ]

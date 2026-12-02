@@ -15,7 +15,10 @@
       "Unit7.resolve",
       "Unit7.other_sessions_trace_unchanged",
       "Unit7.retained_policy_unchanged",
-      "Unit7.Rules.Spec"
+      "Unit7.Rules.Spec",
+      "Unit7.Spec.s1_isolated",
+      "Unit7.Spec.s1_non_live",
+      "Unit7.Spec.s3_snapshot"
     ]
   },
   {
@@ -34,7 +37,9 @@
       "Unit7.non_live_no_grant",
       "Unit7.last_revocation_denies",
       "Unit7.other_registration_remains",
-      "Unit7.Rules.Spec"
+      "Unit7.Rules.Spec",
+      "Unit7.Spec.s2_revoke",
+      "Unit7.Spec.s2_other_kept"
     ]
   },
   {
@@ -84,7 +89,8 @@
     },
     "model": [
       "Unit7.write",
-      "Unit7.denied_preserves_content"
+      "Unit7.denied_preserves_content",
+      "Unit7.Spec.s4_denied"
     ]
   },
   {

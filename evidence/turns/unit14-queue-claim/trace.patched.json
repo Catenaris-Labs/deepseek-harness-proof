@@ -13,7 +13,12 @@
     },
     "model": [
       "Unit14.claim",
-      "Unit14.Rules.ClaimSpec"
+      "Unit14.Rules.ClaimSpec",
+      "Unit14.Spec.q4_steer",
+      "Unit14.Spec.q4_once",
+      "Unit14.Spec.q4_torn_original",
+      "Unit14.Spec.q4_atomic_fixed",
+      "Unit14.Spec.q5_fifo"
     ]
   },
   {
@@ -31,7 +36,9 @@
     "model": [
       "Unit14.claim",
       "Unit14.claimSchedule",
-      "Unit14.claims_conserve_order"
+      "Unit14.claims_conserve_order",
+      "Unit14.Spec.q1_sealed",
+      "Unit14.Spec.q1_once"
     ]
   },
   {
@@ -49,7 +56,9 @@
     "model": [
       "Unit14.mutate",
       "Unit14.edit_preserves_queue_membership",
-      "Unit14.removed_item_cannot_be_claimed"
+      "Unit14.removed_item_cannot_be_claimed",
+      "Unit14.Spec.q2_edit",
+      "Unit14.Spec.q3_removed"
     ]
   },
   {

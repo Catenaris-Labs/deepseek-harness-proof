@@ -139,13 +139,17 @@ structure AuditOp where
   answer : Option Bool
   deriving FromJson
 
-def recoveredDecisions (ops : List AuditOp) : List (Model.ApprovalId × String) :=
+/-- The decisions cold recovery appends, for the original `2e39e70` (`repair := false`: an
+asked approval stays without a decision, issue 6) or the fork `254a15c`, which cancels it. -/
+def recoveredDecisionsFor (repair : Bool) (ops : List AuditOp) : List (Model.ApprovalId × String) :=
   let log := ops.map fun op => match op.answer with
     | none => AuditEvent.asked op.id
     | some allow => .decided op.id (.decided (if allow then .allowed else .rejected))
-  (restartAudit true log).drop log.length |>.filterMap fun
+  (restartAudit repair log).drop log.length |>.filterMap fun
     | .decided id (.decided .cancelled) => some (id, "cancelled")
     | _ => none
+
+def recoveredDecisions := recoveredDecisionsFor false
 
 inductive HostOp | cut | restart | adopt | newAsk | late | newAllow
   deriving FromJson

@@ -16,5 +16,12 @@ cp -- "$unit_dir/child-rewake.e2e.ts" "$test_file"
 cp -- "$shared/compare-predictions.mjs" "$shared/probe-stream.mjs" "$stage/"
 
 cd -- "$upstream_dir"
+# The model follows the original; on the fork's checkout the suite compares with its `fixed`
+# variant. A staged copy without git is the original (mutation runs there).
+rev=$(git rev-parse HEAD 2>/dev/null || true)
+original=$(cat "$unit_dir/../../baseline/original.rev" 2>/dev/null || true)
+if [ -n "$rev" ] && [ -n "$original" ] && [ "$rev" != "$original" ]; then
+  export SMH_MODEL_VARIANT=fixed
+fi
 DSH_SNAPSHOT=replay DSH_CHILD_REWAKE_LEAN="$unit_dir/../../../lean/properties/agents/unit30-child-rewake/.lake/build/bin/unit30-judge" \
   ./node_modules/.bin/vitest run --config vitest.web.config.ts "${test_file#"$upstream_dir"/}" "$@"

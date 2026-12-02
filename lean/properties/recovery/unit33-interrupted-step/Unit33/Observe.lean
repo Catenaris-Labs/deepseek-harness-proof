@@ -1,7 +1,8 @@
 import Unit33.Model
 
 /-! The semantic model's prediction of the Web step-crash observation. Checkpoints come
-from `Unit31.recoverySteps` and cards from `scriptedCards`. The remaining fields follow
+from `Unit31.recoverySteps`; cards from `originalCards` (the original, `observe`) or
+`scriptedCards` (the fork, `observeFixed`). The remaining fields follow
 the same recovery plan: the second call's missing result is appended as unknown, its step
 and Turn are closed, adoption appends only the seed marker, and nothing is replayed.
 Hosts are named `first`, `second` and `third`; a result's source is the index of the
@@ -65,6 +66,7 @@ def observeFor (number : Nat) (cardsOf : SplitScript → List (Card × List Stri
     ("finalEffects", effects), ("requests", toJson [([] : List String), [id]]),
     ("providerErrors", toJson ([] : List String))]
 
-def observe := observeFor 33 scriptedCards
+def observe := observeFor 33 originalCards
+def observeFixed := observeFor 33 scriptedCards
 
 end Unit33

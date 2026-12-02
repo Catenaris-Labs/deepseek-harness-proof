@@ -12,7 +12,9 @@
       "lastLine": "Call `next()` for the default or return a decision to short-circuit. Pre-policy may deny or ask; only `allowed-once` proceeds, while a non-grant, missing approval channel or service, or agent-less request becomes a denial. A deny may attach structured identity and user-facing detail without changing its model-facing reason. Guards may still impose a final denial. Arguments cannot be rewritten because history, audit, UI, and execution must agree."
     },
     "model": [
-      "Unit4.clauses"
+      "Unit4.clauses",
+      "ToolIdentityCertificate.a1_fixed",
+      "ToolIdentityCertificate.a1_original_fails"
     ]
   },
   {
@@ -44,7 +46,9 @@
       "lastLine": "`ToolExecutionToken` is an opaque runtime `Symbol` used only for identity comparison. Before policy, `execute()` materializes and freezes arguments, rejects non-JSON input, and assigns the token. Identity fields, the required caller signal, and the optional parent token remain readonly. A `ToolDispatchExecution` wrapper may replace but not remove the signal; the registry re-fuses the caller signal before invoking the body. Final observers receive the frozen execution identity."
     },
     "model": [
-      "Unit4.clauses"
+      "Unit4.clauses",
+      "ToolIdentityCertificate.a2_fixed",
+      "ToolIdentityCertificate.a2_original_fails"
     ]
   },
   {
@@ -176,7 +180,15 @@
       "lastLine": "- **Q3**　[PIPE] 说三个 waterfall 都可以“transform a call”，而 [SUB]、[README]、[REWRITE] 都说参数和身份不能被改写。哪一个是对的？"
     },
     "model": [
-      "Unit4.clauses"
+      "Unit4.clauses",
+      "ToolIdentityCertificate.a4_fixed",
+      "ToolIdentityCertificate.a4_original_fails",
+      "ToolIdentityCertificate.fields_fixed",
+      "ToolIdentityCertificate.fields_original_fails",
+      "ToolIdentityCertificate.A1",
+      "ToolIdentityCertificate.A2",
+      "ToolIdentityCertificate.A4",
+      "ToolIdentityCertificate.FieldsFrozen"
     ]
   }
 ]

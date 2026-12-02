@@ -1,6 +1,6 @@
 [
   {
-    "semantics": "U2 crash recovery replays the prefix and closes unanswered calls",
+    "semantics": "U2 U5 crash recovery replays the prefix and closes unanswered calls",
     "source": {
       "path": "packages/core/session/README.md",
       "lines": [
@@ -13,11 +13,13 @@
     },
     "model": [
       "Unit31.recoverySteps",
-      "Unit33.Rules.u2"
+      "Unit31.recoveryStep",
+      "Unit33.Rules.u2",
+      "Unit33.Spec.u5_adoption"
     ]
   },
   {
-    "semantics": "U2 a started call without a result becomes TOOL_OUTCOME_UNKNOWN linked to its tool/call",
+    "semantics": "U1 U2 U3 a started call without a result becomes TOOL_OUTCOME_UNKNOWN linked to its tool/call",
     "source": {
       "path": "packages/core/session/src/repair.ts",
       "lines": [
@@ -29,8 +31,12 @@
       "lastLine": "  }"
     },
     "model": [
-      "Unit33.scriptedCards",
-      "Unit33.Rules.u2"
+      "Unit33.coldResults",
+      "Unit33.plan",
+      "Unit33.Rules.u2",
+      "Unit33.Spec.u1_settled_kept",
+      "Unit33.Spec.u2_unknown_appended",
+      "Unit33.Spec.u3_no_replay"
     ]
   },
   {
@@ -47,7 +53,29 @@
     },
     "model": [
       "Unit33.scriptedCards",
-      "Unit33.Rules.u4"
+      "Unit33.Rules.u4",
+      "Unit33.Spec.u4_fixed"
+    ]
+  },
+  {
+    "semantics": "U4 the original keys a tool Context by call ID, so two steps reusing one ID share a card",
+    "source": {
+      "path": "packages/client/ui-conversation/src/client/conversation/assembler.ts",
+      "lines": [
+        656,
+        696
+      ],
+      "sha256": "86406457b3d8798e726c3920d46de8017d93d72846d9d969f2893b7c41b25294",
+      "firstLine": "  private acceptMatch(",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit31.OriginalChat.contextCard",
+      "Unit31.OriginalChat.windowCards",
+      "Unit31.OriginalChat.logCards",
+      "Unit33.originalCards",
+      "Unit33.Spec.u4_original_fails",
+      "Unit33.Spec.u4_original_merges"
     ]
   },
   {
@@ -65,7 +93,8 @@
     "model": [
       "Unit33.judge",
       "Unit33.observe",
-      "Unit33.Rules.Spec"
+      "Unit33.Rules.Spec",
+      "Unit33.Spec.U4"
     ]
   }
 ]

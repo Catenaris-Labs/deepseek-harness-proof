@@ -12,7 +12,11 @@
       "lastLine": "<!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->"
     },
     "model": [
-      "Unit23.recoveredDecisions"
+      "Unit23.recoveredDecisionsFor",
+      "Unit23.Spec.a1_fixed",
+      "Unit23.Spec.a1_kept",
+      "Unit23.Spec.a1_once",
+      "Unit23.Spec.decisions_fixed"
     ]
   },
   {
@@ -29,7 +33,9 @@
     },
     "model": [
       "Unit23.windowDecisions",
-      "Unit23.Rules.Spec"
+      "Unit23.Rules.Spec",
+      "Unit23.Spec.a2_stale",
+      "Unit23.Spec.a3_fresh"
     ]
   },
   {
@@ -46,11 +52,13 @@
     },
     "model": [
       "Unit23.windowDecisions",
-      "Unit23.Rules.Spec"
+      "Unit23.Rules.Spec",
+      "Unit23.Spec.a2_cancelled",
+      "Unit23.Spec.a2_retired"
     ]
   },
   {
-    "semantics": "cold repair cancels approvals that were asked and not decided",
+    "semantics": "the original cold repair closes the open tool calls, step and Turn, and appends no decision for an asked approval",
     "source": {
       "path": "packages/core/session/src/repair.ts",
       "lines": [
@@ -63,7 +71,10 @@
     },
     "model": [
       "Unit23.recoveredDecisions",
-      "Unit23.Rules.RepairSpec"
+      "Unit23.Rules.RepairSpec",
+      "Unit23.Spec.a1_original_fails",
+      "Unit23.Spec.a1_original_open",
+      "Unit23.Spec.decisions_original"
     ]
   },
   {
@@ -81,7 +92,8 @@
     "model": [
       "Unit23.judge",
       "Unit23.Rules.Spec",
-      "Unit23.Rules.RepairSpec"
+      "Unit23.Rules.RepairSpec",
+      "Unit23.Spec.A1"
     ]
   }
 ]

@@ -15,7 +15,11 @@
       "to": "    if (!isPresentedFile(file)) return new Response('Presented file not found in this Session result.', { status: 404 })",
       "model": [
         "Unit48.openSlot",
-        "Unit48.offers"
+        "Unit48.offers",
+        "Unit48.Spec.o1_recorded",
+        "Unit48.Spec.o1_offered",
+        "Unit48.Spec.o2_missing",
+        "Unit48.Spec.o2_no_receipt"
       ]
     },
     {
@@ -27,7 +31,9 @@
         "Unit48.HandoffRules.Spec",
         "Unit48.dispatch",
         "Unit48.handoffReceipt",
-        "Unit48.observe"
+        "Unit48.observe",
+        "Unit48.Spec.o3_receipt_address",
+        "Unit48.Spec.o3_wrong_receipt"
       ]
     }
   ]

@@ -48,11 +48,20 @@ def webCards (decls starts : List LoggedCall) (results : List LoggedResult) : Li
 def coldHead (useDeclaration : Bool) (starts : List LoggedCall) (d : LoggedCall) : Option LoggedCall :=
   (starts.find? (fun c => key c == key d)).or (if useDeclaration then some d else none)
 
-def scriptedCards (s : SplitScript) : List (Card × List String) :=
+/-- The cold log after the crash: the settled result and the results recovery appended. -/
+def coldResults (s : SplitScript) : List LoggedResult :=
   let (decls, starts, settled) := scriptedPrefix s
-  let results := settled :: (repair starts [settled] 5 decls).filterMap
-    (fun | .appendResult r => some r | _ => none)
-  (webCards decls starts results).map fun r => (r.toCard, r.args)
+  settled :: (repair starts [settled] 5 decls).filterMap (fun | .appendResult r => some r | _ => none)
+
+/-- The cards the original Chat view shows for the cold log (`Unit31.OriginalChat`). -/
+def originalCards (s : SplitScript) : List (Card × List String) :=
+  let (decls, starts, _) := scriptedPrefix s
+  OriginalChat.logCards decls starts (coldResults s)
+
+/-- The fork's cards: one per declaration, headed by its own start or declaration. -/
+def scriptedCards (s : SplitScript) : List (Card × List String) :=
+  let (decls, starts, _) := scriptedPrefix s
+  (webCards decls starts (coldResults s)).map fun r => (r.toCard, r.args)
 
 structure UnstartedStepTrace extends Model.ToolCrashObservation where
   declarations : List LoggedCall
@@ -119,15 +128,24 @@ def forkCut (i : ForkInput) : JournalCut :=
   ⟨i.declarations.filter (·.seq ≤ i.boundary), i.starts.filter (·.seq ≤ i.boundary),
    i.settled.filter (·.seq ≤ i.boundary), i.boundary + 2⟩
 
-def forkView (i : ForkInput) : Json :=
+/-- The child's cards: `forkCards` (the original's Chat view, `Unit31.OriginalChat`) or
+`webCards` (the fork's) over the cut and the results the seed appends. -/
+def forkCards (v : Bool) (i : ForkInput) : List (Card × List String) :=
   let c := forkCut i
   let appended := (repair c.starts c.settled c.next c.declarations).filterMap fun
     | .appendResult r => some r
     | .dispatch _ => none
-  let cards := (webCards c.declarations c.starts (c.settled ++ appended)).map fun r =>
-    Json.arr #[toJson r.id, toJson r.name, toJson r.args, toJson r.state,
+  if v then (webCards c.declarations c.starts (c.settled ++ appended)).map fun r => (r.toCard, r.args)
+  else OriginalChat.logCards c.declarations c.starts (c.settled ++ appended)
+
+/-- The fork view of the original (`fixed := false`) or the fork (`fixed := true`). -/
+def forkViewOf (fixed : Bool) (i : ForkInput) : Json :=
+  let cards := (forkCards fixed i).map fun (r, args) =>
+    Json.arr #[toJson r.id, toJson r.name, toJson args, toJson r.state,
       toJson (if r.state == "error" then [] else r.values)]
-  Json.mkObj [("marker", toJson (i.boundary + 1)), ("repairs", toJson (repairedRows c)), ("cards", toJson cards)]
+  Json.mkObj [("marker", toJson (i.boundary + 1)), ("repairs", toJson (repairedRows (forkCut i))), ("cards", toJson cards)]
+
+def forkView := forkViewOf false
 
 inductive CardCutOp | start (k : Model.CardOccurrence) (head : Model.CallHead) | restart
 

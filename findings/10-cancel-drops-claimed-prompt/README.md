@@ -45,3 +45,5 @@
 | 其余 35 种 | 与修复版一致 | 与原版一致 |
 
 原版 60/60 对应 `runWindow false` 或提交准入模型，修复版 60/60 对应 `runWindow true` 或同一准入模型。`stop_in_window_loses_target`、`stop_in_window_not_linearizable` 描述原版反例；`restoring_cancel_linearizes`、`restoring_cancel_is_cancel_before_claim` 证明修复模型中列出的窗口组合可线性化，含停止时等价于领取前停止。额外的驱动级用例在上述五处逐一切换 `keepInbox`，同时核对两条队列和步骤关闭顺序。扫描要求原版出现该反例、修复版为 0。本次原版观察到 200 次 `cancel-claim`。[Lean 定理](../../lean/model/Model/Proofs/AwaitWindow.lean) · [扫描](../../evidence/shared/crash-prefix-sweep.ts)
+
+**规则定理。** 模型照原版建，修复版是它的 `fixed` 变体。被违反的规则在原版模型上证明为否定（或证明反例运行的结果），反例即上面在真实代码上复现的运行；同一规则在 `fixed` 变体上证明成立：单元 17 [`window_original_fails`](../../lean/properties/turns/unit17-stop-boundary/Unit17/Spec.lean#L54)。

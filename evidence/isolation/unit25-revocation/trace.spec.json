@@ -6,7 +6,8 @@
     "Unit25.Rules.Spec",
     "Unit25.Rules.VisibilitySpec",
     "Unit25.UrlBindsBody",
-    "Unit25.JobRules.Spec"
+    "Unit25.JobRules.Spec",
+    "Unit25.Spec.V1"
   ],
   "entries": [
     {
@@ -15,7 +16,9 @@
       "section": "## Session media references",
       "model": [
         "Unit25.serveSnapshot",
-        "Unit25.Rules.Spec"
+        "Unit25.Rules.Spec",
+        "Unit25.followVersion",
+        "Unit25.Spec.v1_fixed"
       ]
     },
     {
@@ -25,7 +28,9 @@
       "until": "    }",
       "model": [
         "Unit25.serveSnapshot",
-        "Unit25.serveSeparateReads"
+        "Unit25.serveSeparateReads",
+        "Unit25.followVersionOriginal",
+        "Unit25.Spec.v1_original_redirects"
       ]
     },
     {
@@ -35,7 +40,8 @@
       "to": "    'userQuestions/answer',",
       "model": [
         "Unit25.revoke",
-        "Unit25.Rules.VisibilitySpec"
+        "Unit25.Rules.VisibilitySpec",
+        "Unit25.Spec.v2_revocation"
       ]
     },
     {
@@ -45,7 +51,19 @@
       "model": [
         "Unit25.producer",
         "Unit25.observe",
-        "Unit25.JobRules.Spec"
+        "Unit25.JobRules.Spec",
+        "Unit25.Spec.v3_job"
+      ]
+    },
+    {
+      "semantics": "V1 the original versions a local file by its metadata, not its content",
+      "path": "packages/fs/fs-local/src/fsio.ts",
+      "from": "function versionOf(",
+      "until": "}",
+      "model": [
+        "Unit25.metadataVersion",
+        "Unit25.followVersionOriginal",
+        "Unit25.Spec.v1_original_fails"
       ]
     }
   ]

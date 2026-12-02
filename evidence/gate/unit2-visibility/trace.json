@@ -12,7 +12,9 @@
       "lastLine": "`ToolRestriction` applies to the tools a scope inherits: the deployment-global layer plus every ancestor scope on its chain. The registry compiles readonly names into private sets, intersects multiple restrictions, then overlays the scope's OWN registrations, which stay exempt so a delegated child keeps the tools it answers through. A deny-only filter admits later unlisted inherited tools, while an allow-list excludes them."
     },
     "model": [
-      "Unit2.visible"
+      "Unit2.visible",
+      "Unit2.Spec.v3_inherit",
+      "Unit2.Spec.v5_restrict"
     ]
   },
   {
@@ -28,7 +30,8 @@
       "lastLine": "A registration may carry a `when` condition. AgentLoop calls `ctx.tools.resolve()` once per proposed step with the captured model selection; the returned set decides that step's tool declarations, executor sections, and every call in its batch, including PTC program subcalls. `ctx.tools.executable()` applies the set at execution and, without one, excludes conditional registrations. A same-name replacement or a new restriction stops unstarted calls from using an admitted registration, and the loop disposes the set once the step's batch settles."
     },
     "model": [
-      "Unit2.step"
+      "Unit2.step",
+      "Unit2.Spec.v9_snapshot"
     ]
   },
   {
@@ -77,7 +80,8 @@
       "lastLine": "- **restriction / scope-local registration** — a restriction (`tools.restrict`) filters the GLOBAL tool set for one scope (compose by intersection); scope-local registrations are merged after that filter. A filtered-away global tool is absent from the prompt AND refuses execution, indistinguishably from a nonexistent one."
     },
     "model": [
-      "Unit2.visible"
+      "Unit2.visible",
+      "Unit2.Spec.v2_shadow"
     ]
   },
   {
@@ -141,7 +145,8 @@
       "lastLine": "    )"
     },
     "model": [
-      "Unit2.step"
+      "Unit2.step",
+      "Unit2.Spec.v1_duplicate"
     ]
   },
   {
@@ -157,7 +162,8 @@
       "lastLine": "  }"
     },
     "model": [
-      "Unit2.restrictable"
+      "Unit2.restrictable",
+      "Unit2.Spec.v4_invalid"
     ]
   },
   {
@@ -189,7 +195,8 @@
       "lastLine": "  }"
     },
     "model": [
-      "Unit2.viewJson"
+      "Unit2.viewJson",
+      "Unit2.Spec.v8_same_set"
     ]
   },
   {
@@ -257,7 +264,9 @@
       "Unit2.step",
       "Unit2.visible",
       "Unit2.viewJson",
-      "Unit2.snapView"
+      "Unit2.snapView",
+      "Unit2.Spec.v6_undo",
+      "Unit2.Spec.v7_global"
     ]
   }
 ]

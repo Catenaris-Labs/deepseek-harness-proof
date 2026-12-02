@@ -917,6 +917,9 @@ assert.equal(decl(normKey,"LEGAL_API_KEY").initializer.getText(),String.raw`/^[\
 assert.equal(decl(decl(normKey,"normalizeApiKey"),"value").initializer.getText(),"raw.trim()");
 require("./extract-web-payload.cjs")({ts,decl,call,field,sendSearch,searchProvider,searchOptions,transport:apiTransport,
   write:content=>fs.writeFileSync(path.join(out,"WebRequestData.lean"),content)});
+require("./extract-pi-session-audit.cjs")({ts,agent,loop,core:pi("agent/src/agent.ts"),cli:pi("coding-agent/src/main.ts"),sessions,decl,only,call,
+  writeProgram:s=>fs.writeFileSync(path.join(out,"PiFileProgram.ts"),s),
+  writePlan:s=>fs.writeFileSync(path.join(out,"PiFilePlan.lean"),s)});
 require("./extract-pi-replay.cjs")({ts,tree:transform,decl,only,call,field,write:s=>fs.writeFileSync(path.join(out,"PiReplayProgram.ts"),s),writeData:s=>fs.writeFileSync(path.join(out,"PiReplayData.lean"),s),writeControl:s=>fs.writeFileSync(path.join(out,"PiReplayControl.lean"),s)});
 require("./extract-permission-command.cjs")({ts,dsh,decl,only,call,field,write: s=>fs.writeFileSync(path.join(out,"CommandProgram.ts"),s),writeData:s=>fs.writeFileSync(path.join(out,"WebPermissionData.lean"),s)});
 require("./extract-escalation.cjs")({ts,dsh,decl,only,call,field,pinnedText,write: s=>fs.writeFileSync(path.join(out,"EscalationProgram.ts"),s)});

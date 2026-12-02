@@ -35,6 +35,12 @@ PI_AGENT_LOOP="$PI_ROOT/packages/agent/src/agent-loop.ts" ./experiments/permissi
 
 `fork_source_authorized` 给出普通网关调用的授权来源。`other_sessions_private` 证明固定被请求会话的观察，修改其他会话不会改变创建参数。`explicit_cut_private` 还允许改变源会话截断点之后的事件，但需要固定 cwd、已落盘数量和预设。源码用完整 observation 的投影取得预设。定理假设通过 codec 的请求、有效的事件字段、通过迁移预检，以及正常返回的工作区和预设服务。观察边界是 agents.create 收到的创建请求；磁盘持久化、会话发布和随后的工作区绑定各自可能失败。[源码差分](fork-compare.cjs)
 
+## Pi 默认本地分叉文件
+
+Pi 的 SessionManager.createBranchedSession 从叶子沿 parentId 读到根，再反转为文件顺序。它删除路径中的旧标签记录，重新连接保留的条目，并按源码规则改写 compaction 的 firstKeptEntryId。要写入的新标签来自整个会话解析出的标签表。只有目标 ID 在所选路径内的标签会被写入；路径外产生的标签如果指向路径内条目，也属于该条目的可见数据。[文件定理](PiBranchFile.lean)
+
+对两份源文件，若所选叶子及其祖先索引相同，且指向保留 ID 的标签操作序列相同，固定子会话 ID、时钟、目录、原文件路径和生成标签 ID 的选择，source_files_private 证明两边生成相同的完整 JSON 记录，并作出相同的写盘决定。文件历史中出现 user 或 assistant 消息才会立即写盘。定理适用于任意在给定步数内终止的父链，步数可以任取。差分执行原方法、索引重建和文件重写，用内存文件句柄逐行接收 JSONL。它覆盖写入成功时的内容，文件权限、写入失败和崩溃持久性仍依赖文件系统。[源码差分](pi-branch-compare.cjs)
+
 ## DSH 冷恢复
 
 普通会话的冷恢复沿请求 ID 打开写句柄。模型先检查观察到的会话 ID、工作目录、投影是否就绪，以及观察或已发布的会话是否由子 agent 管理。准备成功时，磁盘头也必须匹配目标 ID。固定该会话的输入、服务结果和时钟，改变其他会话的内容不会改变打开的句柄、追加记录或准备出的历史。[冷恢复定理](ColdRestore.lean)

@@ -207,6 +207,22 @@ assert.equal(ret(branch).getText(),"path");
 const nextKey = walk.statement.statements[1].expression.right;
 fn("piFollowParent","parent: string","boolean",lower(nextKey.condition,{"current.parentId":"parent"})+' !== ""');
 
+const piBranchFile = decl(sessions,"createBranchedSession");
+assert.equal(call(piBranchFile,"this.getBranch").arguments[0].getText(),"leafId");
+const retained = only(piBranchFile,n => ts.isIfStatement(n) && n.expression.getText() === 'entry.type === "label"');
+assert.equal(retained.thenStatement.statements.at(-1).getText(),"continue;");
+fn("piSkipBranchRow","kind: string","boolean",lower(retained.expression,{"entry.type":"kind"}));
+const piConversation = call(decl(sessions,"_hasConversation"),"this.fileEntries.some").arguments[0];
+fn("piIsConversation","kind: string, role: string","boolean",lower(piConversation.body,{"e.type":"kind","e.message.role":"role"}));
+const piVersion = decl(sessions,"CURRENT_SESSION_VERSION").initializer.getText();
+fn("piFileVersion","","number",piVersion);
+assert.equal(call(piBranchFile,"labelsToWrite.push").arguments[0].getText(),
+  "{ targetId, label, timestamp: this.labelTimestampsById.get(targetId)! }");
+assert.equal(decl(piBranchFile,"pathEntryIds").initializer.getText(),"new Set(pathWithoutLabels.map((e) => e.id))");
+const branchFlush = only(piBranchFile,n => ts.isIfStatement(n) && n.expression.getText() === "this._hasConversation()");
+assert.ok(call(branchFlush.thenStatement,"this._rewriteFile"));
+assert.equal(call(piBranchFile,"pathWithoutLabels.push").arguments[0].whenFalse.getText(),"{ ...entry, parentId: pathParentId }");
+
 const controller = dsh("api/session-controller/src/index.ts");
 for (const [method, collection] of [["list","items"],["search","result.items"]]) {
   const select = call(decl(controller,method),collection+".filter");

@@ -67,6 +67,10 @@ Pi 的 pi_complete_list_private 连接两种持久存储和 RuntimeCredentials.l
 
 ## DSH 权限预设与本地委托
 
+工具委托需要区分 agent 的创建关系和工具注册表实际使用的作用域关系。`composeFrom` 读取父 agent 保留的预设版本，并把子 agent 的作用域绑定到该版本的键。父子 agent 可以分别位于同一预设之下。`shared_generation_source` 证明一个给定名称解析出的定义恰好来自本作用域的注册，或在无本地注册时来自最近的共享祖先（包括全局表），且每层过滤都允许。定义身份随注册一起比较，同名的两个实现也能区分。[作用域模型与定理](ToolScope.lean)
+
+对于确实形成直接父子链的作用域，`child_execution_bounded` 进一步证明通过直接执行查询的定义要么也能由父作用域执行，要么由子作用域自己注册。这条定理适用于没有传入单步工具集合的 `ToolsService.executable`。创建本地注册的主体是否有权注册、运行中的 `toolSet` 如何由条件选出，以及工具体在 OS 上能做什么，仍需各自验证。源码夹具执行 `composeFrom`、`join`、作用域链读取、过滤、可见视图和直接执行查询，分别比较父、子实际选出的定义。[源码对照](tool-scope-compare.cjs)
+
 `switch_log_provenance` 从同一份请求取出会话 ID 和目标预设。它证明每条已写记录都属于这次查到的会话，网关已按 owner 规则或该会话和动作上的有效授权放行，记录里的值也确实来自所选预设。DSH 按预设名、沙箱模式、审批策略的次序写入有变化的字段。定理允许在任意一次写入后停止。全部写入成功时，`successful_switch_installs_bundle` 证明重放后的两个设置等于目标值。初始状态和恢复分别由 `initial_bundle_from_config` 和 `restore_only_missing` 核查。[预设定理](Presets.lean)
 
 三个字段的变化判断由 LemmaScript 翻译。会话查找、同步投影视图、可选 Auto 注册、预设表查找和已写事件前缀用 Lean 表达。输入从经过 codec 的请求开始，主体、策略回调、两次状态读取、追加结果取各自观察点的值。预设查找以表项、已登记的 Auto 或查无此项为值域。检查器从固定 base 配置读取预设表。差分程序执行源码中的网关、策略判断、会话 resolver、预设服务、两个 setter 和事件折叠器，对照会话 ID、全部变更记录和成功返回的预设名。[源码对照](preset-compare.cjs)

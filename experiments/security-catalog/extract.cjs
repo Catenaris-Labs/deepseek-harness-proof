@@ -96,6 +96,28 @@ const view = only(tools,n => ts.isMethodDeclaration(n) && n.name.getText() === "
 const inherit = only(view,n => ts.isIfStatement(n) && n.expression.getText().includes("layers.every"));
 assert.equal(inherit.expression.getText(),"layers.every(layer => layer.admits(name))");
 fn("dshInherited","layers: boolean[]","boolean","layers.every(layer => layer)");
+const chainOf = decl(dsh("core/scope/src/index.ts"),"scopeChainOf");
+assert.equal(chainOf.body.statements[1].getText(),"for (let cursor = key; cursor !== undefined; cursor = scopeParents.get(cursor)) chain.push(cursor)");
+const store = dsh("core/scope/src/store.ts");
+const gather = only(decl(store,"chainLayers"),ts.isForOfStatement);
+assert.equal(gather.expression.getText(),"scopeChainOf(scope).reverse()");
+assert.equal(call(gather,"this.scoped.get").arguments[0].getText(),"key");
+const layersLoop = view.body.statements[3];
+assert.equal(layersLoop.statement.statements[0].getText(),"if (layer === own) continue");
+assert.equal(call(layersLoop,"inherited.set").arguments.map(a=>a.getText()).join(","),"name,registration");
+const ownLayer = view.body.statements.at(-2);
+assert.equal(ownLayer.expression.getText(),"own !== undefined");
+assert.equal(call(ownLayer,"visible.set").arguments[1].getText(),"registration.definition");
+assert.equal(call(ownLayer,"registrations.set").arguments[1].getText(),"registration");
+const registry = dsh("preset/agent-preset-registry/src/index.ts");
+const composeFrom = decl(registry,"composeFrom");
+assert.equal(call(composeFrom,"this.generationFor").arguments[0].getText(),"parent");
+assert.deepEqual(call(composeFrom,"this.join").arguments.map(a=>a.getText()),["ctx","key","generation"]);
+assert.deepEqual(call(decl(registry,"join"),"bindScopeParent").arguments.map(a=>a.getText()),["key","generation.key"]);
+assert.equal(call(decl(registry,"generationFor"),"this.generations.get").arguments[0].getText(),"parent");
+const execLookup = decl(tools,"executable").body.statements;
+assert.equal(execLookup[0].getText(),"if (toolSet !== undefined) return toolSet.view(scope).get(name)");
+assert.equal(execLookup.at(-1).expression.getText(),"view.registrations.get(name)?.when === undefined ? view.visible.get(name) : undefined");
 const access = dsh("api/remote-access/src/index.ts");
 fn("dshSameResource","leftKind: string, leftId: string, rightKind: string, rightId: string","boolean",
   lower(ret(decl(access,"sameResource")),{"left.kind":"leftKind","left.id":"leftId","right.kind":"rightKind","right.id":"rightId"}));

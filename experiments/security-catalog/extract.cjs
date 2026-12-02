@@ -651,4 +651,33 @@ fn("zipCompletedBlock","tag: string, chunk: string","boolean",lower(streamCondit
 assert.deepEqual(call(decl(zipArchive,"collectAttachmentRefs"),"images.set").arguments.map(n=>n.getText()),["String(ref.attachmentId)","ref"]);
 assert.deepEqual(call(decl(zipArchive,"collectAttachmentRefs"),"files.set").arguments.map(n=>n.getText()),
   ['`\${String(ref.attachmentId)}\\u0000\${ref.name}`',"ref"]);
+const commands = dsh("api/session-controller/src/commands.ts");
+const fork = decl(commands,"fork");
+assert.equal(call(fork,"this.ctx.sessionQuery.observeSession").arguments[0].getText(),"request.sessionId");
+assert.deepEqual(call(fork,"buildForkSeed").arguments.map(a=>a.getText()),["source.events","boundary"]);
+const createFork = call(fork,"this.ctx.agents.create").arguments[0];
+assert.equal(field(field(createFork,"parentSource"),"sessionId").getText(),"request.sessionId");
+assert.equal(field(createFork,"inheritedEventCount").getText(),"SessionLogOffset(boundary + 1)");
+assert.equal(call(fork,"this.agents.presetForObservation").arguments[0].getText(),"source");
+assert.equal(decl(dsh("api/session-controller/src/agent.ts"),"presetForObservation").body.statements.at(-1).expression.getText(),
+  "observation.projections.values.agentPreset ?? undefined");
+const cut = decl(commands,"latestCompletedPrefixBoundary");
+assert.equal(call(cut,"events.findLast").arguments[0].getText(),"event => event.type === 'turn/end'");
+const cutLoop = only(cut,ts.isForOfStatement);
+fn("forkStopsTail","tag: string, op: string","boolean",lower(cutLoop.statement.statements[0].expression,
+  {"next.type":"tag","next.surfaceOp":"op"}));
+const forkSeed = decl(dsh("core/session/src/fork.ts"),"buildForkSeed");
+assert.deepEqual(call(forkSeed,"events.slice").arguments.map(a=>a.getText()),["0","boundary + 1"]);
+assert.deepEqual(call(forkSeed,"openTurnClosers").arguments.map(a=>a.getText()),["prefix","{ kind: 'forked' }"]);
+const seedMarker = call(forkSeed,"prefix.push").arguments[0];
+assert.equal(field(seedMarker,"time").getText(),"events[boundary]!.time");
+const repairSrc = dsh("core/session/src/repair.ts");
+const forkText = field(only(decl(repairSrc,"CLOSER_TEXT"),n=>ts.isObjectLiteralExpression(n) && n.properties.some(p=>p.name?.getText()==="forked")),"forked");
+for(const [f,n] of [["started","forkStartedText"],["notStarted","forkNotStartedText"]])
+  fn(n,"","string",str(field(forkText,f)));
+const observeCall = decl(repairSrc,"observe");
+const resolveCall = only(observeCall,n=>ts.isIfStatement(n)&&n.expression.getText().includes("entry.turn ==="));
+fn("forkEndsCall","op: string, present: boolean, turn: number, step: number, actualTurn: number, actualStep: number","boolean",
+  lower(resolveCall.expression,{"event.surfaceOp":"op","entry !== undefined":"present","entry.turn":"turn","event.data.turn":"actualTurn",
+    "entry.step":"step","event.data.step":"actualStep"}));
 fs.writeFileSync(path.join(out,"SecurityProgram.ts"),lines.join("\n")+"\n");

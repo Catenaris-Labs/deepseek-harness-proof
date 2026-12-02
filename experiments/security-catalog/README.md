@@ -29,6 +29,12 @@ PI_AGENT_LOOP="$PI_ROOT/packages/agent/src/agent-loop.ts" ./experiments/permissi
 
 循环与外部服务需要额外适配。网关的同步删除和后续查表建模为单个事件的在册状态；单次回调间的并发按 JS 事件循环的先后顺序量化。远端条件回调抽象为缺席、返回或抛错。会话索引读建模为纯查表，保留祖先链的次序。字符串预览的切片和重复按码点列表解释。源码摘要、AST 检查和运行对照只支撑这些对应关系；把 TypeScript 运行的全部行为精化到 Lean 仍是独立的证明义务。网络、文件持久化与操作系统权限也位于这一步之外。
 
+## DSH 会话分叉
+
+`session/fork` 用同一份请求的会话 ID 查权限、读取源会话，并把它写入新会话的 parentSource。显式 atSeq 是包含该事件的截断点。省略时，从最后一个 turn/end 向后保留独立事件，遇到下一轮输入或收件箱边界就停止。`creation_uses_source_prefix` 证明继承区恰好是前 cut+1 个源事件，可共享的持久化前缀还受到源快照中已落盘数量的限制。新种子随后加入带 inherited 标记的边界事件，并根据已复制的历史合成缺失工具结果、步骤结束和回合结束。`recovered_start_has_log_evidence` 证明恢复器保留的每个工具开始序号在已观察事件里都有相同调用 ID 的 tool/call 记录。[分叉定理](Fork.lean)
+
+`fork_source_authorized` 给出普通网关调用的授权来源。`other_sessions_private` 证明固定被请求会话的观察，修改其他会话不会改变创建参数。`explicit_cut_private` 还允许改变源会话截断点之后的事件，但需要固定 cwd、已落盘数量和预设。源码用完整 observation 的投影取得预设。定理假设通过 codec 的请求、有效的事件字段、通过迁移预检，以及正常返回的工作区和预设服务。观察边界是 agents.create 收到的创建请求；磁盘持久化、会话发布和随后的工作区绑定各自可能失败。[源码差分](fork-compare.cjs)
+
 ## DSH 的 ZIP 会话导出
 
 浏览器 ZIP 导出在 URL 参数省略 `includeDescendants` 或取值为 `false` 时，只选取请求中的根会话。即使其他会话的存在性、父子关系、全部日志或未引用附件发生变化，固定根日志和它引用的对象，各逻辑归档条目仍相同。这个默认部署结论由 `root_only_archive_private` 给出。[组合定理](ZipAttachments.lean)

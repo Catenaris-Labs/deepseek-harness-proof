@@ -149,12 +149,13 @@ private theorem collect_target (sid : String) (before after : IdGroups) (rs : Li
       subst rs
       exact List.mem_append_right _ (ih _ t)
 
-theorem gate_covers_target (sid : String) (before after : IdGroups) (available : Bool)
-    (snap : Snapshot) (granted : gate false action (resources sid before after) available snap = true) :
-    available = true ∧ ∃ i, permittedAt snap action i (session sid) := by
+theorem ordinary_gate_covers_session (endpoint : String) (ordinary : endpoint ≠ "remoteAccess/follow")
+    (sid : String) (before after : IdGroups) (available : Bool)
+    (snap : Snapshot) (granted : gate false endpoint (resources sid before after) available snap = true) :
+    available = true ∧ ∃ i, permittedAt snap endpoint i (session sid) := by
   obtain ⟨rs,hr,ha,all⟩ : ∃ rs, callResources (resources sid before after) = some rs ∧
-      available = true ∧ ∀ i r, rs[i]? = some r → permittedAt snap action i r := by
-    simpa [gateway_iff,action] using granted
+      available = true ∧ ∀ i r, rs[i]? = some r → permittedAt snap endpoint i r := by
+    simpa [gateway_iff,ordinary] using granted
   unfold callResources at hr
   cases hc : collectGroups (resources sid before after) with
   | none => simp [hc] at hr
@@ -167,6 +168,11 @@ theorem gate_covers_target (sid : String) (before after : IdGroups) (available :
       subst rs
       obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp mem
       exact ⟨ha,i,all i _ hi⟩
+
+theorem gate_covers_target (sid : String) (before after : IdGroups) (available : Bool)
+    (snap : Snapshot) (granted : gate false action (resources sid before after) available snap = true) :
+    available = true ∧ ∃ i, permittedAt snap action i (session sid) :=
+  ordinary_gate_covers_session action (by decide) sid before after available snap granted
 
 /-- n is the number of append calls which committed before a setter or
 observer stopped execution. A failure can leave an authorized prefix. -/

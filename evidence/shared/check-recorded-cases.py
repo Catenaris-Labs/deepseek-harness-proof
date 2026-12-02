@@ -98,20 +98,10 @@ def check_job_crash(host, baseline):
                        cwd=host, check=True)
         print("jobs-local patched: same-process resume preserved the live job until its sole producer settlement",
               flush=True)
-    env = {**os.environ, "DSH_UNIT38_UPSTREAM": str(host), "DSH_JOB_AUDIT_BASELINE": baseline}
-    if baseline == "patched":
-        subprocess.run(["sh", ROOT / "evidence/recovery/unit38-job-host-crash/run.sh"], check=True, env=env)
-        return
-    # The original leaves a running job unsettled (issue 9), so it is recorded, not compared;
-    # check-component-judges compares and judges both versions' recordings.
-    with tempfile.TemporaryDirectory() as scratch:
-        recording = Path(scratch) / "job-crash.jsonl"
-        subprocess.run(["sh", ROOT / "evidence/recovery/unit38-job-host-crash/run.sh"], check=True,
-                       env={**env, "SMH_MODE": "record", "SMH_FLAG": "--observe", "SMH_RECORD": str(recording)})
-        rows = [json.loads(line) for line in recording.read_text().splitlines()]
-        if len(rows) != 4 or any("output" not in row for row in rows):
-            raise ValueError(f"unit 38 original: expected four recorded observations, got {rows}")
-    print("unit 38 original: four job-crash observations recorded", flush=True)
+    # The suite compares with the model of the checkout it runs on: the original, or the
+    # fork's `fixed` variant (run.sh selects it).
+    subprocess.run(["sh", ROOT / "evidence/recovery/unit38-job-host-crash/run.sh"], check=True,
+                   env={**os.environ, "DSH_UNIT38_UPSTREAM": str(host), "DSH_JOB_AUDIT_BASELINE": baseline})
 
 
 def sweep_crash_prefixes(host, patched):

@@ -49,7 +49,7 @@ theorem cold_job_ignores_stale_producer (s : JobRecoveryState) (events : List Jo
 def bufferRefinement (initial : JobRecoveryState) : Smh.Refinement
     (⟨initial,step⟩ : Smh.Machine JobRecoveryState JobRecoveryEvent) (Model.followBuffer (bufferView initial)) where
   state := bufferView
-  event | .append x => some (.append x) | .finish .. => some .finish | .crash => some .crash | .saveRead _ => none
+  event | .append x => some (.append x) | .finish .. => some .finish | .crash => some .crash | .saveRead _ | .stopTurn => none
   init := rfl
   step s e := by
     cases e <;> cases live : s.live <;> cases settled : s.history.settlement <;>

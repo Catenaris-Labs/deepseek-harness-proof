@@ -27,6 +27,18 @@ structure JobRecoveryState where
 /-- The local backend loses its registry and ring. Recovery serves the committed journal. -/
 def restart (s : JobRecoveryState) : JobRecoveryState := { s with live := false, ring := [] }
 
+/-- The implementation the model follows: the original `2e39e70`, or the fixed fork `254a15c`. -/
+inductive Variant | original | fixed
+  deriving DecidableEq
+
+/-- Writable resume of a Session after a crash. The original resumes the Session and records
+nothing for its jobs (`jobs-local` resume at `2e39e70`). The fork's fix (`805a09f`, "Settle
+interrupted local jobs on writable resume") appends one `interrupted` settlement for a
+registration the crash left open; a settled registration is left as it is. -/
+def adopt : Variant → JobRecoveryState → JobRecoveryState
+  | .original, s => s
+  | .fixed, s => if s.history.settlement.isNone then { s with history.settlement := some "interrupted" } else s
+
 /-- A follow operation requires a live record even when history contains its ID. -/
 def retained (id : Model.JobId) (s : JobRecoveryState) : Option (List String) :=
   Model.acceptedValue (s.live && s.history.id == id) s.ring
@@ -41,11 +53,14 @@ def inlineOutput (limit : Nat) (header : String) (ring remaining : List String) 
   let notice := header ++ (if body.isEmpty then ". No new output." else ". Output:\n" ++ (body.dropSuffix "\n").toString)
   if 0 < limit ∧ (String.join ring).utf8ByteSize ≤ limit ∧ notice.utf8ByteSize ≤ limit then remaining else []
 
+/-- `stopTurn` is the user stopping the Turn that started the job: the original's Turn
+cancellation does not reach `jobs-local`, whose jobs belong to the Session. -/
 inductive JobRecoveryEvent | append (chunk : String) | saveRead (count : Nat)
-  | finish (status header : String) (budget : Nat) | crash
+  | finish (status header : String) (budget : Nat) | crash | stopTurn
 
 def step (s : JobRecoveryState) : JobRecoveryEvent → JobRecoveryState
   | .crash => restart s
+  | .stopTurn => s
   | .append x => if s.live && s.history.settlement.isNone then {s with ring := s.ring ++ Model.jobChunk x} else s
   | .saveRead count =>
     if s.live then {s with history.saved := s.history.saved ++ (unread s).take count} else s

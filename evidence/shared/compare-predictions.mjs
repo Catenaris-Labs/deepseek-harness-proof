@@ -21,6 +21,9 @@ import { serveProbe } from './probe-stream.mjs'
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const mode = process.env.SMH_MODE
 const selected = process.env.SMH_FLAG
+// A unit whose fork differs by design has a `fixed` model variant; its run.sh names it
+// when the suite runs on the fork, so a direct comparison uses that variant.
+const variant = process.env.SMH_MODEL_VARIANT ? [process.env.SMH_MODEL_VARIANT] : []
 
 /** Lean judge of unit `number`, wherever its topic folder places its package. */
 export function judgeBinary(number, name) {
@@ -92,7 +95,7 @@ export async function compareInputs(binary, flag, inputs, observe) {
   for (let start = 0; start < inputs.length; start += 128) {
     const batch = inputs.slice(start, start + 128)
     const request = batch.map((input, i) => JSON.stringify({ id: start + i, input })).join('\n') + '\n'
-    const lines = execFileSync(fileURLToPath(binary), [flag], { input: request, encoding: 'utf8' }).trimEnd().split('\n')
+    const lines = execFileSync(fileURLToPath(binary), [flag, ...variant], { input: request, encoding: 'utf8' }).trimEnd().split('\n')
     assert.equal(lines.length, batch.length)
     for (const [i, input] of batch.entries()) {
       const row = JSON.parse(lines[i])

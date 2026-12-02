@@ -2,16 +2,65 @@
   "unit": "evidence/recovery/unit38-job-host-crash",
   "rules": "spec/recovery/unit38-job-host-crash.md",
   "rulesSemantics": "J1–J4 rules snapshot",
-  "rulesModel": ["Unit38.judge", "Unit38.observe", "Unit38.Rules.Spec"],
+  "rulesModel": [
+    "Unit38.judge",
+    "Unit38.observe",
+    "Unit38.Rules.Spec",
+    "Unit38.Spec.J3"
+  ],
   "entries": [
-    {"semantics": "J1 a job outlives the Turn that started it", "path": "packages/jobs/jobs-local/README.md",
-     "section": "### Lifecycle", "model": ["Unit38.step", "Unit38.Rules.j1"]},
-    {"semantics": "J2 J3 registration and settlement records in the Session log", "path": "packages/jobs/jobs-local/README.md",
-     "section": "### Session timing records", "model": ["Unit38.beforeCrash", "Unit38.Rules.recordOk"]},
-    {"semantics": "J4 a restart drops the live registry and buffers", "path": "packages/jobs/jobs-local/README.md",
-     "section": "### What can go wrong", "model": ["Unit38.restart", "Unit38.retained", "Unit38.Rules.coldOk"]},
-    {"semantics": "J2 a kill records its cause; a settlement is recorded once", "path": "packages/jobs/jobs-local/src/index.ts",
-     "from": "  private killJob(job: TrackedJob, reason?: string): 'requested' | 'already-finished' {", "until": "  }",
-     "model": ["Unit38.step", "Unit38.Rules.settlementOk"]}
+    {
+      "semantics": "J1 a job outlives the Turn that started it",
+      "path": "packages/jobs/jobs-local/README.md",
+      "section": "### Lifecycle",
+      "model": [
+        "Unit38.step",
+        "Unit38.Spec.j1_stop_keeps_job",
+        "Unit38.Rules.j1"
+      ]
+    },
+    {
+      "semantics": "J2 J3 registration and settlement records in the Session log",
+      "path": "packages/jobs/jobs-local/README.md",
+      "section": "### Session timing records",
+      "model": [
+        "Unit38.beforeCrash",
+        "Unit38.Spec.j2_record_survives_crash",
+        "Unit38.Spec.j3_original_fails",
+        "Unit38.Rules.recordOk"
+      ]
+    },
+    {
+      "semantics": "J4 a restart drops the live registry and buffers",
+      "path": "packages/jobs/jobs-local/README.md",
+      "section": "### What can go wrong",
+      "model": [
+        "Unit38.restart",
+        "Unit38.retained",
+        "Unit38.Spec.j4_no_live_job",
+        "Unit38.Rules.j4"
+      ]
+    },
+    {
+      "semantics": "J2 a kill records its cause; a settlement is recorded once",
+      "path": "packages/jobs/jobs-local/src/index.ts",
+      "from": "  private killJob(job: TrackedJob, reason?: string): 'requested' | 'already-finished' {",
+      "until": "  }",
+      "model": [
+        "Unit38.step",
+        "Unit38.Rules.settlementOk"
+      ]
+    },
+    {
+      "semantics": "J3 writable resume: the original records nothing for open registrations; the fork settles them",
+      "path": "packages/jobs/jobs-local/src/index.ts",
+      "from": "    this.hub = new JobEventHub(this.layers",
+      "to": "ctx.effect(() => () => this.disposeAll(), 'jobs teardown')",
+      "model": [
+        "Unit38.adopt",
+        "Unit38.Spec.j3_original_counterexample",
+        "Unit38.Spec.j3_fixed"
+      ]
+    }
   ]
 }

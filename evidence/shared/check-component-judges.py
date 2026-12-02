@@ -459,8 +459,9 @@ COMPARISONS = {
                adapter=None, judge="judge-observe", cases=4,
                observe=["accepted", "readSaved", "cancelled", "afterStop", "killed", "follow", "turnEnds", "requests",
                         "disk", "frames", "cold", "runs", "processes", "requestsAfterCrash", "providerErrors"],
-               # Issue 9: a job still running at the crash gets no settlement record.
-               expect={"original": (1, lambda row: row["input"]["mode"] == "running", 1)},
+               # Issue 9: a job still running at the crash gets no settlement record. The model
+               # follows the original, so only the judge rejects it; the fork has a `fixed` variant.
+               expect={"original": (1, lambda row: row["input"]["mode"] == "running", 0)}, variant=True,
                **{"with": ["evidence/recovery/unit21-host-crash-recovery"]}),
     "43": dict(unit="evidence/turns/unit43-external-stop", e2e="run.sh", flag="--observe",
                binary="lean/properties/turns/unit43-external-stop/.lake/build/bin/unit43-judge",
@@ -553,16 +554,20 @@ def observed(c):
     return c.get("observe") or (["steps"] if "--steps-output" in (c["adapter"] or []) else ["value"])
 
 
-def semantics_command(c):
+def semantics_command(c, label=""):
     lean = str(ROOT / c["binary"])
+    # The model follows the original; a unit whose fork differs by design names a `fixed`
+    # model variant, which the fork's checkout is compared with.
+    variant = ["fixed"] if c.get("variant") and label.startswith("patched") else []
     # `adapter` None: the Lean entry already speaks smh's object representation.
-    return ["python3", str(ADAPTER), *c["adapter"], lean, c["flag"]] if c["adapter"] is not None else [lean, c["flag"]]
+    return (["python3", str(ADAPTER), *c["adapter"], lean, c["flag"], *variant] if c["adapter"] is not None
+            else [lean, c["flag"], *variant])
 
 
 def config_for(name, label, host, cases_file, judge=None, live=True):
     c = COMPARISONS[name]
     config = {"cases": cases_file, "recorded": "recorded-" + label, "compareErrors": True,
-              "semantics": shlex.join(semantics_command(c)),
+              "semantics": shlex.join(semantics_command(c, label)),
               # Rule judges read the smh representation directly.
               "judge": shlex.join([str(ROOT / c["binary"]), judge or c["judge"]])}
     config["observe"] = observed(c)

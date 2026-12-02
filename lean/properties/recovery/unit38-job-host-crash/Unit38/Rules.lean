@@ -72,26 +72,34 @@ def j1 (i : Input) (o : Json) : Bool :=
 
 def j2 (i : Input) (o : Json) : Bool := get o "readSaved" == yes && recordOk i (get o "disk") false
 
-/-- J3 J4 on each cold boot: no live job, the old prefix, and one interrupted settlement
-for a job that had only a registration, appended at adoption and never repeated. -/
-def coldOk (i : Input) (first : Bool) (c : Json) : Bool :=
+/-- J3 on each cold boot: a job that had only a registration at the crash gets one
+`interrupted` settlement when the Session is adopted, and no further one at the next boot. -/
+def coldSettled (i : Input) (first : Bool) (c : Json) : Bool :=
   let running := i.mode == "running"
-  get c "complete" == yes && get c "prefixKept" == yes && get c "listed" == no && get c "rosterEmpty" == yes &&
-    get c "followMissing" == yes && get c "killMissing" == yes && get c "running" == no &&
-    get c "retried" == Json.mkObj [("accepted", yes)] && get c "sameRepair" == yes &&
+  get c "sameRepair" == yes &&
     get c "repairs" == nat (if running then 1 else 0) &&
     get c "servedRepairs" == nat (if running && !first then 1 else 0) &&
     get c "diskRepairs" == nat (if running && !first then 1 else 0) &&
     recordOk i (get c "history") (running && !first)
 
-def j34 (i : Input) (o : Json) : Bool :=
-  (match arr (get o "cold") with | [a, b] => coldOk i true a && coldOk i false b | _ => false) &&
+def j3 (i : Input) (o : Json) : Bool :=
+  match arr (get o "cold") with | [a, b] => coldSettled i true a && coldSettled i false b | _ => false
+
+/-- J4 on each cold boot: no live job, the old prefix kept, the producer not rerun and no
+new model request. -/
+def coldLive (c : Json) : Bool :=
+  get c "complete" == yes && get c "prefixKept" == yes && get c "listed" == no && get c "rosterEmpty" == yes &&
+    get c "followMissing" == yes && get c "killMissing" == yes && get c "running" == no &&
+    get c "retried" == Json.mkObj [("accepted", yes)]
+
+def j4 (o : Json) : Bool :=
+  (match arr (get o "cold") with | [a, b] => coldLive a && coldLive b | _ => false) &&
     get o "runs" == Json.arr #[Json.arr #[str "first", yes]] && get o "processes" == nat 3 &&
     get o "requestsAfterCrash" == nat 0 && get o "providerErrors" == Json.arr #[] &&
     (arr (get o "frames")).all (fun f => get f "runs" == Json.arr #[Json.arr #[str "first", yes]] &&
       get f "saved" == strs ["read"])
 
-def Spec (i : Input) (o : Answer) : Prop := (j1 i o && j2 i o && j34 i o) = true
+def Spec (i : Input) (o : Answer) : Prop := (j1 i o && j2 i o && j3 i o && j4 o) = true
 
 instance (i : Input) (o : Answer) : Decidable (Spec i o) := by unfold Spec; infer_instance
 

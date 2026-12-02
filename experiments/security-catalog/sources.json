@@ -33,6 +33,8 @@
   "dsh:packages/session-query/session-query-sqlite/src/index.ts": "e4f49d404fa77c1b868a096e51252329be07752db8750cb85c8fa15d2eeca321",
   "dsh:packages/session-query/session-query/src/index.ts": "c557340fd2e7b5f2e6ce13a30baaa4e690da2f4e0bde35b0a963a748981e43ff",
   "dsh:packages/session-query/session-query/src/tracing.ts": "f63d528f4e31bbf7bb79c9add03095885e87f1ecf71c6aeaee01d509639ea60a",
+  "dsh:packages/session/session-checkpoint-policy/src/index.ts": "2b93aae29cfb0b5757656f4e2e54c21d2ab5c11c1bccaed014735ecb9685fe35",
+  "dsh:packages/session/session-persistence-jsonl/src/index.ts": "d5e518979727457f2dd32ffc0465839188c09d7b8c13a05501ba8c748693049a",
   "dsh:packages/session/session-persistence-jsonl/src/storage.ts": "8ed946abaa2484648c6a250b760abcad7c2aead2f384df591d10adeb6fef1927",
   "dsh:packages/session/session-persistence/src/storage-contract.ts": "062911ece08832418f2fd0dc8fabdd8848897de6b2d97bc7fca54a634e0c99bd",
   "dsh:packages/subagent/subagent/src/child-agent.ts": "8124eb5650b983227c696e69b912ff3ea68c7ee3a27dfd69edb36bc2cdafb36a",

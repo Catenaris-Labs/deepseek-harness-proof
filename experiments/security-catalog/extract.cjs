@@ -717,4 +717,58 @@ assert.ok(call(cold,"handle.append").end < stage.pos);
 const moveSource = decl(dsh("core/session/src/types.ts"),"queuedMoveSource");
 assert.equal(decl(moveSource,"queued").initializer.getText(),"queue[from]");
 assert.equal(ret(moveSource).getText(),"queued");
+for (const [id,pkg] of [["session-checkpoint-policy","@deepseek-ai/dsh-session-checkpoint-policy"],
+                          ["session-persistence-jsonl","@deepseek-ai/dsh-session-persistence-jsonl"]]) {
+  assert.ok(base.includes("    - id: "+id+"\n      name: '"+pkg+"'\n"));
+  assert.ok(!webProfile.includes("    - id: "+id+"\n"));
+}
+const checkpoint = dsh("session/session-checkpoint-policy/src/index.ts");
+const hookFor = event => only(decl(checkpoint,"apply"), n => ts.isCallExpression(n) &&
+  n.expression.getText() === "ctx.on" && n.arguments[0].text === event).arguments[1];
+const toolBarrier = hookFor("tools/execute").body.statements;
+assert.equal(toolBarrier.length,4);
+assert.equal(ret(toolBarrier[0]).getText(),"next()");
+fn("skipToolCheckpoint","agent: boolean, nested: boolean","boolean",lower(toolBarrier[0].expression,
+  {"exec.agent === undefined":"!agent","exec.parent !== undefined":"nested"}));
+assert.equal(toolBarrier[1].getText(),"await ctx.sessions.flush(exec.agent.session)");
+assert.equal(toolBarrier[2].expression.getText(),"exec.signal.aborted");
+assert.equal(ret(toolBarrier[2]).getText(),"abortedBeforeDispatchResult()");
+assert.equal(toolBarrier[3].getText(),"return next()");
+const streamBarrier = hookFor("llm/stream").body.statements;
+assert.equal(streamBarrier[0].expression.getText(),"options.sessionId === undefined");
+assert.equal(streamBarrier[2].expression.getText(),"session === undefined ? next() : afterCheckpoint(ctx, session, next)");
+assert.ok(decl(checkpoint,"afterCheckpoint").getText().includes("await ctx.sessions.flush(session)\n    yield* next()"));
+assert.deepEqual(hookFor("agent/pre-step").body.statements.map(n=>n.getText()),["await ctx.sessions.flush(agent.session)","return next()"]);
+const flushStore = decl(dsh("core/session/src/index.ts"),"flush");
+assert.equal(call(flushStore,"this.liveEntryFor").arguments[0].getText(),"session");
+assert.equal(call(flushStore,"Promise.allSettled").arguments[0].expression.getText(),"callbacks.map");
+assert.equal(call(flushStore,"results.find").arguments[0].body.getText(),"result.status === 'rejected'");
+assert.equal(flushStore.body.statements.at(-1).getText(),"return callbacks.length > 0");
+const disk = dsh("session/session-persistence-jsonl/src/index.ts");
+const appendLines = decl(disk,"appendLines"), firstFile = decl(disk,"materializePosix");
+const writeTemp = decl(disk,"writeSyncedTempFile");
+const dirSyncs = firstFile.body.statements.filter(n=>n.getText().startsWith("await this.syncDirPosix("));
+assert.deepEqual(dirSyncs.map(n=>n.expression.expression.arguments[0].getText()),["dirname(this.root)","this.root","project","dir"]);
+function awaitCallIn(method,callee) {
+  const c = call(method,callee);
+  assert.ok(ts.isAwaitExpression(c.parent),callee);
+  return c;
+}
+const diskBatch = decl(disk,"persistBatch");
+const choosesAppend = only(diskBatch,ts.isIfStatement);
+assert.equal(choosesAppend.expression.getText(),"isMaterialized");
+awaitCallIn(choosesAppend.thenStatement,"this.appendLines");
+awaitCallIn(choosesAppend.elseStatement,"this.materialize");
+assert.ok(call(decl(disk,"materialize"),"this.materializePosix"));
+awaitCallIn(decl(disk,"syncDirPosix"),"handle.sync");
+trace("checkpointAppendOps",[[awaitCallIn(appendLines,"handle.writeFile"),"write"],[awaitCallIn(appendLines,"handle.sync"),"file-sync"]]);
+const tempCall = awaitCallIn(firstFile,"this.writeSyncedTempFile");
+const tempSteps = [[awaitCallIn(writeTemp,"handle.writeFile"),"write"],[awaitCallIn(writeTemp,"handle.sync"),"file-sync"]];
+assert.ok(tempSteps[0][0].end < tempSteps[1][0].pos);
+const publishLink = awaitCallIn(firstFile,"link");
+assert.ok(tempCall.end < publishLink.pos);
+trace("checkpointFirstOps",[[dirSyncs[0],"root-parent-sync"],[dirSyncs[1],"root-sync"],[dirSyncs[2],"project-sync"],
+  [tempCall,"temp-file"],[publishLink,"link"],[dirSyncs[3],"session-dir-sync"]]);
+// Insert the successful temp-file sync between the temp write and publication.
+fn("checkpointTempOps","","string[]",JSON.stringify(tempSteps.map(x=>x[1])));
 fs.writeFileSync(path.join(out,"SecurityProgram.ts"),lines.join("\n")+"\n");

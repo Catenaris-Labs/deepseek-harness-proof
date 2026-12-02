@@ -93,9 +93,15 @@ Pi 的 pi_complete_list_private 连接两种持久存储和 RuntimeCredentials.l
 
 ## DSH 审计记录的写入确认
 
-[JSONL 队列定理](AuditQueue.lean)从已经路由到写句柄的事件开始，分开记录已获后台写入确认的前缀、正在写的批次和仍在缓冲区的后缀。history_run 对任意有限的发布、开始写、确认和失败顺序证明三段连接始终保持原事件次序和重复次数。失败时整批排回在写期间新事件的前面。tool_start_after_drain 证明一次覆盖该记录的 drain 排空后，开始记录已在确认前缀。publish_ack_unchanged 证明仅发布事件时确认前缀保持原值。原生工具执行没有等候这个 drain。
+[JSONL 队列定理](AuditQueue.lean)从已经路由到写句柄的事件开始，分开记录已获后台写入确认的前缀、正在写的批次和仍在缓冲区的后缀。history_run 对任意有限的发布、开始写、确认和失败顺序证明三段连接始终保持原事件次序和重复次数。失败时整批排回在写期间新事件的前面。tool_start_after_drain 证明一次覆盖该记录的 drain 排空后，开始记录已在确认前缀。publish_ack_unchanged 证明仅发布事件时确认前缀保持原值。默认本地部署还装载检查点插件，把这条队列性质用于顶层工具体和模型请求。
 
 [对照程序](writer-compare.cjs)执行固定版本 JsonlSessionHandle 的入队、并发复用、后台 drain、连续序号检查和写入后游标更新。只用内存存储和受控 Promise 模拟底层写入，每一步核对顺序、缓冲区、在写批次以及确认游标。底层文件系统对 persistBatch 返回值的兑现、进程外副作用和物理掉电恢复不在该队列定理中。
+
+固定版本的 base 同时装载 session-persistence-jsonl 和 session-checkpoint-policy。runGroup 先用 settlement.start 记录 tool/call，再准备和分派；tools/execute 在顶层有 agent 时等待 sessions.flush，随后再检查取消。flush 要等待已分派的所有监听器结算。活动写句柄按会话 ID 接收 session/event，并在 session/flush 中依次等待 drainLive 和句柄 flush。没有监听器时 Store.flush 返回 false，插件仍然前进；监听器在场而没有对应写句柄时也会正常返回。[默认配置](../../upstream/packages/bundle/base/cordis.patch.yml) · [工具检查点](../../upstream/packages/session/session-checkpoint-policy/src/index.ts)
+
+top_level_start_before_body 把审批、原生调度、检查点和确认前缀接起来。对已路由的开始事件，进入工具体时即使又发生其他追加或失败重试，开始记录仍在确认前缀。top_level_start_has_synced_batch 进一步定位本次发布后真正成功的批次，即使过去的前缀中已有值相同的记录也成立。对 POSIX JSONL，已有文件要求 writeFile 和文件 sync 都成功；新文件另外需要临时文件发布和会话目录同步。model_request_prefix 证明活动会话首次向下游请求模型数据前，检查点已覆盖先前的日志前缀。[组合定理](Checkpoint.lean)
+
+差分通过实际注册的检查点与存储监听器，执行原生工具入口、SessionStore.flush、JSONL 写句柄和 POSIX 写入方法。内存文件句柄可以挂起或拒绝指定的写入、文件同步、发布或目录同步，逐项检查下游进入次数、已确认批次和缓冲区。该模型以正确路由的记录为起点，编码、映射到物理路径及操作系统同步承诺是外部条件；嵌套调用依赖外层记录，无 agent 的调用没有这一检查点。Windows 的文件发布实现另行处理。[源码对照](checkpoint-compare.cjs)
 
 ## DSH 权限预设与本地委托
 

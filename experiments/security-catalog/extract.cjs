@@ -917,6 +917,7 @@ assert.equal(decl(normKey,"LEGAL_API_KEY").initializer.getText(),String.raw`/^[\
 assert.equal(decl(decl(normKey,"normalizeApiKey"),"value").initializer.getText(),"raw.trim()");
 require("./extract-web-payload.cjs")({ts,decl,call,field,sendSearch,searchProvider,searchOptions,transport:apiTransport,
   write:content=>fs.writeFileSync(path.join(out,"WebRequestData.lean"),content)});
+require("./extract-permission-command.cjs")({ts,dsh,decl,only,call,field,write: s=>fs.writeFileSync(path.join(out,"CommandProgram.ts"),s),writeData:s=>fs.writeFileSync(path.join(out,"WebPermissionData.lean"),s)});
 require("./extract-escalation.cjs")({ts,dsh,decl,only,call,field,pinnedText,write: s=>fs.writeFileSync(path.join(out,"EscalationProgram.ts"),s)});
 require("./extract-registry.cjs")({ts,session:dsh("core/session/src/index.ts"),loop:loopApi,only,decl,call,fn,lower});
 require("./extract-journal.cjs")({ts,session:dsh("core/session/src/index.ts"),batch,decl,only,call,fn,lower});

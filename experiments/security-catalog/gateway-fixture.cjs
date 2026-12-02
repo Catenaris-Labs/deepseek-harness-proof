@@ -14,7 +14,7 @@ module.exports = function gatewayFixture(compiler,dsh) {
     constructor(code,message) { super(message); this.code=code; }
   }
   const Gateway = methods(file("api/gateway/src/index.ts"),["invoke","invokePrepared","prepareInvocation","stream","openStream"],{
-    callResources,endpointOf:(ns,m)=>ns+"/"+m,assertPeerLive(){},assertExactArguments(){},validateArguments:(_,args)=>args,
+    callResources,endpointOf:(ns,m)=>ns+"/"+m,assertPeerLive(){},remoteCancelled:()=>new FixtureError("gateway/cancelled","fixture cancellation"),assertExactArguments(){},validateArguments:(_,args)=>args,
     methodSignal:req=>req.signal,validateBinding(){},isObject:x=>typeof x === "object" && x !== null,
     RemoteError:FixtureError,TypertGatewayError:FixtureError,EMPTY_ASYNC_ITERABLE:[],SRC_JSON_CODEC:{},
     isIterable:x=>Symbol.iterator in x,cancellableStream:s=>s,

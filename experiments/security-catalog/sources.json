@@ -70,5 +70,8 @@
   "dsh:packages/core/tool-executor-ptc/src/ptc.ts": "98ce69b607278151a43854892d1e3d3b3e95cea3b180a22d2a6de7ab0df59684",
   "dsh:packages/boot/plugin-manager/src/tools.ts": "7fcff00e798d0c72417a429d7a8bd3f37554a747a9ba95208571c56491ef8178",
   "dsh:packages/bundle/web-app/presets/standard.patch.yml": "57c14c305f18f2882cf2ca3f5de70a167c9733fcd88c9137b5b8011a27bc13a0",
-  "dsh:packages/bundle/web-app/presets/ptc.patch.yml": "838665e063dc8bcab4caf24e41ec848373c434df4262feb981306944e1cec7fd"
+  "dsh:packages/bundle/web-app/presets/ptc.patch.yml": "838665e063dc8bcab4caf24e41ec848373c434df4262feb981306944e1cec7fd",
+  "dsh:packages/core/agent/src/index.ts": "cee8959a3ce1334dc21c25641a899a2d8d8fd658b8f5b8f8ec2a77fda970501e",
+  "dsh:packages/interaction/commands/src/index.ts": "8d61a004286427b8e91e0b3a01a8e703205ee759151635d4d23cf29eb4233381",
+  "dsh:packages/client/ui-commands/src/client/service.ts": "9ac016bff14781252421071054356e16c01a44fcadd09a6a6f45a01beaf6e2ac"
 }

@@ -164,3 +164,13 @@ shared_child_source 连接了这条性质和子 agent 的作用域。在复用�
 plugin_manager 门口请求固定的完全访问模式，再检查取消。manager_entry_iff 给出了进入管理器的充要条件。当前会话已经处在完全访问模式时沿用现有权限。在较窄模式下，需要本次审批。标准 Web 预设还要求 profileContext 存在。Bash 与 PowerShell 的默认挂载取决于操作系统。PTC 程序执行器的结论以选择相应预设为前提。
 
 [提取器](extract-escalation.cjs)将严格扩权表、审批结果、日志标签判断与管理操作的理由模板送入 LemmaScript。适配层单独处理提前返回、异步审批、取消以及策略对象复制。Bash 和文件工具允许重复请求当前模式时省略理由，PowerShell 与 PTC 的成对参数校验更严格。模型以 JS trim 的空白判定、审计写入的成功或失败以及外部工作目录服务为输入。[离线差分](escalation-compare.cjs)执行固定版本的会话投影、策略解析、审批服务及各工具的请求构造，在发生任何 shell、文件写入、程序运行或插件管理操作前截取结果。它对照完整策略字段、实际审批调用和拒绝路径。内核对策略的实际执行、进程启动后权限变化以及认证主体的来源仍是独立边界。
+
+## DSH Web 的 /permission 命令
+
+Web 客户端把会话 ID、命令行和附件传给 commands/execute。agentId 同时用于网关的 session 资源检查和后台的 agent 查找。登记 agent 时，其公开 ID 必须等于其会话 ID。原装 permission 命令从收到的 agent 上取出会话，并拒绝附件。对同一条远程请求，授权策略可以检查整行命令。[Web 命令定理](WebPermissionCommand.lean)
+
+command_write_authority 证明每条成功追加的权限记录都对应本次命令的开始记录。调用者是 owner，或在网关检查时获准对目标会话执行 commands/execute。写入的预设、沙箱模式或审批策略来自命令点名并已公布的预设，Auto 还须通过自己的准入。命令可能只写入部分记录。completed_switch_installs_bundle 证明两次审批策略读数一致、且计划已全部写入时，重放结果恰为选定的沙箱和审批配置。command_session_binding 将变更关联到实际注册表选中的会话对象。
+
+command/run 数据包含命令 ID、名称、原始参数和固定的 user 来源标签。admitted_roles_same_journal 证明，同一个动作分别由 owner 和获授权成员执行，在命令 ID、输入、会话和写入结果固定时，两者产生相同的完整开始记录数据和权限变更序列。该标签不足以单独恢复发起人的角色。结论限于有效的原装命令定义、已解码的网关请求与已提交的日志前缀。其他订阅者可另行记录身份。
+
+[提取器](extract-permission-command.cjs)将命令处理器的提前返回、名称检查和审批 setter 的重复值判断交给 LemmaScript，并从源码对象表达式生成完整开始记录数据。Lean 适配命令前缀解析、JS 空白、注册表、资源检查与顺序写入。[离线对照](permission-command-compare.cjs)执行实际网关、参数解析、注册表、命令和审批写入，在两个内存会话之间核对接收对象、开始记录、已写序列与最终状态。覆盖中断、取消、重复预设、未授权请求、条件授权和写入后的通知失败。

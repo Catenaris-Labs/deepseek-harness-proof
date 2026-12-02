@@ -43,7 +43,7 @@ function fixture(start,auto,admit,limit,live=true) {
   service.defaultPreset="workspace-write";
   service.ctx={shell:{sandboxMode:defaults.sandbox},approval:{config:{policy:defaults.approval}},
     sessions:{get:sid=>sid===session.id && live ? session : undefined}};
-  Object.defineProperty(service,"names",{get:()=>Object.keys(entries)});
+  Object.defineProperty(service,"names",{configurable:true,get:()=>Object.keys(entries)});
   return {service,rows,session,state:()=>state};
 }
 function checkPin(start,auto,admit) {
@@ -102,5 +102,6 @@ async function checkSet({target,rule="allow",owner=false,live=true,auto=true,adm
   for(const target of ["auto","danger-full-access"]) for(const limit of [0,1,2,3])
     for(const opts of [{},{auto:false},{admit:false},{live:false},
       {start:{preset:"auto",sandbox:"danger-full-access",approval:"never",seeded:true}}]) await checkSet({target,limit,...opts});
+  await require("./permission-command-compare.cjs")({compiler,dsh,out,fixture,catalog,defaults,bundle,termState,eventWire,initial});
   console.log("Recorded "+observe.write()+" preset-switch and restore observations for Lean.");
 })().catch(e=>{console.error(e);process.exitCode=1;});

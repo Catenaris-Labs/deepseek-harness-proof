@@ -1,6 +1,8 @@
 import «SecurityProgram.types»
+import JsText
 
 namespace HarnessSecurity.PiOAuth
+open JsText
 
 /-- URLSearchParams is observed in insertion order, before the fetch implementation
 encodes it. The form array alternates name and value. -/
@@ -14,12 +16,6 @@ structure Outbound where
 
 def request (form : Array String) : Outbound :=
   ⟨Pure.piTokenEndpoint, Pure.piTokenMethod, Pure.piTokenHeaders, form, none⟩
-
--- ECMAScript WhiteSpace and LineTerminator, as used by String.prototype.trim.
-private def whitespace (c : Char) : Bool :=
-  let n := c.toNat
-  [9,10,11,12,13,32,160,5760,8232,8233,8239,8287,12288,65279].contains n ||
-    (8192 ≤ n && n ≤ 8202)
 
 structure Stored where
   clientId : Option String

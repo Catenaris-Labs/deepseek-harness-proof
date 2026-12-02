@@ -10,20 +10,20 @@ from html import escape
 from pathlib import Path
 
 TITLE = {
-    "zh": "从文档写规格，核对手写模型，证明性质并检查真实输出",
-    "en": "Write the rules, compare the model with TypeScript, prove properties and judge real outputs",
+    "zh": "从文档写规格，照原版建模，把每条规则证明或证伪，并检查真实输出",
+    "en": "Write the rules, model the original, prove or disprove every rule and judge real outputs",
 }
 
 STAGES = {
     "en": [
         ("Specification", ["Pin the documentation", "README, JSDoc and design notes"], ["Write sourced rules", "Keep competing readings", "Flag the strongest interpretation"]),
-        ("Model accuracy", ["Translate TypeScript to Lean", "Hand-written production models", "Trial of LemmaScript and Thales"], ["Compare real outputs", "Match inputs and event histories", "Challenge the checks with mutations"]),
-        ("Specification evidence", ["Prove model properties", "State assumptions and bounds"], ["Run independent judges", "Check both real implementations", "Review the cases each reading rejects"]),
+        ("Model accuracy", ["Model the original in Lean", "Bugs included; the fork is a fixed variant"], ["Compare real outputs", "Original vs model, fork vs fixed variant", "Challenge the checks with mutations"]),
+        ("Specification evidence", ["Every rule is a Lean theorem", "Proved, or its negation proved"], ["Run independent judges", "Reproduce each counterexample on real code", "Prove the rule on the fixed variant"]),
     ],
     "zh": [
         ("规格", ["固定文档版本", "上游手册、JSDoc 和设计笔记"], ["写出有出处的规则", "保留不同读法", "标明哪种更严格"]),
-        ("模型准确性", ["把 TypeScript 翻译为 Lean", "生产模型均为手写", "试译 LemmaScript 和 Thales"], ["比较真实输出", "使用相同输入或事件序列", "用变异测试检验对照能力"]),
-        ("规格成立的证据", ["证明模型性质", "写明前提和适用范围"], ["独立 judge 检查真实输出", "分别运行原版与修复版", "逐项复核各读法拒绝的用例"]),
+        ("模型准确性", ["照原版代码写 Lean 模型", "连同 bug；修复版是 fixed 变体"], ["比较真实输出", "原版对模型，修复版对 fixed 变体", "用变异测试检验对照能力"]),
+        ("规格成立的证据", ["每条规则都是一条 Lean 定理", "成立的证明；违反的证明其否定"], ["独立 judge 检查真实输出", "在真实代码上复现每个反例", "在 fixed 变体上证明规则成立"]),
     ],
 }
 

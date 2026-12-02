@@ -1,0 +1,298 @@
+// Generate only the observations used in Proofs.lean. Unsupported source shape
+// or projection of a new public field fails instead of silently dropping it.
+const fs = require("node:fs");
+const path = require("node:path");
+const {createHash} = require("node:crypto");
+const assert = require("node:assert/strict");
+const [compiler, piRoot, dshRoot, out] = process.argv.slice(2);
+const {ts, parse, decl, only} = require("../lemmascript-catalog/source.cjs")(compiler);
+const pins = JSON.parse(fs.readFileSync(path.join(__dirname,"sources.json"),"utf8"));
+function source(key) {
+  const [project, file] = key.split(":");
+  const content = fs.readFileSync(path.join(project === "pi" ? piRoot : dshRoot,file));
+  assert.equal(createHash("sha256").update(content).digest("hex"),pins[key],key);
+  return parse(content.toString());
+}
+const lines = [];
+function fn(name, params, type, expr) {
+  lines.push("function " + name + "(" + params + "): " + type + " { return " + expr + "; }");
+}
+function lower(node, substitutions) {
+  let text = node.getText();
+  for (const [key,value] of Object.entries(substitutions)) {
+    assert.ok(text.includes(key),key);
+    text = text.replaceAll(key,value);
+  }
+  return text;
+}
+const ret = node => only(node,ts.isReturnStatement).expression;
+const call = (node,name) => only(node,n => ts.isCallExpression(n) && n.expression.getText() === name);
+const field = (obj,key) => obj.properties.find(p => p.name?.getText() === key).initializer;
+const str = n => {assert.ok(ts.isStringLiteral(n)); return n.getText();};
+const pi = file => source("pi:packages/" + file);
+const dsh = file => source("dsh:packages/" + file);
+
+const agent = pi("coding-agent/src/core/agent-session.ts");
+const callable = decl(agent,"_getCallableTools").body.statements[0].expression.arguments[0];
+const selection = ret(callable);
+fn("piCallable","exposure: string, active: boolean","boolean",lower(selection,{"active.has(tool.name)":"active"}));
+const settings = decl(pi("coding-agent/src/core/settings-manager.ts"), "loadFromStorage");
+const early = settings.body.statements[0];
+assert.equal(ret(early).getText(),"{}");
+assert.ok(early.end < call(settings,"storage.withLock").pos);
+fn("piSkipSettings","scope: string, projectTrusted: boolean","boolean",early.expression.getText());
+
+function metadata(name, method, fields) {
+  const mapper = only(method,n => ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === "map");
+  const obj = only(mapper.arguments[0],ts.isObjectLiteralExpression);
+  assert.deepEqual(obj.properties.map(p => p.name.getText()),Object.keys(fields));
+  const values = obj.properties.map(p => {
+    const expression = (p.initializer ?? p.name).getText();
+    assert.ok(expression === fields[p.name.getText()][0]);
+    return fields[p.name.getText()][1];
+  });
+  fn(name,"key: string, tag: string, _secret: string","string[]","[" + values.join(", ") + "]");
+}
+const stores = pi("coding-agent/src/core/auth-storage.ts");
+for (const [cls,name] of [["ReadOnlyAuthStorage","piReadOnlyInfo"],["AuthStorage","piStoredInfo"]]) {
+  const owner = only(stores,n => ts.isClassDeclaration(n) && n.name?.text === cls);
+  metadata(name,decl(owner,"list"),{providerId:["providerId","key"], type:["credential.type","tag"]});
+}
+const local = dsh("credentials/credentials-local/src/index.ts");
+metadata("dshRecordInfo",decl(local,"listRecords"),{key:["parseCredentialKey(key)","key"],kind:["record.kind","tag"]});
+
+const auth = dsh("account/deepseek-auth/src/index.ts");
+const originGuard = only(only(auth,n => ts.isMethodDeclaration(n) && n.name.getText() === "candidate"),n => ts.isIfStatement(n) && n.expression.getText().includes("destination.origin !== deployment.origin"));
+assert.equal(ret(originGuard).getText(),"[]");
+fn("dshRefuseDestination","actual: string, deployment: string, user: string, password: string","boolean",
+  lower(originGuard.expression,{"destination.origin":"actual","deployment.origin":"deployment","destination.username":"user","destination.password":"password"}));
+const adapter = dsh("llm/llm-deepseek/src/adapter.ts");
+const messages = only(adapter,n => ts.isCallExpression(n) && n.expression.getText() === "fetch" && n.arguments[0].getText().includes("/messages"));
+fn("dshRedirect","","string",str(field(messages.arguments[1],"redirect")));
+const token = pi("ai/src/auth/oauth/openai-chatgpt.ts");
+const tokenFetch = call(decl(token,"requestToken"),"fetch");
+assert.equal(tokenFetch.arguments[0].getText(),"TOKEN_URL");
+fn("piTokenEndpoint","","string",str(decl(token,"TOKEN_URL").initializer));
+fn("piRefreshPurpose","","string",str(field(only(decl(token,"refreshAccessToken"),ts.isObjectLiteralExpression),"grant_type")));
+
+const presets = decl(dsh("interaction/permission-presets/src/index.ts"),"applyPermissionEvent");
+const branches = only(presets,ts.isSwitchStatement).caseBlock.clauses;
+assert.equal(ret(branches.at(-1)).getText(),"state");
+const routes = branches.slice(0,-1).map(c => {
+  const obj = ret(c);
+  assert.equal(obj.properties[0].getText(),"...state");
+  assert.equal(obj.properties.length,2);
+  return "if (tag === " + str(c.expression) + ") return " + JSON.stringify(obj.properties[1].name.getText()) + ";";
+});
+lines.push("function dshChangedField(tag: string): string {",...routes,"return '';","}");
+const tools = dsh("core/tools/src/index.ts");
+const filter = only(decl(tools,"admits"),ts.isIfStatement);
+assert.equal(ret(filter).getText(),"false");
+fn("dshRejectFilter","hasAllow: boolean, allowed: boolean, hasDeny: boolean, denied: boolean","boolean",
+  lower(filter.expression,{"filter.allow !== undefined":"hasAllow","filter.allow.has(name)":"allowed",
+  "filter.deny !== undefined":"hasDeny","filter.deny.has(name)":"denied"}));
+const view = only(tools,n => ts.isMethodDeclaration(n) && n.name.getText() === "view");
+const inherit = only(view,n => ts.isIfStatement(n) && n.expression.getText().includes("layers.every"));
+assert.equal(inherit.expression.getText(),"layers.every(layer => layer.admits(name))");
+fn("dshInherited","layers: boolean[]","boolean","layers.every(layer => layer)");
+const access = dsh("api/remote-access/src/index.ts");
+fn("dshSameResource","leftKind: string, leftId: string, rightKind: string, rightId: string","boolean",
+  lower(ret(decl(access,"sameResource")),{"left.kind":"leftKind","left.id":"leftId","right.kind":"rightKind","right.id":"rightId"}));
+const evaluate = decl(access,"evaluate");
+const skip = only(evaluate,n => ts.isIfStatement(n) && ts.isContinueStatement(n.thenStatement));
+fn("dshSkipBinding","same: boolean, actions: string[], action: string","boolean",
+  lower(skip.expression,{"sameResource(binding.resource, resource)":"same","binding.role.actions":"actions"}));
+const approvals = dsh("interaction/user-approval/src/index.ts");
+const decide = decl(approvals,"decide");
+const closed = only(decide,n => ts.isIfStatement(n) && n.expression.getText().includes("effectivePolicy"));
+assert.ok(closed.end < call(decide,"this.ctx.waterfall").pos);
+const norm = only(decide,ts.isConditionalExpression);
+fn("dshNormalAnswer","outcome: string","string",lower(norm,{"OUTCOMES":decl(approvals,"OUTCOMES").initializer.getText()}));
+fn("dshPolicyAnswer","policy: string, outcome: string","string",
+  lower(closed.expression,{"this.effectivePolicy(session)":"policy"})+" ? "+str(ret(closed))+" : dshNormalAnswer(outcome)");
+
+const approvalRequest = decl(approvals,"request");
+const asks = approvalRequest.body.statements.filter(s => ts.isExpressionStatement(s) && s.expression.expression?.getText() === "session.append");
+const [asked,decided] = asks.map(s => s.expression);
+assert.equal(asked.arguments[0].text,"approval/asked"); assert.equal(decided.arguments[0].text,"approval/decided");
+assert.equal(asked.arguments[1].properties[0].getText(),"id");
+assert.equal(decided.arguments[1].properties[0].getText(),"id");
+assert.ok(asked.end < call(approvalRequest,"this.decide").pos && call(approvalRequest,"this.decide").end <= decided.pos);
+fn("dshAskPair","id: string","string[]","["+asked.arguments[1].properties[0].getText()+", "+decided.arguments[1].properties[0].getText()+"]");
+
+const gate = dsh("core/tools/src/pipeline.ts");
+const service = decl(gate,"serviceAsk");
+const reply = only(service,ts.isSwitchStatement);
+const accepted = reply.caseBlock.clauses.filter(ts.isCaseClause).filter(c => {
+  const value = field(ret(c),"decision"); return ts.isObjectLiteralExpression(value) && field(value,"kind").text === "allow";
+});
+assert.equal(accepted.length,1);
+fn("dshAllowsReply","answer: string","boolean","answer === "+str(accepted[0].expression));
+const repair = dsh("core/session/src/repair.ts");
+const row = call(only(repair,n => ts.isMethodDeclaration(n) && n.name.getText() === "results"),"results.push").arguments[0];
+assert.equal(decl(repair,"started").initializer.getText(),"callSeq !== undefined");
+const error = field(field(row,"data"),"error");
+fn("dshRepairCode","started: boolean","string",error.condition.getText()+" ? "+
+  str(decl(repair,field(error.whenTrue,"code").getText()).initializer)+" : "+
+  str(decl(repair,field(error.whenFalse,"code").getText()).initializer));
+
+const loop = pi("agent/src/agent-loop.ts");
+const msg = ret(decl(loop,"createToolResultMessage"));
+const end = call(decl(loop,"emitToolExecutionEnd"),"emit").arguments[0];
+for (const [name,obj] of [["piResultId",msg],["piEndId",end]]) {
+  fn(name,"id: string","string",lower(field(obj,"toolCallId"),{"finalized.toolCall.id":"id"}));
+}
+
+function trace(name, nodes) {
+  const sorted = nodes.toSorted((a,b) => a[0].pos - b[0].pos);
+  fn(name,"","string[]","["+sorted.map(pair => JSON.stringify(pair[1])).join(", ")+"]");
+}
+for (const [method,name] of [["executeToolCallsSequential","piSerialOrder"],["executeToolCallsParallel","piParallelOrder"]]) {
+  const f = decl(loop,method);
+  const start = only(f,n => ts.isCallExpression(n) && n.expression.getText() === "emit" && field(n.arguments[0],"type").text === "tool_execution_start");
+  assert.ok(ts.isAwaitExpression(start.parent));
+  const dispatch = call(f,"executePreparedToolCall");
+  if (method.endsWith("Parallel")) {
+    const job = only(f,n => ts.isArrowFunction(n) && n.pos < dispatch.pos && n.end >= dispatch.end);
+    assert.equal(job.parent.expression.getText(),"finalizedCalls.push");
+    assert.ok(call(f,"Promise.all").pos > job.end);
+  }
+  trace(name,[[start,"emitStart"],[dispatch,"dispatch"]]);
+}
+const batch = dsh("core/tools/src/batch.ts");
+const start = decl(batch,"startCall");
+trace("dshSlotOrder",[[call(start,"settlement.start"),"start"],[call(start,"pipeline.prepare"),"prepare"],[call(start,"pipeline.dispatch"),"dispatch"]]);
+const emitted = call(decl(batch,"start"),"agent!.session.append");
+fn("dshStartTag","","string",str(emitted.arguments[0]));
+const transform = pi("ai/src/api/transform-messages.ts");
+const pending = decl(transform,"closePendingToolCalls");
+const orphan = only(pending,n => ts.isObjectLiteralExpression(n) && n.properties.some(p => p.name?.getText() === "isError"));
+fn("piMissingText","","string",str(field(field(orphan,"content").elements[0],"text")));
+fn("piMissingError","","boolean",field(orphan,"isError").getText());
+const sessions = pi("coding-agent/src/core/session-manager.ts");
+const branch = decl(sessions,"getBranch");
+const walk = only(branch,ts.isWhileStatement);
+assert.equal(walk.expression.getText(),"current");
+assert.deepEqual(walk.statement.statements.map(s => s.getText()),[
+  "path.push(current);",
+  "current = current.parentId ? this.byId.get(current.parentId) : undefined;"
+]);
+assert.equal(decl(branch,"current").initializer.getText(),"startId ? this.byId.get(startId) : undefined");
+assert.equal(decl(branch,"startId").initializer.getText(),"fromId ?? this.leafId");
+assert.ok(call(branch,"path.reverse").pos >= walk.end);
+assert.equal(ret(branch).getText(),"path");
+const nextKey = walk.statement.statements[1].expression.right;
+fn("piFollowParent","parent: string","boolean",lower(nextKey.condition,{"current.parentId":"parent"})+' !== ""');
+
+const controller = dsh("api/session-controller/src/index.ts");
+for (const [method, collection] of [["list","items"],["search","result.items"]]) {
+  const select = call(decl(controller,method),collection+".filter");
+  assert.equal(select.arguments[0].getText(),"item => this.ctx.remoteAccess.allows({ kind: 'session', id: item.sessionId })");
+  assert.equal(field(ret(decl(controller,method)),"items"),select);
+}
+const accessCall = call(decl(controller,"list"),"this.ctx.remoteAccess.allows");
+fn("dshSessionResource","id: string","string[]","["+str(field(accessCall.arguments[0],"kind"))+
+  ", "+lower(field(accessCall.arguments[0],"id"),{"item.sessionId":"id"})+"]");
+
+const gateway = dsh("api/gateway/src/index.ts");
+const receive = decl(gateway,"receiveRemoteEventResult");
+const available = receive.body.statements[1];
+assert.equal(available.thenStatement.getText(),"return");
+assert.equal(decl(receive,"pending").initializer.getText(),"this.pendingRemoteEvents.get(result.eventId)");
+assert.equal(call(decl(gateway,"finishRemoteEvent"),"this.pendingRemoteEvents.delete").arguments[0].getText(),"pending.id");
+for (const [method, continuation] of [["settleRemoteEvent","resolve"],["cancelRemoteEvent","reject"]]) {
+  const finish = decl(gateway,method);
+  assert.ok(call(finish,"this.finishRemoteEvent").end <= call(finish,"pending.source."+continuation).pos);
+}
+assert.equal(receive.modifiers.some(m => m.kind === ts.SyntaxKind.AsyncKeyword),false);
+fn("dshIgnoreReply","pending: boolean, delivered: boolean","boolean",lower(available.expression,
+  {"pending === undefined":"!pending","pending.deliveries.has(client)":"delivered"}));
+
+const child = dsh("subagent/subagent/src/child-agent.ts");
+const delegated = field(ret(decl(child,"captureDelegatedPolicyOverrides")),"approvalPolicy");
+assert.equal(delegated.condition.getText(),"parent.ctx.get('approval') === undefined");
+assert.equal(delegated.whenTrue.getText(),"undefined");
+fn("dshChildApproval","service: boolean","string", "!service ? '' : "+str(delegated.whenFalse));
+const seededPolicy = only(decl(child,"appendDelegatedPolicyOverrides"),n => ts.isIfStatement(n)
+  && n.expression.getText() === "overrides.approvalPolicy !== undefined");
+const seeded = call(seededPolicy,"childSession.append");
+assert.equal(seeded.arguments[0].text,"approval/policy");
+assert.equal(field(seeded.arguments[1],"policy").getText(),"overrides.approvalPolicy");
+
+const kinds = call(decl(auth,"candidates"),"this.order(request).filter");
+assert.equal(kinds.arguments[0].getText(),"kind => request.accepts.includes(kind)");
+fn("dshAcceptedKinds","order: string[], accepts: string[]","string[]",
+  "order.filter("+lower(kinds.arguments[0],{"request.accepts":"accepts"})+")");
+const mask = decl(local,"maskCredential");
+assert.deepEqual(mask.body.statements.slice(0,3).map(s => s.getText()),[
+  "const chars = Array.from(value)",
+  "const providerEnd = chars.findIndex(char => char === '-' || char === '_') + 1",
+  "const hidden = chars.length - providerEnd - 5 - 4"
+]);
+const preview = ret(mask);
+assert.equal(preview.whenTrue.getText(),"'•'.repeat(chars.length)");
+assert.equal(preview.whenFalse.templateSpans.map(s => s.expression.getText()).join(","),
+  "chars.slice(0, providerEnd + 5).join(''),'•'.repeat(hidden),chars.slice(-4).join('')");
+fn("dshPreviewVisible","size: number, providerEnd: number","boolean",
+  "!("+lower(preview.condition,{"hidden":lower(decl(mask,"hidden").initializer,{"chars.length":"size"})})+")");
+// Retain the branch ordering of the remote policy scan. "none" represents an
+// absent condition, "throw" represents a caught exception from a present one.
+const scan = only(evaluate,ts.isForOfStatement);
+const steps = scan.statement.statements;
+assert.equal(skip,steps[0]);
+assert.equal(steps[1].expression.getText(),"binding.condition === undefined");
+assert.equal(ret(steps[1]).getText(),"ALLOWED");
+assert.ok(ts.isTryStatement(steps[3]));
+assert.equal(ret(steps[3].catchClause).getText(),"FAILED");
+assert.equal(ret(steps[4]).getText(),"ALLOWED");
+assert.equal(steps[4].expression.getText(),"decision.kind === 'allow'");
+assert.equal(field(evaluate.body.statements.at(-1).expression,"kind").text,"refuse");
+fn("dshBindingStep","skip: boolean, hasCondition: boolean, threw: boolean, decision: string","string",
+  "skip ? 'continue' : !hasCondition ? 'allow' : threw ? 'fail' : "+
+  lower(steps[4].expression,{"decision.kind":"decision"})+" ? 'allow' : 'continue'");
+
+const ready = decl(batch,"commitReady");
+const committed = call(ready,"settlement.commit");
+assert.equal(decl(ready,"call").initializer.getText(),"group[committed]");
+assert.equal(decl(ready,"slot").initializer.getText(),"slots[committed]");
+assert.equal(committed.arguments[2].getText(),"callSeqs[committed]");
+assert.equal(call(start,"settlement.start").parent.left.getText(),"callSeqs[index]");
+assert.equal(decl(start,"call").initializer.getText(),"group[index]!");
+const resultAppend = call(decl(batch,"commit"),"agent!.session.append");
+assert.equal(field(resultAppend.arguments[2],"sourceEventSeqs").getText(),"[callSeq!]");
+assert.equal(call(decl(batch,"skip"),"this.commit").arguments[2].getText(),"this.start(block)");
+fn("dshResultSources","callSeq: number","number[]",
+  lower(field(resultAppend.arguments[2],"sourceEventSeqs"),{"callSeq!":"callSeq"}));
+
+// Specialize resolveProjectTrusted to a stock launch with protected local
+// resources, no override and no extension decision. Keep store/UI inputs free.
+const trust = decl(pi("coding-agent/src/core/project-trust.ts"),"resolveProjectTrusted");
+const trustDefault = only(pi("coding-agent/src/core/settings-defaults.ts"),n =>
+  ts.isPropertyAssignment(n) && n.name.getText() === "defaultProjectTrust");
+assert.equal(trustDefault.initializer.text,"ask");
+const t = trust.body.statements;
+assert.equal(t[0].expression.getText(),"options.trustOverride !== undefined");
+assert.equal(t[1].expression.getText(),"!hasTrustRequiringProjectResources(options.cwd)");
+assert.equal(t[2].expression.getText(),"options.extensionsResult");
+assert.equal(decl(trust,"decision").initializer.getText(),"options.trustStore.get(options.cwd)");
+assert.equal(t[4].expression.getText(),"decision !== null");
+assert.equal(ret(t[4]).getText(),"decision");
+assert.equal(t[5].expression.getText(),"options.defaultProjectTrust ?? SETTINGS_DEFAULTS.defaultProjectTrust");
+assert.equal(t[5].caseBlock.clauses.at(-1).expression.text,"ask");
+assert.ok(ts.isBreakStatement(t[5].caseBlock.clauses.at(-1).statements[0]));
+assert.equal(t[6].expression.getText(),"!options.projectTrustContext.hasUI");
+assert.equal(ret(t[6]).getText(),"false");
+assert.equal(decl(trust,"selected").initializer.getText(),"await selectProjectTrustOption(options.cwd, options.projectTrustContext)");
+assert.equal(t[8].expression.getText(),"selected !== undefined");
+assert.equal(ret(t[8]).getText(),"selected.trusted");
+assert.equal(t.at(-1).getText(),"return false;");
+fn("piStockTrust","saved: boolean, decision: boolean, hasUI: boolean, selected: boolean, uiTrust: boolean","boolean",
+   "saved ? "+ret(t[4]).getText()+" : !hasUI ? "+ret(t[6]).getText()+" : selected ? "+
+   lower(ret(t[8]),{"selected.trusted":"uiTrust"})+" : false");
+
+const guardMissing = only(pending,n => ts.isIfStatement(n) && n.expression.getText().includes("existingToolResultIds.has"));
+assert.ok(orphan.pos >= guardMissing.thenStatement.pos && orphan.end <= guardMissing.thenStatement.end);
+fn("piReportMissing","id: string, existing: string[]","boolean",
+  lower(guardMissing.expression,{"existingToolResultIds.has(tc.id)":"existing.includes(id)"}));
+
+fs.writeFileSync(path.join(out,"SecurityProgram.ts"),lines.join("\n")+"\n");

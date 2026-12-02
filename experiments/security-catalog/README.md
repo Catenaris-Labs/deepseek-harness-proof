@@ -31,6 +31,8 @@ PI_AGENT_LOOP="$PI_ROOT/packages/agent/src/agent-loop.ts" ./experiments/permissi
 
 ## DSH 网关到会话搜索的组合证明
 
+默认 Web 部署另有会话 Markdown 导出入口。`reads_bound_to_request` 证明 GET handler 发出的会话读取与可选元数据读取都使用 URL 解析得到的同一个 ID。`other_sessions_private` 证明只要这个 ID 的读取结果和渲染器相同，其他 ID 下的任意改变都不影响 HTTP 状态码、正文及被读取的会话。失败分支区分缺失会话和其他错误，输出的固定错误正文独立于原错误的私有消息。成功导出会包含格式化器选取的会话内容，也可能包含该会话的存储路径。定理从通过连接认证且未取消的 GET 开始，服务的读结果和渲染器是参数。差分执行真实 GET 和真实 Markdown 格式化器，对照成功与失败时的完整正文、状态码和读取目标。[路由定理](MarkdownExport.lean) · [源码对照](markdown-compare.cjs)
+
 默认 Web 配置把全文索引的 `openAt` 固定为 `never`。对已通过网关和参数校验、元数据枚举成功且未取消的请求，`stock_outcomes` 给出完整的成功页或错误类别。没有带 cwd 的会话头就返回空页，有则在读取正文前报错。固定这一个元数据条件，任意改变正文本身都不影响结果。该定理观察搜索结果和是否访问全文索引。元数据枚举出错时的错误文本、用时以及其他读取会话的入口各有独立的证明义务。[默认部署定理](WebSearch.lean) · [源码对照](web-search-compare.cjs)
 
 对普通非 owner 的 `session/search`，从网关已验证的命名参数开始，返回值满足三个条件。

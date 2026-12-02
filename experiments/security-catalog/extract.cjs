@@ -568,4 +568,29 @@ assert.equal(ret(emptyList).getText(),"{ items: [], hasMore: false }");
 assert.ok(emptyList.end < call(listSearch,"provider.searchSessions").pos);
 assert.ok(listSearch.body.getText().includes("throw new RemoteError('gateway/internal', `session search failed: ${String(error)}`, {})"));
 
+const exportsApi = dsh("session-query/session-log-export/src/index.ts");
+const markdown = decl(exportsApi,"sessionMarkdownResponse");
+assert.equal(call(markdown,"new URL(request.url).searchParams.get").arguments[0].text,"sessionId");
+const tryRead = only(markdown,ts.isTryStatement);
+const readLog = call(tryRead,"sessionQuery.readSession");
+const readStat = call(tryRead,"ctx.get('sessionPersistence')?.stat");
+assert.equal(readLog.arguments[0].getText(),"sessionId");
+assert.equal(readStat.arguments[0].getText(),"sessionId");
+assert.deepEqual(call(tryRead,"formatSessionMarkdown").arguments.map(a=>a.getText()),["snapshot.events","metadata?.location?.path"]);
+assert.ok(readLog.end < readStat.pos && readStat.end < call(tryRead,"formatSessionMarkdown").pos);
+const responses=[];
+function responseLiterals(n) {
+  if(ts.isNewExpression(n) && n.expression.getText()==="Response" && ts.isStringLiteral(n.arguments[0]))
+    responses.push([n.arguments[0],field(n.arguments[1],"status").getText()]);
+  ts.forEachChild(n,responseLiterals);
+}
+responseLiterals(markdown);
+assert.deepEqual(responses.map(row=>row[1]),["400","500","404","500"]);
+for(const [i,key] of ["Invalid","Unavailable","Absent","Failed"].entries()) {
+  fn("markdown"+key,"","string",str(responses[i][0]));
+}
+fn("markdownNotFound","isError: boolean, hasCode: boolean, code: string","boolean",
+  lower(ret(decl(exportsApi,"isSessionNotFound")),{"error instanceof Error":"isError","'code' in error":"hasCode","error.code":"code"}));
+const formatter = dsh("session-query/session-log-export/src/markdown.ts");
+assert.deepEqual(decl(formatter,"formatSessionMarkdown").parameters.map(p=>p.name.getText()),["events","sourcePath"]);
 fs.writeFileSync(path.join(out,"SecurityProgram.ts"),lines.join("\n")+"\n");

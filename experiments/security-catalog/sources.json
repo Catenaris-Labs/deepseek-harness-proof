@@ -22,6 +22,8 @@
   "dsh:packages/llm/llm-deepseek/src/adapter.ts": "4a8fbfe8913e01d15bbe8cc861f8115a9af9a9945860c7ed33331df708e43ac9",
   "dsh:packages/preset/agent-preset-registry/src/index.ts": "4ced4d7244d5579ab27846fe302d0d919a768a0e83fa5e534aa1c63d50b7c12b",
   "dsh:packages/sandbox/sandbox-policy/src/session-mode.ts": "afe650fc43e87031eb7b50d9a1717b926906e4fcaab01199cd434235586714d7",
+  "dsh:packages/session-query/session-log-export/src/index.ts": "a5123ad9800e903902e5e6057562ab25f44fe8adbba418efc610bf549588c674",
+  "dsh:packages/session-query/session-log-export/src/markdown.ts": "df31523d62cd8a9d43602d586d1758fbc870a98302f008bdecdea258065d4841",
   "dsh:packages/session-query/session-query-sqlite/src/index.ts": "e4f49d404fa77c1b868a096e51252329be07752db8750cb85c8fa15d2eeca321",
   "dsh:packages/session/session-persistence-jsonl/src/storage.ts": "8ed946abaa2484648c6a250b760abcad7c2aead2f384df591d10adeb6fef1927",
   "dsh:packages/session/session-persistence/src/storage-contract.ts": "062911ece08832418f2fd0dc8fabdd8848897de6b2d97bc7fca54a634e0c99bd",

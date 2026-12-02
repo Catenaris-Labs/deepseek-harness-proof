@@ -174,3 +174,11 @@ command_write_authority 证明每条成功追加的权限记录都对应本次�
 command/run 数据包含命令 ID、名称、原始参数和固定的 user 来源标签。admitted_roles_same_journal 证明，同一个动作分别由 owner 和获授权成员执行，在命令 ID、输入、会话和写入结果固定时，两者产生相同的完整开始记录数据和权限变更序列。该标签不足以单独恢复发起人的角色。结论限于有效的原装命令定义、已解码的网关请求与已提交的日志前缀。其他订阅者可另行记录身份。
 
 [提取器](extract-permission-command.cjs)将命令处理器的提前返回、名称检查和审批 setter 的重复值判断交给 LemmaScript，并从源码对象表达式生成完整开始记录数据。Lean 适配命令前缀解析、JS 空白、注册表、资源检查与顺序写入。[离线对照](permission-command-compare.cjs)执行实际网关、参数解析、注册表、命令和审批写入，在两个内存会话之间核对接收对象、开始记录、已写序列与最终状态。覆盖中断、取消、重复预设、未授权请求、条件授权和写入后的通知失败。
+
+## Pi 重放中真实结果与补写结果的归属
+
+内置 provider 调用 transformMessages 准备模型输入。第一遍会重写跨模型调用的 ID，并保存旧 ID 到新 ID 的映射，供后续工具结果使用。第二遍按 assistant 消息分批统计结果。synthetic_results_exact 对任意长度的历史给出了完整判定：只考虑未出错、未中止的 assistant 消息，逐个保留其调用顺序，检查到下一条 user 或 assistant 消息为止（或历史末尾）的所有结果。缺少同一规范化 ID 就恰好为该调用补一条。system 消息不会结束这个区间。actual_results_preserved 证明每个真实工具结果仍按顺序保留原消息位置、规范化 ID 和工具名。one_result_covers_reused_id 证明同批复用 ID 时，一条结果足以让两次调用都没有补写记录，即使工具名不同。[重放定理](PiReplay.lean)
+
+[提取器](extract-pi-replay.cjs)将同模型判断、中止判定和结果 ID 重写条件交给 LemmaScript，同时生成补写记录的完整 JSON 构造器。[控制流翻译](extract-pi-replay-control.cjs)从第二遍扫描和收尾函数的 AST 生成分支、状态操作和输出顺序，按源码位置处理 continue。extracted_scan_eq 在 Lean 中对任意起始状态和输入历史证明，此控制程序产生的整个工具归属观察序列等于用于证明显式查找区间的状态机。wire_records_exact 还给出了每条补写结果的完整 JSON，时间戳取该次时钟读数。第一遍的映射表和回调仍用人工适配；同一规范化函数的每次返回作为输入，消息转换或回调抛异常不产生返回列表。
+
+[离线对照](pi-replay-compare.cjs)直接执行固定 Pi 源码的完整 transformMessages。对原始行观察来源位置和工具归属字段，对每条补写行对照包括时间戳的全部 JSON。夹具覆盖跨模型映射、映射冲突、空映射、重复 ID、同名与异名结果、不同批次、来自中止消息的映射和穿插的 system 消息。证明针对传给 provider 的消息历史，模型生成结果、工具实际副作用、磁盘恢复和 SDK 发送响应各有自己的边界。

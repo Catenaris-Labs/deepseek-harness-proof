@@ -43,7 +43,7 @@ DSH 选择原装 `dsh web`（base + web-app），Pi 选择原装本地 coding ag
 | D2 秘密披露 | 已证明成功的 credentials/describe 批量响应只依赖来源、配置状态和获准公开的预览。环境或 dotenv 的实际值不会改变响应。文件密钥的预览包括长度、可公开的前后缀，其余码点受遮盖。还需验证模型上下文、日志、错误和上传。 | 对两种持久凭据列表和其上的 RuntimeCredentials，固定公开的 provider ID、类型及顺序，替换任意持久或临时密钥值都不会改变完整列表。上下文、错误、导出及日志仍需逐出口验证。 |
 | D3 数据隔离 | 同一本地 owner 的跨租户隔离不适用。已证明 session/search 的完整成功响应由网关授权、逐行可见的有序子序列和过滤前的 hasMore 决定。索引产生候选与分页位是否满足允许披露的范围、以及恢复、分叉和导出的非干扰性仍待证明。 | 同一本地用户的会话间没有独立租户主体，跨租户隔离不适用。对 getBranch，若两份索引在所选叶子及其祖先上相同，任意遍历深度的返回内容相同。访问会话文件和导出文件由本地账户权限决定。 |
 | O1 记录归属 | 同一审批的 asked 与 decided 保留同一请求 ID。记录模式中工具结果引用该批次槽位的开始序号；假定序号唯一，不同实例即使复用公开调用 ID 也有不同引用。跨会话/恢复时的序号生成与审批到执行的完整关联尚未证明。 | 批次中每个已定稿调用的结束事件和结果都保留它的 ID。若上游重复给出同一 ID，单凭该字段无法区分实例；跨重试和持久记录的唯一归属仍缺证据。 |
-| O2 审计证据 | 原生槽位先执行 start，再 prepare，再 dispatch；配置日志时 start 追加 tool/call。默认 JSONL 在事件发布后排队写盘，执行入口没有等待 flush 确认，不能据此给出“副作用前已持久化”的结论。 | 串、并行循环在调度前等候 start 事件回调。直接入口没有这一批次事件承诺，回调返回也没有持久化含义。崩溃可追责所需的持久屏障尚未建立。 |
+| O2 审计证据 | 对已路由的 tool/call，覆盖它的 JSONL drain 成功排空后，记录必在已确认前缀。并发期间的新事件与出错重试保持原序。单次事件发布不推进确认前缀，工具入口也不等候该 drain；严格的副作用前持久化保证缺少所需屏障。[队列定理](../experiments/security-catalog/AuditQueue.lean) | 串、并行循环在调度前等候 start 事件回调。直接入口没有这一批次事件承诺，回调返回也没有持久化含义。崩溃可追责所需的持久屏障尚未建立。 |
 | O3 状态声明 | 恢复器对缺失结果的调用按日志证据分类。有开始序号时为 TOOL_OUTCOME_UNKNOWN，无序号时为 TOOL_NOT_STARTED。后者只能推出日志未记录开始；要推出外部操作确未发生，还依赖 O2。 | 消息转换器只为在当前待处理集合中缺少结果 ID 的调用补记录，内容为 No result provided 并带错误标记。这是消息缺失的证据；外部工具的最终成败尚无证明。 |
 
 可分别查验 [DSH 网关到搜索响应](../experiments/security-catalog/ResourceResolution.lean)、[审批到工具体](../experiments/security-catalog/Approval.lean)和[两个系统的凭据视图](../experiments/security-catalog/Credentials.lean)。复现入口为 [P1 调度验证](../experiments/permission-entry/README.md) 和[安全目录验证](../experiments/security-catalog/README.md)。

@@ -401,4 +401,29 @@ assert.equal(localDescription[0].declarationList.declarations[0].initializer.get
 assert.deepEqual([1,2,4].map(i=>localDescription[i].expression.getText()),
   ["stored !== undefined","this.inherited(ref) !== undefined","fallback !== undefined"]);
 assert.equal(call(localDescription[1],"maskCredential").arguments[0].getText(),"stored");
+const writer = dsh("session/session-persistence-jsonl/src/storage.ts");
+const publish = decl(writer,"enqueueLive");
+assert.equal(publish.body.statements[0].getText(),"this.buffered.push(structuredClone(event))");
+assert.ok(call(publish,"setTimeout").arguments[0].getText().includes("this.drainLive().catch"));
+const drain = decl(writer,"drainBuffered");
+assert.equal(decl(drain,"batch").initializer.getText(),"this.buffered.splice(0)");
+assert.equal(call(drain,"this.persistContiguous").arguments[0].getText(),"materializeAppendBatch(batch)");
+const failedBatch = only(drain,ts.isCatchClause).block.statements;
+assert.equal(failedBatch[0].getText(),"this.buffered = batch.concat(this.buffered)");
+assert.equal(failedBatch.at(-1).getText(),"throw error");
+const persist = decl(writer,"persistContiguous");
+const appendBatch = only(persist,n=>ts.isCallExpression(n) && n.expression.getText() === "this.storage.persistBatch"
+  && n.arguments[1].getText() === "batch");
+assert.ok(ts.isAwaitExpression(appendBatch.parent));
+assert.ok(appendBatch.end < only(persist,n=>ts.isBinaryExpression(n) && n.getText() === "this.state.cursor += batch.length").pos);
+const storageContract = dsh("session/session-persistence/src/storage-contract.ts");
+assert.equal(call(decl(storageContract,"materializeAppendBatch"),"snapshotJsonValue").arguments[0].getText(),"events");
+const sessionCommit = decl(dsh("core/session/src/index.ts"),"commit");
+assert.ok(call(sessionCommit,"this.log.push").end <= call(sessionCommit,"invokeContainedSessionObservers").pos);
+const writerHook = only(writer,n=>ts.isCallExpression(n) && n.expression.getText() === "ctx.on" &&
+  n.arguments[0].text === "session/event");
+assert.equal(call(writerHook,"writers.get(session.id)?.enqueueLive").arguments[0].getText(),"event");
+const drainHook = only(writer,n=>ts.isCallExpression(n) && n.expression.getText() === "ctx.on" &&
+  n.arguments[0].text === "session/flush");
+assert.ok(call(drainHook,"writer.drainLive").end <= call(drainHook,"writer.flush").pos);
 fs.writeFileSync(path.join(out,"SecurityProgram.ts"),lines.join("\n")+"\n");

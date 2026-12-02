@@ -54,3 +54,9 @@ PI_AGENT_LOOP="$PI_ROOT/packages/agent/src/agent-loop.ts" ./experiments/permissi
 DSH 的 [describe_noninterference](Credentials.lean) 连接本地凭据来源优先级、文件密钥预览和 Web 控制器的批量响应。对成功且引用名已验证的请求，按各引用实际读取时刻，若两个存储的公开来源和允许披露的预览信息相同，则响应的字段、条目顺序和值均相同。重复引用按最后一个结果取值。环境或 dotenv 密钥只贡献是否存在及来源，文件预览按 JavaScript 码点数值处理，包含合法 JavaScript 字符串中的孤立代理项。
 
 Pi 的 pi_complete_list_private 连接两种持久存储和 RuntimeCredentials.list，涵盖临时密钥覆盖已有 provider 以及新增 provider 的顺序。[源码差分](credential-compare.cjs)比较完整成功响应，并检查实际返回的字段。错误消息、凭据写入、日志、导出、模型上下文与网络发送使用其他出口。
+
+## DSH 审计记录的写入确认
+
+[JSONL 队列定理](AuditQueue.lean)从已经路由到写句柄的事件开始，分开记录已获后台写入确认的前缀、正在写的批次和仍在缓冲区的后缀。history_run 对任意有限的发布、开始写、确认和失败顺序证明三段连接始终保持原事件次序和重复次数。失败时整批排回在写期间新事件的前面。tool_start_after_drain 证明一次覆盖该记录的 drain 排空后，开始记录已在确认前缀。publish_ack_unchanged 证明仅发布事件时确认前缀保持原值。原生工具执行没有等候这个 drain。
+
+[对照程序](writer-compare.cjs)执行固定版本 JsonlSessionHandle 的入队、并发复用、后台 drain、连续序号检查和写入后游标更新。只用内存存储和受控 Promise 模拟底层写入，每一步核对顺序、缓冲区、在写批次以及确认游标。底层文件系统对 persistBatch 返回值的兑现、进程外副作用和物理掉电恢复不在该队列定理中。

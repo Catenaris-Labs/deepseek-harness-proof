@@ -12,6 +12,7 @@
   "dsh:packages/api/settings-controller/src/credentials.ts": "7808c56d296aa911ae898c743683318c375939bb73b95f35f146bb327d117fb2",
   "dsh:packages/bundle/base/cordis.patch.yml": "7e38b6adac786fedda62085f13346251bb2b4975b63f6aee5ef27ec89652fc0a",
   "dsh:packages/bundle/web-app/cordis.patch.yml": "e8423c124ca0b2e7c9cf28daa2a05753233c4f8bf49a0e4da4364af75bc8701d",
+  "dsh:packages/core/agent-loop/src/agent.ts": "3f9d5dda4c06397823ae769d22073c53b4c348017df35bd0c433ace333b5632f",
   "dsh:packages/core/agent-loop/src/index.ts": "e5be58314b69006a32f84e008656bad0ef01f0db37c8ade00245baaede0f1fe8",
   "dsh:packages/core/scope/src/index.ts": "074b8f0c3fa2e240effd0a7e65c54be7c14debc1e53bb712334ce20d15affe4a",
   "dsh:packages/core/scope/src/store.ts": "e2f6c98e271cbae483393ccd1e5212a255def165a8a591d308efbd827af67278",

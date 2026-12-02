@@ -822,4 +822,20 @@ assert.equal(call(decl(gate,"dispatchToolBody"),"tool.execute").arguments.map(n=
 assert.ok(decl(gate,"createExecutionToken").body.getText().includes("Symbol("));
 const valueLib = dsh("util/values/src/index.ts");
 assert.equal(call(decl(valueLib,"snapshotJsonValue"),"walkJsonValue").arguments[1].getText(),"true");
+const resolveStep = decl(tools,"resolve");
+const replayView = field(resolveStep.body.statements.at(-1).expression.arguments[0],"view");
+const stepScopeCheck = replayView.body.statements[1];
+fn("stepBlocksScope","closed: boolean, same: boolean","boolean",lower(stepScopeCheck.expression,{"scope !== agent":"!same"}));
+const registrationCheck = only(replayView,n=>ts.isIfStatement(n) && n.expression.getText().includes("current.visible"));
+fn("stepSameRegistration","definition: boolean, registration: boolean","boolean",lower(registrationCheck.expression,{
+  "current.visible.get(name) === definition":"definition","current.registrations.get(name) === view.registrations.get(name)":"registration"}));
+const activation = only(resolveStep,n=>ts.isBinaryExpression(n) && n.left.getText()==="enabled").right;
+fn("stepEnabled","conditional: boolean, result: boolean","boolean",lower(activation,{
+  "registration?.when === undefined":"!conditional","await registration.when(context)":"result"}));
+assert.equal(field(resolveStep.body.statements.at(-1).expression.arguments[0],"dispose").body.statements[0].getText(),"closed = true");
+assert.equal(call(resolveStep,"admitted.set").arguments.map(n=>n.getText()).join(","),"name,definition");
+const stepAgent = dsh("core/agent-loop/src/agent.ts");
+assert.equal(call(decl(stepAgent,"preStep"),"this.loopCtx.tools.resolve").arguments[0].getText(),"{ agent: this, modelSelection: selection, signal }");
+assert.ok(only(stepAgent,n=>ts.isMethodDeclaration(n) && n.name.getText()==="step").getText().includes("toolSet: decision.toolSet"));
+assert.ok(ts.isBlock(call(stepAgent,"decision.toolSet.dispose").parent.parent) && ts.isTryStatement(call(stepAgent,"decision.toolSet.dispose").parent.parent.parent));
 fs.writeFileSync(path.join(out,"SecurityProgram.ts"),lines.join("\n")+"\n");

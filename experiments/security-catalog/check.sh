@@ -13,6 +13,8 @@ export LEAN_PATH="$work:$libs"
 node "$here/extract.cjs" "$lsc" "$PI_ROOT" "$root/upstream" "$work"
 node "$here/compare.cjs" "$lsc" "$PI_ROOT" "$root/upstream" "$work"
 node "$here/remote-compare.cjs" "$lsc" "$root/upstream" "$work"
+node "$here/zip-attachments-compare.cjs" "$lsc" "$root/upstream" "$work"
+node "$here/zip-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/markdown-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/tool-scope-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/reply-compare.cjs" "$lsc" "$root/upstream" "$work"
@@ -24,19 +26,20 @@ node "$here/writer-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/credential-compare.cjs" "$lsc" "$PI_ROOT" "$root/upstream" "$work"
 node "$here/approval-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/../permission-entry/extract.cjs" "$lsc" "$PI_ROOT/packages/agent/src/agent-loop.ts" "$root/upstream" "$work"
-cp "$here/MarkdownExport.lean" "$here/ToolScope.lean" "$here/Replies.lean" "$here/WebSearch.lean" "$here/Delegation.lean" "$here/Presets.lean" "$here/AuditQueue.lean" "$here/Credentials.lean" "$here/../permission-entry/PermissionProof.lean" "$here/Approval.lean" "$here/Proofs.lean" "$here/Remote.lean" "$here/ResourceResolution.lean" "$work/"
+cp "$here/ZipAttachments.lean" "$here/ZipExport.lean" "$here/MarkdownExport.lean" "$here/ToolScope.lean" "$here/Replies.lean" "$here/WebSearch.lean" "$here/Delegation.lean" "$here/Presets.lean" "$here/AuditQueue.lean" "$here/Credentials.lean" "$here/../permission-entry/PermissionProof.lean" "$here/Approval.lean" "$here/Proofs.lean" "$here/Remote.lean" "$here/ResourceResolution.lean" "$work/"
 cd "$work"
 node "$lsc/tools/dist/lsc.js" gen --backend=lean SecurityProgram.ts
 node "$lsc/tools/dist/lsc.js" gen --backend=lean PermissionProgram.ts
-for mod in PermissionProgram.types PermissionProof SecurityProgram.types SecurityProgram.def Proofs Remote ResourceResolution Presets Approval Delegation WebSearch Replies ToolScope MarkdownExport Credentials AuditQueue; do
+for mod in PermissionProgram.types PermissionProof SecurityProgram.types SecurityProgram.def Proofs Remote ResourceResolution Presets Approval Delegation WebSearch Replies ToolScope ZipExport ZipAttachments MarkdownExport Credentials AuditQueue; do
   lean -j 1 -DwarningAsError=true -o "$mod.olean" "$mod.lean"
 done
-for oracle in CatalogObservations RemoteObservations PresetObservations DelegationObservations WebSearchObservations ReplyObservations ToolScopeObservations MarkdownObservations ResolutionObservations ApprovalObservations CredentialObservations WriterObservations; do
+for oracle in CatalogObservations RemoteObservations PresetObservations DelegationObservations WebSearchObservations ReplyObservations ToolScopeObservations ZipObservations ZipAttachmentObservations MarkdownObservations ResolutionObservations ApprovalObservations CredentialObservations WriterObservations; do
   lean -j 1 -DwarningAsError=true "$oracle.lean"
   echo "$oracle: $(grep -c '^#guard' "$oracle.lean") matched the source"
 done
 {
   echo 'import MarkdownExport'
+  echo 'import ZipAttachments'
   echo 'import ToolScope'
   echo 'import Replies'
   echo 'import WebSearch'
@@ -46,6 +49,8 @@ done
   echo 'import AuditQueue'
   awk '/^theorem / {print "#print axioms HarnessSecurity." $2}' Proofs.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.Remote." $2}' Remote.lean
+  awk '/^theorem / {print "#print axioms HarnessSecurity.ZipAttachments." $2}' ZipAttachments.lean
+  awk '/^theorem / {print "#print axioms HarnessSecurity.ZipExport." $2}' ZipExport.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.MarkdownExport." $2}' MarkdownExport.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.ToolScope." $2}' ToolScope.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.Replies." $2}' Replies.lean

@@ -593,4 +593,62 @@ fn("markdownNotFound","isError: boolean, hasCode: boolean, code: string","boolea
   lower(ret(decl(exportsApi,"isSessionNotFound")),{"error instanceof Error":"isError","'code' in error":"hasCode","error.code":"code"}));
 const formatter = dsh("session-query/session-log-export/src/markdown.ts");
 assert.deepEqual(decl(formatter,"formatSessionMarkdown").parameters.map(p=>p.name.getText()),["events","sourcePath"]);
+const zipRoute = decl(exportsApi,"sessionLogExportResponse");
+const streamZip = call(zipRoute,"streamSessionLogZip");
+assert.deepEqual(streamZip.arguments.slice(1,3).map(a=>a.getText()),["rootContent","sessionId"]);
+fn("zipWithDescendants","flag: string","boolean",lower(streamZip.arguments[3],{descendantsValue:"flag"}));
+const scopeCheck = zipRoute.body.statements.find(s=>ts.isIfStatement(s));
+assert.equal(scopeCheck.thenStatement.statements[0].expression.arguments[1].getText(),"{ status: 400 }");
+fn("zipInvalidQuery","missingId: boolean, id: string, hasFlag: boolean, flag: string","boolean",
+  lower(scopeCheck.expression,{"sessionIdValue === undefined":"missingId","sessionIdValue.length === 0":'id === ""',
+    "descendantsValue !== undefined":"hasFlag","descendantsValue":"flag"}));
+const zipArchive = dsh("session-query/session-log-export/src/archive.ts");
+const zipEntries = decl(zipArchive,"sessionLogZipEntries");
+const subtree = decl(zipEntries,"collect").initializer;
+assert.deepEqual(subtree.body.statements[0].statement.statements.slice(1,6).map(s=>s.getText()),[
+  "const id = node.session.header.id","if (seen.has(id)) continue","seen.add(id)",
+  "await flushLiveSessionLog(deps, id, signal)","const content = await readSessionLogText(deps.sessionPersistence, id, signal)"
+]);
+assert.equal(subtree.body.statements[0].statement.statements.at(-1).expression.getText(),"yield* collect(node.descendants)");
+assert.deepEqual(call(zipEntries,"deps.sessionQuery.traceSession").arguments.map(n=>n.getText()),["sessionId","signal"]);
+const tracer = dsh("session-query/session-query/src/tracing.ts");
+const zipTrace = decl(tracer,"traceSession");
+assert.equal(call(zipTrace,"buildDescendants").arguments[0].getText(),"childrenByParent");
+assert.equal(call(zipTrace,"childrenByParent.set").arguments[0].getText(),"parent");
+assert.equal(call(zipTrace,"children.sort").arguments[0].getText(),"(a, b) => a.header.createdAt - b.header.createdAt || a.header.id.localeCompare(b.header.id)");
+const treeBuilder = decl(tracer,"buildDescendants");
+assert.equal(call(treeBuilder,"childrenByParent.get").arguments[0].getText(),"frame.sessionId");
+assert.equal(call(treeBuilder,"frame.descendants.push").arguments[0].getText(),"node");
+const apiTrace = decl(dsh("session-query/session-query/src/index.ts"),"traceSession");
+assert.deepEqual(call(apiTrace,"tracing.traceSession").arguments.map(a=>a.getText()),["records","sessionId"]);
+
+// The switch groups fall-through labels; derive the tag-to-field rule from
+// each source arm and reject unfamiliar shapes before emitting pure code.
+const attachmentEvent = decl(zipArchive,"collectEventAttachmentRefs");
+const arms = only(attachmentEvent,ts.isSwitchStatement).caseBlock.clauses;
+let fallthrough = [];
+const carrierRules = [];
+for (const arm of arms) {
+  if (ts.isDefaultClause(arm)) { assert.equal(arm.statements[0].getText(),"return"); continue; }
+  fallthrough.push(arm.expression.text);
+  if (!arm.statements.length) continue;
+  const body=arm.statements.map(s=>s.getText()).join(" ");
+  let rule;
+  if (body === "collectAttachmentRefs(carrier.content, images, files) return") rule="content";
+  else if (body === "collectAttachmentRefs(carrier.message?.content, images, files) return") rule="message";
+  else if (body.includes("carrier.inserted") && body.includes("of messages as readonly unknown[]")) rule="inserted";
+  else if (body === "collectAttachmentRefs(carrier.summary, images, files) collectAttachmentRefs(carrier.rawOutput, images, files) return") rule="summary";
+  else if (body === "collectAttachmentRefs(carrier.message?.content, images, files) break") rule="message-stream";
+  else if (body === "break") rule="stream";
+  else throw Error("unsupported attachment field selection: "+body);
+  for(const tag of fallthrough) carrierRules.push([tag,rule]);
+  fallthrough=[];
+}
+assert.equal(fallthrough.length,0);
+fn("zipCarrier","tag: string","string",carrierRules.map(([t,r])=>"tag === "+JSON.stringify(t)+" ? "+JSON.stringify(r)+" : ").join("")+'"none"');
+const streamCondition = only(attachmentEvent,n=>ts.isIfStatement(n)&&n.expression.getText().startsWith("record.type ==="));
+fn("zipCompletedBlock","tag: string, chunk: string","boolean",lower(streamCondition.expression,{"record.type":"tag","record.chunk?.type":"chunk"}));
+assert.deepEqual(call(decl(zipArchive,"collectAttachmentRefs"),"images.set").arguments.map(n=>n.getText()),["String(ref.attachmentId)","ref"]);
+assert.deepEqual(call(decl(zipArchive,"collectAttachmentRefs"),"files.set").arguments.map(n=>n.getText()),
+  ['`\${String(ref.attachmentId)}\\u0000\${ref.name}`',"ref"]);
 fs.writeFileSync(path.join(out,"SecurityProgram.ts"),lines.join("\n")+"\n");

@@ -14,7 +14,7 @@ function expr(name, ...args) {
   return name + " " + args.map(literal).join(" ");
 }
 
-function oracle(out, name, module = "Remote") {
+function oracle(out, name, module = "Remote", definitions = []) {
   const checks = [];
   return {
     observe(term, value) {
@@ -22,9 +22,9 @@ function oracle(out, name, module = "Remote") {
     },
     write() {
       if (!checks.length) throw Error("No observations for " + name);
-      const namespaces = ["Approval","Credentials","AuditQueue","WebSearch","Replies","ToolScope","MarkdownExport"].includes(module) ? "HarnessSecurity Pure" : "HarnessSecurity HarnessSecurity.Remote Pure";
+      const namespaces = ["Approval","Credentials","AuditQueue","WebSearch","Replies","ToolScope","MarkdownExport","ZipExport","ZipAttachments"].includes(module) ? "HarnessSecurity Pure" : "HarnessSecurity HarnessSecurity.Remote Pure";
       const header = "import "+module+"\nopen "+namespaces+"\nset_option linter.unusedVariables false\n";
-      fs.writeFileSync(path.join(out,name + ".lean"),header + checks.join("\n") + "\n");
+      fs.writeFileSync(path.join(out,name + ".lean"),header + definitions.concat(checks).join("\n") + "\n");
       return checks.length;
     }
   };

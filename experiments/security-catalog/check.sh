@@ -28,6 +28,7 @@ node "$here/preset-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/resource-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/checkpoint-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/writer-compare.cjs" "$lsc" "$root/upstream" "$work"
+node "$here/registry-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/journal-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/pi-oauth-compare.cjs" "$lsc" "$PI_ROOT" "$work"
 node "$here/egress-compare.cjs" "$lsc" "$root/upstream" "$work"
@@ -35,18 +36,19 @@ node "$here/credential-compare.cjs" "$lsc" "$PI_ROOT" "$root/upstream" "$work"
 node "$here/binding-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/approval-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/../permission-entry/extract.cjs" "$lsc" "$PI_ROOT/packages/agent/src/agent-loop.ts" "$root/upstream" "$work"
-cp "$here/JournalSeq.lean" "$here/PiOAuth.lean" "$here/Authorization.lean" "$here/WebEgress.lean" "$here/StepAdmission.lean" "$here/ApprovalBinding.lean" "$here/Checkpoint.lean" "$here/PiBranchFile.lean" "$here/ColdRestore.lean" "$here/Fork.lean" "$here/ZipAttachments.lean" "$here/ZipExport.lean" "$here/MarkdownExport.lean" "$here/ToolScope.lean" "$here/Replies.lean" "$here/WebSearch.lean" "$here/Delegation.lean" "$here/Presets.lean" "$here/AuditQueue.lean" "$here/Credentials.lean" "$here/../permission-entry/PermissionProof.lean" "$here/Approval.lean" "$here/Proofs.lean" "$here/Remote.lean" "$here/ResourceResolution.lean" "$work/"
+cp "$here/SessionRegistry.lean" "$here/JournalSeq.lean" "$here/PiOAuth.lean" "$here/Authorization.lean" "$here/WebEgress.lean" "$here/StepAdmission.lean" "$here/ApprovalBinding.lean" "$here/Checkpoint.lean" "$here/PiBranchFile.lean" "$here/ColdRestore.lean" "$here/Fork.lean" "$here/ZipAttachments.lean" "$here/ZipExport.lean" "$here/MarkdownExport.lean" "$here/ToolScope.lean" "$here/Replies.lean" "$here/WebSearch.lean" "$here/Delegation.lean" "$here/Presets.lean" "$here/AuditQueue.lean" "$here/Credentials.lean" "$here/../permission-entry/PermissionProof.lean" "$here/Approval.lean" "$here/Proofs.lean" "$here/Remote.lean" "$here/ResourceResolution.lean" "$work/"
 cd "$work"
 node "$lsc/tools/dist/lsc.js" gen --backend=lean SecurityProgram.ts
 node "$lsc/tools/dist/lsc.js" gen --backend=lean PermissionProgram.ts
-for mod in PermissionProgram.types PermissionProof SecurityProgram.types SecurityProgram.def Proofs JournalSeq PiOAuth WebRequestData Authorization WebEgress Remote ResourceResolution Presets Fork PiBranchFile ColdRestore Approval Delegation WebSearch Replies ToolScope ZipExport ZipAttachments MarkdownExport Credentials AuditQueue Checkpoint ApprovalBinding StepAdmission; do
+for mod in PermissionProgram.types PermissionProof SecurityProgram.types SecurityProgram.def Proofs JournalSeq PiOAuth WebRequestData Authorization WebEgress Remote ResourceResolution Presets Fork PiBranchFile ColdRestore SessionRegistry Approval Delegation WebSearch Replies ToolScope ZipExport ZipAttachments MarkdownExport Credentials AuditQueue Checkpoint ApprovalBinding StepAdmission; do
   lean -j 1 -DwarningAsError=true -o "$mod.olean" "$mod.lean"
 done
-for oracle in CatalogObservations RemoteObservations PresetObservations ForkObservations PiBranchObservations ColdObservations DelegationObservations WebSearchObservations ReplyObservations ToolScopeObservations ZipObservations ZipAttachmentObservations MarkdownObservations ResolutionObservations ApprovalObservations CredentialObservations WriterObservations CheckpointObservations BindingObservations StepObservations EgressObservations PiOAuthObservations JournalObservations; do
+for oracle in CatalogObservations RemoteObservations PresetObservations ForkObservations PiBranchObservations ColdObservations DelegationObservations WebSearchObservations ReplyObservations ToolScopeObservations ZipObservations ZipAttachmentObservations MarkdownObservations ResolutionObservations ApprovalObservations CredentialObservations WriterObservations CheckpointObservations BindingObservations StepObservations EgressObservations PiOAuthObservations JournalObservations RegistryObservations; do
   lean -j 1 -DwarningAsError=true "$oracle.lean"
   echo "$oracle: $(grep -c '^#guard' "$oracle.lean") matched the source"
 done
 {
+  echo 'import SessionRegistry'
   echo 'import JournalSeq'
   echo 'import PiOAuth'
   echo 'import WebEgress'
@@ -65,6 +67,7 @@ done
   echo 'import Checkpoint'
   echo 'import AuditQueue'
   awk '/^theorem / {print "#print axioms HarnessSecurity.Authorization." $2}' Authorization.lean
+  awk '/^theorem / {print "#print axioms HarnessSecurity.SessionRegistry." $2}' SessionRegistry.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.JournalSeq." $2}' JournalSeq.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.PiOAuth." $2}' PiOAuth.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.WebEgress." $2}' WebEgress.lean

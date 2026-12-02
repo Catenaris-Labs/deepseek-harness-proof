@@ -4,8 +4,9 @@ const assert=require("node:assert/strict");
 const [compiler,dsh,out]=process.argv.slice(2);
 const {literal,oracle}=require("./oracle.cjs");
 const {file,load,methods,declarations}=require("./source-fixture.cjs")(compiler,dsh);
-const defs=['open ColdRestore Lean','private def json (s : String) := (Json.parse s).toOption.getD .null'];
-const check=oracle(out,"ColdObservations","ColdRestore",defs);
+const registry=require("./registry-fixture.cjs")(compiler,dsh);
+const defs=['open ColdRestore Lean','private def emptyRegistry : SessionRegistry.Registry := ⟨fun _ => none,fun _ => none⟩','private def json (s : String) := (Json.parse s).toOption.getD .null'];
+const check=oracle(out,"ColdObservations","SessionRegistry",defs);
 const apiSource=file("api/session-controller/src/agent.ts"),loops=file("core/agent-loop/src/index.ts");
 const session=file("core/session/src/index.ts"), repair=file("core/session/src/repair.ts");
 const int=n=>{if(!Number.isSafeInteger(n)||n<0)throw Error("invalid sequence");return n;};
@@ -27,10 +28,13 @@ const members=session.statements.find(n=>n.name?.text==="Session").members;
 const cn=members.find(m=>m.getText().startsWith("private constructor("));
 const {validateRestoredSessionHeader}=fetch(session,["validateSessionHeader","validateRestoredSessionHeader"],{
   isAbsolute:require("node:path").isAbsolute,deepFreeze:x=>x,SESSION_FORMAT_VERSION:2});
-const Session=load('class Session { log=[]; get seq(){return this.log.length;} '+cn.getText()+
-  members.filter(m=>["fromRestore","snapshotEvents"].includes(m.name?.text)).map(m=>m.getText()).join("\n")+
-  ' append(type,data){this.log.push({type,data,seq:this.log.length,time:999});} }',"Session",
-  {SessionLogOffset:int,validateRestoredSessionHeader,SurfaceManager:class {validateNext(){}},assertSessionEventEnvelope(){}});
+const appendClassMembers=members.filter(m=>m.body&&["append","#appendEvents","commit","publicationEntry"].includes(m.name?.getText()));
+const Session=load(declarations(session,["snapshotAppend","createAppendEvent"])+'\nclass Session { log=[]; get seq(){return this.log.length;} '+cn.getText()+
+  members.filter(m=>["fromRestore","snapshotEvents","id"].includes(m.name?.text)).map(m=>m.getText()).join("\n")+
+  appendClassMembers.map(m=>m.getText()).join('\n')+' }',"Session",
+  {SessionLogOffset:int,SessionSeq:int,Date:{now:()=>999},attachments:new WeakMap(),deepFreeze:Object.freeze,
+    snapshotJsonValue:structuredClone,validateSessionEventData(){},validateRestoredSessionHeader,
+    SurfaceManager:class {validateNext(){}},assertSessionEventEnvelope(){}});
 const record=(...xs)=>xs.map(([type,data,op],seq)=>({type,data,seq,time:100+seq,...(op?{surfaceOp:op}:{})}));
 const sp=(target,start,inserted,removedCount=0,outcome)=>["agent/inbox/spliced",{target,start,inserted,removedCount,...(outcome?{outcome}:{})}];
 const m=(id)=>({id,content:[{type:"text",text:id}]});
@@ -48,9 +52,10 @@ const logs=[
 const json=x=>"json "+literal(JSON.stringify(x));
 logs.forEach((events,i)=>defs.push("private def log"+i+" : List Json := ["+events.map(json)+"]"));
 let counter=0;
-async function compare(i,{disk="source",observed="source",cwd=true,origin="",published="",projections=true,reject=false}={}){
+async function compare(i,{disk="source",observed="source",cwd=true,origin="",published="",projections=true,reject=false,additional=false}={}){
   const api=new Api(),loop=new Loop(),opens=[],appends=[];
-  let history, cut, readArgs;
+  let history, cut, readArgs, announced;
+  const additions=[];
   const persisted=logs[i], inherited=i===8?1:0;
   const header={id:disk,version:2,createdAt:0,cwd:"/fixture",isSeeded:inherited>0};
   const handle={header,inheritedEventCount:inherited,close:async()=>{},
@@ -63,7 +68,14 @@ async function compare(i,{disk="source",observed="source",cwd=true,origin="",pub
     if(reject)throw Error("fixture prepare rejected");
     return Session.fromRestore(id,opts.seed,opts.meta,opts.inheritedEventCount,opts.eventState);
   }}}};
-  loop.initializeAgent=async(_,init)=>{history=init.session.snapshotEvents();cut=init.session.inheritedEventCount;return {agent:{id:"source"}};};
+  loop.initializeAgent=async(_,init)=>{history=init.session.snapshotEvents();cut=init.session.inheritedEventCount;
+    if(additional) {
+      init.session.append("session/title",{title:"fixture"});
+      additions.push(init.session.snapshotEvents().at(-1));
+    }
+    const store=registry.create(session=>{assert.equal(session,init.session);assert.equal(session.id,"source");announced=session.snapshotEvents();});
+    await registry.publish(store,init.session,init.stored,loop);
+    return {agent:{id:"source"}};};
   api.composeAgent=async()=>({setup:()=>{}});
   api.agentOptions=()=>({});
   api.ctx={sessions:{get:()=>published?{header:{origin:published}}:undefined},agents:{resume:opts=>loop.resumeWith(owner,backend,opts)}};
@@ -75,7 +87,11 @@ async function compare(i,{disk="source",observed="source",cwd=true,origin="",pub
     (published?"some "+literal(published):"none")+",⟨"+literal(disk)+',true,""⟩,log'+i+","+inherited+","+!reject+"⟩";
   const idx=counter++,name="coldCase"+idx;
   defs.push("private def "+name+' := cold "source" '+source+" (toJson 999)");
-  checks("writes",appends);
+  const delivered='(SessionRegistry.resumeArg emptyRegistry "source" '+source+' (toJson 999) 0 1 ['+additions.map(json).join(',')+'] true true true)';
+  const actual=announced===undefined?"none":"some (["+announced.map(json).join(",")+"] : List Json)";
+  check.observe("("+delivered+".map SessionRegistry.Session.events == "+actual+")",true);
+  if(additions.length) assert.deepEqual(appends.at(-1),additions);
+  checks("writes",additions.length?appends.slice(0,-1):appends);
   check.observe('('+name+'.writeHandle.getD "")',opens[0]?.[0]??"");
   check.observe(name+".prepared.isSome",result);
   if(result) {
@@ -103,5 +119,6 @@ async function compare(i,{disk="source",observed="source",cwd=true,origin="",pub
   }
   for(let i=0;i<logs.length;i++)for(const opts of [{},{disk:"another"},{reject:true}])await compare(i,opts);
   for(const opts of [{observed:"another"},{cwd:false},{origin:"subagent"},{published:"subagent"},{projections:false}])await compare(3,opts);
+  await compare(0,{additional:true});
   console.log("Recorded "+check.write()+" cold resume and recovery observations for Lean.");
 })().catch(e=>{console.error(e);process.exitCode=1;});

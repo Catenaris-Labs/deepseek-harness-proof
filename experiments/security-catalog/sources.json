@@ -60,5 +60,15 @@
   "pi:packages/coding-agent/src/core/runtime-credentials.ts": "07bfebfa140759e5b7e4d82d585916f214499f245fde7407cbd3baecb00ce347",
   "pi:packages/coding-agent/src/core/session-manager.ts": "18793b5463b045bebfb6af03a5426c964911ca20490e04f6105366ef15928708",
   "pi:packages/coding-agent/src/core/settings-defaults.ts": "6028d7d1a925c4b0efc7fd56c8f705d8e988951df96059b865904fc18cbfaf38",
-  "pi:packages/coding-agent/src/core/settings-manager.ts": "400386cd3d3325e52dd642c97f69418da52bf31c74e31c038b53dc2f5a07a3a3"
+  "pi:packages/coding-agent/src/core/settings-manager.ts": "400386cd3d3325e52dd642c97f69418da52bf31c74e31c038b53dc2f5a07a3a3",
+  "dsh:packages/sandbox/sandbox/src/escalation.ts": "b8c37ed627919df05028a070e4bd23e052e6360b9454637603c440bbc27c3766",
+  "dsh:packages/sandbox/sandbox-policy/src/index.ts": "272f0a19246dc3c12df3008462052fe5500719b2d082efa78d4b8f5c57cf2bbe",
+  "dsh:packages/shell/tool-bash/src/index.ts": "0092da52690cdf04ec49a41551d4490a5c8c2e672c123a3c5f2f3a6418a48039",
+  "dsh:packages/shell/tool-pwsh/src/index.ts": "73c6c563c29e1897bb294cce87401801b7f4975cfd2ec107781fe0ec3c9ce198",
+  "dsh:packages/fs/tool-fs/src/sandbox.ts": "74a2b43fb58f84701abca1a23228e12ab1c98bcb48c017381fc4f9902d3783ba",
+  "dsh:packages/sandbox/sandbox/src/locales.ts": "1b71bf44c86a55169241589541cc14974cb71263062f0a7e70b82a404837a434",
+  "dsh:packages/core/tool-executor-ptc/src/ptc.ts": "98ce69b607278151a43854892d1e3d3b3e95cea3b180a22d2a6de7ab0df59684",
+  "dsh:packages/boot/plugin-manager/src/tools.ts": "7fcff00e798d0c72417a429d7a8bd3f37554a747a9ba95208571c56491ef8178",
+  "dsh:packages/bundle/web-app/presets/standard.patch.yml": "57c14c305f18f2882cf2ca3f5de70a167c9733fcd88c9137b5b8011a27bc13a0",
+  "dsh:packages/bundle/web-app/presets/ptc.patch.yml": "838665e063dc8bcab4caf24e41ec848373c434df4262feb981306944e1cec7fd"
 }

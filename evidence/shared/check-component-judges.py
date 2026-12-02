@@ -285,7 +285,8 @@ COMPARISONS = {
     "35": dict(unit="evidence/ui/unit35-paged-card", script="compare-windows.mjs", flag="--windows",
                binary="lean/properties/ui/unit35-paged-card/.lake/build/bin/unit35-judge",
                adapter=["--ops"], judge="judge-windows", cases=172,
-               expect={"original": (122, card_issues, 122)}),
+               # The model follows the original; the fork is the `fixed` variant.
+               expect={"original": (122, card_issues, 0)}, variant=True),
     "34": dict(unit="evidence/recovery/unit34-unstarted-step", script="compare-fork.mjs", flag="--fork",
                binary="lean/properties/recovery/unit34-unstarted-step/.lake/build/bin/unit34-judge",
                adapter=None, judge="judge-fork", cases=8, observe=["marker", "repairs", "cards"],

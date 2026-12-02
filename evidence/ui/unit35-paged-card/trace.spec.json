@@ -1,10 +1,12 @@
 {
   "unit": "evidence/ui/unit35-paged-card",
   "rules": "spec/ui/unit35-paged-card.md",
-  "rulesSemantics": "C1\u2013C3 rules snapshot",
+  "rulesSemantics": "C1–C3 rules snapshot",
   "rulesModel": [
     "Unit35.judge",
-    "Unit35.Rules.Spec"
+    "Unit35.Rules.Spec",
+    "Unit35.Spec.C1",
+    "Unit35.Spec.C2"
   ],
   "entries": [
     {
@@ -13,6 +15,8 @@
       "section": "## Conversation assembly",
       "model": [
         "Unit35.windowSeries",
+        "Unit35.Spec.c1_fixed",
+        "Unit35.Spec.c3_fixed",
         "Unit35.Rules.Spec"
       ]
     },
@@ -21,9 +25,32 @@
       "path": "packages/client/ui-chat/src/client/conversation-nodes/tool.ts",
       "from": "export const toolDefinition: ConversationNodeDefinition<ToolState> = {",
       "model": [
-        "Unit35.windowSeries"
+        "Unit35.windowSeries",
+        "Unit35.Spec.c2_fixed"
       ],
       "until": "}"
+    },
+    {
+      "semantics": "C1 the original keys a tool Context by call ID and throws when a result precedes its start",
+      "path": "packages/client/ui-conversation/src/client/conversation/assembler.ts",
+      "from": "  private acceptMatch(",
+      "before": "  private applyPendingMatches(",
+      "model": [
+        "Unit35.Original.contextCard",
+        "Unit35.Original.windowCards",
+        "Unit35.Spec.c1_original_fails",
+        "Unit35.Spec.original_throws"
+      ]
+    },
+    {
+      "semantics": "C2 the original renders a start-less result with no head",
+      "path": "packages/client/ui-chat/src/client/conversation-nodes/tool.ts",
+      "from": "function fallbackState(",
+      "before": "/** Root Tool preparation, dispatch, result, and nested PTC calls. */",
+      "model": [
+        "Unit35.Original.render",
+        "Unit35.Spec.c2_original_fails"
+      ]
     }
   ]
 }

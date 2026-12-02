@@ -13,6 +13,8 @@
     },
     "model": [
       "Unit35.windowSeries",
+      "Unit35.Spec.c1_fixed",
+      "Unit35.Spec.c3_fixed",
       "Unit35.Rules.Spec"
     ]
   },
@@ -29,7 +31,44 @@
       "lastLine": "}"
     },
     "model": [
-      "Unit35.windowSeries"
+      "Unit35.windowSeries",
+      "Unit35.Spec.c2_fixed"
+    ]
+  },
+  {
+    "semantics": "C1 the original keys a tool Context by call ID and throws when a result precedes its start",
+    "source": {
+      "path": "packages/client/ui-conversation/src/client/conversation/assembler.ts",
+      "lines": [
+        676,
+        716
+      ],
+      "sha256": "99694ffe518bd8e8ec3e0d2ce51401599161232566ea7bafbae5f023fdd88849",
+      "firstLine": "  private acceptMatch(",
+      "lastLine": "  }"
+    },
+    "model": [
+      "Unit35.Original.contextCard",
+      "Unit35.Original.windowCards",
+      "Unit35.Spec.c1_original_fails",
+      "Unit35.Spec.original_throws"
+    ]
+  },
+  {
+    "semantics": "C2 the original renders a start-less result with no head",
+    "source": {
+      "path": "packages/client/ui-chat/src/client/conversation-nodes/tool.ts",
+      "lines": [
+        295,
+        302
+      ],
+      "sha256": "ca597654034f5c53b021835c63eeb375f557dd1af8498ea4edfd2db35d1ad87b",
+      "firstLine": "function fallbackState(context: ConversationNodeContext<ToolState>): ToolState | undefined {",
+      "lastLine": "}"
+    },
+    "model": [
+      "Unit35.Original.render",
+      "Unit35.Spec.c2_original_fails"
     ]
   },
   {
@@ -46,7 +85,9 @@
     },
     "model": [
       "Unit35.judge",
-      "Unit35.Rules.Spec"
+      "Unit35.Rules.Spec",
+      "Unit35.Spec.C1",
+      "Unit35.Spec.C2"
     ]
   }
 ]

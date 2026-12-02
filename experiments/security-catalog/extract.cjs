@@ -7,12 +7,13 @@ const assert = require("node:assert/strict");
 const [compiler, piRoot, dshRoot, out] = process.argv.slice(2);
 const {ts, parse, decl, only} = require("../lemmascript-catalog/source.cjs")(compiler);
 const pins = JSON.parse(fs.readFileSync(path.join(__dirname,"sources.json"),"utf8"));
-function source(key) {
+function pinnedText(key) {
   const [project, file] = key.split(":");
   const content = fs.readFileSync(path.join(project === "pi" ? piRoot : dshRoot,file));
   assert.equal(createHash("sha256").update(content).digest("hex"),pins[key],key);
-  return parse(content.toString());
+  return content.toString();
 }
+const source = key => parse(pinnedText(key));
 const lines = [];
 function fn(name, params, type, expr) {
   lines.push("function " + name + "(" + params + "): " + type + " { return " + expr + "; }");
@@ -218,6 +219,39 @@ const seededPolicy = only(decl(child,"appendDelegatedPolicyOverrides"),n => ts.i
 const seeded = call(seededPolicy,"childSession.append");
 assert.equal(seeded.arguments[0].text,"approval/policy");
 assert.equal(field(seeded.arguments[1],"policy").getText(),"overrides.approvalPolicy");
+
+const capture = decl(child,"captureDelegatedPolicyOverrides");
+assert.equal(call(capture,"parent.ctx.get('permissionPresets')?.current").arguments[0].getText(),"parent.session");
+const fields = ret(capture);
+assert.deepEqual(fields.properties.map(p=>p.name.getText()),["permissionPreset","sandboxMode","approvalPolicy"]);
+const inheritable = field(fields,"permissionPreset");
+assert.equal(inheritable.whenTrue.getText(),"preset");
+assert.equal(inheritable.whenFalse.getText(),"undefined");
+fn("delegatedPresetAllowed","preset: string","boolean",inheritable.condition.getText());
+assert.equal(field(fields,"sandboxMode").getText(),"parent.ctx.get('sandboxPolicy')?.overrideOf(parent.session)");
+const delegationWrites = decl(child,"appendDelegatedPolicyOverrides").body.statements;
+assert.deepEqual(delegationWrites.map(s=>s.expression.getText()),["sandboxMode","approvalPolicy","permissionPreset"]
+  .map(k=>"overrides."+k+" !== undefined"));
+assert.deepEqual(delegationWrites.map(s=>call(s,"childSession.append").arguments.map(a=>a.getText())),[
+  ["'sandbox/mode'","{ mode: overrides.sandboxMode, source: 'delegation' }"],
+  ["'approval/policy'","{ policy: overrides.approvalPolicy, source: 'delegation' }"],
+  ["'permission/preset'","{ preset: overrides.permissionPreset }"]
+]);
+const manager = dsh("subagent/subagent/src/manager.ts");
+const startup = decl(manager,"startLocalNamed");
+const captureCall = call(startup,"captureDelegatedPolicyOverrides");
+const callback = call(startup,"this.trackStartup").arguments[2];
+const firstAwait = [];
+function findAwaits(n) { if(ts.isAwaitExpression(n)) firstAwait.push(n.pos); ts.forEachChild(n,findAwaits); }
+findAwaits(callback.body);
+assert.ok(captureCall.end < Math.min(...firstAwait));
+assert.equal(captureCall.arguments[0].getText(),"parent");
+assert.ok(field(call(startup,"this.materialize").arguments[0],"create").properties
+  .some(p=>ts.isShorthandPropertyAssignment(p) && p.name.text === "delegatedPolicies"));
+const setup = decl(decl(manager,"materializeTracked"),"setup");
+const inject = call(setup,"appendDelegatedPolicyOverrides");
+assert.deepEqual(inject.arguments.map(a=>a.getText()),["child.session","create.delegatedPolicies"]);
+assert.equal(inject.parent.parent.parent.expression.getText(),"create !== undefined");
 
 const kinds = call(decl(auth,"candidates"),"this.order(request).filter");
 assert.equal(kinds.arguments[0].getText(),"kind => request.accepts.includes(kind)");
@@ -426,4 +460,72 @@ assert.equal(call(writerHook,"writers.get(session.id)?.enqueueLive").arguments[0
 const drainHook = only(writer,n=>ts.isCallExpression(n) && n.expression.getText() === "ctx.on" &&
   n.arguments[0].text === "session/flush");
 assert.ok(call(drainHook,"writer.drainLive").end <= call(drainHook,"writer.flush").pos);
+// Only compare already resolved policy values. Nullish defaults are supplied
+// by the caller from the same session projection and deployment configuration.
+// The pinned bundle uses a single flat block of three-line YAML entries.
+// Refuse other shapes so the fixture cannot silently use a guessed catalog.
+const base = pinnedText("dsh:packages/bundle/base/cordis.patch.yml");
+const block = base.match(/^    - id: permission\n      name: '@deepseek-ai\/dsh-permission-presets'\n      config:\n        presets:\n((?:          [^\n]+\n)+)/m);
+assert.ok(block, "default permission table");
+const rows = [...block[1].matchAll(/^          ([\w-]+):\n            sandbox: ([\w-]+)\n            approval: ([\w-]+)\n/gm)];
+assert.equal(rows.map(row=>row[0]).join(""),block[1]);
+const stock = Object.fromEntries(rows.map(([,name,sandbox,approval])=>[name,{sandbox,approval}]));
+assert.equal(Object.keys(stock).length,rows.length);
+fs.writeFileSync(path.join(out,"stock-presets.json"),JSON.stringify(stock));
+const presetService = dsh("interaction/permission-presets/src/index.ts");
+const applyPreset = decl(presetService,"apply");
+const knobUpdate = decl(applyPreset,"updateKnobs").initializer.body.statements;
+for (const [i,name,key,fallback] of [
+  [0,"presetSandboxChanged","sandbox","this.ctx.shell.sandboxMode"],
+  [1,"presetApprovalChanged","approval","this.ctx.approval.config.policy ?? 'ask'"]
+]) {
+  const cond = knobUpdate[i].expression;
+  fn(name,"target: string, effective: string","boolean",lower(cond,{
+    ["spec."+key]:"target",["(knobs."+key+" ?? "+fallback+")"]:"effective"
+  }));
+}
+const changeName = only(applyPreset,n=>ts.isIfStatement(n) && n.expression.getText() === "current !== name");
+fn("presetNameChanged","current: string, name: string","boolean",changeName.expression.getText());
+assert.deepEqual(applyPreset.body.statements.slice(0,2).map(s=>s.getText()),
+  ["const spec = this.resolve(name)","if (name === AUTO_PRESET) this.autoAdmit?.()"]);
+assert.equal(call(changeName,"session.append").arguments[0].text,"permission/preset");
+assert.ok(changeName.end <= call(applyPreset,"updateKnobs").pos);
+assert.equal(call(knobUpdate[0],"setSandboxMode").arguments.map(n=>n.getText()).join(","),"session,spec.sandbox");
+assert.equal(call(knobUpdate[1],"setApproval").arguments[0].getText(),"spec.approval");
+const switchPreset = decl(presetService,"switchPreset");
+assert.equal(call(switchPreset,"this.callSession").arguments[0].getText(),"request.sessionId");
+assert.equal(call(switchPreset,"this.apply").arguments[1].getText(),"request.preset");
+assert.equal(call(decl(presetService,"callSession"),"this.ctx.sessions.get").arguments[0].getText(),"sessionId");
+assert.equal(call(decl(presetService,"setPreset"),"setApprovalPolicy").arguments.map(n=>n.getText()).join(","),"session,policy");
+const modeSetter = decl(dsh("sandbox/sandbox-policy/src/session-mode.ts"),"setSandboxMode");
+assert.equal(call(modeSetter,"session.append").arguments[0].text,"sandbox/mode");
+assert.equal(call(decl(approvals,"setApprovalPolicy"),"session.append").arguments[0].text,"approval/policy");
+const resolver = decl(dsh("api/session-controller/src/session-resource.ts"),"resolveSessionResource");
+assert.ok(resolver.body.statements.some(s=>ts.isForOfStatement(s) &&
+  s.getText().includes("return request.sessionId ??")));
+const rc = call(controller,"ctx.typert.resources.register");
+assert.equal(rc.arguments[0].text,"session");
+assert.equal(field(rc.arguments[1],"resolve").getText(),"resolveSessionResource");
+
+// Default Web profile. Extract the real SQLite gate and the metadata-only return.
+const webProfile = pinnedText("dsh:packages/bundle/web-app/cordis.patch.yml");
+const openAt = webProfile.match(/^- id: session-query-sqlite\n  config:\n    path: ':memory:'\n    openAt: ([\w-]+)$/m);
+assert.ok(openAt,"stock web search configuration");
+fn("webSearchOpenAt","","string",JSON.stringify(openAt[1]));
+const sqlite = dsh("session-query/session-query-sqlite/src/index.ts");
+const providerSearch = decl(sqlite,"searchSessions");
+assert.equal(providerSearch.body.statements[0].getText(),"this._assertSearchEnabled()");
+const enabled = decl(sqlite,"_assertSearchEnabled");
+assert.equal(enabled.body.statements.length,2);
+fn("sqliteSearchEnabled","openAt: string","boolean",lower(enabled.body.statements[0].expression,{"this.config.openAt":"openAt"}));
+assert.ok(ts.isReturnStatement(enabled.body.statements[0].thenStatement));
+assert.equal(enabled.body.statements[1].expression.arguments[1].text,"SESSION_QUERY_SEARCH_DISABLED");
+const listSearch = decl(dsh("api/session-controller/src/list.ts"),"search");
+assert.equal(decl(listSearch,"visibleIds").initializer.arguments[0].getText().replace(/\s+/g,""),
+  "visible.filter(record=>record.header.cwd!==undefined).map(record=>record.header.id)");
+const emptyList = only(listSearch,n=>ts.isIfStatement(n) && n.expression.getText()==="visibleIds.size === 0");
+assert.equal(ret(emptyList).getText(),"{ items: [], hasMore: false }");
+assert.ok(emptyList.end < call(listSearch,"provider.searchSessions").pos);
+assert.ok(listSearch.body.getText().includes("throw new RemoteError('gateway/internal', `session search failed: ${String(error)}`, {})"));
+
 fs.writeFileSync(path.join(out,"SecurityProgram.ts"),lines.join("\n")+"\n");

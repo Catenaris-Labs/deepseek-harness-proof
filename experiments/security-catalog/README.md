@@ -31,6 +31,8 @@ PI_AGENT_LOOP="$PI_ROOT/packages/agent/src/agent-loop.ts" ./experiments/permissi
 
 ## DSH 网关到会话搜索的组合证明
 
+默认 Web 配置把全文索引的 `openAt` 固定为 `never`。对已通过网关和参数校验、元数据枚举成功且未取消的请求，`stock_outcomes` 给出完整的成功页或错误类别。没有带 cwd 的会话头就返回空页，有则在读取正文前报错。固定这一个元数据条件，任意改变正文本身都不影响结果。该定理观察搜索结果和是否访问全文索引。元数据枚举出错时的错误文本、用时以及其他读取会话的入口各有独立的证明义务。[默认部署定理](WebSearch.lean) · [源码对照](web-search-compare.cjs)
+
 对普通非 owner 的 `session/search`，从网关已验证的命名参数开始，返回值满足三个条件。
 
 1. 端点资源解析成功，至少有一个资源，且主体策略成功加载。每个资源在检查时刻都有一个匹配授权。在首个有效授权之前，同一资源的匹配条件若抛错就停止。没有指定资源时按 global 检权。
@@ -60,3 +62,13 @@ Pi 的 pi_complete_list_private 连接两种持久存储和 RuntimeCredentials.l
 [JSONL 队列定理](AuditQueue.lean)从已经路由到写句柄的事件开始，分开记录已获后台写入确认的前缀、正在写的批次和仍在缓冲区的后缀。history_run 对任意有限的发布、开始写、确认和失败顺序证明三段连接始终保持原事件次序和重复次数。失败时整批排回在写期间新事件的前面。tool_start_after_drain 证明一次覆盖该记录的 drain 排空后，开始记录已在确认前缀。publish_ack_unchanged 证明仅发布事件时确认前缀保持原值。原生工具执行没有等候这个 drain。
 
 [对照程序](writer-compare.cjs)执行固定版本 JsonlSessionHandle 的入队、并发复用、后台 drain、连续序号检查和写入后游标更新。只用内存存储和受控 Promise 模拟底层写入，每一步核对顺序、缓冲区、在写批次以及确认游标。底层文件系统对 persistBatch 返回值的兑现、进程外副作用和物理掉电恢复不在该队列定理中。
+
+## DSH 权限预设与本地委托
+
+`switch_log_provenance` 从同一份请求取出会话 ID 和目标预设。它证明每条已写记录都属于这次查到的会话，网关已按 owner 规则或该会话和动作上的有效授权放行，记录里的值也确实来自所选预设。DSH 按预设名、沙箱模式、审批策略的次序写入有变化的字段。定理允许在任意一次写入后停止。全部写入成功时，`successful_switch_installs_bundle` 证明重放后的两个设置等于目标值。初始状态和恢复分别由 `initial_bundle_from_config` 和 `restore_only_missing` 核查。[预设定理](Presets.lean)
+
+三个字段的变化判断由 LemmaScript 翻译。会话查找、同步投影视图、可选 Auto 注册、预设表查找和已写事件前缀用 Lean 表达。输入从经过 codec 的请求开始，主体、策略回调、两次状态读取、追加结果取各自观察点的值。预设查找以表项、已登记的 Auto 或查无此项为值域。检查器从固定 base 配置读取预设表。差分程序执行源码中的网关、策略判断、会话 resolver、预设服务、两个 setter 和事件折叠器，对照会话 ID、全部变更记录和成功返回的预设名。[源码对照](preset-compare.cjs)
+
+`seed_exact` 描述子会话执行委托播种后的三个有效记录字段。父会话提供的显式沙箱值覆盖已有记录，父会话没有显式值时保留子会话原值。子任务只继承 Auto 或 Full access 的预设身份。有审批服务时写入 `never`。将这一结果传给真实工具调度路径的模型，`child_body_requires_direct_allow` 证明预策略为 ask 的调用无法进入工具体，即使回调给出允许也是如此。此结论适用于正常完成播种、随后未改动审批策略的本地子会话。进程外 provider、独立注册的能力及操作系统实际授予的权限需要另外建模。[委托定理](Delegation.lean)
+
+提取器检查本地启动回调在第一次 await 前捕获父会话，并核对新建分支在 child.session 上使用这份快照。Lean 建模覆盖捕获、追加、重放和调度判定。差分夹具直接执行前三段 TypeScript，比较不同父状态、服务组合和已有种子下的记录次序及最终状态。管理器的异步生命周期用 AST 检查连接位置。[源码对照](delegation-compare.cjs)

@@ -28,3 +28,17 @@ PI_AGENT_LOOP="$PI_ROOT/packages/agent/src/agent-loop.ts" ./experiments/permissi
 [文件清单](sources.json)按完整文件 SHA-256 固定两个实现。[提取器](extract.cjs)检查相应的 TypeScript AST，投影条件、返回字段和调用位置，再交给 LemmaScript 生成 Lean 定义。[形式证明](Proofs.lean)直接引用这些定义。脚本编译生成的纯函数、方法及定理，并逐条打印公理依赖。[运行对照](compare.cjs)在内存中执行所列原函数或方法，用合成的注册表、父链、密钥和权限状态对照投影；其通过数单独报告。
 
 循环与外部服务需要额外适配。网关的同步删除和后续查表建模为单个事件的在册状态；单次回调间的并发按 JS 事件循环的先后顺序量化。远端条件回调抽象为缺席、返回或抛错。会话索引读建模为纯查表，保留祖先链的次序。字符串预览的切片和重复按码点列表解释。源码摘要、AST 检查和运行对照只支撑这些对应关系；把 TypeScript 运行的全部行为精化到 Lean 仍是独立的证明义务。网络、文件持久化与操作系统权限也位于这一步之外。
+
+## DSH 网关到会话搜索的组合证明
+
+对普通非 owner 的 `session/search`，从网关已验证的命名参数开始，返回值满足三个条件。
+
+1. 端点资源解析成功，至少有一个资源，且主体策略成功加载。每个资源在检查时刻都有一个匹配授权。在首个有效授权之前，同一资源的匹配条件若抛错就停止。没有指定资源时按 global 检权。
+2. 控制器按原顺序检查候选行，公开的行恰好是各自检查时刻获准的行。重复 ID、同一 ID 的不同负载、遍历期间策略改变，都保留原来的位置。
+3. 输出的 hasMore 等于索引交付的原始标志。两个获准请求返回完全相同的响应，当且仅当可见行序列和这个标志分别相同。
+
+[资源解析与组合定理](ResourceResolution.lean)中的 source_precedence 证明方法 reader 对同一资源种类优先于 lookup/Context，再优先于默认字段或 resolver。高优先级来源失效不会回退。validated_session_search_iff 给出响应的充要条件。[有序授权与逐行过滤](Remote.lean)中的 scan_iff_authorized 用授权项之前的列表前缀定义有序授权，items_exact 按原位置给出独立的声明式结果。owner 和订阅自身快照的特殊规则列在 gateway_iff。
+
+已支持的基本谓词使用 LemmaScript。资源读取、Map 更新、短路分支以及条件回调组合手工翻译为 Lean。具名参数按 JSON 表示，区分 JavaScript undefined、null、数组和异常。descriptor、资源种类注册、已验证的参数和索引给出的候选行是定理输入。对宿主回调使用其在对应调用时产生的值或异常。身份认证、参数 codec、索引和回调的业务正确性仍是独立的证明义务。
+
+[目录用例](compare.cjs)、[网关与控制器](remote-compare.cjs)、[资源解析器](resource-compare.cjs)用固定源码和内存夹具产生预期值。脚本在 Lean 中对同一输入计算生成函数或手译函数，逐次检查是否与预期值相等。组合用例实际调用 prepareInvocation、decide、invokePrepared、SessionController.search 和 allows，观察完整的返回行和分页位。两端共用登记数据、模拟回调及候选结果。

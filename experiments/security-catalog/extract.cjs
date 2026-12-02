@@ -295,4 +295,72 @@ assert.ok(orphan.pos >= guardMissing.thenStatement.pos && orphan.end <= guardMis
 fn("piReportMissing","id: string, existing: string[]","boolean",
   lower(guardMissing.expression,{"existingToolResultIds.has(tc.id)":"existing.includes(id)"}));
 
+const remoteDecision = decl(access,"decide");
+const privileged = remoteDecision.body.statements[1];
+assert.equal(ret(privileged).getText(),"ALLOW");
+fn("dshRemoteException","owner: boolean, action: string","boolean",lower(privileged.expression,{
+  "principal.kind === 'owner'":"owner","FOLLOW_ACTION":str(decl(access,"FOLLOW_ACTION").initializer)
+}));
+const resourcesLoop = only(remoteDecision,ts.isForOfStatement);
+assert.equal(resourcesLoop.expression.getText(),"request.resources");
+assert.equal(call(resourcesLoop,"this.evaluate").arguments.map(n=>n.getText()).join(","),
+  "entry,bindings,action,resource,request.args");
+const resolution = only(resourcesLoop,ts.isSwitchStatement);
+assert.deepEqual(resolution.caseBlock.clauses.slice(0,3).map(c=>[c.expression.text,c.statements[0].getText()]),[
+  ["allow","continue"],["failed","return POLICY_FAILED"],["refuse","return evaluation.refusal ?? this.explain(entry, request)"]
+]);
+assert.equal(remoteDecision.body.statements.at(-1).getText(),"return ALLOW");
+assert.equal(ret(remoteDecision.body.statements[3]).getText(),"NO_ALLOW");
+assert.equal(ret(remoteDecision.body.statements[5]).getText(),"POLICY_FAILED");
+const allows = decl(access,"allows");
+const bypass = allows.body.statements[2];
+assert.equal(ret(bypass).getText(),"true");
+fn("dshRowBypass","inCall: boolean, hasNonOwner: boolean","boolean",lower(bypass.expression,{
+  "invocation === undefined":"!inCall","principal === undefined":"!hasNonOwner"
+}));
+assert.equal(ret(allows.body.statements[5]).getText(),"false");
+assert.equal(allows.body.statements.at(-1).expression.getText(),
+  "bindings !== undefined && this.evaluate(entry, bindings, action, resource, undefined).kind === 'allow'");
+const pr = decl(dsh("typert/protocol/src/principal.ts"),"principalOf");
+assert.equal(ret(pr).getText(),"principal?.kind === 'owner' ? undefined : principal");
+const preparation = decl(gateway,"prepareInvocation");
+const guard = only(preparation,n=>ts.isIfStatement(n) && n.expression.getText() === "request.peer.principal.kind !== 'owner'");
+const accessDecision = decl(guard,"decision").initializer;
+assert.equal(accessDecision.condition.getText(),"resources === undefined");
+assert.equal(field(accessDecision.whenTrue,"kind").text,"deny");
+assert.equal(accessDecision.whenFalse.expression.getText(),"this.ctx.remoteAccess.decide");
+const requestObject = accessDecision.whenFalse.arguments[0];
+assert.equal(field(requestObject,"principal").getText(),"request.peer.principal");
+assert.equal(field(requestObject,"args").getText(),"validated");
+assert.equal(field(requestObject,"action").getText(),"`${descriptor.namespace}/${descriptor.method}`");
+assert.equal(guard.thenStatement.statements.at(-1).expression.getText(),"decision.kind === 'deny'");
+only(guard.thenStatement.statements.at(-1),ts.isThrowStatement);
+assert.ok(guard.end <= call(preparation,"this.resolveReceiverContext").pos);
+for (const f of ["invoke","openStream"]) {
+  const method = decl(gateway,f);
+  assert.ok(ts.isAwaitExpression(call(method,"this.prepareInvocation").parent));
+}
+const resolve = dsh("api/gateway/src/access.ts");
+const rawCall = decl(resolve,"callResources");
+assert.equal(rawCall.body.statements.at(-1).expression.getText(),"resources.length === 0 ? GLOBAL : resources");
+assert.equal(ret(only(rawCall,n=>ts.isIfStatement(n) && n.expression.getText().startsWith("!collect"))).getText(),"undefined");
+const rawEvent = decl(resolve,"eventResources");
+assert.equal(ret(rawEvent.body.statements[1]).getText(),"GLOBAL");
+const collect = decl(resolve,"collect");
+assert.equal(collect.body.statements[0].expression.getText(),"ids === 'invalid'");
+assert.equal(only(only(collect,ts.isForOfStatement),ts.isIfStatement).expression.getText(),
+  "typeof id !== 'string' || id.length === 0");
+
+const constructor = only(controller,n => ts.isConstructorDeclaration(n) &&
+  n.body?.statements.some(s=>s.getText().includes("super(ctx, 'sessionController'")));
+const namespace = call(constructor,"super").arguments[2];
+assert.equal(field(namespace,"namespace").text,"session");
+assert.equal(ret(decl(controller,"search")).properties[0].getText(),"...result");
+const sourcesLoop = rawCall.body.statements.filter(ts.isForOfStatement);
+assert.deepEqual(sourcesLoop.slice(0,3).map(s=>s.expression.getText()),[
+  "typert.resources.entries()","lookupResources(typert, descriptor, args)","Object.entries(readers ?? {})"
+]);
+assert.deepEqual(sourcesLoop.slice(0,3).map(s=>call(s,"sources.set").arguments[0].getText()),
+  ["declaration.kind","kind","kind"]);
+assert.equal(ret(decl(resolve,"read").body.statements.at(-2).thenStatement).getText(),"[value]");
 fs.writeFileSync(path.join(out,"SecurityProgram.ts"),lines.join("\n")+"\n");

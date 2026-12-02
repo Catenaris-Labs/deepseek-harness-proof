@@ -15,8 +15,11 @@ function from(root,file,name) {
 }
 const program = fs.readFileSync(path.join(out,"SecurityProgram.ts"),"utf8");
 const projection = load(program,parse(program).statements.map(s=>s.name.text));
+const {literal,expr,oracle} = require("./oracle.cjs");
+const lean = oracle(out,"CatalogObservations");
 let cases = 0;
-function equal(actual,expected) {
+function equal(actual,expected,term,observable = actual) {
+  lean.observe(term,observable);
   assert.deepEqual(actual,expected);
   cases++;
 }
@@ -31,13 +34,13 @@ const {getBranch, callable, admits, trusted} = load(
 for (const active of [false,true]) for (const kind of ["direct","codemode","deferred","hidden"]) {
   const tool = {name:"tool"};
   const receiver = {_toolRegistry:new Map([[tool.name,tool]]),_getToolExposure:()=>kind};
-  equal(callable.call(receiver,new Set(active?[tool.name]:[])).length === 1,projection.piCallable(kind,active));
+  equal(callable.call(receiver,new Set(active?[tool.name]:[])).length === 1,projection.piCallable(kind,active),expr("piCallable",kind,active));
 }
 let lockCalls = 0;
 for (const scope of ["global","project"]) for (const trust of [false,true]) {
   lockCalls = 0;
   trusted({withLock:(_,read)=>{lockCalls++;read(undefined);}},scope,trust);
-  equal(lockCalls === 0,projection.piSkipSettings(scope,trust));
+  equal(lockCalls === 0,projection.piSkipSettings(scope,trust),expr("piSkipSettings",scope,trust));
 }
 const parents = {root:null,left:"root",right:"root",leaf:"left"};
 for (const change of [false,true]) {
@@ -50,12 +53,18 @@ for (const change of [false,true]) {
       trail.push(row);
       id = row.parentId ?? "";
     }
-    equal(getBranch.call({byId,leafId:"leaf"},fromId),trail.reverse());
+    const actual = getBranch.call({byId,leafId:"leaf"},fromId);
+    const arms = [...byId].map(([k,v])=>"if k = "+literal(k)+" then some ⟨"+
+      literal(v.parentId ?? "")+","+literal(v.payload)+"⟩ else ").join("");
+    const term = "((ancestors (fun k => "+arms+"none) "+byId.size+" "+
+      literal(fromId ?? "leaf")+").reverse.map (·.payload)).toArray";
+    equal(actual,trail.reverse(),term,actual.map(r=>r.payload));
   }
 }
 for (const allow of [undefined,new Set(),new Set(["t"])]) for (const deny of [undefined,new Set(),new Set(["t"])]) {
+  const flags = [allow !== undefined,allow?.has("t") ?? false,deny !== undefined,deny?.has("t") ?? false];
   equal(admits.call({restrictions:[{allow,deny}]},"t"),!projection.dshRejectFilter(
-    allow !== undefined,allow?.has("t") ?? false,deny !== undefined,deny?.has("t") ?? false));
+    ...flags),"!("+expr("dshRejectFilter",...flags)+")");
 }
 const {maskCredential,applyPermissionEvent,captureDelegatedPolicyOverrides} = load([
   from(dsh,"credentials/credentials-local/src/index.ts","maskCredential"),
@@ -69,16 +78,17 @@ for (const prefix of ["","ab-","🚲_"]) for (const length of [0,1,15,16,17,18,4
   const expected = projection.dshPreviewVisible(chars.length,head) ?
     chars.slice(0,head+5).join("")+"•".repeat(chars.length-head-9)+chars.slice(-4).join("") :
     "•".repeat(chars.length);
-  equal(maskCredential(value),expected);
+  equal(maskCredential(value),expected,"String.ofList (masked "+literal(value)+".toList "+head+")");
 }
 for (const type of ["tool/result","permission/preset","sandbox/mode","approval/policy","session/end-seed"]) {
   const state = {approval:null,preset:null,sandbox:null,seeded:false};
   const next = applyPermissionEvent(state,{type,data:{preset:"p",policy:"p",mode:"p"}});
-  equal(Object.keys(next).filter(k=>next[k] !== state[k]),[projection.dshChangedField(type)].filter(Boolean));
+  const changed = Object.keys(next).filter(k=>next[k] !== state[k]);
+  equal(changed,[projection.dshChangedField(type)].filter(Boolean),expr("dshChangedField",type),changed[0] ?? "");
 }
 for (const service of [false,true]) {
   const parent = {ctx:{get:k=>k === "approval" && service ? {} : undefined}};
-  equal(captureDelegatedPolicyOverrides(parent).approvalPolicy ?? "",projection.dshChildApproval(service));
+  equal(captureDelegatedPolicyOverrides(parent).approvalPolicy ?? "",projection.dshChildApproval(service),expr("dshChildApproval",service));
 }
 const {evaluate} = load("class Actual {" + from(dsh,"api/remote-access/src/index.ts","evaluate")+
   "} const {evaluate} = Actual.prototype;",["evaluate"],{
@@ -106,7 +116,10 @@ for (const first of options) for (const second of options) {
       break;
     }
   }
-  equal(evaluate.call({report(){}},{},bindings,"read",resource,undefined).kind,expected);
+  const outcome = evaluate.call({report(){}},{},bindings,"read",resource,undefined).kind;
+  const inputs = rows.map(r=>"⟨\"session\","+literal(r.id)+",#["+literal(r.action)+"],"+
+    (r.condition !== "absent")+","+(r.condition === "throw")+","+literal(r.condition ?? "")+"⟩");
+  equal(outcome,expected,'accessScan "session" "fixture" "read" ['+inputs.join(",")+']',outcome === "allow");
 }
 async function compareDefaultTrust() {
   const {resolveProjectTrusted} = load(from(pi,"coding-agent/src/core/project-trust.ts","resolveProjectTrusted"),
@@ -115,8 +128,12 @@ async function compareDefaultTrust() {
   for (const saved of [null,false,true]) for (const hasUI of [false,true]) for (const selected of [undefined,false,true]) {
     const projectTrustContext = {hasUI,choice:selected === undefined ? undefined : {trusted:selected}};
     const actual = await resolveProjectTrusted({cwd:"fixture",trustStore:{get:()=>saved},projectTrustContext});
-    equal(actual,projection.piStockTrust(saved !== null,saved ?? false,hasUI,selected !== undefined,selected ?? false));
+    equal(actual,projection.piStockTrust(saved !== null,saved ?? false,hasUI,selected !== undefined,selected ?? false),
+      expr("piStockTrust",saved !== null,saved ?? false,hasUI,selected !== undefined,selected ?? false));
   }
 }
-compareDefaultTrust().then(()=>console.log("Source/projected observations agreed in "+cases+" offline cases."))
+compareDefaultTrust().then(()=>{
+  assert.equal(lean.write(),cases);
+  console.log("Source/projected observations agreed in "+cases+" offline cases; emitted Lean oracles.");
+})
   .catch(error=>{console.error(error);process.exitCode=1;});

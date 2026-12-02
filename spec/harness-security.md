@@ -46,4 +46,6 @@ DSH 选择原装 `dsh web`（base + web-app），Pi 选择原装本地 coding ag
 | O2 审计证据 | 原生槽位先执行 start，再 prepare，再 dispatch；配置日志时 start 追加 tool/call。默认 JSONL 在事件发布后排队写盘，执行入口没有等待 flush 确认，不能据此给出“副作用前已持久化”的结论。 | 串、并行循环在调度前等候 start 事件回调。直接入口没有这一批次事件承诺，回调返回也没有持久化含义。崩溃可追责所需的持久屏障尚未建立。 |
 | O3 状态声明 | 恢复器对缺失结果的调用按日志证据分类。有开始序号时为 TOOL_OUTCOME_UNKNOWN，无序号时为 TOOL_NOT_STARTED。后者只能推出日志未记录开始；要推出外部操作确未发生，还依赖 O2。 | 消息转换器只为在当前待处理集合中缺少结果 ID 的调用补记录，内容为 No result provided 并带错误标记。这是消息缺失的证据；外部工具的最终成败尚无证明。 |
 
+**DSH 的 P1 和 D3 已增加组合定理。** 对普通非 owner 调用，网关通过授权的充要条件是已验证参数解析出非空资源列表、策略可用、每个资源均获得有效的有序授权。对 `session/search`，定理还给出整个返回值，公开行恰好等于每行在其检查时刻有权读取的有序子序列，分页位等于索引返回的原始值。剩余的隐私义务包括证明索引产生的候选与分页标志满足允许披露的范围，以及验证恢复、分叉和导出路径。[组合定理](../experiments/security-catalog/ResourceResolution.lean)
+
 验收时可分别重跑 [P1 调度验证](../experiments/permission-entry/README.md) 和 [安全目录验证](../experiments/security-catalog/README.md)。两者都在本地以固定源码和合成数据运行。

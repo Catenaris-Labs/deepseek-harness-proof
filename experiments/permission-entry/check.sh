@@ -23,3 +23,5 @@ cd "$work"
 for mod in PermissionProgram.types PermissionProgram.def PermissionProof; do
   lean -j 1 -DwarningAsError=true -o "$mod.olean" "$mod.lean"
 done
+lean -j 1 -DwarningAsError=true BodyObservations.lean
+echo "BodyObservations: $(grep -c '^#guard' BodyObservations.lean) slot observations matched compiled Lean"

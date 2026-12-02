@@ -1,5 +1,6 @@
 {
   "dsh:packages/account/deepseek-auth/src/index.ts": "0eafde5348323a7db257f989ab3e97389b81e25c4e794117a3a59b3bf2209fe7",
+  "dsh:packages/api/gateway/src/access.ts": "ae4559eb608ed87effdfaceb02b451d577cb414cb589bf5137001e2924e79546",
   "dsh:packages/api/gateway/src/index.ts": "c302052f192424b572d152f0ff1136d55e7cf8fbc9b3c13226efe6c1013a0f34",
   "dsh:packages/api/remote-access/src/index.ts": "fdbd14722dcecb20311aa9feb84b3046a231ecab4431271d7ab1363f14eda09c",
   "dsh:packages/api/session-controller/src/index.ts": "ecf8400ff3564a6f1cbfb9b38c1e4b8b5a7f05d2c4d68b490aa11efed0785c8f",
@@ -12,6 +13,7 @@
   "dsh:packages/interaction/user-approval/src/index.ts": "f12eaaa7ec0a1ecf7730d27f30ea8fb589331aff3778fc5aba3e1e32d4d46c49",
   "dsh:packages/llm/llm-deepseek/src/adapter.ts": "4a8fbfe8913e01d15bbe8cc861f8115a9af9a9945860c7ed33331df708e43ac9",
   "dsh:packages/subagent/subagent/src/child-agent.ts": "8124eb5650b983227c696e69b912ff3ea68c7ee3a27dfd69edb36bc2cdafb36a",
+  "dsh:packages/typert/protocol/src/principal.ts": "3af661e55a7f3f3ad11fac0d35abe4fba5529fc7054ec923dbd05dc56326c1e9",
   "pi:packages/agent/src/agent-loop.ts": "a2c7dc92644bae8655a263e1f5b6ecca6a0d3057002f978e709ed27ec8dd5a92",
   "pi:packages/ai/src/api/transform-messages.ts": "1afe70d8ab9ac24fcfc7ee46bf002b24f9557396ffe3c61e44d3e35c692e27f4",
   "pi:packages/ai/src/auth/oauth/openai-chatgpt.ts": "a77628d934f25a925073639c45a7cf0ee0323f7b8d49023ad9207be7dc863394",

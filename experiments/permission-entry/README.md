@@ -26,3 +26,5 @@ LSC_ROOT=/path/to/built/LemmaScript ./experiments/permission-entry/check.sh
 ```
 
 默认从 Pi 官方仓库下载固定提交的单个文件。离线复查时把 `PI_AGENT_LOOP` 设为该提交的 `packages/agent/src/agent-loop.ts`。命令在临时目录生成中间代码，执行源码对照，使用 `-DwarningAsError=true` 编译生成的定义与两个定理，打印两条定理依赖的公理。
+
+复现脚本还把上游调度器实际进入工具体的情况按槽位与 Lean 的 piMayEnter 或 dshMayEnter 对照，覆盖 103 组调度场景中的 203 个槽位。

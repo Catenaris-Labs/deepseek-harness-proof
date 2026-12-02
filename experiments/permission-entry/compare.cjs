@@ -30,6 +30,11 @@ const {Slot} = load(functions.join("\n") + "\nclass Slot {" + methods.join("\n")
   scopeTarget: () => undefined, TOOL_ABORTED_BEFORE_DISPATCH: "aborted", toolErrorResult: e => ({content:[], isError:true})
 });
 
+const observations = ["import PermissionProof","open PermissionEntry"];
+function record(term,actual) {
+  observations.push("#guard ("+term+") == "+actual);
+}
+
 async function piCase(route, policy, abortInHook = false, lateAbort = false) {
   const controller = new AbortController();
   const seen = [], entered = [];
@@ -61,6 +66,11 @@ async function piCase(route, policy, abortInHook = false, lateAbort = false) {
     return p.piParallel(kind,controller.signal.aborted);
   });
   assert.deepEqual(entered, expected);
+  for (const i of seen) {
+    const args = [policy[i] === "block",abortInHook || (lateAbort && i === policy.length-1),
+      policy[i] === "throw",controller.signal.aborted];
+    record("piMayEnter ."+route+" "+args.join(" "),entered.includes(i));
+  }
   if (!abortInHook && !lateAbort) assert.equal(seen.length, policy.length);
 }
 
@@ -97,6 +107,9 @@ async function dshCase(mode, policy) {
     const ask = ["rejected","allowed-once"].includes(policy[i]);
     const gate = ask ? "ask" : policy[i] === "deny" ? "deny" : "allow";
     const decision = p.dshEffective(gate, policy[i] === "rejected" ? "deny" : "allow");
+    const answer = policy[i] === "rejected" ? "deny" : "allow";
+    record("dshMayEnter (Pure.dshEffective "+JSON.stringify(gate)+" "+JSON.stringify(answer)+") "+
+      [policy[i] === "guard",false,false,policy[i] === "throw",true,false,true].join(" "),entered.includes(i));
     const k = policy[i] === "throw" ? p.dshFailure() :
       p.dshPrepare(decision,policy[i] === "guard",false,false);
     return p.dshDispatch(k) && p.dshNativeBody(true,false,true);
@@ -118,5 +131,6 @@ async function dshCase(mode, policy) {
       await dshCase(mode,[a,b]); dshCases++;
     }
   }
+  fs.writeFileSync(path.join(work,"BodyObservations.lean"),observations.join("\n")+"\n");
   console.log("Body entry agreed with the projection: Pi " + piCases + " cases, DSH " + dshCases + " cases.");
 })().catch(e => {console.error(e); process.exitCode = 1;});

@@ -25,18 +25,20 @@ const folder = fs.mkdtempSync(path.resolve(out,"pi-session-file-"));
 const schema = e => [e.type,e.message?.role ?? (e.type==="custom_message"?"custom":""),e.message?.ordinal ?? e.details?.ordinal ?? 0];
 const histories=[[],roles,kinds,[...roles,...kinds], [...kinds,...roles],["custom","toolResult",...kinds,"system","assistant",...kinds,"user","toolResult"]];
 for (const a of [...roles,...kinds]) for (const b of [...roles,...kinds]) histories.push([a,b]);
-let io, rejectOpen=false;
+let io, rejectWrite=false;
+const fixtureStamp="2026-01-01T00:00:00.000Z";
+class FixtureDate extends Date { constructor(){ super(fixtureStamp); } }
 const classBody = only(manager,n=>ts.isClassDeclaration(n) && n.name?.text==="SessionManager");
 let nextSession=0;
 const Manager=load(classBody.getText(),"SessionManager",{
-  createSessionId:()=>"fixture-"+(++nextSession),CURRENT_SESSION_VERSION:3,resolvePath:path.resolve,
+  Date:FixtureDate,createSessionId:()=>"fixture-"+(++nextSession),CURRENT_SESSION_VERSION:3,resolvePath:path.resolve,
   getDefaultSessionDirPath:()=>folder,join:path.join,
   dirname:path.dirname,generateId:index=>"id"+index.size,
   mkdirSync:(p,o)=>{io.push("mkdir");return fs.mkdirSync(p,o);},
-  openSync:(p,o)=>{io.push("openNew");if(rejectOpen) throw denied;return fs.openSync(p,o);},
+  openSync:(p,o)=>{io.push("openNew");if(rejectWrite) throw denied;return fs.openSync(p,o);},
   closeSync:fd=>{io.push("close");return fs.closeSync(fd);},
   writeFileSync:(fd,data)=>{io.push(["write",schema(JSON.parse(data))]);return fs.writeFileSync(fd,data);},
-  appendFileSync:(p,data)=>{io.push(["append",schema(JSON.parse(data))]);return fs.appendFileSync(p,data);},
+  appendFileSync:(p,data)=>{io.push(["append",schema(JSON.parse(data))]);if(rejectWrite) throw denied;return fs.appendFileSync(p,data);},
 });
 const launch=load(declarations(file("coding-agent/src/main.ts"),["createSessionManager"]),"createSessionManager",{SessionManager:Manager});
 function attach(sm){
@@ -53,33 +55,52 @@ const runLoop=load(declarations(loopSource,["streamAssistantResponse","runLoop"]
   failToolCallsFromTruncatedMessage:()=>{throw observedEdge;},
   executeToolCalls:()=>{snapshot();throw observedEdge;},
 });
-function readRows(filename){
-  return fs.existsSync(filename)?fs.readFileSync(filename,"utf8").trimEnd().split("\n").map(line=>schema(JSON.parse(line))):[];
+function readFile(filename){
+  return fs.existsSync(filename)?fs.readFileSync(filename,"utf8").trimEnd().split("\n").map(line=>JSON.parse(line)):[];
 }
+function readRows(filename){return readFile(filename).map(schema);}
 async function batchCases(){
   let count=0;
   for (const terminal of ["done","error","end-of-iterable"]) for(const partial of [false,true])
   for(const stop of ["toolUse","error","aborted","length","stop"]) for(const hasCalls of [true,false])
-  for(const allowWrite of [true,false]){
+  for(const allowWrite of [true,false]) for(const existing of [false,true]){
     const sm=await launch({},folder,undefined,{}),agent=attach(sm);
-    const final={role:"assistant",ordinal:1,stopReason:stop,content:hasCalls?[{type:"toolCall",id:"fixture",name:"fixture",arguments:{}}]:[]};
+    const final={role:"assistant",ordinal:1,stopReason:stop,content:[
+      {type:"text",text:"fixture note"},
+      ...(hasCalls?[{type:"toolCall",id:"a",name:"fixture",arguments:{labels:["first",null],count:1}},
+        {type:"toolCall",id:"a",name:"second",arguments:{nested:{flag:true}}}]:[])]};
     const stream=()=>({result:async()=>final, async *[Symbol.asyncIterator](){
       if(partial) yield {type:"start",partial:final};
       if(terminal!=="end-of-iterable") yield {type:terminal};
     }});
-    io=[];rejectOpen=!allowWrite;
-    let found=null;
-    snapshot=()=>{found=[sm.fileEntries.map(schema),sm.flushed,io.slice(),readRows(sm.getSessionFile())];};
+    io=[];
+    const seed={role:"user",ordinal:0,content:[{type:"text",text:"fixture"}]};
+    if(existing) await agent.processEvents({type:"message_end",message:seed});
+    rejectWrite=!allowWrite;
+    let found=null, wire=null;
+    snapshot=()=>{const disk=readFile(sm.getSessionFile());
+      found=[sm.fileEntries.map(schema),sm.flushed,io.slice(),disk.map(schema)];
+      wire=disk.filter(row=>row.type==="message");
+    };
     try {
       await runLoop({messages:[]},[],{model:{},convertToLlm:m=>m,finishTurn:()=>{throw observedEdge;}},undefined,
         e=>agent.processEvents(e),stream);
       assert.fail("fixture must reach a sampled boundary or a write failure");
     } catch(e) {
       assert.equal(e,allowWrite?observedEdge:denied);
-    } finally {rejectOpen=false;}
+    } finally {rejectWrite=false;}
     const args=[terminal==="end-of-iterable",allowWrite,stop,hasCalls].map(literal).join(" ");
-    const term='((atBatch {memory := [⟨"session","",0⟩]} 1 '+args+').map observe).getD Json.null';
+    const start='({memory := [⟨"session","",0⟩]} : PiSessionAudit.State)';
+    const state=existing?'(run '+start+' [⟨"message_end","user",0⟩])':start;
+    const term='((atBatch '+state+' 1 '+args+').map observe).getD Json.null';
     tests.observe("("+term+" == readJson "+literal(JSON.stringify(found))+")",true);
+    const input=(id,parent,msg)=>"⟨"+[literal(id),parent===null?"none":"some "+literal(parent),
+      literal(fixtureStamp),"(readJson "+literal(JSON.stringify(msg))+")"].join(",")+"⟩";
+    const prior=input("id0",null,seed);
+    const current=input(existing?"id1":"id0",existing?"id0":null,{...final,thinkingLevel:"off"});
+    const inputs="(fun (n : Nat) => if n = 0 then "+prior+" else "+current+")";
+    const payload="toJson (batchMessageRows "+state+" 1 "+literal(terminal==="end-of-iterable")+" "+literal(allowWrite)+" "+inputs+")";
+    tests.observe("("+payload+" == readJson "+literal(JSON.stringify(wire))+")",true);
     count++;
   }
   return count;

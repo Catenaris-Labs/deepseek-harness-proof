@@ -115,6 +115,17 @@ module.exports = function extract({ts, agent, loop, core, cli, sessions, decl, o
     rejected.expression.getText().replaceAll("message.stopReason","stop")+") && ("+
     dispatch.expression.getText().replace("toolCalls.length > 0","hasCalls")+") && !("+
     ternary.condition.getText().replace("message.stopReason","stop")+"); }");
+  const filter = decl(turn,"toolCalls").initializer.arguments[0].body;
+  guard("sessionCallBlock","tag: string",filter,{"c.type":"tag"});
+  const entryObj = decl(decl(sessions,"appendMessage"),"entry").initializer;
+  const fields = entryObj.properties.map(p=>{
+    const source = ts.isShorthandPropertyAssignment(p) ? p.name.getText() : p.initializer.getText();
+    if (p.initializer && ts.isStringLiteral(p.initializer)) return "("+JSON.stringify(p.name.text)+",(Lean.toJson "+JSON.stringify(p.initializer.text)+"))";
+    const values = {"generateId(this.byId)":"(Lean.toJson id)",
+      "this.leafId":"(Lean.toJson parent)","new Date().toISOString()":"(Lean.toJson stamp)",message:"message"};
+    assert.ok(Object.hasOwn(values,source),source);
+    return "("+JSON.stringify(p.name.text)+","+values[source]+")";
+  });
   writeProgram(functions.join("\n")+"\n");
   // Decode every successful-path statement. try/finally is flattened only on return without exception.
   function action(n) {
@@ -138,6 +149,7 @@ module.exports = function extract({ts, agent, loop, core, cli, sessions, decl, o
     return [ops.get(n.getText())];
   }
   const ops = ns => "["+ns.flatMap(action).map(op=>"."+op).join(", ")+"]";
-  writePlan(["namespace HarnessSecurity.PiFilePlan","inductive Op | mkdir | openNew | writeAll | close | flushed | append deriving DecidableEq, Repr",
+  writePlan(["import Lean.Data.Json", "namespace HarnessSecurity.PiFilePlan",
+    "def messageEntry (id : String) (parent : Option String) (stamp : String) (message : Lean.Json) : Lean.Json := Lean.Json.mkObj ["+fields.join(",")+"]","inductive Op | mkdir | openNew | writeAll | close | flushed | append deriving DecidableEq, Repr",
     "def first : List Op := "+ops(create),"def later : List Op := "+ops([...branch.elseStatement.statements]),"end HarnessSecurity.PiFilePlan"].join("\n")+"\n");
 };

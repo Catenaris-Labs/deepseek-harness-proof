@@ -228,6 +228,58 @@ theorem assistant_written_before_batch (s file : State) (token : Nat) (ended ok 
         simpa [first_write_sequence _ _ f h] using sound
   · contradiction
 
+open Lean
+
+/-- Inputs to SessionManager.appendMessage. Parent IDs are null at the root. -/
+structure MessageInput where
+  id : String
+  parent : Option String
+  stamp : String
+  message : Json
+
+private def jsonField (j : Json) (key : String) := (j.getObjVal? key).toOption.getD .null
+private def strField (j : Json) (key : String) := ((jsonField j key).getStr?).toOption.getD ""
+
+def declaredCalls (m : Json) : List Json :=
+  ((jsonField m "content").getArr?.toOption.getD #[]).toList.filter fun b => sessionCallBlock (strField b "type")
+
+def messageRows (input : Nat → MessageInput) (rows : List Row) : List Json :=
+  rows.filterMap fun r => if r.tag = "message" then
+    let m := input r.token
+    some (PiFilePlan.messageEntry m.id m.parent m.stamp m.message)
+  else none
+
+/-- Observe all regular JSONL message entries at the ordinary batch boundary.
+Only successful JSON serialization of ordinary JSON-valued messages is modeled. -/
+def batchMessageRows (s : State) (token : Nat) (ended ok : Bool) (input : Nat → MessageInput) : Option (List Json) := do
+  let m := (input token).message
+  if strField m "role" ≠ "assistant" then none else
+    let file ← atBatch s token ended ok (strField m "stopReason") (!(declaredCalls m).isEmpty)
+    pure (messageRows input (written file.requests))
+
+theorem written_intent_exact (s : State) (token : Nat) (ended ok : Bool) (input : Nat → MessageInput)
+    (observed : List Json) (atEntry : batchMessageRows s token ended ok input = some observed)
+    (consistent : written s.requests = if s.flushed then s.memory else []) :
+    let m := input token
+    let record := PiFilePlan.messageEntry m.id m.parent m.stamp m.message
+    observed = messageRows input s.memory ++ [record] ∧
+    record.getObjVal? "message" = .ok m.message ∧
+    declaredCalls (jsonField record "message") = declaredCalls m.message ∧
+    (declaredCalls m.message).isEmpty = false := by
+  dsimp only [batchMessageRows] at atEntry
+  split at atEntry
+  · contradiction
+  · cases h : atBatch s token ended ok (strField (input token).message "stopReason")
+        (!(declaredCalls (input token).message).isEmpty) with
+    | none => simp [h] at atEntry
+    | some file =>
+      have permitted := (batch_entry_iff s token ended ok (strField (input token).message "stopReason")
+        (!(declaredCalls (input token).message).isEmpty)).mp (by simp [h])
+      have rows := (assistant_written_before_batch _ _ _ _ _ _ _ h consistent).1
+      simp [h] at atEntry
+      subst observed
+      exact ⟨by simp [rows,messageRows],rfl,rfl,by simpa using permitted.2.1⟩
+
 theorem batch_start_file_observation (s : State) (role : String) (token : Nat) :
     piSerialOrder = #["emitStart","dispatch"] ∧ piParallelOrder = piSerialOrder ∧
     step s ⟨"tool_execution_start",role,token⟩ = s :=

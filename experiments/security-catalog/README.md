@@ -35,6 +35,14 @@ PI_AGENT_LOOP="$PI_ROOT/packages/agent/src/agent-loop.ts" ./experiments/permissi
 
 `fork_source_authorized` 给出普通网关调用的授权来源。`other_sessions_private` 证明固定被请求会话的观察，修改其他会话不会改变创建参数。`explicit_cut_private` 还允许改变源会话截断点之后的事件，但需要固定 cwd、已落盘数量和预设。源码用完整 observation 的投影取得预设。定理假设通过 codec 的请求、有效的事件字段、通过迁移预检，以及正常返回的工作区和预设服务。观察边界是 agents.create 收到的创建请求；磁盘持久化、会话发布和随后的工作区绑定各自可能失败。[源码差分](fork-compare.cjs)
 
+## DSH 冷恢复
+
+普通会话的冷恢复沿请求 ID 打开写句柄。模型先检查观察到的会话 ID、工作目录、投影是否就绪，以及观察或已发布的会话是否由子 agent 管理。准备成功时，磁盘头也必须匹配目标 ID。固定该会话的输入、服务结果和时钟，改变其他会话的内容不会改变打开的句柄、追加记录或准备出的历史。[冷恢复定理](ColdRestore.lean)
+
+源码先关闭中断的回合，再准备会话。修复器按历史补充缺失工具结果，取消未决审批，恢复已取走但尚未消费的收件箱消息，并写入步骤或回合结束。原日志已有完整收尾时无需修复。对于任意成功计算的修复序列，将它完整追加回日志，再次计算修复必然得到空列表。构造会话还可能追加一个独立的 session/end-seed 标记。后续准备失败时，先前的修复可能已经写入。[修复与准备的定理](ColdRestore.lean)
+
+差分检查调用固定版本的 resumeObserved、resumeWith、Session.fromRestore 及 appendUnstoredSuffix，与模型逐项对照写句柄、追加批次、初始化前的完整事件和继承边界。输入采用符合记录格式的事件；收件箱拼接下标为非负整数。存储使用内存句柄，时钟固定，信封及工具表面校验作为准备条件。定理覆盖到交给初始化器的快照。写入中途再次崩溃、文件系统持久性与初始化后的发布可见性仍是独立问题。[源码差分](cold-compare.cjs)
+
 ## DSH 的 ZIP 会话导出
 
 浏览器 ZIP 导出在 URL 参数省略 `includeDescendants` 或取值为 `false` 时，只选取请求中的根会话。即使其他会话的存在性、父子关系、全部日志或未引用附件发生变化，固定根日志和它引用的对象，各逻辑归档条目仍相同。这个默认部署结论由 `root_only_archive_private` 给出。[组合定理](ZipAttachments.lean)

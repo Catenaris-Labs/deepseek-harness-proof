@@ -680,4 +680,25 @@ const resolveCall = only(observeCall,n=>ts.isIfStatement(n)&&n.expression.getTex
 fn("forkEndsCall","op: string, present: boolean, turn: number, step: number, actualTurn: number, actualStep: number","boolean",
   lower(resolveCall.expression,{"event.surfaceOp":"op","entry !== undefined":"present","entry.turn":"turn","event.data.turn":"actualTurn",
     "entry.step":"step","event.data.step":"actualStep"}));
+const interrupted = field(only(decl(repairSrc,"CLOSER_TEXT"),n=>ts.isObjectLiteralExpression(n) && n.properties.some(p=>p.name?.getText()==="interrupted")),"interrupted");
+for(const [f,n] of [["started","resumeStartedText"],["notStarted","resumeNotStartedText"]])
+  fn(n,"","string",str(field(interrupted,f)));
+const apiAgent = dsh("api/session-controller/src/agent.ts");
+const observedResume = decl(apiAgent,"resumeObserved");
+fn("resumeRefusedHeader","foundId: string, wantedId: string, hasCwd: boolean","boolean",
+  lower(observedResume.body.statements[0].expression,{"observation.header.id":"foundId","sessionId":"wantedId","observation.header.cwd === undefined":"!hasCwd"}));
+fn("resumeSubagentOwned","origin: string","boolean",lower(ret(decl(apiAgent,"hasApiSessionSubagentOwner")),{"session.header.origin":"origin"}));
+assert.equal(field(call(observedResume,"this.ctx.agents.resume").arguments[0],"resumeSessionId").getText(),"sessionId");
+const loopApi = dsh("core/agent-loop/src/index.ts");
+const cold = decl(loopApi,"resumeWith");
+assert.deepEqual(call(cold,"persistence.open").arguments.slice(0,2).map(n=>n.getText()),["id","'write'"]);
+assert.deepEqual(call(cold,"handle.read").arguments.slice(0,2).map(n=>n.getText()),["0","undefined"]);
+assert.equal(call(cold,"interruptedTurnClosers").arguments[0].getText(),"persisted");
+const stage = call(cold,"this.runtime.ctx.sessions.prepare");
+assert.equal(stage.arguments[0].getText(),"id");
+assert.equal(field(stage.arguments[1],"seed").getText(),"[...persisted, ...closers]");
+assert.ok(call(cold,"handle.append").end < stage.pos);
+const moveSource = decl(dsh("core/session/src/types.ts"),"queuedMoveSource");
+assert.equal(decl(moveSource,"queued").initializer.getText(),"queue[from]");
+assert.equal(ret(moveSource).getText(),"queued");
 fs.writeFileSync(path.join(out,"SecurityProgram.ts"),lines.join("\n")+"\n");

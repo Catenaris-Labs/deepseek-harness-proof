@@ -4,15 +4,15 @@ import Lean.Data.Json
 namespace HarnessSecurity.Fork
 open Lean HarnessSecurity.Remote
 
-private def val (j : Json) (k : String) := (j.getObjVal? k).toOption.getD .null
-private def txt (j : Json) (k : String) := ((val j k).getStr?).toOption.getD ""
-private def nat (j : Json) (k : String) := ((val j k).getNat?).toOption.getD 0
-private def data (e : Json) := val e "data"
-private def kind (e : Json) := txt e "type"
-private def seq (e : Json) := nat e "seq"
-private def op (e : Json) := txt e "surfaceOp"
-private def arr (j : Json) := (j.getArr?.toOption.getD #[]).toList
-private def obj := Json.mkObj
+def val (j : Json) (k : String) := (j.getObjVal? k).toOption.getD .null
+def txt (j : Json) (k : String) := ((val j k).getStr?).toOption.getD ""
+def nat (j : Json) (k : String) := ((val j k).getNat?).toOption.getD 0
+def data (e : Json) := val e "data"
+def kind (e : Json) := txt e "type"
+def seq (e : Json) := nat e "seq"
+def op (e : Json) := txt e "surfaceOp"
+def arr (j : Json) := (j.getArr?.toOption.getD #[]).toList
+def obj := Json.mkObj
 
 def latestBoundary (events : List Json) : Option Nat := do
   let last ← events.reverse.find? (fun e => kind e == "turn/end")
@@ -125,14 +125,17 @@ theorem recovered_start_has_log_evidence (events : List Json) (c : Call) (n : Na
       simpa only [List.foldl_append,List.foldl_cons,List.foldl_nil] using step_evidence _ xs e ih
   exact inv c pending n started
 
-private def row (tag : String) (n : Nat) (time payload : Json) (more : List (String × Json) := []) :=
+def row (tag : String) (n : Nat) (time payload : Json) (more : List (String × Json) := []) :=
   obj ([("type",toJson tag),("seq",toJson n),("time",time),("data",payload)] ++ more)
 
-private def result (c : Call) (n : Nat) (time : Json) :=
+def recoveryResult (interrupted : Bool) (c : Call) (n : Nat) (time : Json) :=
   let started := c.started.isSome
-  let msg := obj [("id",toJson ("forked-tool-result-" ++ c.id ++ "-" ++ toString n)),("role","tool"),
+  let cause := if interrupted then "interrupted" else "forked"
+  let message := if interrupted then (if started then Pure.resumeStartedText else Pure.resumeNotStartedText)
+    else (if started then Pure.forkStartedText else Pure.forkNotStartedText)
+  let msg := obj [("id",toJson (cause ++ "-tool-result-" ++ c.id ++ "-" ++ toString n)),("role","tool"),
     ("toolCallId",c.id),("isError",true),("source",obj [("kind","tool"),("callId",c.id)]),
-    ("content",toJson [obj [("type","text"),("text",toJson (if started then Pure.forkStartedText else Pure.forkNotStartedText))]])]
+    ("content",toJson [obj [("type","text"),("text",toJson message)]])]
   let error := obj [("name",toJson (if started then "ToolOutcomeUnknownError" else "ToolNotStartedError")),
     ("code",toJson (Pure.dshRepairCode started))]
   row "tool/result" n time (obj [("turn",toJson c.turn),("step",toJson c.step),("message",msg),("error",error)])
@@ -143,7 +146,7 @@ def closers (events : List Json) (lastSeq : Nat) (time : Json) : List Json :=
   match s.turn with
   | none => []
   | some turn =>
-    let results := s.calls.zipIdx.map (fun (c,i) => result c (lastSeq+1+i) time)
+    let results := s.calls.zipIdx.map (fun (c,i) => recoveryResult false c (lastSeq+1+i) time)
     let next := lastSeq + 1 + results.length
     let step := s.step.toList.map fun k => row "step/end" next time (obj [("turn",toJson turn),("step",toJson k)])
     results ++ step ++ [row "turn/end" (next + step.length) time (obj [("turn",toJson turn),("reason",obj [("kind","forked")])])]

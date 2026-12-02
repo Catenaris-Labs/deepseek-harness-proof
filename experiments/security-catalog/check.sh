@@ -28,6 +28,7 @@ node "$here/preset-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/resource-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/checkpoint-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/writer-compare.cjs" "$lsc" "$root/upstream" "$work"
+node "$here/host-admission-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/pi-session-audit-compare.cjs" "$lsc" "$PI_ROOT" "$work"
 node "$here/pi-replay-compare.cjs" "$lsc" "$PI_ROOT" "$work"
 node "$here/escalation-compare.cjs" "$lsc" "$root/upstream" "$work"
@@ -39,22 +40,24 @@ node "$here/credential-compare.cjs" "$lsc" "$PI_ROOT" "$root/upstream" "$work"
 node "$here/binding-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/approval-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/../permission-entry/extract.cjs" "$lsc" "$PI_ROOT/packages/agent/src/agent-loop.ts" "$root/upstream" "$work"
-cp "$here/PiSessionAudit.lean" "$here/PiReplay.lean" "$here/JsText.lean" "$here/WebPermissionCommand.lean" "$here/Escalation.lean" "$here/SessionRegistry.lean" "$here/JournalSeq.lean" "$here/PiOAuth.lean" "$here/Authorization.lean" "$here/WebEgress.lean" "$here/StepAdmission.lean" "$here/ApprovalBinding.lean" "$here/Checkpoint.lean" "$here/PiBranchFile.lean" "$here/ColdRestore.lean" "$here/Fork.lean" "$here/ZipAttachments.lean" "$here/ZipExport.lean" "$here/MarkdownExport.lean" "$here/ToolScope.lean" "$here/Replies.lean" "$here/WebSearch.lean" "$here/Delegation.lean" "$here/Presets.lean" "$here/AuditQueue.lean" "$here/Credentials.lean" "$here/../permission-entry/PermissionProof.lean" "$here/Approval.lean" "$here/Proofs.lean" "$here/Remote.lean" "$here/ResourceResolution.lean" "$work/"
+cp "$here/HostAdmission.lean" "$here/PiSessionAudit.lean" "$here/PiReplay.lean" "$here/JsText.lean" "$here/WebPermissionCommand.lean" "$here/Escalation.lean" "$here/SessionRegistry.lean" "$here/JournalSeq.lean" "$here/PiOAuth.lean" "$here/Authorization.lean" "$here/WebEgress.lean" "$here/StepAdmission.lean" "$here/ApprovalBinding.lean" "$here/Checkpoint.lean" "$here/PiBranchFile.lean" "$here/ColdRestore.lean" "$here/Fork.lean" "$here/ZipAttachments.lean" "$here/ZipExport.lean" "$here/MarkdownExport.lean" "$here/ToolScope.lean" "$here/Replies.lean" "$here/WebSearch.lean" "$here/Delegation.lean" "$here/Presets.lean" "$here/AuditQueue.lean" "$here/Credentials.lean" "$here/../permission-entry/PermissionProof.lean" "$here/Approval.lean" "$here/Proofs.lean" "$here/Remote.lean" "$here/ResourceResolution.lean" "$work/"
 cd "$work"
+node "$lsc/tools/dist/lsc.js" gen --backend=lean HostAdmissionProgram.ts
 node "$lsc/tools/dist/lsc.js" gen --backend=lean PiFileProgram.ts
 node "$lsc/tools/dist/lsc.js" gen --backend=lean PiReplayProgram.ts
 node "$lsc/tools/dist/lsc.js" gen --backend=lean CommandProgram.ts
 node "$lsc/tools/dist/lsc.js" gen --backend=lean EscalationProgram.ts
 node "$lsc/tools/dist/lsc.js" gen --backend=lean SecurityProgram.ts
 node "$lsc/tools/dist/lsc.js" gen --backend=lean PermissionProgram.ts
-for mod in PermissionProgram.types PermissionProof SecurityProgram.types SecurityProgram.def Proofs PiFileProgram.types PiFileProgram.def PiFilePlan PiSessionAudit PiReplayProgram.types PiReplayProgram.def PiReplayData PiReplayControl PiReplay JournalSeq JsText PiOAuth WebRequestData Authorization WebEgress Remote ResourceResolution Presets CommandProgram.types CommandProgram.def WebPermissionData WebPermissionCommand Fork PiBranchFile ColdRestore SessionRegistry Approval EscalationProgram.types EscalationProgram.def Escalation Delegation WebSearch Replies ToolScope ZipExport ZipAttachments MarkdownExport Credentials AuditQueue Checkpoint ApprovalBinding StepAdmission; do
+for mod in PermissionProgram.types PermissionProof SecurityProgram.types SecurityProgram.def Proofs HostAdmissionProgram.types HostAdmissionProgram.def HostStatus HostAdmission PiFileProgram.types PiFileProgram.def PiFilePlan PiSessionAudit PiReplayProgram.types PiReplayProgram.def PiReplayData PiReplayControl PiReplay JournalSeq JsText PiOAuth WebRequestData Authorization WebEgress Remote ResourceResolution Presets CommandProgram.types CommandProgram.def WebPermissionData WebPermissionCommand Fork PiBranchFile ColdRestore SessionRegistry Approval EscalationProgram.types EscalationProgram.def Escalation Delegation WebSearch Replies ToolScope ZipExport ZipAttachments MarkdownExport Credentials AuditQueue Checkpoint ApprovalBinding StepAdmission; do
   lean -j 1 -DwarningAsError=true -o "$mod.olean" "$mod.lean"
 done
-for oracle in CatalogObservations RemoteObservations PresetObservations ForkObservations PiBranchObservations ColdObservations DelegationObservations WebSearchObservations ReplyObservations ToolScopeObservations ZipObservations ZipAttachmentObservations MarkdownObservations ResolutionObservations ApprovalObservations CredentialObservations WriterObservations CheckpointObservations BindingObservations StepObservations EgressObservations PiOAuthObservations JournalObservations RegistryObservations EscalationObservations CommandObservations PiReplayObservations PiFileObservations; do
+for oracle in CatalogObservations RemoteObservations PresetObservations ForkObservations PiBranchObservations ColdObservations DelegationObservations WebSearchObservations ReplyObservations ToolScopeObservations ZipObservations ZipAttachmentObservations MarkdownObservations ResolutionObservations ApprovalObservations CredentialObservations WriterObservations CheckpointObservations BindingObservations StepObservations EgressObservations PiOAuthObservations JournalObservations RegistryObservations EscalationObservations CommandObservations PiReplayObservations PiFileObservations HostAdmissionObservations; do
   lean -j 1 -DwarningAsError=true "$oracle.lean"
   echo "$oracle: $(grep -c '^#guard' "$oracle.lean") matched the source"
 done
 {
+  echo 'import HostAdmission'
   echo 'import PiSessionAudit'
   echo 'import PiReplay'
   echo 'import WebPermissionCommand'
@@ -78,6 +81,7 @@ done
   echo 'import Checkpoint'
   echo 'import AuditQueue'
   awk '/^theorem / {print "#print axioms HarnessSecurity.Authorization." $2}' Authorization.lean
+  awk '/^theorem / {print "#print axioms HarnessSecurity.HostAdmission." $2}' HostAdmission.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.PiSessionAudit." $2}' PiSessionAudit.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.PiReplay." $2}' PiReplay.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.WebPermissionCommand." $2}' WebPermissionCommand.lean

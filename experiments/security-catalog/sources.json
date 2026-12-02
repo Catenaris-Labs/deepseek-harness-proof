@@ -75,5 +75,10 @@
   "pi:packages/coding-agent/src/core/session-manager.ts": "18793b5463b045bebfb6af03a5426c964911ca20490e04f6105366ef15928708",
   "pi:packages/coding-agent/src/core/settings-defaults.ts": "6028d7d1a925c4b0efc7fd56c8f705d8e988951df96059b865904fc18cbfaf38",
   "pi:packages/coding-agent/src/core/settings-manager.ts": "400386cd3d3325e52dd642c97f69418da52bf31c74e31c038b53dc2f5a07a3a3",
-  "pi:packages/coding-agent/src/main.ts": "17b472a17e936c3f954d13b3146809dd4475f898a0479b710d65adcd0bf50583"
+  "pi:packages/coding-agent/src/main.ts": "17b472a17e936c3f954d13b3146809dd4475f898a0479b710d65adcd0bf50583",
+  "dsh:packages/client/connection/src/authentication.ts": "6accbd0980e753cd0108bb65b35104353f3099e24555ad4f51a596070b82ee2f",
+  "dsh:packages/client/connection/src/rpc-host.ts": "41eaf30c5942c6f0fc785f3db3f7710a7840abc40479baf5a31c65dea3b9f80d",
+  "dsh:packages/host/webserver/src/index.ts": "bf77537d4cd43a58d2aace2b9ed88fce3da14a727252404818d988724aa8f0d2",
+  "dsh:packages/host/authentication-token/src/index.ts": "228cd68f16899d0fbf08b9f6c177e07bbf322672d306d917b5ae62767ebe08af",
+  "dsh:packages/host/authentication-token/src/browser-auth.ts": "be64e777b02bc2a47e8423e036e2db1e4d65ff59a1cc83bcf1751d3f3e4c8fd7"
 }

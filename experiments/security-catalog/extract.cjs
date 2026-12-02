@@ -363,4 +363,42 @@ assert.deepEqual(sourcesLoop.slice(0,3).map(s=>s.expression.getText()),[
 assert.deepEqual(sourcesLoop.slice(0,3).map(s=>call(s,"sources.set").arguments[0].getText()),
   ["declaration.kind","kind","kind"]);
 assert.equal(ret(decl(resolve,"read").body.statements.at(-2).thenStatement).getText(),"[value]");
+// Preserve the priority of an already-cancelled question, the service-level
+// never policy, and the two possible first settlements of the native Promise.
+const initialAbort = decide.body.statements[1];
+assert.equal(initialAbort.expression.getText(),"signal?.aborted");
+assert.equal(ret(initialAbort).text,"cancelled");
+assert.equal(decide.body.statements[2],closed);
+const timeoutFree = decl(decide,"onAbort");
+assert.equal(call(timeoutFree,"resolve").arguments[0].text,"cancelled");
+const answerWins = call(decide,"answer.then").arguments[0];
+assert.equal(call(answerWins,"resolve").arguments[0].getText(),"outcome");
+const denialBranches = service.body.statements.filter(ts.isIfStatement);
+assert.deepEqual(denialBranches.map(s=>s.expression.getText()),["approval === undefined","exec.agent === undefined"]);
+for (const branch of denialBranches) assert.equal(field(ret(branch),"decision").expression.getText(),"approvalDenial");
+const creation = decl(gate,"prepare").body.statements;
+assert.equal(creation[1].expression.getText(),"created.kind !== 'ready'");
+assert.equal(ret(creation[1]).getText(),"created");
+assert.equal(creation[3].expression.getText(),"this.callerCancelled(exec)");
+assert.equal(field(ret(creation[3]),"kind").text,"final-result");
+const runtimeStore = decl(pi("coding-agent/src/core/runtime-credentials.ts"),"list");
+const overrides = only(runtimeStore,ts.isForOfStatement);
+assert.equal(overrides.expression.getText(),"this.overrides.keys()");
+assert.equal(call(overrides,"entries.set").arguments[1].getText(),'{ providerId, type: "api_key" }');
+assert.equal(ret(runtimeStore).getText(),"[...entries.values()]");
+const credentialController = dsh("api/settings-controller/src/credentials.ts");
+const described = decl(credentialController,"describe");
+assert.equal(ret(described).getText(),"Object.fromEntries(entries)");
+const projected = call(described,"projectCredentialInfo");
+assert.equal(projected.arguments[0].getText(),"await credentials.describe(key)");
+const publicInfo = ret(decl(credentialController,"projectCredentialInfo"));
+assert.deepEqual(publicInfo.properties.map(p=>p.getText()),[
+  "configured: info.configured","...info.source === undefined ? {} : { source: info.source }",
+  "writable: info.writable","...info.masked === undefined ? {} : { masked: info.masked }"
+]);
+const localDescription = decl(local,"describe").body.statements;
+assert.equal(localDescription[0].declarationList.declarations[0].initializer.getText(),"this.values.get(ref)");
+assert.deepEqual([1,2,4].map(i=>localDescription[i].expression.getText()),
+  ["stored !== undefined","this.inherited(ref) !== undefined","fallback !== undefined"]);
+assert.equal(call(localDescription[1],"maskCredential").arguments[0].getText(),"stored");
 fs.writeFileSync(path.join(out,"SecurityProgram.ts"),lines.join("\n")+"\n");

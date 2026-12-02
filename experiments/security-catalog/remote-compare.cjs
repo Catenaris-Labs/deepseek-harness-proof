@@ -91,7 +91,10 @@ function configure(gateway,namespace,method,mode,receiver,src,service) {
   }};
   gateway.resolveReceiverContext=async()=>context;
   gateway.resourceReaders=()=>src.wire;
-  gateway.resolveDescriptor=()=>descriptor;
+  gateway.resolveDescriptor=(ns,m)=>{
+    assert.deepEqual([ns,m],[namespace,method]);
+    return descriptor;
+  };
   gateway.resolveParameter=async(parameter,validated)=>validated[parameter.wire];
   gateway.ctx={typert:{resources:{entries:()=>[]}},remoteAccess:service};
 }
@@ -156,7 +159,7 @@ async function searchCases() {
       configure(gateway,"session","search","unary",controller,src,policy(principal,action,[read,filter]));
       let result;
       try {
-        result=await gateway.invoke({namespace:"sessions",method:"search",args:{request:{query:"fixture"}},
+        result=await gateway.invoke({namespace:"session",method:"search",args:{request:{query:"fixture"}},
           peer:{principal},signal:new AbortController().signal});
       } catch(error) {
         assert.equal(error.code,"remote-access/denied",String(error));

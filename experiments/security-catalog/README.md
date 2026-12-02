@@ -42,3 +42,15 @@ PI_AGENT_LOOP="$PI_ROOT/packages/agent/src/agent-loop.ts" ./experiments/permissi
 已支持的基本谓词使用 LemmaScript。资源读取、Map 更新、短路分支以及条件回调组合手工翻译为 Lean。具名参数按 JSON 表示，区分 JavaScript undefined、null、数组和异常。descriptor、资源种类注册、已验证的参数和索引给出的候选行是定理输入。对宿主回调使用其在对应调用时产生的值或异常。身份认证、参数 codec、索引和回调的业务正确性仍是独立的证明义务。
 
 [目录用例](compare.cjs)、[网关与控制器](remote-compare.cjs)、[资源解析器](resource-compare.cjs)用固定源码和内存夹具产生预期值。脚本在 Lean 中对同一输入计算生成函数或手译函数，逐次检查是否与预期值相等。组合用例实际调用 prepareInvocation、decide、invokePrepared、SessionController.search 和 allows，观察完整的返回行和分页位。两端共用登记数据、模拟回调及候选结果。
+
+## DSH 审批到工具体
+
+[tool_body_iff](Approval.lean) 把 user-approval 的 request/decide、tools 的 serviceAsk、prepare、原生分派和工具体入口接起来。对一次进入原生调度器的调用，工具体能够开始的充要条件是：预策略直接允许，或要求审批并收到有效允许；同时执行上下文创建成功、guard 通过、各个取消检查通过、准备阶段正常结束、wrapper 委托且找到工具。由于这些条件对应不同的源码观察点，可以量化审批等待期间的取消。模型对单次委托观察进入工具体，回调时序以先到的 Promise settlement 表示。
+
+[源码差分](approval-compare.cjs)让真实的审批服务、prepare 和 dispatch 在同一进程中调用，UI 决定与工具体采用内存夹具。覆盖取消、回调抛错、未知回答、服务缺席、缺少 agent 和缺少工具。除进入工具体之外还对照服务最终答复和请求 ID。此命题验证的是这一次调用的放行条件。审批事件对完整参数的约束以及跨请求的授权重用还需各自的机制。
+
+## 凭据公开视图
+
+DSH 的 [describe_noninterference](Credentials.lean) 连接本地凭据来源优先级、文件密钥预览和 Web 控制器的批量响应。对成功且引用名已验证的请求，按各引用实际读取时刻，若两个存储的公开来源和允许披露的预览信息相同，则响应的字段、条目顺序和值均相同。重复引用按最后一个结果取值。环境或 dotenv 密钥只贡献是否存在及来源，文件预览按 JavaScript 码点数值处理，包含合法 JavaScript 字符串中的孤立代理项。
+
+Pi 的 pi_complete_list_private 连接两种持久存储和 RuntimeCredentials.list，涵盖临时密钥覆盖已有 provider 以及新增 provider 的顺序。[源码差分](credential-compare.cjs)比较完整成功响应，并检查实际返回的字段。错误消息、凭据写入、日志、导出、模型上下文与网络发送使用其他出口。

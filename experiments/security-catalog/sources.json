@@ -4,6 +4,7 @@
   "dsh:packages/api/gateway/src/index.ts": "c302052f192424b572d152f0ff1136d55e7cf8fbc9b3c13226efe6c1013a0f34",
   "dsh:packages/api/remote-access/src/index.ts": "fdbd14722dcecb20311aa9feb84b3046a231ecab4431271d7ab1363f14eda09c",
   "dsh:packages/api/session-controller/src/index.ts": "ecf8400ff3564a6f1cbfb9b38c1e4b8b5a7f05d2c4d68b490aa11efed0785c8f",
+  "dsh:packages/api/settings-controller/src/credentials.ts": "7808c56d296aa911ae898c743683318c375939bb73b95f35f146bb327d117fb2",
   "dsh:packages/core/session/src/repair.ts": "1fc296bd0b4ab1d6f6bc219d6bdbcbc451aaa5b9b6bda572ce88be5777ab2c71",
   "dsh:packages/core/tools/src/batch.ts": "5451e17f844cea8a56b8bf6dfadbf357d3081c4796d0b1046b761a82e4d8e355",
   "dsh:packages/core/tools/src/index.ts": "0d547ad5d3e2309bfdd41a1a1f0d8c7eece09a94cda0ca7c04b3391faaad57c8",
@@ -20,6 +21,7 @@
   "pi:packages/coding-agent/src/core/agent-session.ts": "32d6249e2f96646f8935f7e0e87279ae9ac90a3c959d5291df7249ccdaa5b8bc",
   "pi:packages/coding-agent/src/core/auth-storage.ts": "e985e018d633f5c5713b9ee48f3d22a75f034da6028f66efcdd7f91b3bff7781",
   "pi:packages/coding-agent/src/core/project-trust.ts": "8b08437aa5e119577d3b28233a93079e891e70927e5e5dbdff2ffe8960e5466c",
+  "pi:packages/coding-agent/src/core/runtime-credentials.ts": "07bfebfa140759e5b7e4d82d585916f214499f245fde7407cbd3baecb00ce347",
   "pi:packages/coding-agent/src/core/session-manager.ts": "18793b5463b045bebfb6af03a5426c964911ca20490e04f6105366ef15928708",
   "pi:packages/coding-agent/src/core/settings-defaults.ts": "6028d7d1a925c4b0efc7fd56c8f705d8e988951df96059b865904fc18cbfaf38",
   "pi:packages/coding-agent/src/core/settings-manager.ts": "400386cd3d3325e52dd642c97f69418da52bf31c74e31c038b53dc2f5a07a3a3"

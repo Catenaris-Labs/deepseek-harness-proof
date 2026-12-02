@@ -18,6 +18,8 @@
 
 使用本仓库的 DSH 子模块和已构建的 LemmaScript 提交 `a3eee9168434d7dec79447e00fcb70d2682d4c0a`，Lean 4.34.0。将 lean 和 lake 加入 PATH，PI_ROOT 指向 Pi 提交 `cf9b1ba2afff889d676cfe76a87357bf5478f171` 的源码根目录。
 
+HTTP 路由对照还会加载 DSH 锁文件指定的 Zod 4.6.6。已安装 DSH 工作区依赖时脚本从 connection 包解析它。单独准备依赖时，可通过 DSH_ZOD_ROOT 指向同版本、含 package.json 的包目录。
+
 ```sh
 export LSC_ROOT=/absolute/path/to/built/LemmaScript
 export PI_ROOT=/absolute/path/to/pi
@@ -198,3 +200,9 @@ default_file_history 证明首次出现用户或助手消息时，写入器按�
 registry_identity 对任意长度的验证器注册快照证明，只能返回第一个通过验证且在返回时仍登记的活跃 Peer。验证期间的撤销、取消和较早验证器抛错都有各自的分支。匿名路由在此钩子处允许通过时不分配身份。抽取器把生存期、准入与时间判断交给 LemmaScript。Lean 适配有序注册表、同步回调和实例身份。URL 规范化、信任来源计算、编码与 JSON 解析的形状检查以及 HMAC 运算由底层实现提供，时间运算限于精确可表示的整数区间。密码算法的安全性、升级后的传输和完整网关路由另行验证。[提取器](extract-host-admission.cjs)
 
 离线对照执行真实的认证注册表、Host 授权钩子和 HTTP 交付函数。两套独立的内存测试实例经原装入口签发浏览器或 API 凭据，用真实签名校验核对受众、到期边界和 API 注册状态。其他夹具检查注册变动、回调错误、取消、相同公开标签的不同对象及响应前断开。测试不绑定端口。[源码对照](host-admission-compare.cjs)
+
+## 从 DSH Web 身份到普通 RPC 接收器
+
+默认 Web 服务把 `/api` 挂为需要认证的前缀。对照从实际 Web 处理器开始，经认证钩子、请求体缓冲、共享路由表与原装 Zod 信封解码器，直到网关开始查找接收器。精确路由需要路径和 HTTP 方法同时命中，并且实际 Peer 是 owner。注册表会在请求体读完后重新查询，因此缓冲模式选择时和分派时可以命中不同登记。普通 RPC 还要求解码后的方法与 URL 端点一致。分派交给网关的是同一个 Peer 和 payload.args，资源策略读取的是描述符验证后的参数。[路由和接收器定理](HttpRouting.lean)
+
+extracted_selection_eq 把两层 fetch 处理器的有序分支和提前返回从 TypeScript AST 提取后交给 LemmaScript，证明生成的选择器对所有模型输入都等于规格使用的路由判定。required_receiver_lookup 将它接到 Web 身份和网关资源策略定理。结论止于查找接收器的入口。URL 和请求头规范化、插件中间件是否放行、精确可表示的字节计数、登记表读数、具体严格字段解码器的返回值属于模型边界。事件结果有独立处理路径。[提取器](extract-http-routing.cjs) · [源码对照](http-routing-compare.cjs)

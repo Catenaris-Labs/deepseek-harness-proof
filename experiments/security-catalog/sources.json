@@ -80,5 +80,9 @@
   "dsh:packages/client/connection/src/rpc-host.ts": "41eaf30c5942c6f0fc785f3db3f7710a7840abc40479baf5a31c65dea3b9f80d",
   "dsh:packages/host/webserver/src/index.ts": "bf77537d4cd43a58d2aace2b9ed88fce3da14a727252404818d988724aa8f0d2",
   "dsh:packages/host/authentication-token/src/index.ts": "228cd68f16899d0fbf08b9f6c177e07bbf322672d306d917b5ae62767ebe08af",
-  "dsh:packages/host/authentication-token/src/browser-auth.ts": "be64e777b02bc2a47e8423e036e2db1e4d65ff59a1cc83bcf1751d3f3e4c8fd7"
+  "dsh:packages/host/authentication-token/src/browser-auth.ts": "be64e777b02bc2a47e8423e036e2db1e4d65ff59a1cc83bcf1751d3f3e4c8fd7",
+  "dsh:packages/client/connection/src/rpc-schema.ts": "4224e854bb62b0c195c5a401683322fdc69cadf2a0cf27abd3fb7690ee35ffb2",
+  "dsh:packages/client/connection/src/http-bridge.ts": "182a668579ec5701489f54449bb4b0e63e80b77f90edc147b993b1acba4bae86",
+  "dsh:packages/client/connection/src/api-path.ts": "8d420a69c9e80584818433e3d909f09e9be13bc9a9d6a5be3bb02c427c328934",
+  "dsh:packages/client/connection/src/index.ts": "ff3ae02f2f0e151822d7a1be9a0678f09c6a677df40e6dded84607aa2f74f72f"
 }

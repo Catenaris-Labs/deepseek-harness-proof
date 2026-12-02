@@ -209,6 +209,24 @@ assert.equal(receive.modifiers.some(m => m.kind === ts.SyntaxKind.AsyncKeyword),
 fn("dshIgnoreReply","pending: boolean, delivered: boolean","boolean",lower(available.expression,
   {"pending === undefined":"!pending","pending.deliveries.has(client)":"delivered"}));
 
+const rpcResult = decl(gateway,"dispatchRpc").body.statements[0];
+assert.equal(rpcResult.expression.getText(),"endpoint === REMOTE_EVENT_RESULT_ENDPOINT");
+const checks = rpcResult.thenStatement.statements[0].tryBlock.statements;
+assert.deepEqual(checks.slice(0,2).map(s=>s.expression.expression.getText()),["assertPeerLive","requireInteractions"]);
+assert.equal(decl(gateway,"assertPeerLive").body.statements[0].expression.getText(),"peer.signal.aborted");
+fn("replyInteractionDenied","mode: string","boolean",lower(decl(gateway,"requireInteractions").body.statements[0].expression,{"peer.interactions":"mode"}));
+fn("replyPrincipalDenied","kind: string","boolean",lower(checks[2].expression,{"peer.principal.kind":"kind"}));
+assert.equal(checks[4].declarationList.declarations[0].initializer.getText(),"this.remoteEventClients.get(result.clientId)");
+assert.deepEqual(checks.slice(5,7).map(s=>s.expression.getText()),["client === undefined","client.peer !== peer"]);
+assert.equal(checks[7].expression.getText(),"this.receiveRemoteEventResult(client, result)");
+assert.equal(receive.body.statements[2].expression.getText(),"this.removeRemoteEventDelivery(pending, client)");
+const replyBranches = receive.body.statements[3];
+assert.deepEqual([replyBranches.expression,replyBranches.elseStatement.expression,
+  replyBranches.elseStatement.elseStatement.expression].map(e=>e.getText()),
+  ["result.outcome.kind === 'result'","result.outcome.kind === 'rejected'","pending.deliveries.size === 0"]);
+assert.equal(call(replyBranches,"this.cancelRemoteEvent").arguments[0].getText(),"pending");
+assert.equal(decl(gateway,"removeRemoteEventDelivery").body.statements[0].getText(),"pending.deliveries.delete(client)");
+
 const child = dsh("subagent/subagent/src/child-agent.ts");
 const delegated = field(ret(decl(child,"captureDelegatedPolicyOverrides")),"approvalPolicy");
 assert.equal(delegated.condition.getText(),"parent.ctx.get('approval') === undefined");

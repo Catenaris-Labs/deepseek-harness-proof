@@ -13,6 +13,7 @@ export LEAN_PATH="$work:$libs"
 node "$here/extract.cjs" "$lsc" "$PI_ROOT" "$root/upstream" "$work"
 node "$here/compare.cjs" "$lsc" "$PI_ROOT" "$root/upstream" "$work"
 node "$here/remote-compare.cjs" "$lsc" "$root/upstream" "$work"
+node "$here/reply-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/web-search-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/delegation-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/preset-compare.cjs" "$lsc" "$root/upstream" "$work"
@@ -21,18 +22,19 @@ node "$here/writer-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/credential-compare.cjs" "$lsc" "$PI_ROOT" "$root/upstream" "$work"
 node "$here/approval-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/../permission-entry/extract.cjs" "$lsc" "$PI_ROOT/packages/agent/src/agent-loop.ts" "$root/upstream" "$work"
-cp "$here/WebSearch.lean" "$here/Delegation.lean" "$here/Presets.lean" "$here/AuditQueue.lean" "$here/Credentials.lean" "$here/../permission-entry/PermissionProof.lean" "$here/Approval.lean" "$here/Proofs.lean" "$here/Remote.lean" "$here/ResourceResolution.lean" "$work/"
+cp "$here/Replies.lean" "$here/WebSearch.lean" "$here/Delegation.lean" "$here/Presets.lean" "$here/AuditQueue.lean" "$here/Credentials.lean" "$here/../permission-entry/PermissionProof.lean" "$here/Approval.lean" "$here/Proofs.lean" "$here/Remote.lean" "$here/ResourceResolution.lean" "$work/"
 cd "$work"
 node "$lsc/tools/dist/lsc.js" gen --backend=lean SecurityProgram.ts
 node "$lsc/tools/dist/lsc.js" gen --backend=lean PermissionProgram.ts
-for mod in PermissionProgram.types PermissionProof SecurityProgram.types SecurityProgram.def Proofs Remote ResourceResolution Presets Approval Delegation WebSearch Credentials AuditQueue; do
+for mod in PermissionProgram.types PermissionProof SecurityProgram.types SecurityProgram.def Proofs Remote ResourceResolution Presets Approval Delegation WebSearch Replies Credentials AuditQueue; do
   lean -j 1 -DwarningAsError=true -o "$mod.olean" "$mod.lean"
 done
-for oracle in CatalogObservations RemoteObservations PresetObservations DelegationObservations WebSearchObservations ResolutionObservations ApprovalObservations CredentialObservations WriterObservations; do
+for oracle in CatalogObservations RemoteObservations PresetObservations DelegationObservations WebSearchObservations ReplyObservations ResolutionObservations ApprovalObservations CredentialObservations WriterObservations; do
   lean -j 1 -DwarningAsError=true "$oracle.lean"
   echo "$oracle: $(grep -c '^#guard' "$oracle.lean") matched the source"
 done
 {
+  echo 'import Replies'
   echo 'import WebSearch'
   echo 'import Delegation'
   echo 'import Approval'
@@ -40,6 +42,7 @@ done
   echo 'import AuditQueue'
   awk '/^theorem / {print "#print axioms HarnessSecurity." $2}' Proofs.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.Remote." $2}' Remote.lean
+  awk '/^theorem / {print "#print axioms HarnessSecurity.Replies." $2}' Replies.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.WebSearch." $2}' WebSearch.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.Delegation." $2}' Delegation.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.Presets." $2}' Presets.lean

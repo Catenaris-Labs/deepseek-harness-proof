@@ -47,6 +47,8 @@ PI_AGENT_LOOP="$PI_ROOT/packages/agent/src/agent-loop.ts" ./experiments/permissi
 
 ## DSH 审批到工具体
 
+Web 回复入口另有两个定理。`accepted_value_iff` 证明一次已解码的答复值能交给等待者，当且仅当调用 peer 存活、允许应答、身份为 owner、流属于同一 peer、事件 ID 匹配、该流仍持有投递，且回复携带该值。peer 和流按对象身份区分。`one_completion_per_registration` 按任意有限回复序列归纳，同一次注册至多产生一次终局。最后一个流选择 next、明确拒绝和返回值都计入结算。此处从已经登记并投递的事件开始；认证、有效载荷解码、公开 ID 重新登记以后的语义及外部工具副作用是独立边界。[回复定理](Replies.lean) · [网关源码对照](reply-compare.cjs)
+
 [tool_body_iff](Approval.lean) 把 user-approval 的 request/decide、tools 的 serviceAsk、prepare、原生分派和工具体入口接起来。对一次进入原生调度器的调用，工具体能够开始的充要条件是：预策略直接允许，或要求审批并收到有效允许；同时执行上下文创建成功、guard 通过、各个取消检查通过、准备阶段正常结束、wrapper 委托且找到工具。由于这些条件对应不同的源码观察点，可以量化审批等待期间的取消。模型对单次委托观察进入工具体，回调时序以先到的 Promise settlement 表示。
 
 [源码差分](approval-compare.cjs)让真实的审批服务、prepare 和 dispatch 在同一进程中调用，UI 决定与工具体采用内存夹具。覆盖取消、回调抛错、未知回答、服务缺席、缺少 agent 和缺少工具。除进入工具体之外还对照服务最终答复和请求 ID。此命题验证的是这一次调用的放行条件。审批事件对完整参数的约束以及跨请求的授权重用还需各自的机制。

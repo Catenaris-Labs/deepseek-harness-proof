@@ -29,7 +29,9 @@ def enter (r : Registry) (s : Session) (fresh : Nat) : Option Registry :=
     some ⟨put r.slot s.id (some e),put r.attachment s.objId (some e)⟩
 
 /-- Argument delivered when a synchronous session/created listener is invoked.
-Enumeration and invocation of the listener are external conditions. -/
+The pending guard is evaluated at announce entry. The implementation sets
+dispatching before it invokes callbacks. Enumeration and invocation of the
+listener are external conditions. -/
 def creationArg (r : Registry) (s : Session) : Option Session := do
   let e ← r.attachment s.objId
   let same := (r.slot e.session.id).any fun actual => actual.token == e.token

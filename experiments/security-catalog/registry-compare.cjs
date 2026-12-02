@@ -16,7 +16,12 @@ const defs = [
 const check = require("./oracle.cjs").oracle(out,"RegistryObservations","SessionRegistry",defs);
 const a={id:"one"}, b={id:"two"}, reuse={id:"one"}, ids=new Map([[a,10],[b,20],[reuse,30]]);
 const seen=[];
-const store=fixture.create(s=>seen.push(ids.get(s)));
+const store=fixture.create(s=>{
+  const live=store.store.get(s.id);
+  assert.equal(live.session,s);
+  assert.equal(live.announcement,"dispatching");
+  seen.push(ids.get(s));
+});
 const detach=store.enter(a), entry=store.store.get("one");
 const releaseB=store.enter(b);
 function can(action) { try {action();return true;} catch(error) {

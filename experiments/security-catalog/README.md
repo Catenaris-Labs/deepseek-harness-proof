@@ -151,7 +151,7 @@ shared_child_source 连接了这条性质和子 agent 的作用域。在复用�
 
 ## DSH 冷恢复的发布与会话对象身份
 
-[发布定理](SessionRegistry.lean)将会话公开 ID、JavaScript 会话对象身份、注册表项身份分别建模。登记成功只更新给定 ID 的 Map 项和给定对象的 WeakMap 项。向同步 session/created 监听器交付参数时，WeakMap 找到的登记实例必须仍等于 Map 的当前实例，而且状态仍是 pending。旧登记对后来复用同一 ID 的实例执行清理时，注册表保持原状。对象身份由互异的标识表示，作用范围是一个 SessionStore。
+[发布定理](SessionRegistry.lean)将会话公开 ID、JavaScript 会话对象身份、注册表项身份分别建模。登记成功只更新给定 ID 的 Map 项和给定对象的 WeakMap 项。开始公告前，WeakMap 找到的登记实例必须等于 Map 的当前实例，而且状态必须是 pending。源码随后将状态改为 dispatching，再把原会话对象传入同步 session/created 监听器。旧登记对后来复用同一 ID 的实例执行清理时，注册表保持原状。对象身份由互异的标识表示，作用范围是一个 SessionStore。
 
 普通冷恢复把准备好的会话对象交给 initializeAgent。在 runMaintenance 内等待未存后缀写入后，再登记和发布同一对象。结合冷恢复定理，收到创建通知的历史等于被选日志、修复记录、恢复标记以及准备后该会话已追加的事件。后者是定理的输入。在检查该事件历史时假设会话只追加、已有事件内容固定。结论针对监听器实际收到参数的时刻，之后的 setup、其他监听器和 agent 公告仍可能失败。[源码绑定](extract-registry.cjs) · [身份对照](registry-compare.cjs) · [发布回调](registry-fixture.cjs)
 

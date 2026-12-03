@@ -36,12 +36,21 @@ const check=oracle(out,"PiInvocationObservations","PiInvocation",defs);
 const list=a=>"["+a.map(L).join(",")+"]";
 const j=v=>"(json "+L(JSON.stringify(v))+")";
 const bools=[false,true];
-let Session,loop;
+let Session,loop,observeBatch;
 async function loadRuntime(){
   const {compile}=await import(pathToFileURL(path.join(schema,"validator.ts")));
   const {formats}=await import(pathToFileURL(path.join(schema,"formats/index.ts")));
   const validateToolArguments=source("ai/src/utils/validation.ts","validateToolArguments",{compile,formats});
-  loop=source("agent/src/agent-loop.ts","({executeToolCalls,runToolCall,prepareToolCall})",{PI_ATTRIBUTION:"",validateToolArguments});
+  loop=source("agent/src/agent-loop.ts","({executeToolCalls,runToolCall,prepareToolCall,failToolCallsFromTruncatedMessage})",{PI_ATTRIBUTION:"",validateToolArguments});
+  // Install a read-only observation at finalization. The public ID is
+  // intentionally insufficient for identifying the toolCall object here.
+  const tree=file("agent/src/agent-loop.ts");
+  const end=tree.statements.find(n=>n.name?.getText()==="emitToolExecutionEnd");
+  const observe='  observeFinalized(finalized);';
+  const instrumented=end.getText().replace(end.body.getText(),'{'+observe+end.body.getText().slice(1));
+  const withReport=body(tree).replace(end.getText(),instrumented);
+  observeBatch=observeFinalized=>load(withReport,"({executeToolCalls,failToolCallsFromTruncatedMessage})",
+    {PI_ATTRIBUTION:"",validateToolArguments,observeFinalized});
   const virtual=file("coding-agent/src/core/virtual-models.ts");
   const isVirtualModel=load(declarations(virtual,["VIRTUAL_MODEL_API","isVirtualModel"]),"isVirtualModel");
   Session=methods(declTree,names,{isVirtualModel,NestedToolCallRunner:Runner,runToolCall:loop.runToolCall,wrapRegisteredTools:wrapped,isMcpToolName,
@@ -216,6 +225,7 @@ async function main(){
     {convert:true},{invalid:true},{initialAbort:true},{afterAbort:true},{block:true},{throwHook:true},{prepFail:true},{active:false},
     {exposure:"deferred",active:false},{exposure:"codemode",active:false},{exposure:"model-only"},{exposure:"hidden"}])
     await execute(r,opt);
+  await require("./pi-batch-compare.cjs")({file,load,declarations,observeBatch,out});
   console.log("Pi registry and definition-entry observations:",check.write());
 }
 const timeout=setTimeout(()=>{console.error("Pi invocation fixture did not settle");process.exit(1);},30000);

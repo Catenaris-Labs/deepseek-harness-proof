@@ -162,6 +162,9 @@ fn("dshRepairCode","started: boolean","string",error.condition.getText()+" ? "+
   str(decl(repair,field(error.whenFalse,"code").getText()).initializer));
 
 const loop = pi("agent/src/agent-loop.ts");
+require("./extract-pi-batch.cjs")({ts,loop,decl,only,field,call,
+  write:s=>fs.writeFileSync(path.join(out,"PiBatchProgram.ts"),s),
+  writeData:s=>fs.writeFileSync(path.join(out,"PiBatchData.lean"),s)});
 const msg = ret(decl(loop,"createToolResultMessage"));
 const end = call(decl(loop,"emitToolExecutionEnd"),"emit").arguments[0];
 for (const [name,obj] of [["piResultId",msg],["piEndId",end]]) {

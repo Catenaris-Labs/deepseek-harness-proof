@@ -917,6 +917,8 @@ assert.equal(decl(normKey,"LEGAL_API_KEY").initializer.getText(),String.raw`/^[\
 assert.equal(decl(decl(normKey,"normalizeApiKey"),"value").initializer.getText(),"raw.trim()");
 require("./extract-web-payload.cjs")({ts,decl,call,field,sendSearch,searchProvider,searchOptions,transport:apiTransport,
   write:content=>fs.writeFileSync(path.join(out,"WebRequestData.lean"),content)});
+require("./extract-event-feed.cjs")({ts,dsh,decl,only,call,field,
+  write:s=>fs.writeFileSync(path.join(out,"EventFeedProgram.ts"),s)});
 require("./extract-mux.cjs")({ts,dsh,decl,only,call,field,
   write:s=>fs.writeFileSync(path.join(out,"MuxProgram.ts"),s),
   writeBinding:s=>fs.writeFileSync(path.join(out,"MuxBinding.lean"),s)});

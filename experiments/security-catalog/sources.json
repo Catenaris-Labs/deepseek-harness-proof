@@ -111,5 +111,7 @@
   "dsh:packages/llm/llm-deepseek/src/request-pricing.ts": "8dcbb62ffcdb7f45eecc176c5219bc1dd424e36c4c9b469d5cb6223b1a503d8d",
   "dsh:packages/llm/llm-deepseek/src/listing-config.ts": "18c69c956b4a47001fdfcb4d7c52fa248705ba2ff7b49006e22e77c452c91482",
   "dsh:packages/llm/llm/src/attribution.ts": "52af791077c32506841d6b936bf82e6af58f9f3269f383405811ae51bb2b6ad0",
-  "dsh:packages/llm/llm/package.json": "8d8d0a10677eca74ec8362df6198c55daa4a6e9f53e69dade7295d5d5d950484"
+  "dsh:packages/llm/llm/package.json": "8d8d0a10677eca74ec8362df6198c55daa4a6e9f53e69dade7295d5d5d950484",
+  "dsh:packages/llm/llm-deepseek/src/messages-api.ts": "c4f2036fc3b561690f05426f308bbee525a4a5ae121e47ebf61b7bc3a7b8656c",
+  "dsh:packages/llm/llm-deepseek/src/request-files.ts": "3452a66c61d167dd13d609e757a5e45eb6536e036b144ed0df32a34b933e8e90"
 }

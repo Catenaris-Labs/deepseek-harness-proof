@@ -14,12 +14,16 @@ to request a view. The credential callback takes its own configuration snapshot.
 def configured (r : Route) (origin : String) (builtin : Bool) : Option String :=
   if r = .account || catalogKeyEnabled origin catalogDefaultOrigin builtin then some (endpoint origin) else none
 
-def request (r : Route) (origin : String) : Request :=
-  ⟨.absolute (endpoint origin),kind r,"",if r = .key then catalogKeyAccepts else catalogAccountAccepts,
+def requestAt (r : Route) (url : String) : Request :=
+  ⟨.absolute url,kind r,"",if r = .key then catalogKeyAccepts else catalogAccountAccepts,
     if r = .key then catalogKeyHeaders.toList else ["authorization"]⟩
 
-def grant (r : Route) (origin : String) (parse : String → Option Url) (c : Connection) (s : Stores) :=
-  authorize parse (fun _ => some c) (request r origin) s
+abbrev request (r : Route) (origin : String) := requestAt r (endpoint origin)
+
+def grantAt (r : Route) (url : String) (parse : String → Option Url) (c : Connection) (s : Stores) :=
+  authorize parse (fun _ => some c) (requestAt r url) s
+
+abbrev grant (r : Route) (origin : String) := grantAt r (endpoint origin)
 
 structure Http where
   url : String
@@ -103,7 +107,7 @@ theorem authorized_recipient (s : Cache) (r : Route) (origin : String) (parse : 
   obtain ⟨_,allowed,ep,conn,base,u,hc,bc,uc,equal,_,user,pw⟩ :=
     absolute_release parse (fun _ => some c) (request r origin) stores (endpoint origin) rfl g issued
   have who : g.target.kind = kind r := by
-    cases r <;> simpa [request,kind,catalogKeyAccepts,catalogAccountAccepts,catalogKeyKind,catalogAccountKind] using allowed
+    cases r <;> simpa [request,requestAt,kind,catalogKeyAccepts,catalogAccountAccepts,catalogKeyKind,catalogAccountKind] using allowed
   cases hc
   exact ⟨g,base,u,issued,who,rfl,ep.symm,uc,bc,equal,user,pw,rfl,rfl,rfl⟩
 
@@ -121,18 +125,37 @@ theorem foreign_snapshot_no_read (r : Route) (parse : String → Option Url) (or
   have refused : dshRefuseDestination target.origin base.origin target.username target.password = true := by
     simp [dshRefuseDestination,different]
   have miss (k : String) : Authorization.bind parse (request r origin).destination k (some c) = none := by
-    simp [request,Authorization.bind,bc,tc,refused]
-  simp [grant,authorize,candidates,miss,choose]
+    simp [request,requestAt,Authorization.bind,bc,tc,refused]
+  simp [grant,grantAt,authorize,candidates,miss,choose]
+
+theorem key_header_from_storeAt (parse : String → Option Url) (url : String) (c : Connection)
+    (stores : Stores) (g : Issued) (ok : (grantAt .key url parse c stores).outcome = .grant g) :
+    ∃ key, stores.key c.reference = .grant key ∧ validKey key = true ∧
+      g.headers = [("x-api-key",key)] := by
+  obtain ⟨k,mem,bound,issued⟩ := issued_binding _ _ _ _ _ ok
+  have tag : k = "api-key" := by simpa [request,requestAt,catalogKeyAccepts] using mem
+  obtain ⟨who,ref⟩ := binding_identity _ _ _ _ _ bound
+  obtain ⟨key,read,legal,headers⟩ := key_header_scope _ _ _ _ (who.trans tag) _ issued
+  exact ⟨key,ref ▸ read,legal,by exact headers⟩
+
+theorem account_header_from_storeAt (parse : String → Option Url) (url : String) (c : Connection)
+    (stores : Stores) (g : Issued) (ok : (grantAt .account url parse c stores).outcome = .grant g) :
+    ∃ token target, stores.account.record = .grant token ∧ parse g.target.endpoint = some target ∧
+      target.origin = stores.account.inference ∧ target.username = "" ∧ target.password = "" ∧
+      token.token.startsWith authMockPrefix = false ∧
+      authIssuerDenied stores.account.inference token.issuer.hostname token.issuer.origin stores.account.platform = false ∧
+      g.headers = [("x-dsh-auth-token",token.token)] := by
+  obtain ⟨k,mem,bound,issued⟩ := issued_binding _ _ _ _ _ ok
+  have tag : k = "account" := by simpa [request,requestAt,catalogAccountAccepts] using mem
+  obtain ⟨who,_⟩ := binding_identity _ _ _ _ _ bound
+  obtain ⟨u,t,uh,org,user,pw,record,prefixOk,issuer,headers⟩ :=
+    account_release _ _ _ _ (who.trans tag) _ issued
+  exact ⟨t,u,record,uh,org,user,pw,prefixOk,issuer,headers⟩
 
 theorem key_header_from_store (parse : String → Option Url) (origin : String) (c : Connection)
     (stores : Stores) (g : Issued) (ok : (grant .key origin parse c stores).outcome = .grant g) :
     ∃ key, stores.key c.reference = .grant key ∧ validKey key = true ∧
-      g.headers = [("x-api-key",key)] := by
-  obtain ⟨k,mem,bound,issued⟩ := issued_binding _ _ _ _ _ ok
-  have tag : k = "api-key" := by simpa [request,catalogKeyAccepts] using mem
-  obtain ⟨who,ref⟩ := binding_identity _ _ _ _ _ bound
-  obtain ⟨key,read,legal,headers⟩ := key_header_scope _ _ _ _ (who.trans tag) _ issued
-  exact ⟨key,ref ▸ read,legal,by exact headers⟩
+      g.headers = [("x-api-key",key)] := key_header_from_storeAt parse (endpoint origin) c stores g ok
 
 theorem account_header_from_store (parse : String → Option Url) (origin : String) (c : Connection)
     (stores : Stores) (g : Issued) (ok : (grant .account origin parse c stores).outcome = .grant g) :
@@ -140,13 +163,7 @@ theorem account_header_from_store (parse : String → Option Url) (origin : Stri
       target.origin = stores.account.inference ∧ target.username = "" ∧ target.password = "" ∧
       token.token.startsWith authMockPrefix = false ∧
       authIssuerDenied stores.account.inference token.issuer.hostname token.issuer.origin stores.account.platform = false ∧
-      g.headers = [("x-dsh-auth-token",token.token)] := by
-  obtain ⟨k,mem,bound,issued⟩ := issued_binding _ _ _ _ _ ok
-  have tag : k = "account" := by simpa [request,catalogAccountAccepts] using mem
-  obtain ⟨who,_⟩ := binding_identity _ _ _ _ _ bound
-  obtain ⟨u,t,uh,org,user,pw,record,prefixOk,issuer,headers⟩ :=
-    account_release _ _ _ _ (who.trans tag) _ issued
-  exact ⟨t,u,record,uh,org,user,pw,prefixOk,issuer,headers⟩
+      g.headers = [("x-dsh-auth-token",token.token)] := account_header_from_storeAt parse (endpoint origin) c stores g ok
 
 theorem default_key_request (s : Cache) (parse : String → Option Url) (c : Connection)
     (stores : Stores) (digest : Headers → String) (job : Nat) (age maxAge : Int) (aborted : Bool)
@@ -156,7 +173,7 @@ theorem default_key_request (s : Cache) (parse : String → Option Url) (c : Con
       h = ⟨"https://api.deepseek.com/models","GET","error",
       Json.mkObj [("user-agent",toJson catalogAgent),("accept",toJson "application/json"),("x-api-key",toJson key)]⟩ := by
   obtain ⟨_,_,g,hit,_,rfl⟩ := (sent_iff ..).mp sent
-  obtain ⟨key,read,valid,hdr⟩ := key_header_from_store _ _ _ _ _ hit
+  obtain ⟨key,read,valid,hdr⟩ := key_header_from_storeAt _ _ _ _ _ hit
   exact ⟨key,read,valid,by simp only [wire,hdr]; rfl⟩
 
 theorem default_account_request (s : Cache) (parse : String → Option Url) (c : Connection)
@@ -166,7 +183,7 @@ theorem default_account_request (s : Cache) (parse : String → Option Url) (c :
     ∃ t, stores.account.record = .grant t ∧ h = ⟨"https://api.deepseek.com/models","GET","error",
       Json.mkObj [("user-agent",toJson catalogAgent),("accept",toJson "application/json"),("x-dsh-auth-token",toJson t.token)]⟩ := by
   obtain ⟨_,_,g,hit,_,rfl⟩ := (sent_iff ..).mp sent
-  obtain ⟨t,_,read,_,_,_,_,_,_,hdr⟩ := account_header_from_store _ _ _ _ _ hit
+  obtain ⟨t,_,read,_,_,_,_,_,_,hdr⟩ := account_header_from_storeAt _ _ _ _ _ hit
   exact ⟨t,read,by simp only [wire,hdr]; rfl⟩
 
 /-- The HTTP Fetch redirect-mode switch, restricted to the application's error

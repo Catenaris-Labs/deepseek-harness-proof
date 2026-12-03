@@ -258,3 +258,9 @@ API key 和账号 provider 在取得模型列表前，都把当前模型列表�
 [源码提取](extract-listing.cjs)从两个 provider、目录缓存和传输层提取端点、认证类型、请求头、缓存及配置判定。标量条件经 LemmaScript 翻译，Lean 中按 Promise 回调的实际执行顺序组合状态变更。URL 解析、凭据存储、SHA-256 和网络调度作为外部操作。这里观察的是实际发送与结算，无论查询在等待期间是否被取消；源码在检查调用方取消信号前即可开始读凭据。
 
 [差分检查](listing-compare.cjs)运行固定源码的配置解析、provider 的 connect 回调、真实凭据选择、目录缓存和 GET 构造。它覆盖两次配置读取不一致、并发首次加载、换凭据、旧请求后完成、失败保留、时钟回拨、到期边界及关闭。重定向对照使用 Node 自带的 fetch 和内存传输，不连接外部主机。检查五种重定向状态及普通成功响应。Lean 采用 Fetch 标准对 error 模式的规定；操作系统、代理和 TLS 的实现位于该定理边界之外。[WHATWG Fetch，HTTP fetch](https://fetch.spec.whatwg.org/#http-fetch)
+
+### DSH 默认模型推理的凭据去向
+
+模型推理和模型列表的授权参数不同。对原装部署，两个 DeepSeek provider 都把 `https://api.deepseek.com/anthropic` 交给凭据服务；实际推理请求发送到 `https://api.deepseek.com/anthropic/v1/messages`。在一次授权成功后，适配器可以因文件处理而重试。对任意有限的尝试序列，每次 Messages POST 都使用同一授权对应的头、相同的默认端点及 `redirect: 'error'`。API key 可追溯到配置选择的存储引用；账号令牌可追溯到已通过签发来源检查的账号记录。[推理定理](Inference.lean)
+
+提取器读取固定源码中的默认地址、版本路径处理、推理后缀、HTTP 方法和请求字段，并检查两个 provider 的授权回调和适配器的调用顺序。对这一固定地址，提取时使用 Node URL 处理路径；循环、头合并与发送轨迹在 Lean 中建模。差分从 `stream` 以及 `prepareCall` 返回的 stream 分别进入真实适配器，比较完整应用层请求头、正文、URL、HTTP 方法、重定向模式和发送顺序。覆盖 2 个入口、2 种凭据、11 种结果，包括授权失败、准备期间取消或撤销、文件回退、首次陈旧文件响应和连续两次陈旧文件响应。真实 RequestFiles 只允许第一次陈旧文件响应触发重试。Lean 证明单次适配器请求至多发送两个 Messages POST；上层另起的请求单独计数。序列化器、扩展、文件服务和网络以可控输入驱动。定理中的正文是扩展准备好的载荷；证明范围截至 Messages 的 fetch 调用。[源码投影](extract-inference.cjs) · [差分入口](inference-compare.cjs)

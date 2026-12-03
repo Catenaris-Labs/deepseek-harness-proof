@@ -27,14 +27,16 @@ function moduleBody(src,names,imports={}) {
 }
 const values=moduleBody("util/values/src/index.ts",["snapshotJsonValue","isJsonValue","deepFreeze","assertNever"]);
 const schema=moduleBody("core/tools/src/json-schema.ts",["assertSupportedJsonSchema","isJsonSchemaRecord","isPlainJsonArray","JsonSchemaError","validateJsonSchemaValue"],{...values,HarnessError:harness});
-const {defineTool}=moduleBody("core/tools/src/schema.ts",["defineTool"],{...values,...schema,HarnessError:harness});
+const {defineTool,ToolArgsError}=moduleBody("core/tools/src/schema.ts",["defineTool","ToolArgsError"],{...values,...schema,HarnessError:harness});
 const pipeline=file("core/tools/src/pipeline.ts");
+const cancelCodes=get(file("core/tools/src/contracts.ts"),["TOOL_ABORTED","TOOL_ABORTED_BEFORE_DISPATCH"]);
 const helpers=get(pipeline,["snapshotProjection","snapshotToolValue","materializePresentation","toolErrorMessage","errorInfo",
-  "toolErrorResult","isUnclassifiedCancellation","fuseToolSignals","isAborted"],{...values,HarnessError:harness});
+  "toolErrorResult","toolAbortedResult","toolAbortedBeforeDispatchResult","isUnclassifiedCancellation","fuseToolSignals","isAborted"],{...values,...cancelCodes,HarnessError:harness});
 const Slot=methods(pipeline,["dispatchToolBody","createSuccessResult","materializeFinalResult","markCanonical"],{...helpers,...values,...schema});
-const {applyWebSearchTool} = get(tool,["applyWebSearchTool","presentSearchCall","presentSearchResult","parseSearchArgs",
-  "runSearchQueries","formatSearchOutput","sourceLabel","modelSource","projectSource","searchMetaFromValue"],
-  {...trust,defineTool});
+const searchTool = (Controller=AbortController) => get(tool,["applyWebSearchTool","presentSearchCall","presentSearchResult","parseSearchArgs",
+  "runSearchQueries","mergeSearchResults","formatSearchOutput","sourceLabel","modelSource","projectSource","searchMetaFromValue"],
+  {...trust,defineTool,ToolArgsError,AbortController:Controller}).applyWebSearchTool;
+const applyWebSearchTool=searchTool();
 const {resolveOptions} = get(file("web/web-search-deepseek/src/index.ts"),["resolveOptions"],{
   ...deps,name:"web-search-deepseek",credentialRef:x=>x,launchEnvironmentOf:()=>new Map(),SEARCH_BASE_URL_ENV:"DEEPSEEK_SEARCH_BASE_URL",
 });
@@ -134,5 +136,7 @@ async function main(){
     ]) await run(c,mode,secret);
   fs.writeFileSync(path.join(out,"SearchResultObservations.lean"),defs.join("\n")+"\n");
   console.log(n+" offline single-query results observed");
+  await require("./search-batch-compare.cjs")({out,Runtime,Slot,methods,provider,deps,WebError,
+    resolveOptions,searchTool,ACCOUNT_TOKEN_HEADER,block,tuple,list});
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

@@ -47,13 +47,16 @@ structure Page where
   rendered : String
   deriving BEq
 
+def renderPage (hostname : String → String) (visible : List Source) (clipped : Bool) : Page :=
+  let body := if visible.isEmpty then srEmpty else srSources (String.intercalate "\n" (visible.map (line hostname)))
+  ⟨visible,clipped,String.intercalate "\n\n" ([srNotice,body] ++
+    (if clipped then [srTruncated (toString visible.length)] else []) ++ [srCite])⟩
+
 def page (hostname : String → String) (cap : Nat) (blocks : List Block) : Page :=
   let allRows := rows blocks
   let visible := allRows.take cap
   let clipped := decide (cap < allRows.length)
-  let body := if visible.isEmpty then srEmpty else srSources (String.intercalate "\n" (visible.map (line hostname)))
-  ⟨visible,clipped,String.intercalate "\n\n" ([srNotice,body] ++
-    (if clipped then [srTruncated (toString visible.length)] else []) ++ [srCite])⟩
+  renderPage hostname visible clipped
 
 structure Failure where
   code : String
@@ -190,6 +193,6 @@ theorem http_detail_visible (quoted : String) (host : String → String) (cap st
   simp [finish,srReject,nonempty,Option.filter,h]
 
 theorem visible_sources_bounded (host : String → String) (cap : Nat) (blocks : List Block) :
-    (page host cap blocks).sources.length ≤ cap := by simp [page]
+    (page host cap blocks).sources.length ≤ cap := by simp [page,renderPage]
 
 end HarnessSecurity.SearchResult

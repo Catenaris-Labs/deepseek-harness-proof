@@ -75,9 +75,49 @@ module.exports = ({ts, dsh, decl, only, write}) => {
     const node = only(format,n => ts.isTemplateExpression(n) && n.head.text === prefix);
     add(name,params,"string",text(node,holes));
   }
+  const parseArgs = decl(tool, "parseSearchArgs");
+  const batch = decl(tool, "runSearchQueries");
+  const merge = decl(tool, "mergeSearchResults");
+  const guard = (root, prefix) => only(root, n => ts.isIfStatement(n) && n.expression.getText().startsWith(prefix));
+  const literals = (root,s) => only(root,n=>ts.isStringLiteral(n)&&n.text.startsWith(s));
+  add("sbEmptyArgs","","string",text(literals(parseArgs,"queries must contain at least")));
+  add("sbBlankArgs","","string",text(literals(parseArgs,"each query must be")));
+  add("sbTooMany","countText: string, noun: string","string",
+    text(template(parseArgs,"queries must contain at most "),{maxQueries:"countText",noun:"noun"}));
+  add("sbNoun","maxQueries: number","string",decl(parseArgs,"noun").initializer.getText());
+  add("sbExcess","size: number, maxQueries: number","boolean",
+    guard(parseArgs,"queries.length >").expression.getText().replace("queries.length","size"));
+  add("sbSingle","size: number","boolean",guard(batch,"queries.length ===").expression.getText().replace("queries.length","size"));
+  add("sbClipped","anyClipped: boolean, droppedSource: boolean","boolean",
+    only(merge,n=>ts.isPropertyAssignment(n)&&n.name.getText()==="truncated").initializer.getText()
+      .replace("results.some(result => result.truncated)","anyClipped"));
+  const schemaFile=dsh("core/tools/src/schema.ts");
+  const argsClass=only(schemaFile,n=>ts.isClassDeclaration(n)&&n.name?.text==="ToolArgsError");
+  const superCall=only(argsClass,n=>ts.isCallExpression(n)&&n.expression.kind===ts.SyntaxKind.SuperKeyword);
+  add("sbInvalidMsg","violation: string","string",text(superCall.arguments[0],{"violations.join('; ')":"violation"}));
+  add("sbInvalidCode","","string",text(superCall.arguments[1]));
+  add("sbInvalidName","","string",text(literals(argsClass,"ToolArgsError")));
+  // The manual scheduler below relies on both array indexing and allSettled.
+  const compact=node=>node.getText().replace(/\s+/g,"");
+  for(const part of ["queries.map(async(query,index)=>", "results[index]=awaitctx.web.search(",
+    "if(firstFailure===undefined)firstFailure={error}", "controller.abort(error)", "awaitPromise.allSettled(searches)",
+    "if(firstFailure!==undefined)throwfirstFailure.error","returnmergeSearchResults(queries,results,maxResults)"])
+    assert.ok(compact(batch).includes(part),part);
+  assert.ok(compact(parseArgs).includes("return[...newSet(queries)]"));
+  for(const part of ["for(letrank=0;rank<sourceRanks;rank++)", "for(constresultofresults)", "constsource=result.sources[rank]",
+    "!seen.has(source.url)", "seen.add(source.url)", "if(sources.length===maxResults)", "droppedSource=true", "breakmerge"])
+    assert.ok(compact(merge).includes(part),part);
   const pipeline = dsh("core/tools/src/pipeline.ts");
   for (const src of ["core/tools/src/schema.ts","core/tools/src/json-schema.ts","util/values/src/index.ts"])
     dsh(src);
+  const contracts=dsh("core/tools/src/contracts.ts");
+  for(const [fn,id,constant] of [["toolAbortedResult","sbAbort","TOOL_ABORTED"],
+    ["toolAbortedBeforeDispatchResult","sbPreAbort","TOOL_ABORTED_BEFORE_DISPATCH"]]) {
+    const body=decl(pipeline,fn);
+    for(const [key,suffix] of [["message","Msg"],["text","Content"],["name","Name"]])
+      add(id+suffix,"","string",text(only(body,n=>ts.isPropertyAssignment(n)&&n.name.getText()===key).initializer));
+    add(id+"Code","","string",text(decl(contracts,constant).initializer));
+  }
   add("srErrorContent","msg: string","string",text(template(decl(pipeline,"toolErrorResult"),"Error: "),{message:"msg"}));
   write(program.join("\n")+"\n");
 };

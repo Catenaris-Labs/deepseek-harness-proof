@@ -994,3 +994,6 @@ require("./extract-gateway-apply.cjs")({ts,tree:gateway,decl,only,call,lower,
 
 require("./extract-gateway-cancel.cjs")({ts,tree:gateway,decl,only,call,lower,
   write:s=>fs.writeFileSync(path.join(out,"GatewayCancelProgram.ts"),s)});
+
+require("./extract-raw-upload.cjs")({ts,dsh,decl,only,call,lower,
+  write:s=>fs.writeFileSync(path.join(out,"RawUploadProgram.ts"),s)});

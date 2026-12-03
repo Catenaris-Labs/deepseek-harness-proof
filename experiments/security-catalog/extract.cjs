@@ -988,3 +988,6 @@ require("./extract-recovery-keys.cjs")({ts,tree:repairSrc,decl,only,call,lower,
 
 require("./extract-strict-registry.cjs")({ts,dsh,decl,only,call,lower,
   write:s=>fs.writeFileSync(path.join(out,"DescriptorRegistryProgram.ts"),s)});
+
+require("./extract-gateway-apply.cjs")({ts,tree:gateway,decl,only,call,lower,
+  write:s=>fs.writeFileSync(path.join(out,"GatewayApplyProgram.ts"),s)});

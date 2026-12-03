@@ -8,6 +8,7 @@ const defs=["open Authorization WebEgress Lean",
   "private def j (s : String) := (Json.parse s).toOption.getD .null",
   "private def objHeaders (h : Headers) := Json.mkObj (h.map (fun (n,v) => (n,toJson v)))",
   'private def outcomeTag : Authorization.Reply Issued → String | .grant g => g.target.kind | .failed c => c | .absent => "absent"'];
+const catalog=require("./listing-compare.cjs")({compiler,dsh,out});
 const check=oracle(out,"EgressObservations","WebEgress",defs);
 const auth=file("account/deepseek-auth/src/index.ts"),account=file("account/deepseek-account/src/index.ts");
 const messages=file("web/web-search-deepseek/src/provider.ts"),settings=file("web/web-search-deepseek/src/index.ts");
@@ -65,9 +66,12 @@ async function scenario(c){
   let request;
   const originalCandidates=service.candidates.bind(service);
   service.candidates=r=>{request=r;return originalCandidates(r);};
-  let result;
+  let result,listing;
   try {
-    if(mode==="messages"){
+    if(mode==="listing"){
+      listing=await catalog.routeCase(service,c,route==="api-key"?keyBase:acct,c.listingBase??std);
+      if(listing.disabled){catalog.disabled(c,listing,reads);return;}
+    }else if(mode==="messages"){
       const Msg=methods(messages,["search","authHeaders"],{...constants,...msgHelpers,...webErr,fetch:rawFetch,mapAnthropicResponse:()=>({})});
       await Object.assign(new Msg(),{resolveOptions:()=>offer(ctx,cfg)}).search({query:"public fixture query"},abort.signal);
     }else if(mode==="search"||mode==="fetch"){
@@ -88,16 +92,19 @@ async function scenario(c){
   const routeKind=noSession&&isMsg?"":route==="account"||route==="api-key"?route:"";
   const connBase=isMsg?searchBase:keyBase, ref=isMsg?"SEARCH_KEY":"MODEL_KEY";
   const urls=new Set([acct,connBase,issuer]);
+  if(listing)urls.add(listing.connection);
   if(request.destination.url!==undefined)urls.add(request.destination.url);
   else for(const k of [acct,connBase]){try{urls.add(new URL(k).origin+request.destination.path);}catch{}}
   let parse="none";
   for(const url of urls){try{const u=new URL(url);parse="if raw = "+L(url)+" then some "+urlTerm(u)+" else "+parse;}catch{}}
+  const inputStart=defs.length;
   defs.push("private def "+id+"U (raw : String) : Option Url := "+parse);
   const connection=k=>"some ⟨"+L(k==="account"?acct:connBase)+","+L(k==="account"?"DEEPSEEK_API_KEY":ref)+"⟩";
   defs.push("private def "+id+"C (kind : String) : Option Connection := if kind = \"account\" then "+connection("account")+" else "+connection("api-key"));
   const grant=token===null?".absent":"(.grant ⟨"+L(token)+","+urlTerm(new URL(issuer))+"⟩)";
   const keyRead=storeFail?'(.failed "STORE")':key===null?".absent":"(.grant "+L(key.trim())+")";
   defs.push("private def "+id+"S : Stores := ⟨fun _ => "+keyRead+",⟨"+[available,closed,removing,L(inference),L("https://issuer.invalid"),grant].join(",")+"⟩,fun _ => false⟩");
+  if(listing){catalog.record(id,defs.splice(inputStart),c,listing,reads);return;}
   const headers=request.apiKeyHeaders??["authorization"];
   const dst=request.destination.url!==undefined?"(.absolute "+L(request.destination.url)+")":"(.path "+L(request.destination.path)+")";
   defs.push("private def "+id+"R : Request := ⟨"+dst+","+L(request.billing??"auto")+","+L(routeKind)+","+L(request.accepts)+","+list(headers.map(L))+"⟩");
@@ -139,5 +146,12 @@ function checks(a,reads,result,web){
   for(const c of [{destination:{url:alt+"/v1"}},{destination:{path:"/v1/tools/search"}},{accepts:[]},
     {billing:"account",inference:alt},{billing:"api-key",headers:[]},{billing:"api-key",headers:["x-api-key","authorization","x-api-key"]},
     {acct:"bad",billing:"account"}])await scenario({mode:"auth",...c});
+  for(const route of ["account","api-key"])for(const c of [{},{defaultConfig:true},{customModels:true},{listingBase:alt},{acct:alt,keyBase:alt},{key:null,token:null},
+    {closed:true},{removing:true},{available:false},{key:"bad key"},{storeFail:true},{failHTTP:true},{aborted:true},{closedCache:true},
+    {listingBase:alt,acct:alt,keyBase:alt,inference:alt}])await scenario({mode:"listing",route,...c});
+  await catalog.histories();
+  await catalog.redirects();
+  await catalog.refreshes();
+  console.log("Model listing authorization and cache observations:",catalog.write());
   console.log("Recorded "+check.write()+" authorization, journal and HTTP observations across "+count+" offline requests.");
 })().catch(e=>{console.error(e);process.exitCode=1;});

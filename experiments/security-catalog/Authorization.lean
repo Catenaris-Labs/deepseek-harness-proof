@@ -163,6 +163,19 @@ private theorem from_binding (parse : String → Option Url) (r : Request) (s : 
       exact congrArg Issued.target ok
 
 
+/-- A successful public authorize call returns the exact result of resolving
+one of the bindings constructed from the accepted credential kinds. -/
+theorem issued_binding (parse : String → Option Url) (connect : String → Option Connection)
+    (r : Request) (s : Stores) (g : Issued) (hit : (authorize parse connect r s).outcome = .grant g) :
+    ∃ k, k ∈ r.accepts.toList ∧ bind parse r.destination k (connect k) = some (.bound g.target) ∧
+      (resolve parse r s (.bound g.target)).outcome = .grant g := by
+  obtain ⟨candidate,mem,issued⟩ := chosen_from _ _ _ hit
+  have eq := from_binding _ _ _ _ _ issued
+  rw [eq] at mem issued
+  obtain ⟨k,allowed,bound⟩ := List.mem_filterMap.mp mem
+  simp [Pure.dshAcceptedKinds] at allowed
+  exact ⟨k,by simpa using allowed.2,bound,issued⟩
+
 theorem absolute_release (parse : String → Option Url) (connect : String → Option Connection) (r : Request)
     (s : Stores) (raw : String) (dst : r.destination = .absolute raw) (g : Issued)
     (ok : (authorize parse connect r s).outcome = .grant g) :

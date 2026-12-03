@@ -96,5 +96,20 @@
   "pi:packages/coding-agent/src/core/tools/index.ts": "3c66ea1e03530fb85436ee639f35add8bf72718ac6e76b738a1f41be58a2b472",
   "pi:packages/coding-agent/src/core/mcp-servers.ts": "68a6dbcb43b6cf1baf284c375a1ba2c96d99bc6af8b355c963664b55666ef450",
   "pi:packages/schema/src/": "c670b7a4ce4b479c72b3258208571117c9df8eb2ad40385fa814c9b602e0f13c",
-  "pi:packages/coding-agent/src/core/virtual-models.ts": "dd836e0623b57bba55fa99b73738427e089a80599a45acc86d7b28219fa26519"
+  "pi:packages/coding-agent/src/core/virtual-models.ts": "dd836e0623b57bba55fa99b73738427e089a80599a45acc86d7b28219fa26519",
+  "dsh:packages/llm/llm-deepseek/src/listing.ts": "be41d48d5bcce9d3b45479a5e73eea724562cf11c108fd7a9ea26196b22cecac",
+  "dsh:packages/llm/llm-deepseek/src/listing-cache.ts": "512bc5858ee0aa32cb1257674bf024ca431f94301c7f2047b06abe5c576b0a47",
+  "dsh:packages/llm/llm-deepseek/src/host.ts": "f9bc5bab9232e19a788af29a7b06704b6d53f57be13773831c9a0144aeb727dd",
+  "dsh:packages/llm/llm-deepseek/src/config.ts": "6b33f6e27ee4961995742933d9b2ec6fd1abfb4980a0d03ab8ab6ab28e7fd46b",
+  "dsh:packages/llm/llm-deepseek/src/auth-headers.ts": "41547a5c1507ad4fdbe92dfc1092a12698a55dbfc0cb47a0f916826a6be30599",
+  "dsh:packages/llm/llm-deepseek-account/src/config.ts": "f48259bb0b85d63e60bfa253c7b4f615da1911a702c45191219e8b85aecc3adb",
+  "dsh:packages/llm/llm-deepseek-account/src/index.ts": "49aa5b0e58f854c534c14a9f0bf5b621757575a11a6ddff25dc0597dae03fbb3",
+  "dsh:packages/llm/llm-deepseek-api-key/src/config.ts": "f4c15f5bfbdd61dffde76538d8b6fd4bd154112290fc2ce059ab4a7838a6d287",
+  "dsh:packages/llm/llm-deepseek-api-key/src/index.ts": "bffabfab9d3393b4e98fcbd2134fb466953b2b06e139a35a507ccf7a0045d8c1",
+  "dsh:packages/llm/llm-deepseek/src/defaults.ts": "fcfe8d1e843b1fd5b05b5d72544a87646f94f0d4ad47547e1ace43cd4df16e19",
+  "dsh:packages/llm/llm-deepseek/src/models.ts": "8c088f2c66b30c066dac77b7f277f17bd3f8cddcbdc5004c8295facfb39ebdea",
+  "dsh:packages/llm/llm-deepseek/src/request-pricing.ts": "8dcbb62ffcdb7f45eecc176c5219bc1dd424e36c4c9b469d5cb6223b1a503d8d",
+  "dsh:packages/llm/llm-deepseek/src/listing-config.ts": "18c69c956b4a47001fdfcb4d7c52fa248705ba2ff7b49006e22e77c452c91482",
+  "dsh:packages/llm/llm/src/attribution.ts": "52af791077c32506841d6b936bf82e6af58f9f3269f383405811ae51bb2b6ad0",
+  "dsh:packages/llm/llm/package.json": "8d8d0a10677eca74ec8362df6198c55daa4a6e9f53e69dade7295d5d5d950484"
 }

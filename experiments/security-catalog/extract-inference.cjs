@@ -79,7 +79,7 @@ module.exports = function extractInference({ts, dsh, decl, only, call, field, wr
   const fileState = decl(request,"files");
   assert.equal(fileState.initializer.expression.getText(),"RequestFiles");
   assert.ok(fileState.end < loop.pos);
-  const constants = {inferenceBase:base, inferenceUrl:apiRoot + url.templateSpans[0].literal.text,
+  const constants = {inferenceBase:base, inferenceApiRoot:apiRoot, inferenceUrl:apiRoot + url.templateSpans[0].literal.text,
     inferenceVerb:field(init,"method").text, inferenceRedirect:field(init,"redirect").text,
     inferenceContent:headers[1].initializer.text, inferenceAccept:headers[2].initializer.text,
     inferenceVersion:headers[4].initializer.text};

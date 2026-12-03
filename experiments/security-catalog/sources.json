@@ -113,5 +113,8 @@
   "dsh:packages/llm/llm/src/attribution.ts": "52af791077c32506841d6b936bf82e6af58f9f3269f383405811ae51bb2b6ad0",
   "dsh:packages/llm/llm/package.json": "8d8d0a10677eca74ec8362df6198c55daa4a6e9f53e69dade7295d5d5d950484",
   "dsh:packages/llm/llm-deepseek/src/messages-api.ts": "c4f2036fc3b561690f05426f308bbee525a4a5ae121e47ebf61b7bc3a7b8656c",
-  "dsh:packages/llm/llm-deepseek/src/request-files.ts": "3452a66c61d167dd13d609e757a5e45eb6536e036b144ed0df32a34b933e8e90"
+  "dsh:packages/llm/llm-deepseek/src/request-files.ts": "3452a66c61d167dd13d609e757a5e45eb6536e036b144ed0df32a34b933e8e90",
+  "dsh:packages/llm/llm-deepseek/src/file-store.ts": "5b4792f3bd7293206d0fb38824ed68f511706bbcde9c7f6f1b914dc5c9546aa4",
+  "dsh:packages/llm/llm-deepseek/src/files-api.ts": "c65bedb7678b46f7603169036aadfa3aa98750d1d187b76f700d975fd10c9df6",
+  "dsh:packages/llm/llm-deepseek/src/upload-index.ts": "33fec15645d8e7bef9714aa25aed2be01ee9759309d73056533cf51830f1dd7d"
 }

@@ -9,6 +9,7 @@ const defs=["open Authorization WebEgress Lean",
   "private def objHeaders (h : Headers) := Json.mkObj (h.map (fun (n,v) => (n,toJson v)))",
   'private def outcomeTag : Authorization.Reply Issued → String | .grant g => g.target.kind | .failed c => c | .absent => "absent"'];
 const catalog=require("./listing-compare.cjs")({compiler,dsh,out});
+const files=require("./files-compare.cjs");
 const check=oracle(out,"EgressObservations","WebEgress",defs);
 const auth=file("account/deepseek-auth/src/index.ts"),account=file("account/deepseek-account/src/index.ts");
 const messages=file("web/web-search-deepseek/src/provider.ts"),settings=file("web/web-search-deepseek/src/index.ts");
@@ -66,9 +67,11 @@ async function scenario(c){
   let request;
   const originalCandidates=service.candidates.bind(service);
   service.candidates=r=>{request=r;return originalCandidates(r);};
-  let result,listing;
+  let result,listing,fileResult;
   try {
-    if(mode==="listing"){
+    if(mode==="file-upload"){
+      fileResult=await files.withService(service,route);
+    }else if(mode==="listing"){
       listing=await catalog.routeCase(service,c,route==="api-key"?keyBase:acct,c.listingBase??std);
       if(listing.disabled){catalog.disabled(c,listing,reads);return;}
     }else if(mode==="messages"){
@@ -104,6 +107,7 @@ async function scenario(c){
   const grant=token===null?".absent":"(.grant ⟨"+L(token)+","+urlTerm(new URL(issuer))+"⟩)";
   const keyRead=storeFail?'(.failed "STORE")':key===null?".absent":"(.grant "+L(key.trim())+")";
   defs.push("private def "+id+"S : Stores := ⟨fun _ => "+keyRead+",⟨"+[available,closed,removing,L(inference),L("https://issuer.invalid"),grant].join(",")+"⟩,fun _ => false⟩");
+  if(fileResult){files.record(id,defs.splice(inputStart),route,fileResult,reads);return;}
   if(listing){catalog.record(id,defs.splice(inputStart),c,listing,reads);return;}
   const headers=request.apiKeyHeaders??["authorization"];
   const dst=request.destination.url!==undefined?"(.absolute "+L(request.destination.url)+")":"(.path "+L(request.destination.path)+")";
@@ -146,12 +150,17 @@ function checks(a,reads,result,web){
   for(const c of [{destination:{url:alt+"/v1"}},{destination:{path:"/v1/tools/search"}},{accepts:[]},
     {billing:"account",inference:alt},{billing:"api-key",headers:[]},{billing:"api-key",headers:["x-api-key","authorization","x-api-key"]},
     {acct:"bad",billing:"account"}])await scenario({mode:"auth",...c});
+  const originalCount=count;
   for(const route of ["account","api-key"])for(const c of [{},{defaultConfig:true},{customModels:true},{listingBase:alt},{acct:alt,keyBase:alt},{key:null,token:null},
     {closed:true},{removing:true},{available:false},{key:"bad key"},{storeFail:true},{failHTTP:true},{aborted:true},{closedCache:true},
     {listingBase:alt,acct:alt,keyBase:alt,inference:alt}])await scenario({mode:"listing",route,...c});
+  for(const route of ["account","api-key"])for(const c of [{},{key:null,token:null},{storeFail:true},{key:"bad key"},
+    {closed:true},{available:false},{removing:true},{token:"dsh_mock_fixture"},{inference:alt},{issuer:"http://localhost"}])
+    await scenario({mode:"file-upload",route,...c});
+  await files.finish();
   await catalog.histories();
   await catalog.redirects();
   await catalog.refreshes();
   console.log("Model listing authorization and cache observations:",catalog.write());
-  console.log("Recorded "+check.write()+" authorization, journal and HTTP observations across "+count+" offline requests.");
+  console.log("Recorded "+check.write()+" authorization, journal and HTTP observations across "+originalCount+" offline requests.");
 })().catch(e=>{console.error(e);process.exitCode=1;});

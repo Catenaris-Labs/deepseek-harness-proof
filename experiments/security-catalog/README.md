@@ -264,3 +264,13 @@ API key 和账号 provider 在取得模型列表前，都把当前模型列表�
 模型推理和模型列表的授权参数不同。对原装部署，两个 DeepSeek provider 都把 `https://api.deepseek.com/anthropic` 交给凭据服务；实际推理请求发送到 `https://api.deepseek.com/anthropic/v1/messages`。在一次授权成功后，适配器可以因文件处理而重试。对任意有限的尝试序列，每次 Messages POST 都使用同一授权对应的头、相同的默认端点及 `redirect: 'error'`。API key 可追溯到配置选择的存储引用；账号令牌可追溯到已通过签发来源检查的账号记录。[推理定理](Inference.lean)
 
 提取器读取固定源码中的默认地址、版本路径处理、推理后缀、HTTP 方法和请求字段，并检查两个 provider 的授权回调和适配器的调用顺序。对这一固定地址，提取时使用 Node URL 处理路径；循环、头合并与发送轨迹在 Lean 中建模。差分从 `stream` 以及 `prepareCall` 返回的 stream 分别进入真实适配器，比较完整应用层请求头、正文、URL、HTTP 方法、重定向模式和发送顺序。覆盖 2 个入口、2 种凭据、11 种结果，包括授权失败、准备期间取消或撤销、文件回退、首次陈旧文件响应和连续两次陈旧文件响应。真实 RequestFiles 只允许第一次陈旧文件响应触发重试。Lean 证明单次适配器请求至多发送两个 Messages POST；上层另起的请求单独计数。序列化器、扩展、文件服务和网络以可控输入驱动。定理中的正文是扩展准备好的载荷；证明范围截至 Messages 的 fetch 调用。[源码投影](extract-inference.cjs) · [差分入口](inference-compare.cjs)
+
+### DSH Files API 的凭据、上传正文与清理范围
+
+使用原装推理配置时，模型适配器把此次授权的请求头和连接地址一起交给 `RequestFiles`。遇到需要上传的图片，文件存储用这份连接创建 Files 客户端。对从该授权构造的客户端，Lean 证明四种操作的接收方都是 `api.deepseek.com`，重定向模式为 `error`。API key 取自配置的引用，账号令牌取自通过签发方校验的记录。文件客户端用 `Headers.set` 写入凭据，模型包括字节范围检查、空白规范化和非法头值拒绝。查单个文件与列目录使用两套不同的百分号编码规则。模型保存传给 fetch 的 URL，并从固定的 HTTPS 前缀中提取 authority。[文件传输定理](FilesTransport.lean) · [Fetch 头值规则](https://fetch.spec.whatwg.org/#concept-header-value) · [URL 序列化规则](https://url.spec.whatwg.org/#application/x-www-form-urlencoded-serializing)
+
+D2 的可观察量包括是否发送，以及请求的 URL、HTTP 方法、逻辑正文和重定向模式。在文件输入相同、两份凭据的头值有效性相同时，这些可观察量相同。逻辑上传表单保留字段、图片字节、文件名、媒体类型和到期秒数。随机 multipart 边界、代理、底层网络和响应错误文本在该定理范围之外。JS 数值分页上限取其公开的字符串转换结果。对不合法的 UTF-16 文件 ID，模型记录编码失败；表单字段和游标接收宿主转换后的标量字符串。[源码提取](extract-files.cjs) · [差分执行](files-compare.cjs)
+
+对 `reclaimOldestOwned`，模型逐页筛选文件名、按时间稳定排序并保留至多 count 个候选，然后按序尝试删除。读取中断时不会进入删除循环。每个已尝试删除的 ID 都可追溯到列表中的一条匹配记录；删除出错时，那次失败的尝试也计入上界。若分页状态和每页的匹配记录相同，更改其他文件不会改变尝试删除的 ID 及顺序。这里“匹配”的源码依据是文件名前缀 `dsh-`。要证明文件确由某个会话或用户创建，还需要服务端可信的所有权证据。[清理定理](FilesCleanup.lean)
+
+源码对照从两种内置凭据的真实授权路径经过模型适配器到达图片上传，并从 Files 客户端入口覆盖四种操作。文件索引、预处理后的图片、时间和服务端响应均由本地夹具提供。单独对照缓存命中、需要上传和竞争提交后的重复文件清理。分页清理另覆盖同时间戳、提前终止的游标、空页、列表中断和删除中断。

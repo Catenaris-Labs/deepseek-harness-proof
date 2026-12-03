@@ -8,6 +8,8 @@ const names=(tree,ids,env={})=>load(declarations(tree,ids),"({"+ids.join(",")+"}
 const defs=["open ApprovalBinding", "private def q : Approval.Question := ⟨true,true,\"ask\",false,false,false,\"\"⟩",
   "private def st : Approval.Stages := ⟨true,false,false,false,false,false,true,false,true⟩"];
 const checks=oracle(out,"BindingObservations","ApprovalBinding",defs);
+const lifetimeDefs=[], traceDefs=[];
+const lifetime=oracle(out,"ApprovalLifetimeObservations","ApprovalLifetime",lifetimeDefs);
 const val=file("util/values/src/index.ts");
 const copy=names(val,["snapshotJsonValue","walkJsonValue","hasIntrinsicConstructor","isIntrinsicObjectPrototype",
   "hasPlainArrayPrototype","hasPlainObjectPrototype","enumerableStringKeys","deepFreeze"]);
@@ -24,17 +26,21 @@ const flat=(obj,label)=>Object.entries(obj).flatMap(([k,v])=>[k,label(k,v)]);
 const yes="allowed-once";
 const immediate=()=>new Promise(resolve=>setImmediate(resolve));
 let run=0;
-async function schedule(answers) {
-  const scope="sched"+run++,draws=["evt1","evt1","evt2","evt3"];
+async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=false}={}) {
+  const scope="sched"+run++,draws=["evt1","evt1","evt2",reuse?"evt1":"evt3"];
   let ticket=0;
   const Gateway=methods(gwFile,["startRemoteEvent","deliverRemoteEvent","dispatchRpc","receiveRemoteEventResult",
-    "removeRemoteEventDelivery","settleRemoteEvent","cancelRemoteEvent","finishRemoteEvent"],{
+    "removeRemoteEventDelivery","removeRemoteEventClient","settleRemoteEvent","cancelRemoteEvent","finishRemoteEvent"],{
     ...gwHelpers,...codecs,...err,randomUUID:()=>{assert.ok(draws.length);return draws.shift();},
     REMOTE_EVENT_RESULT_ENDPOINT:"answer",rpcFailure:e=>({ok:false,error:e}),restoreRemoteEventRejection:()=>Error("fixture")
   });
-  const gw=new Gateway(),frames=[],entered=[],tokens=[],asks=[],audits=[];
+  const gw=new Gateway(),frames=[],entered=[],tokens=[],asks=[],audits=[],prepared=[];
+  const observed=delay?prepared:entered;
+  let release;
+  const held=new Promise(resolve=>{release=resolve;});
   const peer={principal:{kind:"owner"},interactions:"answer",signal:new AbortController().signal};
-  const client={answers:true,id:"client",peer,deliveries:new Map(),queue:{push:f=>{if(f.type==="waterfall")frames.push(f);}}};
+  let stream=0;
+  let client={answers:true,id:"client",peer,deliveries:new Map(),queue:{end(){},push:f=>{if(f.type==="waterfall")frames.push(f);}}};
   gw.pendingRemoteEvents=new Map();gw.remoteEventClients=new Map([[client.id,client]]);
   const Service=methods(serviceFile,["request","decide"],{...names(serviceFile,["OUTCOMES"]),brandString:x=>x,
     randomUUID:()=>"audit"+(++ticket),scopeTarget:()=>undefined});
@@ -67,13 +73,43 @@ async function schedule(answers) {
     assert.equal(event,"tools/pre-execute");tokens.push(exec.token);
     return {kind:"ask",...presentation[tokens.length-1]};
   }};
-  const caps=[],sessions=[],calls=[];
+  const caps=[],sessions=[],calls=[],controllers=[],objects=[],actions=[],epochs=[];
+  const keys=["evt1","evt2","evt3"];
+  function record(term) {
+    const name=scope+"trace"+actions.length;
+    const prev=actions.at(-1);
+    traceDefs.push("private def "+name+" : List (ApprovalLifetime.Action String) := "+
+      (prev? prev+" ++ ":"")+"["+term+"]");
+    actions.push(name);
+    lifetime.observe("((ApprovalLifetime.history "+name+" (fun _ => ⟨0,none⟩)).flatMap (fun (k,e) => "+
+      "[k,toString e.epoch,toString e.capture.token,e.capture.callId,e.capture.args])).toArray",
+      observed.flatMap(x=>[sessions[x.token],String(epochs[x.token]),String(x.token),x.cid,x.args]));
+    for (const key of keys) {
+      const params=literal(key)+" "+name+" ⟨0,none⟩";
+      const pending=gw.pendingRemoteEvents.get(key);
+      lifetime.observe("((ApprovalLifetime.entries "+params+").flatMap (fun e => "+
+        "[toString e.epoch,toString e.capture.token,e.capture.callId,e.capture.args])).toArray",
+        observed.filter(x=>sessions[x.token]===key).flatMap(x=>[String(epochs[x.token]),String(x.token),x.cid,x.args]));
+      const final="(ApprovalLifetime.finalState "+params+")";
+      lifetime.observe("(("+final+".pending.map (fun t => (toString t.capture.token)::(t.clients.map toString))).getD []).toArray",
+        pending?[String(objects.indexOf(pending)),...[...pending.deliveries].map(c=>String(c.fixtureStream))]:[]);
+      lifetime.observe("ApprovalLifetime.registrations "+params,sessions.filter(k=>k===key).length);
+    }
+  }
+  client.fixtureStream=0;
   async function start(i) {
-    const args={nested:[i,{value:"initial"}]},original=JSON.stringify(args), signal=new AbortController().signal;
+    const args={nested:[i,{value:"initial"}]},original=JSON.stringify(args), controller=new AbortController(), signal=controller.signal;
+    controllers.push(controller);
     const native={arguments:args,callId:"shared",name:"fixture",signal,agent};
-    calls.push((async()=>{const v=await p.prepare(native);if(v.kind==="dispatch")await p.dispatch(v.exec);})());
+    calls.push((async()=>{
+      const v=await p.prepare(native);
+      if(v.kind!=="dispatch") return;
+      prepared.push({token:tokens.indexOf(v.exec.token),tool:v.exec.name,cid:v.exec.callId,args:JSON.stringify(v.exec.arguments)});
+      if(delay && i===1) await held;
+      await p.dispatch(v.exec);
+    })());
     await immediate();
-    const f=frames[i],req=asks[i];assert.ok(f,"expected an outstanding native ask");
+    const f=frames.at(-1),req=asks[i];assert.ok(f,"expected an outstanding native ask");
     assert.equal(new Set(tokens).size,tokens.length);
     assert.equal(req.signal,signal);assert.equal(req.agent,agent);
     args.nested[1].value="subsequent caller edit";
@@ -89,28 +125,62 @@ async function schedule(answers) {
     const asked=audits.filter(([tag])=>tag==="approval/asked").at(-1)[1];
     checks.observe("audit "+literal(asked.id)+" "+cap+" "+r,flat(asked,label));
     const old=i===1?'(fun k => if k = "evt1" then some '+caps[0]+' else none)':'(fun _ => (none : Option (Capture String)))';
-    const offers=i===1?'["evt1","evt2"]':i===2?'["evt3"]':'["evt1"]';
+    const offers=i===1?'["evt1","evt2"]':i===2?("["+literal(reuse?"evt1":"evt3")+"]"):'["evt1"]';
     checks.observe("(reserve "+old+" "+offers+").getD \"\"",f.eventId);
+    objects.push(gw.pendingRemoteEvents.get(f.eventId));
+    epochs.push(sessions.filter(k=>k===f.eventId).length);
+    record(".register "+literal(f.eventId)+" ⟨"+cap+",q,st,["+stream+"]⟩");
   }
   async function respond(i,value) {
-    const previously=new Set(client.deliveries.keys()),n=entered.length;
+    const previously=new Set(client.deliveries.values()),n=observed.length;
     const response=await gw.dispatchRpc("answer",{args:{clientId:"client",eventId:sessions[i],outcome:{kind:"result",value}}},peer.signal,peer);
     assert.equal(response.ok,true);
     await immediate();
+    record('.reply ⟨"owner","answer",false,some 0,0,'+stream+','+literal(sessions[i])+ '⟩ (.result '+literal(value)+')');
     for(const [j,id] of sessions.entries()){
-      const wire="(⟨\"owner\",\"answer\",false,some 0,0,0,"+literal(sessions[i])+"⟩ : Replies.Wire)";
-      const term="body "+caps[j]+" q st "+literal(id)+" "+(previously.has(id)?"(some [0])":"none")+" "+wire+" (.result "+literal(value)+")";
-      const actual=entered.slice(n).filter(x=>x.token===j).flatMap(x=>[x.tool,x.cid,x.args]);
+      const wire="(⟨\"owner\",\"answer\",false,some 0,0,"+stream+","+literal(sessions[i])+"⟩ : Replies.Wire)";
+      const term="body "+caps[j]+" q st "+literal(id)+" "+(previously.has(objects[j])?"(some ["+stream+"])":"none")+" "+wire+" (.result "+literal(value)+")";
+      const actual=observed.slice(n).filter(x=>x.token===j).flatMap(x=>[x.tool,x.cid,x.args]);
       checks.observe("(("+term+").toList.flatMap (fun c => [c.tool,c.callId,c.args])).toArray",actual);
     }
   }
   await start(0);await start(1);
+  if(reconnect) {
+    gw.removeRemoteEventClient(client);
+    record(".disconnect "+stream);
+    stream++;
+    client={...client,fixtureStream:stream,deliveries:new Map()};
+    gw.remoteEventClients.set(client.id,client);
+    for (const [id,pending] of gw.pendingRemoteEvents) {
+      gw.deliverRemoteEvent(pending,client);
+      record(".deliver "+literal(id)+" "+stream);
+    }
+  }
   await respond(1,answers[1]);await respond(1,answers[1]);
-  await respond(0,answers[0]);await start(2);
-  await respond(2,answers[2]);await Promise.all(calls);
-  for(let i=0;i<3;i++)assert.deepEqual(audits.filter(([tag,x])=>tag==="approval/decided"&&x.id==="audit"+(i+1)).map(([,x])=>x.outcome),[answers[i]]);
+  await respond(0,answers[0]);release();await immediate();await start(2);
+  if(cancel) {
+    controllers[2].abort();
+    await immediate();
+    record(".cancel "+literal(sessions[2])+" "+epochs[2]);
+  } else await respond(2,answers[2]);
+  await Promise.all(calls);
+  if (delay) {
+    const trace=actions.at(-1);
+    // The scheduler held the first permitted continuation until the second entered.
+    const term="(let es := ApprovalLifetime.history "+trace+" (fun _ => ⟨0,none⟩); "+
+      "([1,0,2].filterMap (fun (i : Nat) => es[i]?)).flatMap (fun (k,e) => "+
+      "[k,toString e.epoch,toString e.capture.token,e.capture.callId,e.capture.args]) |>.toArray)";
+    lifetime.observe(term,entered.flatMap(x=>[sessions[x.token],String(epochs[x.token]),String(x.token),x.cid,x.args]));
+    assert.deepEqual(entered,[prepared[1],prepared[0],prepared[2]]);
+  } else assert.deepEqual(entered,prepared);
+  for(let i=0;i<3;i++)assert.deepEqual(audits.filter(([tag,x])=>tag==="approval/decided"&&x.id==="audit"+(i+1)).map(([,x])=>x.outcome),[cancel&&i===2?"cancelled":answers[i]]);
 }
 (async()=>{
   await schedule([yes,"rejected",yes]);await schedule(["rejected",yes,"rejected"]);await schedule([yes,yes,yes]);
+  await schedule([yes,yes,yes],{reuse:true,reconnect:true});
+  await schedule([yes,"rejected",yes],{reuse:true,cancel:true});
+  await schedule([yes,yes,yes],{delay:true});
+  lifetimeDefs.push(...defs,...traceDefs);
+  console.log("Recorded "+lifetime.write()+" approval lifetime observations.");
   console.log("Recorded "+checks.write()+" native approval payload, registration and tool-body observations.");
 })().catch(e=>{console.error(e);process.exitCode=1;});

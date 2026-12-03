@@ -8,7 +8,7 @@ module.exports=function fixtures(compiler,dsh) {
   const batch=file("core/tools/src/batch.ts");
   const settlement=only(batch,n=>ts.isClassDeclaration(n)&&n.name?.text==="BatchSettlement");
   const execute=load(settlement.getText()+"\n"+declarations(batch,["parseArguments","runGroup","executeToolBatch"]),
-    "executeToolBatch",{ToolBatchExecutionError:Error,TOOL_ABORTED_BEFORE_DISPATCH:"ABORTED_BEFORE_DISPATCH",assertNever:x=>{throw Error(String(x));}});
+    "executeToolBatch",{createToolResultMessage:input=>input,ToolBatchExecutionError:Error,TOOL_ABORTED_BEFORE_DISPATCH:"ABORTED_BEFORE_DISPATCH",assertNever:x=>{throw Error(String(x));}});
   const checkpoint=file("session/session-checkpoint-policy/src/index.ts");
   const installCheckpoint=load(declarations(checkpoint,["apply","abortedBeforeDispatchResult","afterCheckpoint"]),"apply",
     {TOOL_ABORTED_BEFORE_DISPATCH:"ABORTED_BEFORE_DISPATCH"});

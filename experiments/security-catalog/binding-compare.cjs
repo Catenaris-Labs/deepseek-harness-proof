@@ -26,11 +26,12 @@ const gwHelpers=names(gwFile,["assertRemoteEventName","assertPeerLive","requireI
 const serviceFile=file("interaction/user-approval/src/index.ts"),pipe=file("core/tools/src/pipeline.ts");
 const opts=x=>x===undefined?"none":"(some "+literal(x)+")";
 const flat=(obj,label)=>Object.entries(obj).flatMap(([k,v])=>[k,label(k,v)]);
+const batchCases=require("./batch-approval-compare.cjs")(out);
 const yes="allowed-once";
 const immediate=()=>new Promise(resolve=>setImmediate(resolve));
 let run=0;
-async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=false,viaBatch=false}={}) {
-  const scope="sched"+run++,draws=["evt1","evt1","evt2",reuse?"evt1":"evt3"];
+async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=false,viaBatch=false,multi=false}={}) {
+  const scope="sched"+run++,draws=multi?["evt1","evt2","evt3"]:["evt1","evt1","evt2",reuse?"evt1":"evt3"];
   let ticket=0;
   const Gateway=methods(gwFile,["startRemoteEvent","deliverRemoteEvent","dispatchRpc","receiveRemoteEventResult",
     "removeRemoteEventDelivery","removeRemoteEventClient","settleRemoteEvent","cancelRemoteEvent","finishRemoteEvent"],{
@@ -87,6 +88,7 @@ async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=
     installFence(ctx,{ctx,session:agent.session});
     p.ctx=ctx;
   }
+  if(multi)return batchCases.run({answers,execute,p,gw,client,peer,agent,tokens,frames,entered,audits});
   const caps=[],sessions=[],calls=[],controllers=[],objects=[],actions=[],epochs=[];
   const keys=["evt1","evt2","evt3"];
   const stockPlan='(fun _ _ => Waterfall.bundled "dispatch" true (Waterfall.timeoutNext true true true) (Checkpoint.toolNext true false false .ok) false true)';
@@ -217,6 +219,9 @@ async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=
   await schedule([yes,yes,yes],{delay:true});
   await schedule([yes,"rejected",yes],{viaBatch:true,reuse:true});
   await schedule([yes,yes,yes],{viaBatch:true,delay:true});
+  await schedule([yes,yes,yes],{viaBatch:true,multi:true});
+  await schedule([yes,"rejected",yes],{viaBatch:true,multi:true});
+  console.log("Recorded "+batchCases.write()+" multi-call batch and approval observations.");
   bodyDefs.push(...defs,...traceDefs);
   console.log("Recorded "+bodyChecks.write()+" approved batch-to-native prefix observations.");
   lifetimeDefs.push(...defs,...traceDefs);

@@ -963,6 +963,7 @@ require("./extract-pi-session-audit.cjs")({ts,agent,loop,core:pi("agent/src/agen
   writePlan:s=>fs.writeFileSync(path.join(out,"PiFilePlan.lean"),s)});
 require("./extract-pi-replay.cjs")({ts,tree:transform,decl,only,call,field,write:s=>fs.writeFileSync(path.join(out,"PiReplayProgram.ts"),s),writeData:s=>fs.writeFileSync(path.join(out,"PiReplayData.lean"),s),writeControl:s=>fs.writeFileSync(path.join(out,"PiReplayControl.lean"),s)});
 require("./extract-permission-command.cjs")({ts,dsh,decl,only,call,field,write: s=>fs.writeFileSync(path.join(out,"CommandProgram.ts"),s),writeData:s=>fs.writeFileSync(path.join(out,"WebPermissionData.lean"),s)});
+require("./extract-default-preset.cjs")({ts,dsh,decl,call,only,field,base,webProfile,pinnedText,write:s=>fs.writeFileSync(path.join(out,"DefaultPresetProgram.ts"),s)});
 require("./extract-escalation.cjs")({ts,dsh,decl,only,call,field,pinnedText,write: s=>fs.writeFileSync(path.join(out,"EscalationProgram.ts"),s)});
 require("./extract-registry.cjs")({ts,session:dsh("core/session/src/index.ts"),loop:loopApi,only,decl,call,fn,lower});
 require("./extract-journal.cjs")({ts,session:dsh("core/session/src/index.ts"),batch,decl,only,call,fn,lower});

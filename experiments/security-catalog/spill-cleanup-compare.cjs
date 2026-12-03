@@ -40,6 +40,12 @@ async function observe(cfg) {
   const tree = {"/":dir({uid:0,mode:493,ino:0}),[temp]:dir({uid:0,mode:1023,ino:1,...cfg.parent}),
     [base]:dir(cfg.root),[path]:dir({ino:3,...cfg.dir})};
   for (const [name,s] of Object.entries(cfg.files ?? {})) tree[join(path,name)] = s;
+  if (cfg.outside) {
+    const other = join(temp,"unrelated");
+    tree[other] = dir({ino:9});
+    tree[join(other,session)] = dir({ino:10});
+    for (const [n,s] of Object.entries(cfg.outside)) tree[join(other,session,n)] = s;
+  }
   if (cfg.alias) tree[active] = leaf("link",0,{target:base});
   const entries = p => Object.keys(tree).filter(k=>k!==p && dirname(k)===p).map(k=>k.slice(k.lastIndexOf("/")+1));
   const available = p => tree[p] && !tree[p].error ? tree[p] : null;
@@ -100,6 +106,7 @@ async function observe(cfg) {
     list(roots,r=>"("+quote(r.path)+","+r.pruneWhenEmpty+")"),
     "#guard startup "+args+" inspect kids "+now+" "+(cfg.days??30)+" 4 == "+
     list(seen,([op,p])=>"."+op+" "+quote(p)),"end "+id);
+  return seen;
 }
 async function main() {
   for (const delta of [-0.25,0,0.25]) for(const kind of ["file","dir","link","other"])
@@ -116,6 +123,11 @@ async function main() {
       {files:{gone:{error:"ENOENT"}}},{files:{failed:{error:"EACCES"}}},
       {files:{stale:leaf("file",0,{unlinkError:"EPERM"})}}])
       await observe({base,active:"/absent",...cfg});
+  const control = await observe({files});
+  for (const outside of [{}, {other:leaf("file",cutoff-1)}, {other:leaf("link",cutoff+1)}]) {
+    const actual = await observe({files,outside});
+    require("node:assert/strict").deepEqual(actual,control);
+  }
   fs.writeFileSync(join(output,"SpillCleanupObservations.lean"),out.join("\n")+"\n");
   console.log("Spill cleanup: "+index+" virtual hosts, "+2*index+" source observations");
 }

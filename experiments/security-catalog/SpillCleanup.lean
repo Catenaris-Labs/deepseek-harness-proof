@@ -280,4 +280,31 @@ theorem startup_unlink_authorized (h : Host) (base : String) (names : List Strin
   obtain ⟨name,s,es,st,trust,ls,e,he,f,hf,kind,time,path⟩ := (unlink_in_dir_iff ..).mp hin
   exact ⟨r,mem,ds,dir,s,es,e,f,hds,hd,name,st,trust,ls,he,hf,kind,time,path⟩
 
+theorem unrelated_temp_entries_ignored (h : Host) (base : String) (left right : List String)
+    (d : String → Inspection) (a : Inspection) (inspect : String → Inspection)
+    (children : String → Option (List Directory)) (now days scale : Int)
+    (sameCandidates : left.filter defaultName = right.filter defaultName) :
+    startup h base left d a inspect children now days scale =
+      startup h base right d a inspect children now days scale := by
+  simp only [startup,gather,sameCandidates]
+
+/-- Changing the contents of any number of unselected directories leaves
+    every removal request, including its position in the trace, unchanged. -/
+theorem startup_ignores_outside_roots (h : Host) (base : String) (names : List String)
+    (d : String → Inspection) (a : Inspection) (inspect : String → Inspection)
+    (left right : String → Option (List Directory)) (now days scale : Int)
+    (same : ∀ r ∈ recheck h inspect (gather h base names d a), left r.path = right r.path) :
+    startup h base names d a inspect left now days scale =
+      startup h base names d a inspect right now days scale := by
+  unfold startup
+  split
+  · generalize ha : recheck h inspect (gather h base names d a) = roots at same ⊢
+    clear ha
+    induction roots with
+    | nil => rfl
+    | cons r rs ih =>
+      simp only [List.flatMap_cons]
+      rw [same r (by simp), ih (fun v hv => same v (List.mem_cons_of_mem _ hv))]
+  · rfl
+
 end HarnessSecurity.SpillCleanup

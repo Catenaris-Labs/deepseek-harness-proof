@@ -2,25 +2,10 @@
 // Surface and observer callbacks are fixture interfaces at the journal boundary.
 const assert = require("node:assert/strict");
 const [compiler,dsh,out] = process.argv.slice(2);
-const {file,load,methods,declarations} = require("./source-fixture.cjs")(compiler,dsh);
+const {file,methods} = require("./source-fixture.cjs")(compiler,dsh);
 const {oracle} = require("./oracle.cjs");
 const check = oracle(out,"JournalObservations","JournalSeq",["open JournalSeq"]);
-const source = file("core/session/src/index.ts");
-const members = source.statements.find(n => n.name?.text === "Session").members;
-const ctor = members.find(m => m.getText().startsWith("private constructor("));
-const selected = ["fromRestore","append","#appendEvents","#appendRecord","commit","publicationEntry"];
-const required = ["validateSessionHeader","validateRestoredSessionHeader","snapshotAppend","createAppendEvent"];
-const attachments = new WeakMap();
-const env = {
-  attachments, SessionSeq:x=>x, SessionLogOffset:x=>x, SESSION_FORMAT_VERSION:2,
-  isAbsolute:require("node:path").isAbsolute, deepFreeze:Object.freeze,
-  snapshotJsonValue:structuredClone, validateSessionEventData(){}, assertSessionEventEnvelope(){},
-  assertPluginRecordEvent(){}, SurfaceManager:class {validateNext(){} prepareBatch(){return ()=>{};}},
-  collectSessionCallbacks(){return [];}, invokeContainedSessionObservers(){},
-};
-const Session = load(declarations(source,required)+"\nclass Session {log=[]; get seq(){return this.log.length;}\n"+
-  ctor.getText()+"\n"+members.filter(m=>m.body && selected.includes(m.name?.getText())).map(m=>m.getText()).join("\n")+
-  '\nplugin(){return this.#appendRecord("fixture/record",{sample:true});} }',"Session",env);
+const {Session,attachments}=require("./journal-session.cjs")(compiler,dsh);
 const Settlement = methods(file("core/tools/src/batch.ts"),["start","commit"],{createToolResultMessage:x=>x});
 const header = {id:"session",version:2,createdAt:0,cwd:"/fixture",isSeeded:false};
 const nums = xs => "["+xs.join(",")+"]";

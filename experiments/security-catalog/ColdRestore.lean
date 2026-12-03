@@ -1,4 +1,4 @@
-import Fork
+import ApprovalLog
 
 namespace HarnessSecurity.ColdRestore
 open Lean Fork
@@ -46,15 +46,6 @@ def inboxEvent (s : Inbox) (e : Json) : Option Inbox := do
   | "turn/start" | "step/end" | "turn/end" => pure {s with claims := []}
   | _ => pure s
 
-private def approvals (s : Bool × List String) (e : Json) : Bool × List String :=
-  let id := txt (data e) "id"
-  match kind e with
-  | "turn/start" => (true,[])
-  | "turn/end" => (false,[])
-  | "approval/asked" => (s.1, if s.1 && !s.2.contains id then s.2 ++ [id] else s.2)
-  | "approval/decided" => (s.1,s.2.erase id)
-  | _ => s
-
 private def restores (s : Inbox) : List (String × Json) :=
   ["next-step","next-turn"].filterMap fun target =>
     let ms := (s.claims.filter (·.target == target)).map (·.message)
@@ -67,18 +58,35 @@ def repair (events : List Json) : Option (List Json) := do
     let time := val last "time"
     let base := seq last + 1
     let results := s.calls.zipIdx.map fun (c,i) => recoveryResult true c (base+i) time
-    let cancelled := (events.foldl approvals (false,[])).2.map fun id =>
-      ("approval/decided",obj [("id",id),("outcome","cancelled")])
+    let first := base + results.length
+    let cancelled := ApprovalLog.cancelRows events first time
     let inbox ← events.foldlM inboxEvent {}
     let steps := s.step.toList.map fun k => ("step/end",obj [("turn",toJson turn),("step",toJson k)])
-    let tail := cancelled ++ restores inbox ++ steps
-    let lastSeq := base + results.length + tail.length
+    let tail := restores inbox ++ steps
+    let next := first + cancelled.length
+    let lastSeq := next + tail.length
     let finish := row "turn/end" lastSeq time (obj [("turn",toJson turn),("reason",obj [("kind","interrupted")])])
-    pure ((results ++ tail.zipIdx.map (fun ((tag,d),i) => row tag (base+results.length+i) time d)) ++ [finish])
+    pure (((results ++ cancelled) ++ tail.zipIdx.map (fun ((tag,d),i) => row tag (next+i) time d)) ++ [finish])
   | _,_ => pure []
 
 theorem balanced_repair_empty (events : List Json) (closed : (events.foldl observe {}).turn = none) :
     repair events = some [] := by simp [repair,closed]
+
+/-- The approval cancellation interval in the actual repair output, between
+tool results and inbox/step/turn closers. Positions here index the repair suffix. -/
+theorem recovered_approval_interval (events cs : List Json) (turn : Nat) (last : Json)
+    (opened : (events.foldl observe {}).turn = some turn) (endOfLog : events.getLast? = some last)
+    (done : repair events = some cs) :
+    let n := (events.foldl observe {}).calls.length
+    (cs.drop n).take (ApprovalLog.pending events).ids.length =
+      ApprovalLog.cancelRows events (seq last+1+n) (val last "time") := by
+  cases h : events.foldlM inboxEvent {} with
+  | none => simp [repair,opened,endOfLog,h] at done
+  | some inbox =>
+    simp [repair,opened,endOfLog,h,-List.append_assoc] at done
+    subst cs
+    dsimp only
+    simp [List.append_assoc,ApprovalLog.cancelRows]
 
 private theorem completed_ends (events cs : List Json) (done : repair events = some cs) :
     cs = [] ∨ ∃ pre n time payload, cs = pre ++ [row "turn/end" n time payload] := by

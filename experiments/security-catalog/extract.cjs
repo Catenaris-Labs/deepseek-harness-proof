@@ -162,6 +162,7 @@ fn("dshRepairCode","started: boolean","string",error.condition.getText()+" ? "+
   str(decl(repair,field(error.whenFalse,"code").getText()).initializer));
 
 const loop = pi("agent/src/agent-loop.ts");
+require("./extract-approval-log.cjs")({dsh,decl,call,ts,only,write:s=>fs.writeFileSync(path.join(out,"ApprovalLogProgram.ts"),s)});
 require("./extract-files.cjs")({dsh,decl,call,ts,field,write:s=>fs.writeFileSync(path.join(out,"FilesProgram.ts"),s)});
 require("./extract-inference.cjs")({ts,dsh,decl,only,call,field,write:s=>fs.writeFileSync(path.join(out,"InferenceProgram.ts"),s)});
 require("./extract-listing.cjs")({ts,dsh,decl,call,field,only,manifest:JSON.parse(pinnedText("dsh:packages/llm/llm/package.json")),

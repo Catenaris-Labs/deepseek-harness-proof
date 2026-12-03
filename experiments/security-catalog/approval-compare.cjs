@@ -2,32 +2,23 @@
 // Fixtures supply policy/UI decisions and a tool whose only effect is a count.
 const assert = require("node:assert/strict");
 const [compiler,dsh,out] = process.argv.slice(2);
-const {file,load,methods,declarations} = require("./source-fixture.cjs")(compiler,dsh);
 const {literal,oracle} = require("./oracle.cjs");
 const log = oracle(out,"ApprovalObservations","Approval");
-const serviceSource=file("interaction/user-approval/src/index.ts");
-const pipeline=file("core/tools/src/pipeline.ts");
-const Service=methods(serviceSource,["request","decide"],{
-  brandString:x=>x,randomUUID:()=>"fixture-request",scopeTarget:()=>undefined,
-  OUTCOMES:load(declarations(serviceSource,["OUTCOMES"]),"OUTCOMES")
-});
-const helpers=["approvalDenial","isAborted","fuseToolSignals","toolAbortedBeforeDispatchResult"];
-const Slot=methods(pipeline,["prepare","serviceAsk","callerCancelled","dispatch","dispatchToolBody"],{
-  ...load(declarations(pipeline,helpers),"({"+helpers.join(",")+"})",{
-    APPROVAL_ERROR_NAME:"ApprovalError",TOOL_ABORTED_BEFORE_DISPATCH:"aborted",
-    toolErrorResult:error=>({content:[],isError:true,error})
-  }),
-  scopeTarget:()=>undefined,APPROVAL_REJECTED:"rejected",APPROVAL_CANCELLED:"cancelled",APPROVAL_UNAVAILABLE:"unavailable",
-  ToolNotFoundError:class extends Error{},toolErrorResult:error=>({content:[],isError:true,error})
-});
+const audit=oracle(out,"ApprovalEntryObservations","ApprovalLog",["open ApprovalLog Lean",
+  'private def snapshot (p : List Json × Bool) := toJson [toJson p.1,toJson p.2]',
+  'private def json (s : String) := (Json.parse s).toOption.getD .null']);
+const {Service,Slot}=require("./native-approval-fixture.cjs")(compiler,dsh);
 let calls=0;
 async function compare(settings) {
   const {gate="ask",policy="ask",reply="allowed-once",timing="normal",service=true,agent=true,
-    guard=false,ready=true,delegate=true,found=true,prepareThrows=false}=settings;
+    guard=false,ready=true,delegate=true,found=true,prepareThrows=false,openTurn=true,failAppend}=settings;
   const controller=new AbortController(), signal=controller.signal;
-  const events=[],session={append:(tag,data)=>events.push({tag,data})};
+  const events=[],session={append:(tag,data)=>{
+    if(failAppend===tag)throw Error("fixture precommit failure");
+    events.push({tag,data});
+  }};
   const approval=new Service();
-  approval.approvalStateOf=()=>({turnOpen:true});
+  approval.approvalStateOf=()=>({turnOpen:openTurn});
   approval.effectivePolicy=()=>policy;
   approval.ctx={waterfall:async()=>{
     if(timing === "race") controller.abort();
@@ -58,8 +49,10 @@ async function compare(settings) {
   if(prepared.kind === "dispatch") await slot.dispatch(prepared.exec);
   assert.ok(entries <= 1);
   const sawQuestion=ready && timing !== "onEntry" && !prepareThrows && gate === "ask" && service && agent;
-  assert.deepEqual(events.map(e=>e.tag),sawQuestion ? ["approval/asked","approval/decided"] : []);
-  if(sawQuestion) {
+  const askedCommitted=sawQuestion && openTurn && failAppend!=="approval/asked";
+  const decidedCommitted=askedCommitted && failAppend!=="approval/decided";
+  assert.deepEqual(events.map(e=>e.tag),decidedCommitted ? ["approval/asked","approval/decided"] : askedCommitted ? ["approval/asked"] : []);
+  if(decidedCommitted) {
     const [asked,decided]=events.map(e=>e.data);
     assert.equal(asked.toolName,exec.name);
     assert.equal(asked.callId,exec.callId);
@@ -74,7 +67,13 @@ async function compare(settings) {
     "⟩ : HarnessSecurity.Approval.Question)";
   const stages="(⟨"+[ready,timing === "onEntry",guard,cancelledAsk,early || race,prepareThrows,
     delegate,early || race || timing === "atBody",found].join(",")+"⟩ : HarnessSecurity.Approval.Stages)";
-  log.observe("HarnessSecurity.Approval.admitsBody "+literal(gate)+" "+q+" "+stages,entries === 1);
+  if(openTurn && !failAppend)log.observe("HarnessSecurity.Approval.admitsBody "+literal(gate)+" "+q+" "+stages,entries === 1);
+  if(gate==="ask"){
+    const rows=events.map(({tag,data},seq)=>({type:tag,data,seq,time:0}));
+    audit.observe('snapshot (native [] [] "fixture-request" ⟨"fixture","slot",none⟩ '+q+" "+stages+
+      " (toJson 0) (toJson 0) "+openTurn+" "+(failAppend!=="approval/asked")+" "+(failAppend!=="approval/decided")+
+      ") == (json "+literal(JSON.stringify([rows,entries===1]))+")",true);
+  }
   calls++;
 }
 (async()=>{
@@ -83,5 +82,8 @@ async function compare(settings) {
   for(const gate of ["allow","deny","ask","cancel"])
     for(const settings of [{},{guard:true},{agent:false},{service:false},{ready:false},{delegate:false},{found:false},{prepareThrows:true}])
       await compare({gate,...settings});
+  for(const settings of [{openTurn:false},{failAppend:"approval/asked"},{failAppend:"approval/decided"}])
+    for(const reply of ["allowed-once","rejected"])await compare({...settings,reply});
+  console.log("Native ask entry and audit observations:",audit.write());
   console.log("Recorded "+log.write()+" approval/dispatch observations in "+calls+" in-memory calls.");
 })().catch(e=>{console.error(e);process.exitCode=1;});

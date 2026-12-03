@@ -177,6 +177,20 @@ theorem ack_has_receipts (s : State α) (ops : List (DiskAction α)) :
     simp only [List.flatMap_cons,List.foldl_append,receipts,List.flatMap_append]
     rw [ih,issued_step,List.append_assoc]
 
+/-- Ordered contents of all new successful batches at a covering top-level
+checkpoint. Equal row values already acknowledged before this trace cannot
+substitute for a later occurrence in this suffix. -/
+theorem top_level_receipt_contents (s : State α) (ops : List (DiskAction α)) (ls : List Listener)
+    (d h : Status) (route : Listener.jsonl true d h ∈ ls) (live aborted : Bool)
+    (pass : toolNext true false aborted (flush live ((ops.flatMap lowerDisk).foldl step s) ls) = true) :
+    (receipts s ops).flatMap Receipt.rows = pending s ++ (ops.flatMap lowerDisk).flatMap emitted := by
+  have passed := (top_level_gate _ _).mp pass
+  have finished := ((flush_succeeds _ _ _).mp passed.1).2 _ route
+  obtain ⟨idle,empty⟩ := empty_on_success _ _ _ finished
+  have ordered := successful_drain _ _ idle empty
+  rw [ack_has_receipts] at ordered
+  simpa [history,List.append_assoc] using ordered
+
 /-- The newly published occurrence belongs to a batch actually acknowledged
 after publication, even if an equal record already occurred in the old prefix. -/
 theorem top_level_start_has_synced_batch (s : State (String × Nat)) (seq : Nat)

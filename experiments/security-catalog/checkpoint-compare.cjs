@@ -29,6 +29,7 @@ const Native = methods(pipeline,["dispatchToolBody"],{
 });
 const entryMethods = ["persistBatch","materialize","materializePosix","appendLines","writeSyncedTempFile","syncDirPosix","rollbackAppend"];
 const status = v => "(Status."+v+")";
+const joined=require("./approval-checkpoint-compare.cjs")(compiler,dsh,out);
 let visits=0;
 async function scenario(c) {
   const ops=[],hooks=new Map(),writes=[],events=[],controller=new AbortController();
@@ -82,6 +83,7 @@ async function scenario(c) {
   seq.start({name:"fixture",id:"call",arguments:"{}"});
   const exec={name:"fixture",callId:"call",arguments:{},agent:c.agent?{session:s}:undefined,
     parent:c.nested?{}:undefined,signal:controller.signal};
+  if(c.approval) return joined.run({c,session:s,store,writer,writes,ops,exec,hooks,atHold,releaseHold:()=>release()});
   const slot=new Native();
   slot.cancellationStates=new WeakMap([[exec,{callerSignal:controller.signal,bodyInvoked:false}]]);
   const body=()=>{events.push(writer.state.cursor);return {content:[]};};
@@ -144,5 +146,10 @@ async function scenario(c) {
   for(const fail of ["root-parent-sync","root-sync","project-sync","write","file-sync","session-dir-sync"])
     await scenario({...base,existing:false,fail});
   for(const opts of [{nested:true},{agent:false},{abort:true},{otherFail:true}]) await scenario({...base,...opts});
+  for(const opt of [{},{existing:false},{split:true},{reply:"rejected"},{reject:"approval/asked"},
+    {reject:"approval/decided"},{fail:"file-sync"},{existing:false,fail:"session-dir-sync"},
+    {hold:"file-sync"},{existing:false,hold:"link"},{otherFail:true}])
+    await scenario({...base,approval:true,...opt});
+  console.log("Approval-to-disk observations:",joined.write());
   console.log("Recorded "+checks.write()+" checkpoint observations across "+visits+" offline dispatches.");
 })().catch(e=>{console.error(e);process.exitCode=1;});

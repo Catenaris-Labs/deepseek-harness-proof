@@ -9,6 +9,9 @@ const defs=["open ApprovalBinding", "private def q : Approval.Question := ⟨tru
   "private def st : Approval.Stages := ⟨true,false,false,false,false,false,true,false,true⟩"];
 const checks=oracle(out,"BindingObservations","ApprovalBinding",defs);
 const lifetimeDefs=[], traceDefs=[];
+const bodyDefs=[];
+const bodyChecks=oracle(out,"WaterfallBindingObservations","Waterfall",bodyDefs);
+const {bus,execute,installTimeout,installCheckpoint,installFence}=require("./waterfall-fixture.cjs")(compiler,dsh);
 const lifetime=oracle(out,"ApprovalLifetimeObservations","ApprovalLifetime",lifetimeDefs);
 const val=file("util/values/src/index.ts");
 const copy=names(val,["snapshotJsonValue","walkJsonValue","hasIntrinsicConstructor","isIntrinsicObjectPrototype",
@@ -26,7 +29,7 @@ const flat=(obj,label)=>Object.entries(obj).flatMap(([k,v])=>[k,label(k,v)]);
 const yes="allowed-once";
 const immediate=()=>new Promise(resolve=>setImmediate(resolve));
 let run=0;
-async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=false}={}) {
+async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=false,viaBatch=false}={}) {
   const scope="sched"+run++,draws=["evt1","evt1","evt2",reuse?"evt1":"evt3"];
   let ticket=0;
   const Gateway=methods(gwFile,["startRemoteEvent","deliverRemoteEvent","dispatchRpc","receiveRemoteEventResult",
@@ -56,7 +59,7 @@ async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=
   const helperEnv={APPROVAL_ERROR_NAME:"ApprovalError",TOOL_ABORTED_BEFORE_DISPATCH:"aborted",toolErrorResult:e=>({error:e,content:[]})};
   const Pipeline=methods(pipe,["get","resolveExecution","createExecution","prepare","serviceAsk","callerCancelled","dispatch","dispatchToolBody"],{
     ...copy,...helperEnv,...names(pipe,["createExecutionToken","approvalDenial","isAborted","fuseToolSignals","toolAbortedBeforeDispatchResult"],helperEnv),
-    scopeTarget:()=>undefined,APPROVAL_CANCELLED:"cancelled",APPROVAL_UNAVAILABLE:"unavailable",APPROVAL_REJECTED:"rejected",
+    scopeTarget:()=>viaBatch?agent:undefined,APPROVAL_CANCELLED:"cancelled",APPROVAL_UNAVAILABLE:"unavailable",APPROVAL_REJECTED:"rejected",
     ToolNotFoundError:Error
   });
   const p=new Pipeline(),tool={execute:(args,x)=>{
@@ -73,8 +76,20 @@ async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=
     assert.equal(event,"tools/pre-execute");tokens.push(exec.token);
     return {kind:"ask",...presentation[tokens.length-1]};
   }};
+  if(viaBatch) {
+    const ctx=bus();
+    ctx.get=()=>approval;
+    ctx.sessions={flush:async()=>{}};
+    ctx.tools={get:()=>({timeoutMs:50})};
+    ctx.on("tools/pre-execute",exec=>{tokens.push(exec.token);return {kind:"ask",...presentation[tokens.length-1]};});
+    installTimeout(ctx);
+    installCheckpoint(ctx);
+    installFence(ctx,{ctx,session:agent.session});
+    p.ctx=ctx;
+  }
   const caps=[],sessions=[],calls=[],controllers=[],objects=[],actions=[],epochs=[];
   const keys=["evt1","evt2","evt3"];
+  const stockPlan='(fun _ _ => Waterfall.bundled "dispatch" true (Waterfall.timeoutNext true true true) (Checkpoint.toolNext true false false .ok) false true)';
   function record(term) {
     const name=scope+"trace"+actions.length;
     const prev=actions.at(-1);
@@ -84,6 +99,10 @@ async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=
     lifetime.observe("((ApprovalLifetime.history "+name+" (fun _ => ⟨0,none⟩)).flatMap (fun (k,e) => "+
       "[k,toString e.epoch,toString e.capture.token,e.capture.callId,e.capture.args])).toArray",
       observed.flatMap(x=>[sessions[x.token],String(epochs[x.token]),String(x.token),x.cid,x.args]));
+    if(viaBatch) {
+      bodyChecks.observe("((Waterfall.bodies (ApprovalLifetime.history "+name+" (fun _ => ⟨0,none⟩)) "+stockPlan+
+        ").flatMap (fun (k,n) => [k,toString n])).toArray",observed.flatMap(x=>[sessions[x.token],String(epochs[x.token])]));
+    }
     for (const key of keys) {
       const params=literal(key)+" "+name+" ⟨0,none⟩";
       const pending=gw.pendingRemoteEvents.get(key);
@@ -101,13 +120,23 @@ async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=
     const args={nested:[i,{value:"initial"}]},original=JSON.stringify(args), controller=new AbortController(), signal=controller.signal;
     controllers.push(controller);
     const native={arguments:args,callId:"shared",name:"fixture",signal,agent};
-    calls.push((async()=>{
-      const v=await p.prepare(native);
-      if(v.kind!=="dispatch") return;
-      prepared.push({token:tokens.indexOf(v.exec.token),tool:v.exec.name,cid:v.exec.callId,args:JSON.stringify(v.exec.arguments)});
+    async function dispatch(exec) {
+      prepared.push({token:tokens.indexOf(exec.token),tool:exec.name,cid:exec.callId,args:JSON.stringify(exec.arguments)});
       if(delay && i===1) await held;
-      await p.dispatch(v.exec);
-    })());
+      return p.dispatch(exec);
+    }
+    if(viaBatch) {
+      const block={name:native.name,id:native.callId,arguments:original};
+      calls.push(execute({calls:[block],signal,agent},{
+        executionMode:()=>({kind:"exclusive"}),prepare:input=>p.prepare(input),dispatch,
+        complete:async(_exec,slot)=>slot.result
+      },()=>1));
+    } else {
+      calls.push((async()=>{
+        const v=await p.prepare(native);
+        if(v.kind==="dispatch") await dispatch(v.exec);
+      })());
+    }
     await immediate();
     const f=frames.at(-1),req=asks[i];assert.ok(f,"expected an outstanding native ask");
     assert.equal(new Set(tokens).size,tokens.length);
@@ -173,6 +202,12 @@ async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=
     lifetime.observe(term,entered.flatMap(x=>[sessions[x.token],String(epochs[x.token]),String(x.token),x.cid,x.args]));
     assert.deepEqual(entered,[prepared[1],prepared[0],prepared[2]]);
   } else assert.deepEqual(entered,prepared);
+  if(viaBatch) {
+    const actual="Waterfall.bodies (ApprovalLifetime.history "+actions.at(-1)+" (fun _ => ⟨0,none⟩)) "+stockPlan;
+    const ordered=delay?"([1,0,2].filterMap (fun (i : Nat) => es[i]?))":"es";
+    bodyChecks.observe("(let es := "+actual+"; ("+ordered+".flatMap (fun (k,n) => [k,toString n])).toArray)",
+      entered.flatMap(x=>[sessions[x.token],String(epochs[x.token])]));
+  }
   for(let i=0;i<3;i++)assert.deepEqual(audits.filter(([tag,x])=>tag==="approval/decided"&&x.id==="audit"+(i+1)).map(([,x])=>x.outcome),[cancel&&i===2?"cancelled":answers[i]]);
 }
 (async()=>{
@@ -180,6 +215,10 @@ async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=
   await schedule([yes,yes,yes],{reuse:true,reconnect:true});
   await schedule([yes,"rejected",yes],{reuse:true,cancel:true});
   await schedule([yes,yes,yes],{delay:true});
+  await schedule([yes,"rejected",yes],{viaBatch:true,reuse:true});
+  await schedule([yes,yes,yes],{viaBatch:true,delay:true});
+  bodyDefs.push(...defs,...traceDefs);
+  console.log("Recorded "+bodyChecks.write()+" approved batch-to-native prefix observations.");
   lifetimeDefs.push(...defs,...traceDefs);
   console.log("Recorded "+lifetime.write()+" approval lifetime observations.");
   console.log("Recorded "+checks.write()+" native approval payload, registration and tool-body observations.");

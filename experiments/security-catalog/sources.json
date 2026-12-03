@@ -84,5 +84,6 @@
   "dsh:packages/client/connection/src/rpc-schema.ts": "4224e854bb62b0c195c5a401683322fdc69cadf2a0cf27abd3fb7690ee35ffb2",
   "dsh:packages/client/connection/src/http-bridge.ts": "182a668579ec5701489f54449bb4b0e63e80b77f90edc147b993b1acba4bae86",
   "dsh:packages/client/connection/src/api-path.ts": "8d420a69c9e80584818433e3d909f09e9be13bc9a9d6a5be3bb02c427c328934",
-  "dsh:packages/client/connection/src/index.ts": "ff3ae02f2f0e151822d7a1be9a0678f09c6a677df40e6dded84607aa2f74f72f"
+  "dsh:packages/client/connection/src/index.ts": "ff3ae02f2f0e151822d7a1be9a0678f09c6a677df40e6dded84607aa2f74f72f",
+  "dsh:packages/api/gateway/src/stream-server.ts": "245c2e454c2e499e7c2058acbd29f86cfd3e1497984830293b5e0c2cc9b0a8ef"
 }

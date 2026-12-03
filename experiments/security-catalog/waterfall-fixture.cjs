@@ -1,6 +1,6 @@
 // The batch scheduler, event bus, and two bundled wrappers are transpiled
 // from the verified DSH tree. The host supplies in-memory sessions and timing.
-module.exports=function fixtures(compiler,dsh) {
+module.exports=function fixtures(compiler,dsh,createToolResultMessage=input=>input) {
   const {file,load,methods,declarations}=require("./source-fixture.cjs")(compiler,dsh);
   const {only,ts}=require("../lemmascript-catalog/source.cjs")(compiler);
   const filter=Symbol("Context.filter");
@@ -8,7 +8,7 @@ module.exports=function fixtures(compiler,dsh) {
   const batch=file("core/tools/src/batch.ts");
   const settlement=only(batch,n=>ts.isClassDeclaration(n)&&n.name?.text==="BatchSettlement");
   const execute=load(settlement.getText()+"\n"+declarations(batch,["parseArguments","runGroup","executeToolBatch"]),
-    "executeToolBatch",{createToolResultMessage:input=>input,ToolBatchExecutionError:Error,TOOL_ABORTED_BEFORE_DISPATCH:"ABORTED_BEFORE_DISPATCH",assertNever:x=>{throw Error(String(x));}});
+    "executeToolBatch",{createToolResultMessage,ToolBatchExecutionError:Error,TOOL_ABORTED_BEFORE_DISPATCH:"ABORTED_BEFORE_DISPATCH",assertNever:x=>{throw Error(String(x));}});
   const checkpoint=file("session/session-checkpoint-policy/src/index.ts");
   const installCheckpoint=load(declarations(checkpoint,["apply","abortedBeforeDispatchResult","afterCheckpoint"]),"apply",
     {TOOL_ABORTED_BEFORE_DISPATCH:"ABORTED_BEFORE_DISPATCH"});

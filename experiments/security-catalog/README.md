@@ -489,3 +489,11 @@ V4 行解码器从最后一个带 inherited 标志的 session/end-seed 事件取
 固定原装 Web 配置且启用内置账号 provider 时，六项操作读取同一类存储记录。模型中的认证发送要求记录类型为 grant、版本为 1、token 非空，且解析后的签发方等于默认平台 origin。资料、余额、登出以平台为接收方；通知列表、正文、事件以 harness 为接收方。每次请求只有一个账号认证头，并设置 Fetch 的重定向策略为 error。登出等待本地删除完成，仍可调度时使用刚捕获的账号发起撤销。任意重试序列最多发出六次请求，每次沿用同一 token。[Lean 定理](AccountRoute.lean)
 
 固定公开输入、客户端元数据、调度及外部响应时，替换两个有效且请求头可接受的 token 保持请求的公开部分、其余请求头和协议错误日志的字段与值相同。服务端响应仍可决定错误状态、业务码和校验问题路径。校验使用固定源码 AST 和 LemmaScript 生成的路由、判断与常量，再在 Lean 中组合凭据选择、请求构造和重试。差分执行原 provider 和协议处理器，在存储、计时与 Fetch 边界替换外部效果，覆盖签发方不符、删除失败、取消、重试中更换存储凭据，以及响应大小边界等。结论止于客户端调用 Fetch 和该协议的诊断出口；URL 解析、DNS、代理与 TLS 仍依赖运行环境。[提取器](extract-account-route.cjs) · [差分对照](account-route-compare.cjs)
+
+### Host 账号会话与设备身份（D2）
+
+`getPlatformSession()` 的成功结果包含平台 origin、当前 grant 的 token、可选用户 ID 及部署请求头。默认配置的请求头为空，embeddedPageDist 字段省略。模型按源码顺序区分存储读取拒绝、无记录、校验错误、签发方错误、读取期间取消以及返回给 Host 前取消。每个成功快照使用的 token 都能接回同一条通过账号凭据校验的记录。这两个 Host 方法在固定源码上都没有 Remote 装饰器；调用者与间接转发仍需沿各入口检查。[提取器](extract-account-identity.cjs) · [授权来源定理](AccountIdentity.lean)
+
+`getDeviceIdentity()` 并行读取设备和账号会话。成功对象只有 OS 版本、可选的有效设备 UUID 和可选用户 ID。对任意长度的资料缓存历史，公开用户 ID 必须来自使用当前 token 的一次 ready 资料写入；从那次写入到取值期间，缓存没有清空，也没有被另一份 ready 资料覆盖。保持空值有效性并一致地重命名存储与缓存中的 token，完整设备身份结果保持相同。仅替换存储 token 时，缓存匹配可能改变，用户 ID 也可能随之消失。Web bundle 中产品分析组件和 Desktop 遥测导出器的禁用条件均直接取自配置，两条条件在 `web` profile 下均成立。后者只说明这两个配置项，对其他日志或外部输出应分别检查。[缓存与设备身份定理](AccountIdentity.lean)
+
+差分执行原 Host 读取、缓存写入、失效和设备身份方法，使用原凭据键构造器与 Zod schema，校验返回对象的全部字段、错误类别、读取键和缓存历史。并发读取均失败时由实际 Promise 的首个拒绝决定错误；模型标记错误来源，底层异常消息仍由存储实现决定。URL、UUID、OS 读取和 Promise 调度是模型的运行时输入。遥测对照解析固定的 Web bundle 并执行两个原始禁用表达式。[差分入口](account-identity-compare.cjs)

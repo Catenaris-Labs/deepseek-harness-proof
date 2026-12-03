@@ -57,6 +57,7 @@
   "dsh:packages/core/tools/src/schema.ts": "140a8eab0fc1ea95b29d04f0535ad05ac1d491704cf4a72915728ed01cd867a0",
   "dsh:packages/credentials/credentials-local/src/index.ts": "834d5a326d00b878390a95a5b9f2a40ed2dd43e9358b00d63f026b6ab103f254",
   "dsh:packages/credentials/credentials/src/api-key.ts": "442fa5562ae0c3d57cad6ac3400e857461754a69bac7283c94b5cf5b174b1d0b",
+  "dsh:packages/credentials/credentials/src/index.ts": "14b47466df1f0c880fb2a650bccc32dc503c1fb9608f5b4992b7db3bb0939e48",
   "dsh:packages/fs/tool-fs/src/sandbox.ts": "74a2b43fb58f84701abca1a23228e12ab1c98bcb48c017381fc4f9902d3783ba",
   "dsh:packages/guard/timeout-policy/src/index.ts": "f4f2fc036ff273ff01588e29682504d1ff6fd3db6386345f2e7085074bec2959",
   "dsh:packages/host/authentication-token/src/browser-auth.ts": "be64e777b02bc2a47e8423e036e2db1e4d65ff59a1cc83bcf1751d3f3e4c8fd7",

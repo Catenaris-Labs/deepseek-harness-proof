@@ -1012,3 +1012,6 @@ require("./extract-log-scan.cjs")({ts,dsh,only,lower,
 
 require("./extract-account-route.cjs")({ts,dsh,decl,only,call,field,lower,
   write:s=>fs.writeFileSync(path.join(out,"AccountRouteProgram.ts"),s)});
+
+require("./extract-account-identity.cjs")({ts,dsh,decl,only,field,lower,webProfile,
+  write:s=>fs.writeFileSync(path.join(out,"AccountIdentityProgram.ts"),s)});

@@ -985,3 +985,6 @@ require("./extract-slot-references.cjs")({ts,dsh,decl,only,call,lower,write:s=>f
 
 require("./extract-recovery-keys.cjs")({ts,tree:repairSrc,decl,only,call,lower,
   write:s=>fs.writeFileSync(path.join(out,"RecoveryKeyProgram.ts"),s)});
+
+require("./extract-strict-registry.cjs")({ts,dsh,decl,only,call,lower,
+  write:s=>fs.writeFileSync(path.join(out,"DescriptorRegistryProgram.ts"),s)});

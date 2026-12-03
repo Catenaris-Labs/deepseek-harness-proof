@@ -111,6 +111,7 @@
   "dsh:packages/terminal/terminal-bash/src/index.ts": "10e130aaa9d52baf26dc4a21cb00c5fb3d67c87ea7560bd2a6d840fe19489545",
   "dsh:packages/typert/protocol/src/json-value.ts": "c5d58b60b7e085004041326055737f7e718e719f5df7b7df5b09d2fb147e57c0",
   "dsh:packages/typert/protocol/src/principal.ts": "3af661e55a7f3f3ad11fac0d35abe4fba5529fc7054ec923dbd05dc56326c1e9",
+  "dsh:packages/typert/registry/src/service.ts": "ed1373acaa3256e7cd78239b6b8eec58d9b62fe0064ec8a253fc4feea908f514",
   "dsh:packages/util/deque/src/index.ts": "6dd9b24cc99aeeffb1e70c880306d76ced4a3b769dbd2131d7f129fa8a6649e7",
   "dsh:packages/util/error/src/index.ts": "a97df411fb7bcd362451234ce69cbece73be797a570e15f88d4147bb383ebedc",
   "dsh:packages/util/output-retention/src/index.ts": "fbe1c6ff8c6fc09e62c5b90fb98bcaba2ccddfd4cfe1c8e717a97a085ed405d4",

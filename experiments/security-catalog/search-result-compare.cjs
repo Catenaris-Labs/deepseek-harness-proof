@@ -30,9 +30,16 @@ const schema=moduleBody("core/tools/src/json-schema.ts",["assertSupportedJsonSch
 const {defineTool,ToolArgsError}=moduleBody("core/tools/src/schema.ts",["defineTool","ToolArgsError"],{...values,...schema,HarnessError:harness});
 const pipeline=file("core/tools/src/pipeline.ts");
 const cancelCodes=get(file("core/tools/src/contracts.ts"),["TOOL_ABORTED","TOOL_ABORTED_BEFORE_DISPATCH"]);
+const contractTree=file("core/tools/src/contracts.ts");
+const errors=Object.fromEntries(["ToolOutputError","ToolNotFoundError"].map(name=>{
+  const cls=contractTree.statements.find(n=>n.name?.text===name);
+  return [name,load(cls.getText(),name,{HarnessError:harness})];
+}));
 const helpers=get(pipeline,["snapshotProjection","snapshotToolValue","materializePresentation","toolErrorMessage","errorInfo",
-  "toolErrorResult","toolAbortedResult","toolAbortedBeforeDispatchResult","isUnclassifiedCancellation","fuseToolSignals","isAborted"],{...values,...cancelCodes,HarnessError:harness});
-const Slot=methods(pipeline,["dispatchToolBody","createSuccessResult","materializeFinalResult","markCanonical"],{...helpers,...values,...schema});
+  "projectionError","failureMessageFromContent","toolErrorResult","toolAbortedResult","toolAbortedBeforeDispatchResult","isUnclassifiedCancellation","fuseToolSignals","isAborted"],{...values,...errors,...cancelCodes,HarnessError:harness});
+const Slot=methods(pipeline,["dispatchToolBody","createSuccessResult","materializeFinalResult","markCanonical",
+  "complete","finish","applyFinalContent","notifyResult","postExecute","callerCancelled","cancellationResult"],
+  {...helpers,...values,...schema,...errors,scopeTarget:base=>base});
 const searchTool = (Controller=AbortController) => get(tool,["applyWebSearchTool","presentSearchCall","presentSearchResult","parseSearchArgs",
   "runSearchQueries","mergeSearchResults","formatSearchOutput","sourceLabel","modelSource","projectSource","searchMetaFromValue"],
   {...trust,defineTool,ToolArgsError,AbortController:Controller}).applyWebSearchTool;
@@ -60,6 +67,7 @@ const defs=["import SearchResult","open HarnessSecurity HarnessSecurity.WebEgres
   "private def parseJson (s : String) := (Json.parse s).toOption.getD .null",
   "private def quote (s : String) := (Json.str s).compress",
   "private def host (s : String) := "+[a,b,more].map(u=>"if s = "+q(u)+" then "+q(new URL(u).hostname)+" else ").join("")+"s"];
+const completion=require("./tool-completion-compare.cjs")({out,Slot,defs:defs.slice(1),defineTool,errors,validate:schema.validateJsonSchemaValue});
 let n=0;
 async function run(c,mode,secret) {
   const caller=new AbortController(), revoked=new AbortController();
@@ -121,6 +129,7 @@ async function run(c,mode,secret) {
   defs.push("#guard (observed"+n+".journal == "+j+") && (observed"+n+".finished.map Finished.rejectCalled == some "+(handlerCalls===1)+")");
   defs.push("#guard (observed"+n+".finished.map (fun f => envelope f.result)) == some (parseJson "+q(JSON.stringify(observed))+")");
   assert.ok(handlerCalls<=1);
+  if(n===0 || n===4 || n===38 || n===76)await completion.fromSearch(slot,exec,observed,term,n);
   n++;
 }
 async function main(){
@@ -136,6 +145,7 @@ async function main(){
     ]) await run(c,mode,secret);
   fs.writeFileSync(path.join(out,"SearchResultObservations.lean"),defs.join("\n")+"\n");
   console.log(n+" offline single-query results observed");
+  await completion.finish();
   await require("./search-batch-compare.cjs")({out,Runtime,Slot,methods,provider,deps,WebError,
     resolveOptions,searchTool,ACCOUNT_TOKEN_HEADER,block,tuple,list});
 }

@@ -972,3 +972,4 @@ fs.writeFileSync(path.join(out,"SecurityProgram.ts"),lines.join("\n")+"\n");
 
 require("./extract-search-result.cjs")({ts,dsh,decl,only,write:s=>fs.writeFileSync(path.join(out,"SearchResultProgram.ts"),s)});
 require("./extract-tool-completion.cjs")({ts,dsh,decl,only,write:s=>fs.writeFileSync(path.join(out,"ToolCompletionProgram.ts"),s)});
+require("./extract-spill.cjs")({ts,dsh,decl,only,call,field,base,write:s=>fs.writeFileSync(path.join(out,"SpillProgram.ts"),s)});

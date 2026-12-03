@@ -125,6 +125,10 @@ async function run(c,mode,secret) {
     list(Object.entries(headers).map(([k,v])=>"("+q(k)+","+q(v)+")"))]);
   const j="(some (parseJson "+q(JSON.stringify(journal[0][1]))+"))";
   const term="(call "+o+" "+q(query)+" "+issued+" false true true false "+hasReject+" "+(c.cap??10)+" quote host (fun _ => "+wire+"))";
+  if(c.spillText || n===1){
+    await require("./spill-compare.cjs").search(slot,exec,observed,term,defs.slice(1,5),c.spillText);
+    if(c.spillText)return;
+  }
   defs.push("private def observed"+n+" := "+term);
   defs.push("#guard (observed"+n+".journal == "+j+") && (observed"+n+".finished.map Finished.rejectCalled == some "+(handlerCalls===1)+")");
   defs.push("#guard (observed"+n+".finished.map (fun f => envelope f.result)) == some (parseJson "+q(JSON.stringify(observed))+")");
@@ -143,6 +147,10 @@ async function main(){
       {stage:"failedBody",caller:true,revoked:true},{stage:"failedBody",revoked:true},
       {stage:"httpBody",status:401,caller:true},{stage:"httpBody",status:503},{stage:"httpBody",status:401,revoked:true}
     ]) await run(c,mode,secret);
+  const spillText="p".repeat(52000);
+  for(const key of ["fixture-one","fixture-two"])await run({spillText,
+    blocks:[{type:"web_search_tool_result",content:[result(a,{title:"Public source",snippet:spillText})]}]},"reference",key);
+  require("./spill-compare.cjs").finish();
   fs.writeFileSync(path.join(out,"SearchResultObservations.lean"),defs.join("\n")+"\n");
   console.log(n+" offline single-query results observed");
   await completion.finish();

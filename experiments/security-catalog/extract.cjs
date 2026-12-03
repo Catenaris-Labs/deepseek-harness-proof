@@ -1003,3 +1003,6 @@ require("./extract-receipt-binding.cjs")({ts,dsh,decl,only,call,lower,
 
 require("./extract-prompt-history.cjs")({ts,dsh,only,call,lower,
   write:s=>fs.writeFileSync(path.join(out,"PromptHistoryProgram.ts"),s)});
+
+require("./extract-prompt-checkpoint.cjs")({ts,dsh,only,call,lower,
+  write:s=>fs.writeFileSync(path.join(out,"PromptCheckpointProgram.ts"),s)});

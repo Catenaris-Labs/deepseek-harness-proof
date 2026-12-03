@@ -35,6 +35,7 @@
   "dsh:packages/client/ui-commands/src/client/service.ts": "9ac016bff14781252421071054356e16c01a44fcadd09a6a6f45a01beaf6e2ac",
   "dsh:packages/client/ui-permission-presets/src/client/settings-store.ts": "4b0d6decf287f5792742b15ed8c01a713c36b6a768d0d5209c275b4179367565",
   "dsh:packages/core/agent-loop/src/agent.ts": "3f9d5dda4c06397823ae769d22073c53b4c348017df35bd0c433ace333b5632f",
+  "dsh:packages/core/agent-loop/src/inbox.ts": "7ae4d2426661508fb0038934dcdbe60c4dc642ec83dfd3bd5cd20d192153cc96",
   "dsh:packages/core/agent-loop/src/index.ts": "e5be58314b69006a32f84e008656bad0ef01f0db37c8ade00245baaede0f1fe8",
   "dsh:packages/core/agent/src/index.ts": "cee8959a3ce1334dc21c25641a899a2d8d8fd658b8f5b8f8ec2a77fda970501e",
   "dsh:packages/core/scope/src/index.ts": "074b8f0c3fa2e240effd0a7e65c54be7c14debc1e53bb712334ce20d15affe4a",

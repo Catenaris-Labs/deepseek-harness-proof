@@ -30,6 +30,7 @@ const Native = methods(pipeline,["dispatchToolBody"],{
 const entryMethods = ["persistBatch","materialize","materializePosix","appendLines","writeSyncedTempFile","syncDirPosix","rollbackAppend"];
 const status = v => "(Status."+v+")";
 const joined=require("./approval-checkpoint-compare.cjs")(compiler,dsh,out);
+const prompts=require("./prompt-checkpoint-compare.cjs")(compiler,dsh,out);
 let visits=0;
 async function scenario(c) {
   const ops=[],hooks=new Map(),writes=[],events=[],controller=new AbortController();
@@ -78,6 +79,7 @@ async function scenario(c) {
   }
   if(c.otherFail)ctx.on("session/flush",()=>{throw Error("fixture listener");});
   installPolicy(ctx);
+  if(c.prompt)return prompts.run({c,session:s,store,writer,writes,ops,atHold,releaseHold:()=>release()});
   const seq=new Batch();
   seq.input={agent:{session:s},log:{turn:0,step:0}};
   seq.start({name:"fixture",id:"call",arguments:"{}"});
@@ -150,6 +152,11 @@ async function scenario(c) {
     {reject:"approval/decided"},{fail:"file-sync"},{existing:false,fail:"session-dir-sync"},
     {hold:"file-sync"},{existing:false,hold:"link"},{otherFail:true}])
     await scenario({...base,approval:true,...opt});
+  for (const aborted of [false,true]) {
+    for (const opts of [{},{existing:false},{hold:"file-sync"},{existing:false,hold:"session-dir-sync"},
+      {fail:"file-sync"},{existing:false,fail:"link"}]) await scenario({...base,prompt:true,aborted,...opts});
+  }
+  console.log("Prompt-to-disk observations:",prompts.write());
   console.log("Approval-to-disk observations:",joined.write());
   console.log("Recorded "+checks.write()+" checkpoint observations across "+visits+" offline dispatches.");
 })().catch(e=>{console.error(e);process.exitCode=1;});

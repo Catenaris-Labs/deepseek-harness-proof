@@ -88,7 +88,7 @@ theorem top_level_gate (aborted : Bool) (result : Status) :
 
 theorem model_gate (result : Status) : modelNext true true result = true ↔ result = .ok := by simp [modelNext]
 
-private theorem empty_on_success (s : State α) (d h : Status) (ok : finish s (.jsonl true d h) = .ok) :
+theorem empty_on_success (s : State α) (d h : Status) (ok : finish s (.jsonl true d h) = .ok) :
     s.flight = none ∧ s.buffered = [] := by
   cases e : s.flight <;> cases b : s.buffered <;> cases d <;> simp_all [finish,drain,Status.thenDo]
 

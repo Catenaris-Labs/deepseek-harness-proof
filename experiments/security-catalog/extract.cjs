@@ -969,3 +969,5 @@ require("./extract-escalation.cjs")({ts,dsh,decl,only,call,field,pinnedText,writ
 require("./extract-registry.cjs")({ts,session:dsh("core/session/src/index.ts"),loop:loopApi,only,decl,call,fn,lower});
 require("./extract-journal.cjs")({ts,session:dsh("core/session/src/index.ts"),batch,decl,only,call,fn,lower});
 fs.writeFileSync(path.join(out,"SecurityProgram.ts"),lines.join("\n")+"\n");
+
+require("./extract-search-result.cjs")({ts,dsh,decl,only,write:s=>fs.writeFileSync(path.join(out,"SearchResultProgram.ts"),s)});

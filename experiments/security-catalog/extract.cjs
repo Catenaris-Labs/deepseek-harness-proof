@@ -1006,3 +1006,6 @@ require("./extract-prompt-history.cjs")({ts,dsh,only,call,lower,
 
 require("./extract-prompt-checkpoint.cjs")({ts,dsh,only,call,lower,
   write:s=>fs.writeFileSync(path.join(out,"PromptCheckpointProgram.ts"),s)});
+
+require("./extract-log-scan.cjs")({ts,dsh,only,lower,
+  write:s=>fs.writeFileSync(path.join(out,"LogScanProgram.ts"),s)});

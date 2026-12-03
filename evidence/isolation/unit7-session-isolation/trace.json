@@ -117,7 +117,7 @@
         1,
         10
       ],
-      "sha256": "4e776a02e4b28c9106c778ed1b1b63360fd0f54594fe9dd65ca58ad8802f1477",
+      "sha256": "ad95eeb81457adc9e17b2ae7376e4014982fa35c8c24351ab0551dcae2339608",
       "firstLine": "# 单元 7 · 会话额外写权限隔离",
       "lastLine": "出处：[逐调用策略与注册生命周期](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/docs/subsystems/sandbox.md#ctxsandboxpolicy--sandboxpolicyservice)和[文件系统沙箱](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/fs/fs-sandbox/README.md#how-the-fence-behaves)。实验目录位于自动可写的临时目录之外；模型的根目录标签表示彼此分离的物理目录。模型只给单个额外目录发放动态授权，部署共享目录始终存在。快照实验显式将先前取得的策略交给文件后端；真实工具调用始终现场解析。整个实验不需要 shell、网络或实际的会话持久化。"
     },

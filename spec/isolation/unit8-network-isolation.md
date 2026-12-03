@@ -1,6 +1,6 @@
 # 单元 8 · macOS Bash 网络隔离部署规格
 
-这是[第二版跟踪 issue](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1)的第四项。部署固定在 dsh `2e39e70496aa02986ca6a820c5d497e816b69d7e`，使用 macOS Seatbelt、原生工具执行器与本机 Bash。上游 `SandboxMode` 定义文件效果，端口限制是本单元额外部署的规则。[上游沙箱规格](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/docs/subsystems/sandbox.md#mode-and-enforcement)
+这是[第二版跟踪 issue](https://github.com/Catenaris-Labs/deepseek-harness-proof/issues/1)的第四项。部署固定在 dsh `2e39e70496aa02986ca6a820c5d497e816b69d7e`，使用 macOS Seatbelt、原生工具执行器与本机 Bash。上游 `SandboxMode` 定义文件效果，端口限制是本单元额外部署的规则。[上游沙箱规格](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/docs/subsystems/sandbox.md#mode-and-enforcement)
 
 ## 部署边界
 

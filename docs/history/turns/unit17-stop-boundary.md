@@ -1,6 +1,6 @@
 # 单元 17 · Web 停止执行的边界
 
-在上游 `2e39e70`（`0.2.2-rc.5`），10 条 Lean 定理和 5 个真实 Chrome 端到端用例通过。每例都由浏览器的 **Stop generating** 按钮触发，Host 在本轮写入一次 `turn/end`，状态为 `aborted`，原因为 `user`。先前的文件写入和已显示文本均保留，重载后仍能看到文本和 `Stopped` 状态。[规格](../../../spec/turns/unit17-stop-boundary.md) · [Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1)
+在上游 `2e39e70`（`0.2.2-rc.5`），10 条 Lean 定理和 5 个真实 Chrome 端到端用例通过。每例都由浏览器的 **Stop generating** 按钮触发，Host 在本轮写入一次 `turn/end`，状态为 `aborted`，原因为 `user`。先前的文件写入和已显示文本均保留，重载后仍能看到文本和 `Stopped` 状态。[规格](../../../spec/turns/unit17-stop-boundary.md) · [Issue #1](https://github.com/Catenaris-Labs/deepseek-harness-proof/issues/1)
 
 | 停止时机 | 实际观察 |
 |---|---|

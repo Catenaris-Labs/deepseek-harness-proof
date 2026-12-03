@@ -1,6 +1,6 @@
 # 问题 6：崩溃时待批的审批，日志里永远缺「决定」
 
-[Issue #6](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/6) · [验证总结](../../summary.md) · [性质追溯表](../../docs/PROPERTIES.md)
+[Issue #6](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/6) · [验证总结](../../summary.md) · [性质追溯表](../../docs/PROPERTIES.md)
 
 **通俗地说。** 请假单递上去，领导还没批，公司就停电了。来电后这张单子作废了，不会被批准，也不会被执行，这是对的。但档案里只有「已提交」，永远没有「已批准」「已驳回」或「已作废」，查账的人会觉得流程没走完。
 

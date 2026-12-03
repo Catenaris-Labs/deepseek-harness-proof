@@ -1,6 +1,6 @@
 # 单元 15 · 刷新、多窗口和迟到审批答复
 
-被测版本为 `2e39e70496aa02986ca6a820c5d497e816b69d7e`。范围是同一个持续运行的 Host 和同一个已认证用户。模型区分审批请求、工具调用、承载请求的 Remote Event，以及浏览器建立的事件流。如 A 已结算而 B 仍在等待，A 的迟到答复不能结算 B。[Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1)
+被测版本为 `2e39e70496aa02986ca6a820c5d497e816b69d7e`。范围是同一个持续运行的 Host 和同一个已认证用户。模型区分审批请求、工具调用、承载请求的 Remote Event，以及浏览器建立的事件流。如 A 已结算而 B 仍在等待，A 的迟到答复不能结算 B。[Issue #1](https://github.com/Catenaris-Labs/deepseek-harness-proof/issues/1)
 
 - **R1 重放待批请求。** 整页刷新或同一会话在第二个窗口打开时，仍有效的审批应可见且可答复。两个窗口收到各自的事件流身份，但事件 ID、会话和工具调用 ID 指向同一个请求。已结算请求从待批重放中撤下。[待批重放协议](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/api/remotes/README.md#known-limitations-and-deferred-work) · [Gateway 重放](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/api/gateway/src/index.ts#L522)
 - **R2 首次有效答复结算。** 两个窗口都发出针对同一项的有效答复时，以第一条送达 Host 的有效答复为准。该审批 ID 只有一次决策审计。允许时该工具执行一次，拒绝时没有文件副作用。[Gateway 结算](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/api/gateway/src/index.ts#L685)

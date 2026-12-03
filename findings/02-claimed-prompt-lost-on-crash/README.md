@@ -1,6 +1,6 @@
 # 问题 2：Host 崩溃弄丢已取走、未写入历史的用户消息
 
-[Issue #2](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/2) · [验证总结](../../summary.md) · [性质追溯表](../../docs/PROPERTIES.md)
+[Issue #2](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/2) · [验证总结](../../summary.md) · [性质追溯表](../../docs/PROPERTIES.md)
 
 **通俗地说。** 你把一封信交给前台。前台把信从收件筐里拿出来、正准备登记进册子时，突然停电了。来电后，收件筐里没有这封信，登记册里也没有。你打电话问「我的信收到了吗」，前台查到当初的接收记录，回答「收到了」，但这封信再也没人处理。
 

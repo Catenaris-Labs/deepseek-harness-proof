@@ -1,6 +1,6 @@
 # 单元 14 · Web 队列领取和插话
 
-目标为上游 `2e39e70496aa02986ca6a820c5d497e816b69d7e`。范围是活跃的普通 Web 会话。用户在 QueueDock 对一条原先排在 `next-turn` 的纯文本消息执行编辑、移除或插话，Agent 同时推进到可能领取该消息的边界。消息身份由 `itemId` 决定。[Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1)
+目标为上游 `2e39e70496aa02986ca6a820c5d497e816b69d7e`。范围是活跃的普通 Web 会话。用户在 QueueDock 对一条原先排在 `next-turn` 的纯文本消息执行编辑、移除或插话，Agent 同时推进到可能领取该消息的边界。消息身份由 `itemId` 决定。[Issue #1](https://github.com/Catenaris-Labs/deepseek-harness-proof/issues/1)
 
 - **Q1 领取用尽待领身份。** 领取后立即从待领队列撤下该身份。之后抵达的有效编辑、移除和插话请求应返回 `session/queue-item-not-found`。即使领取后暂时还没有持久化 `user/message`，旧请求也不能变更已领版本或再次入队。[Host 队列操作](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/api/session-controller/src/commands.ts#L449) · [领取与派发](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/core/agent-loop/src/agent.ts#L289)
 - **Q2 编辑保留身份与位置。** 领取前成功编辑会原位替换待领内容。此消息到达可领取边界且执行顺利时，模型只接纳编辑后的版本一次。[原位替换](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/core/agent-loop/src/inbox.ts#L139)

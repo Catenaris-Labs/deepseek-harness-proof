@@ -1,8 +1,8 @@
 # 问题 8：插话的日志批次被截断后，已受理的消息丢失
 
-[Issue #8](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/8) · [验证总结](../../summary.md) · [性质追溯表](../../docs/PROPERTIES.md)
+[Issue #8](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/8) · [验证总结](../../summary.md) · [性质追溯表](../../docs/PROPERTIES.md)
 
-**现象。** 用户将一条已受理的消息从下一轮改为插入当前轮。Host 在同一次写入中先从 `next-turn` 移除它（`outcome: 'canceled'`），再以原消息 ID 插入 `next-step`。若持久化前缀只包含移除，冷启动后两个队列和用户历史都没有这条消息。首次入队记录仍在，因此原 `requestId` 重试返回 `accepted: true`，不会再入队。显式唤醒后，模型也收不到它。[插话与重试](https://github.com/VeriInfra-Lab/deepseek-harness-fork/blob/254a15cc185759b71402aa765baff64036f6de95/packages/api/session-controller/src/commands.ts) · [中断恢复](https://github.com/VeriInfra-Lab/deepseek-harness-fork/blob/254a15cc185759b71402aa765baff64036f6de95/packages/core/session/src/repair.ts)
+**现象。** 用户将一条已受理的消息从下一轮改为插入当前轮。Host 在同一次写入中先从 `next-turn` 移除它（`outcome: 'canceled'`），再以原消息 ID 插入 `next-step`。若持久化前缀只包含移除，冷启动后两个队列和用户历史都没有这条消息。首次入队记录仍在，因此原 `requestId` 重试返回 `accepted: true`，不会再入队。显式唤醒后，模型也收不到它。[插话与重试](https://github.com/Catenaris-Labs/deepseek-harness-fork/blob/254a15cc185759b71402aa765baff64036f6de95/packages/api/session-controller/src/commands.ts) · [中断恢复](https://github.com/Catenaris-Labs/deepseek-harness-fork/blob/254a15cc185759b71402aa765baff64036f6de95/packages/core/session/src/repair.ts)
 
 | 存储及截断条件 | 冷启动观察 |
 | --- | --- |
@@ -25,7 +25,7 @@
 
 **修复回归。** 原版的 39 次冷打开和修复版的 10 次冷打开各自与 Lean 一致。修复版仍逐字节解码三个 zstd 帧；两组大批次都能解出只含两个编辑的前缀，这时原消息仍在 next-turn。三个帧都未解出消息脱离两个队列的前缀。全日志扫描的 `steer-split` 从原版 27 次降至修复版 0 次。单元 14 的六种编辑、移除和插话交错也通过。
 
-**队列与 Web 的一致性回归。** 中止期间在同一条 splice 里重排消息时，Web 先按最新位置登记回执，再结算被移除的消息。两条消息均保留原附件；随后显式删除一条，只结算该条。对于跨队列移动，Host 投影、冷恢复和 Chat 取原队列中的消息。移动记录内的副本只提供消息 ID；副本即使带有其他正文、来源、附件或请求 ID，也不能改写消息或确认另一份提交。Chat 只加载了移动记录时暂缓判断来源，补入更早的历史后再从原记录解析。三个测试文件随 `./check.sh` 的修复版 Host 一起运行。[队列和冷恢复测试](https://github.com/VeriInfra-Lab/deepseek-harness-fork/blob/254a15cc185759b71402aa765baff64036f6de95/packages/core/agent-loop/tests/inbox.spec.ts) · [Web 回执测试](https://github.com/VeriInfra-Lab/deepseek-harness-fork/blob/254a15cc185759b71402aa765baff64036f6de95/packages/api/session-controller/tests/session-pending-submissions.client.spec.ts) · [Chat 实时、重放及分页测试](https://github.com/VeriInfra-Lab/deepseek-harness-fork/blob/254a15cc185759b71402aa765baff64036f6de95/packages/client/ui-chat/tests/conversation-node-definitions.client.spec.ts)
+**队列与 Web 的一致性回归。** 中止期间在同一条 splice 里重排消息时，Web 先按最新位置登记回执，再结算被移除的消息。两条消息均保留原附件；随后显式删除一条，只结算该条。对于跨队列移动，Host 投影、冷恢复和 Chat 取原队列中的消息。移动记录内的副本只提供消息 ID；副本即使带有其他正文、来源、附件或请求 ID，也不能改写消息或确认另一份提交。Chat 只加载了移动记录时暂缓判断来源，补入更早的历史后再从原记录解析。三个测试文件随 `./check.sh` 的修复版 Host 一起运行。[队列和冷恢复测试](https://github.com/Catenaris-Labs/deepseek-harness-fork/blob/254a15cc185759b71402aa765baff64036f6de95/packages/core/agent-loop/tests/inbox.spec.ts) · [Web 回执测试](https://github.com/Catenaris-Labs/deepseek-harness-fork/blob/254a15cc185759b71402aa765baff64036f6de95/packages/api/session-controller/tests/session-pending-submissions.client.spec.ts) · [Chat 实时、重放及分页测试](https://github.com/Catenaris-Labs/deepseek-harness-fork/blob/254a15cc185759b71402aa765baff64036f6de95/packages/client/ui-chat/tests/conversation-node-definitions.client.spec.ts)
 
 **兼容性。** 格式仍为第 4 版。用两版生产存储校验器读取同一个移动事件，原版以未知必读事件拒绝读取，修复版正常接受；原有 splice 仍按原义重放。对于升级前已经撕裂、只留下 canceled 移除的历史，缺少区分插话和用户删除的信息，补丁不猜测。inbox 投影的缓存版本升为 2，旧缓存可从日志重算。补丁包含格式确认、schema 和双语文档。队列投影、冷恢复、Web 回执和两种 UI 历史读者都处理同一条记录。SDK 的首次入队回执继续由原始插入提供。审计了生产代码里的其他 `inbox.remove` 调用：目标驱动、任务通知、调度、提醒、上下文说明和工作树通知的删除用于取消、清理或换成新内容；只有会话控制器把同一条已受理消息移到另一队列。
 

@@ -78,16 +78,16 @@ A 档在两份固定源码上分别核对规则读法，用 trace 固定规则�
 
 | # | 应当成立的性质 | 实现中的反例 | 修复后的定理与实测 | 严重度 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| [1](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/1) | 同一批工具调用的日志总能读回 | 批内 ID 重复时两个工具都执行，之后会话打不开（`original_duplicate_breaks_readback`） | `reject_entire_duplicate_batch`、`admitted_batch_is_readable`；单元 31 两版内核证书 | 高 | 有补丁 |
-| [2](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/2) | 已受理且未被显式丢弃的消息在崩溃恢复后仍会交付 | 领取后、写入历史前崩溃，消息丢失，同 ID 重试被去重（`original_loses_claim_on_retry`、`original_claim_never_delivered`） | `repaired_preserves_prompt`、`accepted_prompt_delivered`；恢复录制 60/180 处两版不同，前缀扫描 0 对 627；丢弃回执落盘后两次冷打开均未重新入队 | 中 | 有补丁 |
-| [3](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/3) | 冷加载后，未启动的工具卡保留工具名和参数 | 卡头为空，看不出哪个调用没运行 | `restart_closes_pending_and_restores_header`；卡头录制 2/4 处两版不同 | 中低 | 有补丁 |
-| [4](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/4) | 每次调用对应一张独立的工具卡 | 调用 ID 复用时两张卡合成一张（`raw_key_overwrites_first`、`reused_card_rows`） | `occurrence_preserves_both`、`stale_suffix_preserves_new_occurrence`；卡片录制 136/176 处两版不同 | 中低 | 有补丁 |
-| [5](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/5) | 实际执行、日志与观察者看到的是同一个调用 | 插件可以改写工具名和参数，256 种组合中 170 种不一致（`original_dispatch_can_disagree`） | `frozen_dispatch_agrees_with_journal`、`ran_as_logged`；修复版 0/256 违例，另有 192 组字段证书、12 条 Chrome 回归 | 低 | 有补丁，执行对象封闭，只允许临时替换信号 |
-| [6](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/6) | 崩溃时待定的审批会得到决定 | 日志里永远缺这条决定（`original_leaves_ask_open`、`original_restart_leaves_approval_pending`） | `pending_approval_decided`；前缀扫描 0 对 305 | 低 | 有补丁 |
-| [7](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/7) | 版本链接只返回该版本的内容 | 先查版本、后读内容，旧链接在替换后得到新内容（`send_after_replace` 的原版分支） | `send_after_replace` 的快照分支；单元 25 两版内核证书 | 低 | 有补丁 |
-| [8](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/8) | 插话移动前后的任意持久化前缀中，消息恰在一个队列 | 原版撕裂批次只留下移除，同 ID 重试不重新入队 | `atomic_move_survives_restart`；JSONL、zstd 和 SQLite 冷启动 | 中低 | 有补丁，已入基线 |
-| [9](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/9) | 冷打开后本会话未完成的任务登记有结算记录 | 原版前缀扫描有 10 次 `job-unsettled` | 全日志配对、部分补记及连续两次恢复；单元 38 真实 Host | 低 | 有补丁，已入基线 |
-| [10](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/10) | 普通 Web 停止不会丢掉已领取、未写入历史的消息 | 停止落在领取与 `user/message` 之间，消息丢失，同 ID 重试不重新入队（`stop_in_window_loses_target`、`stop_in_window_not_linearizable`） | `restoring_cancel_linearizes`；修复版 60/60 与模型一致，两版恰在 25 种窗口内停止上不同，前缀扫描 0 对 200 | 中 | 有补丁 |
+| [1](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/1) | 同一批工具调用的日志总能读回 | 批内 ID 重复时两个工具都执行，之后会话打不开（`original_duplicate_breaks_readback`） | `reject_entire_duplicate_batch`、`admitted_batch_is_readable`；单元 31 两版内核证书 | 高 | 有补丁 |
+| [2](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/2) | 已受理且未被显式丢弃的消息在崩溃恢复后仍会交付 | 领取后、写入历史前崩溃，消息丢失，同 ID 重试被去重（`original_loses_claim_on_retry`、`original_claim_never_delivered`） | `repaired_preserves_prompt`、`accepted_prompt_delivered`；恢复录制 60/180 处两版不同，前缀扫描 0 对 627；丢弃回执落盘后两次冷打开均未重新入队 | 中 | 有补丁 |
+| [3](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/3) | 冷加载后，未启动的工具卡保留工具名和参数 | 卡头为空，看不出哪个调用没运行 | `restart_closes_pending_and_restores_header`；卡头录制 2/4 处两版不同 | 中低 | 有补丁 |
+| [4](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/4) | 每次调用对应一张独立的工具卡 | 调用 ID 复用时两张卡合成一张（`raw_key_overwrites_first`、`reused_card_rows`） | `occurrence_preserves_both`、`stale_suffix_preserves_new_occurrence`；卡片录制 136/176 处两版不同 | 中低 | 有补丁 |
+| [5](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/5) | 实际执行、日志与观察者看到的是同一个调用 | 插件可以改写工具名和参数，256 种组合中 170 种不一致（`original_dispatch_can_disagree`） | `frozen_dispatch_agrees_with_journal`、`ran_as_logged`；修复版 0/256 违例，另有 192 组字段证书、12 条 Chrome 回归 | 低 | 有补丁，执行对象封闭，只允许临时替换信号 |
+| [6](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/6) | 崩溃时待定的审批会得到决定 | 日志里永远缺这条决定（`original_leaves_ask_open`、`original_restart_leaves_approval_pending`） | `pending_approval_decided`；前缀扫描 0 对 305 | 低 | 有补丁 |
+| [7](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/7) | 版本链接只返回该版本的内容 | 先查版本、后读内容，旧链接在替换后得到新内容（`send_after_replace` 的原版分支） | `send_after_replace` 的快照分支；单元 25 两版内核证书 | 低 | 有补丁 |
+| [8](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/8) | 插话移动前后的任意持久化前缀中，消息恰在一个队列 | 原版撕裂批次只留下移除，同 ID 重试不重新入队 | `atomic_move_survives_restart`；JSONL、zstd 和 SQLite 冷启动 | 中低 | 有补丁，已入基线 |
+| [9](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/9) | 冷打开后本会话未完成的任务登记有结算记录 | 原版前缀扫描有 10 次 `job-unsettled` | 全日志配对、部分补记及连续两次恢复；单元 38 真实 Host | 低 | 有补丁，已入基线 |
+| [10](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/10) | 普通 Web 停止不会丢掉已领取、未写入历史的消息 | 停止落在领取与 `user/message` 之间，消息丢失，同 ID 重试不重新入队（`stop_in_window_loses_target`、`stop_in_window_not_linearizable`） | `restoring_cancel_linearizes`；修复版 60/60 与模型一致，两版恰在 25 种窗口内停止上不同，前缀扫描 0 对 200 | 中 | 有补丁 |
 
 第 10 项的基线补丁只修复普通 Web 停止。显式丢弃后、回合关闭前的冷恢复属于第 2 项，由 Issue 2 提交里的丢弃记录 `agent/inbox/claims-discarded` 修复。[范围与对照](findings/10-cancel-drops-claimed-prompt/README.md)
 
@@ -122,7 +122,7 @@ A 档在两份固定源码上分别核对规则读法，用 trace 固定规则�
 | #2 崩溃丢消息 | 第 1 项（21） | [evidence/recovery/unit21-host-crash-recovery](docs/history/recovery/unit21-host-crash-recovery.md) | `Unit21.lean`：`restoreAdmission`，`judge` 的最后一项检查 | [领取恢复](evidence/recovery/unit21-host-crash-recovery/fix-claimed-prompt.diff)、[丢弃回执](evidence/turns/unit17-stop-boundary/fix-durable-claim-discard.diff) |
 | #3 未启动卡缺字段 | 第 8 项（34） | [evidence/recovery/unit34-unstarted-step](docs/history/recovery/unit34-unstarted-step.md) | `Unit34.lean`：`webCards`，`judge` 的 "wrong restored cards" 检查 | [fix-unstarted-card-head.diff](evidence/recovery/unit34-unstarted-step/fix-unstarted-card-head.diff) |
 | #4 卡片合并 | 第 5 项（30，跨轮）、第 4 项（31②，同轮） | [evidence/agents/unit30-child-rewake](docs/history/agents/unit30-child-rewake.md)、[evidence/agents/unit31-same-turn-calls](docs/history/agents/unit31-same-turn-calls.md) | `Unit30.lean`：`render`；`Unit31.lean`：`chatCards` | [fix-web-tool-card-turn.diff](evidence/agents/unit30-child-rewake/fix-web-tool-card-turn.diff)、[fix-web-tool-card-step-standalone.diff](evidence/agents/unit31-same-turn-calls/fix-web-tool-card-step-standalone.diff) |
-| #5 插件改写身份 | 第 7 项（4） | [evidence/gate/unit4-args](docs/history/gate/unit4-args.md) | `Unit4.lean`：`clauses`（smh 穷举 256 组，拒绝 170 组） | [Issue 5 修复提交](https://github.com/VeriInfra-Lab/deepseek-harness-fork/commit/254a15cc185759b71402aa765baff64036f6de95) |
+| #5 插件改写身份 | 第 7 项（4） | [evidence/gate/unit4-args](docs/history/gate/unit4-args.md) | `Unit4.lean`：`clauses`（smh 穷举 256 组，拒绝 170 组） | [Issue 5 修复提交](https://github.com/Catenaris-Labs/deepseek-harness-fork/commit/254a15cc185759b71402aa765baff64036f6de95) |
 | #6 审批缺终态 | 第 6 项（23） | [evidence/approval/unit23-approval-host-crash](docs/history/approval/unit23-approval-host-crash.md) | `Unit23.lean`：`closeAudit`，`judge` 的 `missingTerminalReason` | [fix-pending-approvals-standalone.diff](evidence/approval/unit23-approval-host-crash/fix-pending-approvals-standalone.diff) |
 | #7 旧版本链接 | 第 3 项（25） | [evidence/isolation/unit25-revocation](docs/history/isolation/unit25-revocation.md) | `Unit25.lean`：`checkVersion` | [fix-media-content-version.diff](evidence/isolation/unit25-revocation/fix-media-content-version.diff) |
 | #8 插话截断丢消息 | 后续发现 | [插话冷恢复回归](evidence/shared/steer-recovery/steer-recovery.e2e.ts) | [removed_loses_prompt_on_retry](lean/model/Model/Proofs/SteerRecovery.lean#L17) | [基线补丁](evidence/turns/unit14-queue-claim/fix-atomic-queue-steer.diff) |
@@ -167,7 +167,7 @@ A 档在两份固定源码上分别核对规则读法，用 trace 固定规则�
 
 这次复核（2026-11-22）在一份干净的 `2e39e70` 检出上逐条阅读相关源码，确认每个现象都有对应的代码原因，并核对了文档原文。#5 重新运行了探针，结果与原记录一致。其余各项的 Chrome / 真实 Host 结果沿用各单元原有的实测记录，这次没有重跑。#3 中「分叉也会触发」的结论只来自读代码。
 
-旧版本的完整记录（包括每次独立基线复核的细节）见分支 `codex/internal-issue-summary-review` 的提交 [a7e3b2f](https://github.com/VeriInfra-Lab/deepseek-harness-proof/blob/a7e3b2f/issue_summary.md)。
+旧版本的完整记录（包括每次独立基线复核的细节）见分支 `codex/internal-issue-summary-review` 的提交 [a7e3b2f](https://github.com/Catenaris-Labs/deepseek-harness-proof/blob/a7e3b2f/issue_summary.md)。
 
 ---
 

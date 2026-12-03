@@ -1,6 +1,6 @@
 # 单元 18 · 模型流失败与重试
 
-上游 `2e39e70`（`0.2.2-rc.5`）的 10 条 Lean 定理和 6 个真实 Chrome 端到端用例通过。失败、取消和截断的尝试中，完整或半截工具调用均未执行。六例都只录入一次原用户消息，两例成功重试也都没有重跑已完成的工具。[规格](../../../spec/turns/unit18-model-stream-retry.md) · [Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1)
+上游 `2e39e70`（`0.2.2-rc.5`）的 10 条 Lean 定理和 6 个真实 Chrome 端到端用例通过。失败、取消和截断的尝试中，完整或半截工具调用均未执行。六例都只录入一次原用户消息，两例成功重试也都没有重跑已完成的工具。[规格](../../../spec/turns/unit18-model-stream-retry.md) · [Issue #1](https://github.com/Catenaris-Labs/deepseek-harness-proof/issues/1)
 
 | 场景 | 实际结果 |
 |---|---|

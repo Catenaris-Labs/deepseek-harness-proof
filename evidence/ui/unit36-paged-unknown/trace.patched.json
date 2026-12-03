@@ -105,9 +105,9 @@
         1,
         10
       ],
-      "sha256": "df20a083bf7026166b12bfe22a1dba394b9e3c83f65406f1a97304674dafc69b",
+      "sha256": "aa8212c594b79bfff85fbfefb0420ed36f27a43f94c93f47b1c83df03ec2eb03",
       "firstLine": "# 单元 36 · 已执行工具的未知结果如何分页恢复",
-      "lastLine": "组件比较驱动三个真实 Host 进程、Chrome 和受控分页，在每个分页阶段读取可见卡片。原版在三种分页方式下都把两步合成一张卡，违反 N4（问题 [#4](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/4)）；只补声明时还显示空卡头，违反 N3（问题 #3）。"
+      "lastLine": "组件比较驱动三个真实 Host 进程、Chrome 和受控分页，在每个分页阶段读取可见卡片。原版在三种分页方式下都把两步合成一张卡，违反 N4（问题 [#4](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/4)）；只补声明时还显示空卡头，违反 N3（问题 #3）。"
     },
     "model": [
       "Unit36.judge",

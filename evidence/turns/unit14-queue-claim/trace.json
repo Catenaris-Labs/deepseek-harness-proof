@@ -87,7 +87,7 @@
         1,
         15
       ],
-      "sha256": "d2ba54b4a9f75a32711f5f2bff1a361ef9b09419ba9cade97181058ede4c1061",
+      "sha256": "5bb6581f18f07c57f27420f8b6ac33d5376efd8ad9bf07d57c7f4efa3881b28a",
       "firstLine": "# 单元 14 · Web 队列领取和插话",
       "lastLine": "- **Q14a**　消息已经插话进 `next-step` 后再次插话，应返回什么？文档只规定 `next-turn` 中的消息插话后移入 `next-step`；设计笔记把 `steer-unavailable` 写作当前轮不再接受插话时的错误。实现对这种情况返回 `session/steer-unavailable` 且不改变队列。独立 judge 只要求队列不变，不限定回执。"
     },

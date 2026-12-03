@@ -2,11 +2,11 @@
 
 [English](README.md) | 中文
 
-**网页：**[https://veriinfra-lab.github.io/deepseek-harness-proof/](https://veriinfra-lab.github.io/deepseek-harness-proof/)——中英双语，介绍证明了什么、修复了什么，以及每个修复怎样做了回归验证。
+**网页：**[https://catenaris-labs.github.io/deepseek-harness-proof/](https://catenaris-labs.github.io/deepseek-harness-proof/)——中英双语，介绍证明了什么、修复了什么，以及每个修复怎样做了回归验证。
 
 **技术报告** · 被测版本：[`deepseek-ai/deepseek-harness`](https://github.com/deepseek-ai/deepseek-harness) 提交 `2e39e70496aa02986ca6a820c5d497e816b69d7e`（2026-11-18）
 
-第二版验证运行时授权与隔离。每个单元都用 Lean 陈述并证明性质，再用差分检查或集成测试比对真实实现。[Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1) 跟踪这项工作。
+第二版验证运行时授权与隔离。每个单元都用 Lean 陈述并证明性质，再用差分检查或集成测试比对真实实现。[Issue #1](https://github.com/Catenaris-Labs/deepseek-harness-proof/issues/1) 跟踪这项工作。
 
 单元 9–52 的逐项结论、真实用例和有限域差分范围见[模型与实现证据](docs/LEAN-MODEL-COVERAGE.md)。
 
@@ -96,16 +96,16 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 
 | # | 问题 | 单元 | 影响 |
 |---|---|---|---|
-| [1](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/1) | 同一批工具调用 ID 重复，会话日志读不回来 | 31 | 会话无法再打开 |
-| [2](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/2) | Host 崩溃弄丢已取走、未写入历史的用户消息 | 21 | 用户输入消失，重发被去重 |
-| [3](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/3) | 冷加载时「未启动」工具卡没有工具名和参数 | 34 | 仅界面 |
-| [4](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/4) | 调用 ID 复用时两张工具卡合成一张 | 30、31 | 仅界面 |
-| [5](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/5) | 插件能改写工具名和参数（即下文问题 1） | 4 | 审计与执行不一致 |
-| [6](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/6) | 崩溃时待批的审批永远缺「决定」记录 | 23 | 仅审计 |
-| [7](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/7) | 文件被替换后旧版本链接可能返回新内容 | 25 | 很小 |
-| [8](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/8) | 插话时 JSONL 批次写入不完整，已受理消息丢失；默认 zstd 下也可触发 | 14 / 21 后续复核 | 修复版以单条持久记录移动消息 |
-| [9](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/9) | 后台任务运行期间崩溃，登记永远没有结算记录 | 崩溃前缀扫描 / 单元 38 | 修复版在可写恢复时补记一次中断结算 |
-| [10](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/10) | 普通 Web 停止落在消息被领取、尚未写入 `user/message` 之间，已受理消息丢失 | await 点交错测试 | 原版丢失输入；修复版在全部 25 种窗口内停止调度中保住了输入 |
+| [1](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/1) | 同一批工具调用 ID 重复，会话日志读不回来 | 31 | 会话无法再打开 |
+| [2](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/2) | Host 崩溃弄丢已取走、未写入历史的用户消息 | 21 | 用户输入消失，重发被去重 |
+| [3](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/3) | 冷加载时「未启动」工具卡没有工具名和参数 | 34 | 仅界面 |
+| [4](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/4) | 调用 ID 复用时两张工具卡合成一张 | 30、31 | 仅界面 |
+| [5](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/5) | 插件能改写工具名和参数（即下文问题 1） | 4 | 审计与执行不一致 |
+| [6](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/6) | 崩溃时待批的审批永远缺「决定」记录 | 23 | 仅审计 |
+| [7](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/7) | 文件被替换后旧版本链接可能返回新内容 | 25 | 很小 |
+| [8](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/8) | 插话时 JSONL 批次写入不完整，已受理消息丢失；默认 zstd 下也可触发 | 14 / 21 后续复核 | 修复版以单条持久记录移动消息 |
+| [9](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/9) | 后台任务运行期间崩溃，登记永远没有结算记录 | 崩溃前缀扫描 / 单元 38 | 修复版在可写恢复时补记一次中断结算 |
+| [10](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/10) | 普通 Web 停止落在消息被领取、尚未写入 `user/message` 之间，已受理消息丢失 | await 点交错测试 | 原版丢失输入；修复版在全部 25 种窗口内停止调度中保住了输入 |
 
 第 10 项处理普通 Web 停止。第 2 项要求承诺丢弃已落盘的调用方等待回执。回执失败由 agent 循环自己记警告；停止、销毁、归档和 ACP 通知不等待回执，直接继续收尾。第 5 项封闭执行对象，结算前只允许临时替换信号。两组证书在每个基线上分别覆盖 256 组插件动作和 192 组字段写入时序。[适用范围](findings/10-cancel-drops-claimed-prompt/README.md)
 
@@ -183,7 +183,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek AI 开源的 agent 运行框架，目前
 | [lean/model/](lean/README.md) | 共享语义模型：`Model/*.lean` 是类型和可执行定义，`Model/Proofs/*.lean` 是关于它们的定理和精化，`Replay.lean` 是回放实测记录的可执行程序 |
 | [lean/properties/](lean/README.md) | 每个单元一个 Lean 包（`lean/properties/<主题>/<单元>/`）：`UnitN/Model.lean` 是单元自己的模型，`UnitN/Proofs.lean` 是证明，`Replay.lean` 是实现对照调用的可执行程序 |
 | [lean/smh/](lean/smh/) | 引入的 smh 库，版本由 [smh.rev](smh.rev) 锁定 |
-| [upstream/](upstream) | Git 子模块，锁定[实验室公开 fork](https://github.com/VeriInfra-Lab/deepseek-harness-fork) 中已验证的修复提交 |
+| [upstream/](upstream) | Git 子模块，锁定[实验室公开 fork](https://github.com/Catenaris-Labs/deepseek-harness-fork) 中已验证的修复提交 |
 | [evidence/](evidence/README.md) | 与真实实现的对照：上游原版的固定提交（`evidence/baseline/`）、共用驱动和检查（`evidence/shared/`）、各单元的探针、测试和补丁（`evidence/<主题>/<单元>/`） |
 | [findings/](findings/README.md) | 实现上不成立的 10 处规格，每处一个文件夹 |
 | [docs/](docs/) | [PROPERTIES.md](docs/PROPERTIES.md)（自动生成的追溯表：每个性质对应的规则、定理、证据和结论）、[LEAN-MODEL-COVERAGE.md](docs/LEAN-MODEL-COVERAGE.md)、[EVENT-ATOMICITY.md](docs/EVENT-ATOMICITY.md)、[TRUST-BASE.md](docs/TRUST-BASE.md)、[PLAN.md](docs/PLAN.md)，以及保存各单元原始报告的 [history/](docs/history/README.md) |
@@ -363,7 +363,7 @@ Host 按会话路由事件。会话内用轮次、步骤、工具调用 ID 定�
 sh evidence/baseline/init-submodule.sh
 (cd upstream && npx -y pnpm@11.28.5 install --frozen-lockfile)
 
-git clone https://github.com/VeriInfra-Lab/semantic-modeling-harness.git ../semantic-modeling-harness
+git clone https://github.com/Catenaris-Labs/semantic-modeling-harness.git ../semantic-modeling-harness
 git -C ../semantic-modeling-harness checkout --detach "$(cat smh.rev)"
 ```
 

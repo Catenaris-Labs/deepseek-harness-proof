@@ -82,7 +82,7 @@
         1,
         9
       ],
-      "sha256": "5db5529afa4ebdb5beaed0b0777215ae3e167a46dcac5c4310de9d11221a763d",
+      "sha256": "2abcf533842300250c16db33f823fb947dabe9b07b373d72397179db181e075c",
       "firstLine": "# 单元 15 · 刷新、多窗口和迟到审批答复",
       "lastLine": "Lean 把浏览器流是否当前有效建模为窗口的连接代次，把每个请求的审批决策记在对应状态。真实浏览器测试另外核对 HTTP、Remote Event、持久化审批审计，以及原生 Bash 的实际文件行数。"
     },

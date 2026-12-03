@@ -98,7 +98,7 @@
         1,
         10
       ],
-      "sha256": "d7c60fc9f31cf21db9b7a3ea7a204bb4ae2067a0ae3c90fa9f107a537da824fc",
+      "sha256": "5152cd11b945a00efb610bcf1ea62d058f578dc02d569e63500606f3ba71b6d9",
       "firstLine": "# 单元 38 · 后台 Job 跨 Host 崩溃",
       "lastLine": "组件比较驱动三个真实 Host 进程、一个本地模型服务和 WebSocket 跟读，在每个阶段读取会话日志、生产者执行记录和实时接口。J1–J4 都在这条轨迹中观察。原版不为崩溃中断的 Job 追加结算，在 Job 仍运行的用例中违反 J3（问题 #9）。"
     },

@@ -1,6 +1,6 @@
 # 单元 13 · Web 任务提交去重
 
-在上游 `2e39e70`（`0.2.2-rc.5`）的 macOS Web/Chrome 上，**同一会话的同一个 `requestId` 在三种时序里均只入队一次、产生一轮且实际执行一次**。不同 ID 的正对照和无效附件的负对照也通过。 [待验证规格](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1)
+在上游 `2e39e70`（`0.2.2-rc.5`）的 macOS Web/Chrome 上，**同一会话的同一个 `requestId` 在三种时序里均只入队一次、产生一轮且实际执行一次**。不同 ID 的正对照和无效附件的负对照也通过。 [待验证规格](https://github.com/Catenaris-Labs/deepseek-harness-proof/issues/1)
 
 | 场景 | 真实结果 |
 |---|---|

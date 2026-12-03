@@ -1,6 +1,6 @@
 # 单元 18 · 模型流失败与重试
 
-被测版本为 `2e39e70496aa02986ca6a820c5d497e816b69d7e`。范围是一次普通 Web 提交在一个活跃 Host 上的模型请求。用本地 Messages SSE 服务发送可控流，经由生产 DeepSeek 传输适配器和实际重试插件处理。测试使用一次 `TRANSPORT` 重试预算。[Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1)
+被测版本为 `2e39e70496aa02986ca6a820c5d497e816b69d7e`。范围是一次普通 Web 提交在一个活跃 Host 上的模型请求。用本地 Messages SSE 服务发送可控流，经由生产 DeepSeek 传输适配器和实际重试插件处理。测试使用一次 `TRANSPORT` 重试预算。[Issue #1](https://github.com/Catenaris-Labs/deepseek-harness-proof/issues/1)
 
 - **M1 模型尝试结算之前不得派发。** 即使流中已关闭一个完整的工具块，工具也要等该尝试成功结算后才能派发。断开连接的尝试只写入 `assistant/attempt` 审计，完整和半截工具块都不得进入后续模型历史、工具调用日志或实际执行。[Agent 模型尝试与工具派发](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/core/agent-loop/src/agent.ts#L489)
 - **M2 重试只重做模型请求。** 在同一 step 内重新向模型发请求，仍只录入原用户消息一次。已经完成的工具调用与结果作为历史输入，既有文件效果保留。每条成功结算的新调用按自己的身份执行。[请求轮次与重试](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/core/agent-loop/README.md#turn-and-step-flow)

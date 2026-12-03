@@ -1,6 +1,6 @@
 # 单元 5 · 审批绑定与取消
 
-被测版本为 DeepSeek Harness `2e39e70496aa02986ca6a820c5d497e816b69d7e`。这是[第二版跟踪 issue](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1)的第一项。
+被测版本为 DeepSeek Harness `2e39e70496aa02986ca6a820c5d497e816b69d7e`。这是[第二版跟踪 issue](https://github.com/Catenaris-Labs/deepseek-harness-proof/issues/1)的第一项。
 
 ## 规格
 

@@ -2,7 +2,7 @@
 
 这里记录原始上游基线。应用修复后的结果见[回归报告](unit21-host-crash-recovery-fix.md)。
 
-在上游 `2e39e70`（`0.2.2-rc.5`）上确认了一处请求丢失。请求已入队，Host 在取走它之后、写入 `user/message` 之前崩溃。重启后用原 `requestId` 重试仍返回 `accepted: true`，但队列为空。再发送一条新消息唤醒会话，模型只收到新消息，原请求没有执行。Lean 编译通过 13 条定理。五个真实 Host 用例中，四个符合规格，一个稳定复现此偏差。[规格](../../../spec/recovery/unit21-host-crash-recovery.md) · [Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1)
+在上游 `2e39e70`（`0.2.2-rc.5`）上确认了一处请求丢失。请求已入队，Host 在取走它之后、写入 `user/message` 之前崩溃。重启后用原 `requestId` 重试仍返回 `accepted: true`，但队列为空。再发送一条新消息唤醒会话，模型只收到新消息，原请求没有执行。Lean 编译通过 13 条定理。五个真实 Host 用例中，四个符合规格，一个稳定复现此偏差。[规格](../../../spec/recovery/unit21-host-crash-recovery.md) · [Issue #1](https://github.com/Catenaris-Labs/deepseek-harness-proof/issues/1)
 
 | 强制终止 Host 的位置 | 冷恢复观测 |
 |---|---|

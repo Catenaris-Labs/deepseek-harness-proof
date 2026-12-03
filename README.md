@@ -2,11 +2,11 @@
 
 English | [中文](README.zh-CN.md)
 
-**Website:** [https://veriinfra-lab.github.io/deepseek-harness-proof/](https://veriinfra-lab.github.io/deepseek-harness-proof/) — what is proved, what was fixed, and how each fix was checked, in English and Chinese.
+**Website:** [https://catenaris-labs.github.io/deepseek-harness-proof/](https://catenaris-labs.github.io/deepseek-harness-proof/) — what is proved, what was fixed, and how each fix was checked, in English and Chinese.
 
 **Technical report** · Target: [`deepseek-ai/deepseek-harness`](https://github.com/deepseek-ai/deepseek-harness) commit `2e39e70496aa02986ca6a820c5d497e816b69d7e` (2026-11-18)
 
-Version 2 covers runtime authorization and isolation. Each unit states and proves its properties in Lean and checks the implementation with differential or integration tests. [Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1) tracks the work.
+Version 2 covers runtime authorization and isolation. Each unit states and proves its properties in Lean and checks the implementation with differential or integration tests. [Issue #1](https://github.com/Catenaris-Labs/deepseek-harness-proof/issues/1) tracks the work.
 
 The [model coverage for units 9–52](docs/LEAN-MODEL-COVERAGE.md) maps each specification to Lean theorems, runtime evidence and tested input bounds (in Chinese).
 
@@ -96,16 +96,16 @@ System tests confirmed ten implementation issues. Each violates a specification 
 
 | # | Issue | Unit | Impact |
 |---|---|---|---|
-| [1](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/1) | Duplicate call IDs in one batch make the session log unreadable | 31 | Session can no longer be opened |
-| [2](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/2) | A Host crash loses a claimed prompt that was not yet in history | 21 | User input disappears; retry is deduplicated |
-| [3](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/3) | Cold-loaded "not started" tool cards lack tool name and arguments | 34 | UI only |
-| [4](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/4) | Reused call IDs merge two tool cards into one | 30, 31 | UI only |
-| [5](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/5) | Plugins can rewrite tool name and arguments (Issue 1 below) | 4 | Audit disagrees with execution |
-| [6](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/6) | Approvals pending at a crash never get a decision record | 23 | Audit only |
-| [7](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/7) | An old version URL can serve replaced file content | 25 | Minor |
-| [8](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/8) | A torn JSONL append during steering loses an accepted prompt, including with default zstd | 14 / 21 follow-up | Patched Host promotes it with a single durable move |
-| [9](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/9) | A crash while a background job runs leaves its registration without a settlement record | crash-prefix sweep / Unit 38 | Patched writable resume records one interrupted settlement |
-| [10](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/10) | An ordinary Web stop between a prompt's claim and its `user/message` loses the accepted prompt | await interleavings | The original loses the input. The patched Host restores it in all 25 in-window stop schedules |
+| [1](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/1) | Duplicate call IDs in one batch make the session log unreadable | 31 | Session can no longer be opened |
+| [2](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/2) | A Host crash loses a claimed prompt that was not yet in history | 21 | User input disappears; retry is deduplicated |
+| [3](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/3) | Cold-loaded "not started" tool cards lack tool name and arguments | 34 | UI only |
+| [4](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/4) | Reused call IDs merge two tool cards into one | 30, 31 | UI only |
+| [5](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/5) | Plugins can rewrite tool name and arguments (Issue 1 below) | 4 | Audit disagrees with execution |
+| [6](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/6) | Approvals pending at a crash never get a decision record | 23 | Audit only |
+| [7](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/7) | An old version URL can serve replaced file content | 25 | Minor |
+| [8](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/8) | A torn JSONL append during steering loses an accepted prompt, including with default zstd | 14 / 21 follow-up | Patched Host promotes it with a single durable move |
+| [9](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/9) | A crash while a background job runs leaves its registration without a settlement record | crash-prefix sweep / Unit 38 | Patched writable resume records one interrupted settlement |
+| [10](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/10) | An ordinary Web stop between a prompt's claim and its `user/message` loses the accepted prompt | await interleavings | The original loses the input. The patched Host restores it in all 25 in-window stop schedules |
 
 Issue 10 preserves input on ordinary Web stops. Callers that acknowledge a durable discard await its checkpoint. The agent loop logs a failed checkpoint itself; stops, teardown, archive and ACP notifications do not wait for it. Issue 5 seals the execution object and keeps only the signal writable until settlement. Its two certificates cover 256 action combinations and 192 field-write schedules per baseline. [Finding and scope](findings/10-cancel-drops-claimed-prompt/README.md)
 
@@ -183,7 +183,7 @@ The top level separates artifacts by role. Inside each role, folders are grouped
 | [lean/model/](lean/README.md) | The shared semantic model: `Model/*.lean` holds types and executable definitions, `Model/Proofs/*.lean` the theorems and refinements about them, `Replay.lean` the executable that replays recorded traces |
 | [lean/properties/](lean/README.md) | One Lean package per unit (`lean/properties/<topic>/<unit>/`): `UnitN/Model.lean` is the unit's own model, `UnitN/Proofs.lean` its proofs, `Replay.lean` the executable the implementation checks call |
 | [lean/smh/](lean/smh/) | The vendored smh library, pinned by [smh.rev](smh.rev) |
-| [upstream/](upstream) | Git submodule pinning the verified commit in [the lab’s public harness fork](https://github.com/VeriInfra-Lab/deepseek-harness-fork) |
+| [upstream/](upstream) | Git submodule pinning the verified commit in [the lab’s public harness fork](https://github.com/Catenaris-Labs/deepseek-harness-fork) |
 | [evidence/](evidence/README.md) | Checks against the real implementation: the original reference revision (`evidence/baseline/`), shared drivers and checks (`evidence/shared/`), and each unit's probes, tests and patches (`evidence/<topic>/<unit>/`) |
 | [findings/](findings/README.md) | The ten specifications the implementation violates, one folder each |
 | [docs/](docs/) | [PROPERTIES.md](docs/PROPERTIES.md) (generated traceability from each property to its rules, theorems, evidence and result), [LEAN-MODEL-COVERAGE.md](docs/LEAN-MODEL-COVERAGE.md), [EVENT-ATOMICITY.md](docs/EVENT-ATOMICITY.md), [TRUST-BASE.md](docs/TRUST-BASE.md), [PLAN.md](docs/PLAN.md), and [history/](docs/history/README.md) with the original per-unit reports |
@@ -363,7 +363,7 @@ From the repository root, initialize the public harness submodule, install its d
 sh evidence/baseline/init-submodule.sh
 (cd upstream && npx -y pnpm@11.28.5 install --frozen-lockfile)
 
-git clone https://github.com/VeriInfra-Lab/semantic-modeling-harness.git ../semantic-modeling-harness
+git clone https://github.com/Catenaris-Labs/semantic-modeling-harness.git ../semantic-modeling-harness
 git -C ../semantic-modeling-harness checkout --detach "$(cat smh.rev)"
 ```
 

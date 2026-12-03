@@ -1,6 +1,6 @@
 # 单元 14 · Web 队列领取和插话
 
-上游 `2e39e70`（`0.2.2-rc.5`）在 macOS Chrome 的六种受控交错全部通过。成功移除的消息执行零次，其余保留的消息各执行一次。两条后续消息在所有场景中都按 FIFO 顺序各执行一次。[规格](../../../spec/turns/unit14-queue-claim.md) · [Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1)
+上游 `2e39e70`（`0.2.2-rc.5`）在 macOS Chrome 的六种受控交错全部通过。成功移除的消息执行零次，其余保留的消息各执行一次。两条后续消息在所有场景中都按 FIFO 顺序各执行一次。[规格](../../../spec/turns/unit14-queue-claim.md) · [Issue #1](https://github.com/Catenaris-Labs/deepseek-harness-proof/issues/1)
 
 | 队列操作 | 操作先于领取 | 领取先于操作 |
 |---|---|---|

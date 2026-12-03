@@ -151,9 +151,9 @@
         1,
         10
       ],
-      "sha256": "0f8fb1c2b3423a7c6ee273de4c2c2cfadae88fe305cdc6eb926dc52429860e2a",
+      "sha256": "d62675eae80cedb19f184cb8c4d6dd2c0fd8e88efe142afa08c0a6a6c690be36",
       "firstLine": "# 单元 32 · 重启后继续会话与恢复工具卡片",
-      "lastLine": "组件比较驱动两个真实 Host 进程、一个本地模型服务和 Chrome，在每个阶段读取日志、工具体执行记录和模型请求。K1–K4 都在这条轨迹中观察。原版在两个场景都违反规则：被拒绝批次的日志在重启后无法冷读（违反 K1，问题 [#1](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/1)），分步复用 ID 的两张卡合成一张（违反 K3，问题 [#4](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/4)）。"
+      "lastLine": "组件比较驱动两个真实 Host 进程、一个本地模型服务和 Chrome，在每个阶段读取日志、工具体执行记录和模型请求。K1–K4 都在这条轨迹中观察。原版在两个场景都违反规则：被拒绝批次的日志在重启后无法冷读（违反 K1，问题 [#1](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/1)），分步复用 ID 的两张卡合成一张（违反 K3，问题 [#4](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/4)）。"
     },
     "model": [
       "Unit32.judge",

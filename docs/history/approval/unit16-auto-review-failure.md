@@ -1,6 +1,6 @@
 # 单元 16 · Auto review 技术失败与人工接续
 
-上游 `2e39e70`（`0.2.2-rc.5`）的 10 条 Lean 定理及 6 个真实 Chrome 用例通过。技术失败终止对应工具并显示失败原因。有效拒绝在 `ask` 策略下交给用户决定。每个用例中的第二个调用都在同一轮完成独立审核后才执行。[规格](../../../spec/approval/unit16-auto-review-failure.md) · [Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1)
+上游 `2e39e70`（`0.2.2-rc.5`）的 10 条 Lean 定理及 6 个真实 Chrome 用例通过。技术失败终止对应工具并显示失败原因。有效拒绝在 `ask` 策略下交给用户决定。每个用例中的第二个调用都在同一轮完成独立审核后才执行。[规格](../../../spec/approval/unit16-auto-review-failure.md) · [Issue #1](https://github.com/Catenaris-Labs/deepseek-harness-proof/issues/1)
 
 | 第一个调用的审核结果 | 实际观察 |
 |---|---|

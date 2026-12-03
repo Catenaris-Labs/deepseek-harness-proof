@@ -1,6 +1,6 @@
 # 单元 23 · Host 崩溃时仍有待批审批
 
-**修复后，Host 为待批审批按原 ID 补记一次 `cancelled`。再次重启没有新增审批决定。** 两条真实 Chrome 用例都在 Bash 待批时强杀 `dsh web`，并以相同地址、端口和会话目录启动新进程。旧窗口发出的批准在崩溃前被截住，重启后从仍打开的旧浏览器上下文按原样发给新 Host。基线是上游 `2e39e70496aa02986ca6a820c5d497e816b69d7e`（`0.2.2-rc.5`）。[规格](../../../spec/approval/unit23-approval-host-crash.md) · [Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1)
+**修复后，Host 为待批审批按原 ID 补记一次 `cancelled`。再次重启没有新增审批决定。** 两条真实 Chrome 用例都在 Bash 待批时强杀 `dsh web`，并以相同地址、端口和会话目录启动新进程。旧窗口发出的批准在崩溃前被截住，重启后从仍打开的旧浏览器上下文按原样发给新 Host。基线是上游 `2e39e70496aa02986ca6a820c5d497e816b69d7e`（`0.2.2-rc.5`）。[规格](../../../spec/approval/unit23-approval-host-crash.md) · [Issue #1](https://github.com/Catenaris-Labs/deepseek-harness-proof/issues/1)
 
 | 重投旧批准的时机 | 实测结果 |
 | --- | --- |

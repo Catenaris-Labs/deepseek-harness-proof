@@ -101,7 +101,7 @@ def table(props, index):
         # A path inside the submodule only resolves on GitHub through the fork at the pinned commit.
         if path.startswith("upstream/"):
             pinned = subprocess.check_output(["git", "-C", str(ROOT / "upstream"), "rev-parse", "HEAD"], text=True).strip()
-            rel = f"https://github.com/VeriInfra-Lab/deepseek-harness-fork/blob/{pinned}/{path.removeprefix('upstream/')}"
+            rel = f"https://github.com/Catenaris-Labs/deepseek-harness-fork/blob/{pinned}/{path.removeprefix('upstream/')}"
         else:
             rel = Path("../" + path).as_posix()
         return f"{rel}#L{line}" if line else rel

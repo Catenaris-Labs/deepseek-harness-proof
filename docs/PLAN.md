@@ -32,7 +32,7 @@
   - probe 要用 `upstream/node_modules/.bin/tsx` 来运行，因为 Node 自带的类型剥离不能解析 workspace 包名。
   - 已确认 tsx 能导入 `@deepseek-ai/dsh-tools` 和它的 `src/pipeline.ts`。
   - probe 放在本项目的单元目录里，用相对路径导入 `upstream/packages/...` 下的源码。
-- **初版 smh 环境**：当时直接用 `../semantic-modeling-harness/bin/smh`（提交 `ebb170b`，版本 0.1.0），没有用 pip 安装。用 Python 3.9.6 跑它自带的 gate 例子，结果全部通过。 初版使用迁移前的仓库地址。该提交现可在 VeriInfra-Lab 仓库查阅，当前复跑按项目锁定版本执行。[历史提交](https://github.com/VeriInfra-Lab/semantic-modeling-harness/commit/ebb170b16cb37734a30a2284c59d412857c6ad43) · [当前版本](../smh.rev)
+- **初版 smh 环境**：当时直接用 `../semantic-modeling-harness/bin/smh`（提交 `ebb170b`，版本 0.1.0），没有用 pip 安装。用 Python 3.9.6 跑它自带的 gate 例子，结果全部通过。 初版使用迁移前的仓库地址。该提交现可在 Catenaris-Labs 仓库查阅，当前复跑按项目锁定版本执行。[历史提交](https://github.com/Catenaris-Labs/semantic-modeling-harness/commit/ebb170b16cb37734a30a2284c59d412857c6ad43) · [当前版本](../smh.rev)
 - **Lean**：已用 elan 装在 `~/.elan`，版本 4.36.0，但默认不在 PATH 里，运行前要先执行 `export PATH="$HOME/.elan/bin:$PATH"`。
   - smh 的 `lean/` 库已复制到 `smh-lean/`，并且 `lake build` 成功。
   - 另外写了一个小 Lean 工程，通过 `path` 依赖 `smh-lean/`，能编译并按 smh 的协议正确应答。

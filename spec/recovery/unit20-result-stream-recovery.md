@@ -1,6 +1,6 @@
 # 单元 20 · Web 结果流重连
 
-被测版本为 `2e39e70496aa02986ca6a820c5d497e816b69d7e`。范围是同一个活跃 Host 内的两个普通 Web 会话。在回复或工具结果正在交付时断开 WebSocket、刷新整页或切换当前会话。[Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1)
+被测版本为 `2e39e70496aa02986ca6a820c5d497e816b69d7e`。范围是同一个活跃 Host 内的两个普通 Web 会话。在回复或工具结果正在交付时断开 WebSocket、刷新整页或切换当前会话。[Issue #1](https://github.com/Catenaris-Labs/deepseek-harness-proof/issues/1)
 
 - **R1 恢复到连续的持久化记录。** 每个 `session/follow` 绑定一个会话，重开时采用该会话的快照与游标，再按顺序接收快照之后的事件。已覆盖的序号不得重复，已发现的缺口需要恢复，最终事件内容应与磁盘所读出的记录逐条一致。[会话日志与重连规则](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/api/session-controller/README.md#use-this-package) · [Host Follow 开启路径](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/api/session-controller/src/web/controller.ts#L36)
 - **R2 恢复活动回复。** 活动尝试由快照单独重建。错过的增量要出现在重建后的前缀中，后续又到达的增量应拼接到同一个尝试。落盘后只显示一份回复，临时流式行应退场。[活动尝试与快照](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/api/session-controller/src/types.ts#L493) · [客户端流式结算](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/api/session-controller/src/client/sessions/assistant-stream.ts)

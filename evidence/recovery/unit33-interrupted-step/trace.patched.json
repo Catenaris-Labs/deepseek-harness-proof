@@ -86,9 +86,9 @@
         1,
         11
       ],
-      "sha256": "ee9c8b8ea0b9b777f45853380570c8610a14101d9f2bc3e2031a8ee113e5026b",
+      "sha256": "3b92ed4c016ba17686c0fb775f7e1f11da13ee314dd74c041b013ae980797236",
       "firstLine": "# 单元 33 · 同轮复用 callId 时恢复尚未落盘的第二个结果",
-      "lastLine": "组件比较驱动三个真实 Host 进程、一个本地模型服务和 Chrome，在每次崩溃、冷读、接管和刷新后读取日志、工具体执行记录和模型请求。U1–U5 都在这条轨迹中观察。原版把两步合成一张卡，违反 U4（问题 [#4](https://github.com/VeriInfra-Lab/deepseek-harness-fork/issues/4)）。"
+      "lastLine": "组件比较驱动三个真实 Host 进程、一个本地模型服务和 Chrome，在每次崩溃、冷读、接管和刷新后读取日志、工具体执行记录和模型请求。U1–U5 都在这条轨迹中观察。原版把两步合成一张卡，违反 U4（问题 [#4](https://github.com/Catenaris-Labs/deepseek-harness-fork/issues/4)）。"
     },
     "model": [
       "Unit33.judge",

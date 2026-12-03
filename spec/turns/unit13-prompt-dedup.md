@@ -1,6 +1,6 @@
 # 单元 13 · Web 任务提交去重
 
-目标为上游 `2e39e70496aa02986ca6a820c5d497e816b69d7e`。范围是活跃 Web 会话中通过 `session/prompt` 提交普通排队任务。身份由会话与应用层 `requestId` 决定。每次 HTTP 请求另有传输层 `rpcId`。 [第三版待验证规格](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1)
+目标为上游 `2e39e70496aa02986ca6a820c5d497e816b69d7e`。范围是活跃 Web 会话中通过 `session/prompt` 提交普通排队任务。身份由会话与应用层 `requestId` 决定。每次 HTTP 请求另有传输层 `rpcId`。 [第三版待验证规格](https://github.com/Catenaris-Labs/deepseek-harness-proof/issues/1)
 
 - **D1 并发受理。** 同一会话、同一 `requestId` 的两条请求即使都进入异步内容准备，也只允许一次入队。两条有效请求返回相同的受理结果，最终只有一次领取和执行。 [提交协议](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/api/session-controller/README.md#use-this-package)
 - **D2 受理回执丢失。** Host 已受理但浏览器没收到 HTTP 回执时，使用原 `requestId` 重试应得到已受理的回复。去重历史在任务被领取、执行完毕或从队列移除后仍有效。浏览器测试分别观察领取后暂停派发，以及任务完成且已落盘后的重试。 [入队记录与受理恢复](https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70/packages/api/session-controller/src/commands.ts#L389)

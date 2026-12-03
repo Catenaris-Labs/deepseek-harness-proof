@@ -1,6 +1,6 @@
 # 单元 6 · 沙箱不可用时拒绝执行
 
-被测版本为 DeepSeek Harness `2e39e70496aa02986ca6a820c5d497e816b69d7e`。这是[第二版跟踪 issue](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1)的第二项。
+被测版本为 DeepSeek Harness `2e39e70496aa02986ca6a820c5d497e816b69d7e`。这是[第二版跟踪 issue](https://github.com/Catenaris-Labs/deepseek-harness-proof/issues/1)的第二项。
 
 - **S1 失败时拒绝执行。** 有效模式为 `read-only` 或 `workspace-write` 时，如果沙箱准备失败、runner 无法启动，或 runner 在执行工具命令前拒绝其配置，Bash 执行器不能改为直接启动原命令。
 - **S2 对外报告故障。** 前台失败返回 `SANDBOX_UNAVAILABLE`。后台调用可以先返回 job ID；准备失败应体现在 job 终态，runner 启动或初始化失败应体现在终态详情里。

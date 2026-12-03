@@ -1,6 +1,6 @@
 # 单元 15 · 刷新、多窗口和迟到审批答复
 
-上游 `2e39e70`（`0.2.2-rc.5`）的四个真实 Chrome 用例覆盖整页刷新、两个窗口抢答的两种顺序，以及批准回执丢失后重投。每个用例在一个活跃的 Web Host 内完成，审批只结算一次，迟到答复均未影响后一项审批。[规格](../../../spec/approval/unit15-approval-recovery.md) · [Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1)
+上游 `2e39e70`（`0.2.2-rc.5`）的四个真实 Chrome 用例覆盖整页刷新、两个窗口抢答的两种顺序，以及批准回执丢失后重投。每个用例在一个活跃的 Web Host 内完成，审批只结算一次，迟到答复均未影响后一项审批。[规格](../../../spec/approval/unit15-approval-recovery.md) · [Issue #1](https://github.com/Catenaris-Labs/deepseek-harness-proof/issues/1)
 
 | 场景 | 实际结果 |
 |---|---|

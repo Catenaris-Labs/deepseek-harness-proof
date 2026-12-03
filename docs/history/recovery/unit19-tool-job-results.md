@@ -1,6 +1,6 @@
 # 单元 19 · 并行工具与后台任务的结果归属
 
-上游 `2e39e70`（`0.2.2-rc.5`）的 14 条 Lean 定理和 4 个真实 Chrome 端到端用例通过。Native 和 Node PTC 各跑一例乱序工具批次和一例多 Job 验证。[规格](../../../spec/recovery/unit19-tool-job-results.md) · [Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1)
+上游 `2e39e70`（`0.2.2-rc.5`）的 14 条 Lean 定理和 4 个真实 Chrome 端到端用例通过。Native 和 Node PTC 各跑一例乱序工具批次和一例多 Job 验证。[规格](../../../spec/recovery/unit19-tool-job-results.md) · [Issue #1](https://github.com/Catenaris-Labs/deepseek-harness-proof/issues/1)
 
 ## 并行读取
 

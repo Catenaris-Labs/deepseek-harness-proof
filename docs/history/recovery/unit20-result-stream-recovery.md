@@ -1,6 +1,6 @@
 # 单元 20 · Web 结果流重连
 
-上游 `2e39e70`（`0.2.2-rc.5`）的 14 条 Lean 定理与 8 个真实 Chrome 端到端用例通过。每例都用两个从真实 Web 提交的会话检查内容归属，并把恢复后的 Follow 记录逐条对照 Host 持久化日志。界面的消息顺序、内容和工具调用 ID 全部一致，未观察到遗漏、重复、串会话或遗留的临时行。[规格](../../../spec/recovery/unit20-result-stream-recovery.md) · [Issue #1](https://github.com/VeriInfra-Lab/deepseek-harness-proof/issues/1)
+上游 `2e39e70`（`0.2.2-rc.5`）的 14 条 Lean 定理与 8 个真实 Chrome 端到端用例通过。每例都用两个从真实 Web 提交的会话检查内容归属，并把恢复后的 Follow 记录逐条对照 Host 持久化日志。界面的消息顺序、内容和工具调用 ID 全部一致，未观察到遗漏、重复、串会话或遗留的临时行。[规格](../../../spec/recovery/unit20-result-stream-recovery.md) · [Issue #1](https://github.com/Catenaris-Labs/deepseek-harness-proof/issues/1)
 
 | 内容 | WebSocket 断开并重连 | 整页刷新 | 切到 B，再切回 A |
 |---|---|---|---|

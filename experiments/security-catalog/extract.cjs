@@ -1015,3 +1015,7 @@ require("./extract-account-route.cjs")({ts,dsh,decl,only,call,field,lower,
 
 require("./extract-account-identity.cjs")({ts,dsh,decl,only,field,lower,webProfile,
   write:s=>fs.writeFileSync(path.join(out,"AccountIdentityProgram.ts"),s)});
+
+for(const key of ["account/deepseek-account/src/types.ts","typert/generator/src/emitter.ts","typert/protocol/src/remote-info.ts","typert/generator/src/analyzer.ts","typert/protocol/package.json","account/deepseek-account/package.json"]) pinnedText("dsh:packages/"+key);
+require("./extract-account-watch.cjs")({ts,dsh,only,decl,field,call,lower,
+  write:s=>fs.writeFileSync(path.join(out,"AccountWatchProgram.ts"),s)});

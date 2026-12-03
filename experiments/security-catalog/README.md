@@ -497,3 +497,11 @@ V4 行解码器从最后一个带 inherited 标志的 session/end-seed 事件取
 `getDeviceIdentity()` 并行读取设备和账号会话。成功对象只有 OS 版本、可选的有效设备 UUID 和可选用户 ID。对任意长度的资料缓存历史，公开用户 ID 必须来自使用当前 token 的一次 ready 资料写入；从那次写入到取值期间，缓存没有清空，也没有被另一份 ready 资料覆盖。保持空值有效性并一致地重命名存储与缓存中的 token，完整设备身份结果保持相同。仅替换存储 token 时，缓存匹配可能改变，用户 ID 也可能随之消失。Web bundle 中产品分析组件和 Desktop 遥测导出器的禁用条件均直接取自配置，两条条件在 `web` profile 下均成立。后者只说明这两个配置项，对其他日志或外部输出应分别检查。[缓存与设备身份定理](AccountIdentity.lean)
 
 差分执行原 Host 读取、缓存写入、失效和设备身份方法，使用原凭据键构造器与 Zod schema，校验返回对象的全部字段、错误类别、读取键和缓存历史。并发读取均失败时由实际 Promise 的首个拒绝决定错误；模型标记错误来源，底层异常消息仍由存储实现决定。URL、UUID、OS 读取和 Promise 调度是模型的运行时输入。遥测对照解析固定的 Web bundle 并执行两个原始禁用表达式。[差分入口](account-identity-compare.cjs)
+
+### 账号 RPC 与状态订阅（P1、D2）
+
+固定账号包有 12 个远程端点。Typert 导出的端点和源码模式下实际装饰器登记的端点逐项对照，包括方法别名、调用模式、业务参数个数以及取消参数。对来自这张表的注册和回退，`account/watch` 只会调到 `watchState`，它的唯一实参是网关提供的 signal。定理覆盖任意长度的安装、卸载历史，包括同批次中无关端点和未成功的注册。私有 Host 会话快照、设备身份、推理用的请求凭据这三个方法均不在该账号表中。直接具名调用中，账号服务的设备身份读取会使用 Host 快照，Desktop Host 的订阅会在父进程仍连接时通过 IPC 发布快照。tool-cordis 的 API 目录另有该方法的签名文本。动态插件权限及 Desktop 的后续转发需要独立分析。[网关与状态定理](AccountWatch.lean) · [Desktop 订阅源码](../../upstream/apps/desktop-host/src/platform-session.ts) · [Desktop 父进程发布入口](../../upstream/apps/desktop-host/src/index.ts)
+
+远程状态读取返回存储状态、当前登录尝试及平台的 usage 和 top_up 链接。credential-stored 表示记录通过存储格式校验；单凭这条状态无法推出签发方匹配或服务器接受了 token。没有记录时，状态会隐去已成功的尝试。暂时公开的 authorizeUrl 来自登录进度；更新未带该字段时它会从下一份视图中移除。状态订阅忽略纯身份通知，合并同批通知时保留 credentials-changed。读取期间若凭据生命周期已更换、用户取消或账号服务关闭，成功读到的旧视图会被丢弃。读取本身失败时错误先行结束流。固定公开登录视图（含服务器提供的浏览器 URL）、事件及调度，只要每次存储读取的分类相同，替换凭据保持整个有限观察序列、读取次数及错误类别相同。原始存储异常的文本、URL 查询内容以及其他包间接调用 Host 服务不在这条定理的观察范围内。[账号状态源码](../../upstream/packages/account/deepseek-account/src/index.ts) · [差分对照](account-watch-compare.cjs)
+
+对照执行了 Typert 原分析器的装饰器与类型符号识别、调用模型构造、原 emitter 的远程方法表生成及运行时描述符装配，再将结果交给注册表和网关。差分使用真实账号类的方法和标准装饰器，同时比较源码模式、严格描述符注册成功和卸载后的行为。用于描述符路由的实验提供占位的载荷 codec、空 lookup 表和包准入结果；载荷编码、完整工作区编译及所有其他服务的注册行为不由该实验验证。订阅对照在存储 readRecord 处控制暂停和恢复，直接执行真实 getState、watchState、观察循环及登录进度更新。[Typert 对照适配](account-typert-fixture.cjs) · [AST 提取](extract-account-watch.cjs)

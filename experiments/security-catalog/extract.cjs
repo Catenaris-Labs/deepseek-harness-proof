@@ -917,6 +917,9 @@ assert.equal(decl(normKey,"LEGAL_API_KEY").initializer.getText(),String.raw`/^[\
 assert.equal(decl(decl(normKey,"normalizeApiKey"),"value").initializer.getText(),"raw.trim()");
 require("./extract-web-payload.cjs")({ts,decl,call,field,sendSearch,searchProvider,searchOptions,transport:apiTransport,
   write:content=>fs.writeFileSync(path.join(out,"WebRequestData.lean"),content)});
+require("./extract-pi-invocation.cjs")({ts,pi,decl,only,call,field,
+  writeDefaults:s=>fs.writeFileSync(path.join(out,"PiToolDefaults.lean"),s),
+  write:s=>fs.writeFileSync(path.join(out,"PiInvocationProgram.ts"),s)});
 require("./extract-downlink.cjs")({ts,dsh,decl,only,call,field,
   write:s=>fs.writeFileSync(path.join(out,"DownlinkWire.lean"),s),
   writeProgram:s=>fs.writeFileSync(path.join(out,"DownlinkProgram.ts"),s)});

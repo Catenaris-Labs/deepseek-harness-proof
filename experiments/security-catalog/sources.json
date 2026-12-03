@@ -87,5 +87,14 @@
   "dsh:packages/client/connection/src/index.ts": "ff3ae02f2f0e151822d7a1be9a0678f09c6a677df40e6dded84607aa2f74f72f",
   "dsh:packages/api/gateway/src/stream-server.ts": "245c2e454c2e499e7c2058acbd29f86cfd3e1497984830293b5e0c2cc9b0a8ef",
   "dsh:packages/util/deque/src/index.ts": "6dd9b24cc99aeeffb1e70c880306d76ced4a3b769dbd2131d7f129fa8a6649e7",
-  "dsh:packages/api/gateway/src/client/stream-client.ts": "95e5a8d6eeb08c10023472aeeb753d75f73d85005d9d216126b8f93630438534"
+  "dsh:packages/api/gateway/src/client/stream-client.ts": "95e5a8d6eeb08c10023472aeeb753d75f73d85005d9d216126b8f93630438534",
+  "pi:packages/coding-agent/src/core/nested-tool-calls.ts": "15b0d9d5b24df2add64e7347b4f904c1948f97a0dd6512eb4f7de7884a9286b7",
+  "pi:packages/ai/src/utils/validation.ts": "78675918c09c649aba19b6d268cc07aacb25629351ae2950d18d5b3d282867ad",
+  "pi:packages/coding-agent/src/core/tools/tool-definition-wrapper.ts": "dcc1e90f646f4feff9dea53b5b22fe05f898a379b5b494b23a338a74c5247519",
+  "pi:packages/coding-agent/src/core/extensions/wrapper.ts": "7783d9e41dcb99fd10ebdd4e3d7aa4cef84fcf387f42be95265a5b7f6dcee14b",
+  "pi:packages/coding-agent/src/core/sdk.ts": "d18b0596f8f5e6e6d16054e05df0a6f781dbef9c3de8635b4fb3290c743ec08e",
+  "pi:packages/coding-agent/src/core/tools/index.ts": "3c66ea1e03530fb85436ee639f35add8bf72718ac6e76b738a1f41be58a2b472",
+  "pi:packages/coding-agent/src/core/mcp-servers.ts": "68a6dbcb43b6cf1baf284c375a1ba2c96d99bc6af8b355c963664b55666ef450",
+  "pi:packages/schema/src/": "c670b7a4ce4b479c72b3258208571117c9df8eb2ad40385fa814c9b602e0f13c",
+  "pi:packages/coding-agent/src/core/virtual-models.ts": "dd836e0623b57bba55fa99b73738427e089a80599a45acc86d7b28219fa26519"
 }

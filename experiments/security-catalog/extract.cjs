@@ -1009,3 +1009,6 @@ require("./extract-prompt-checkpoint.cjs")({ts,dsh,only,call,lower,
 
 require("./extract-log-scan.cjs")({ts,dsh,only,lower,
   write:s=>fs.writeFileSync(path.join(out,"LogScanProgram.ts"),s)});
+
+require("./extract-account-route.cjs")({ts,dsh,decl,only,call,field,lower,
+  write:s=>fs.writeFileSync(path.join(out,"AccountRouteProgram.ts"),s)});

@@ -2,22 +2,9 @@
 // generator, gateway, resource policy, queue and deque, entirely in memory.
 const assert=require("node:assert/strict");
 const [compiler,dsh,out]=process.argv.slice(2);
-const {file,load,methods,declarations}=require("./source-fixture.cjs")(compiler,dsh);
-const {ts,only,decl}=require("../lemmascript-catalog/source.cjs")(compiler);
 const {literal:L,oracle}=require("./oracle.cjs");
-const gw=file("api/gateway/src/index.ts"), raw=file("api/gateway/src/access.ts");
 const {Policy}=require("./gateway-fixture.cjs")(compiler,dsh);
-const classNode=(src,k)=>only(src,n=>ts.isClassDeclaration(n)&&n.name?.text===k);
-const deque=file("util/deque/src/index.ts");
-const Deque=load(declarations(deque,["MIN_CAPACITY"])+"\n"+classNode(deque,"Deque").getText(),"Deque");
-const Queue=load(classNode(gw,"RemoteEventQueue").getText(),"RemoteEventQueue",{Deque});
-const isRemoteJsonValue=load(declarations(file("typert/protocol/src/json-value.ts"),["isRemoteJsonValue","visitJsonValue"]),"isRemoteJsonValue");
-const helpers=load(declarations(gw,["isObject","isPlainObject","requireInteractions","assertPeerLive","assertRemoteEventFrame","assertRemoteEventName"]),
-  "({isObject,isPlainObject,requireInteractions,assertPeerLive,assertRemoteEventFrame})",{isRemoteJsonValue,TypertGatewayError:Error});
-const eventResources=load(declarations(raw,["GLOBAL","read","collect","eventResources"]),"eventResources");
-const streamProto=file("api/gateway/src/stream-protocol.ts");
-const endpoint=decl(streamProto,"REMOTE_EVENT_STREAM_ENDPOINT").initializer.text;
-const ready=load(declarations(streamProto,["REMOTE_EVENT_STREAM_READY"]),"REMOTE_EVENT_STREAM_READY");
+const {gateway,peer,Queue,endpoint}=require("./event-source-fixture.cjs")(compiler,dsh);
 const tick=()=>new Promise(r=>setImmediate(r));
 const json=x=>"(json "+L(JSON.stringify(x))+")";
 const definitions=["open EventFeed Lean","private def json (s : String) := (Json.parse s).toOption.getD Json.null",
@@ -25,18 +12,6 @@ const definitions=["open EventFeed Lean","private def json (s : String) := (Json
   'private def access (kind : String) (avail : Bool) (ids : List String) (act : String) : Access := {kindNow := kind,available := avail, permissions := fun _ r => if ids.contains (r.id.getD "global") then some [⟨r.kind,Remote.idKey r.id,#[act],false,false,"allow"⟩] else some []}',
   'private def readView : EventFeed.Read → Json | .item v => Json.arr #[toJson "item",v] | .stop => toJson "stop" | .wait => toJson "wait"'];
 const check=oracle(out,"EventFeedObservations","EventFeed",definitions);
-function gateway(draws){
-  const issue=()=>{assert.ok(draws.length,"fixture UUID source exhausted");return draws.shift();};
-  const Gateway=methods(gw,["openWireStream","openRemoteEvents","broadcastRemoteEvent","removeRemoteEventClient","removeRemoteEventDelivery","deliverRemoteEvent"],
-    {...helpers,eventResources,randomUUID:issue,REMOTE_EVENT_STREAM_ENDPOINT:endpoint,REMOTE_EVENT_STREAM_READY:ready,
-      RemoteEventQueue:Queue,TypertGatewayError:Error,releaseUplink(){}});
-  return Object.assign(new Gateway(),{remoteEventClients:new Map(),pendingRemoteEvents:new Map(),
-    remoteEvents:{host:"local",lifetime:new AbortController()},ctx:{}});
-}
-function peer(role,interactions="answer"){
-  const lifetime=new AbortController();
-  return {id:"same-label",principal:{kind:role,id:"same-label"},interactions,signal:lifetime.signal,lifetime};
-}
 async function open(g,p,data){
   const carrier=new AbortController();
   const stream=await g.openWireStream(endpoint,data,[],p,carrier.signal,carrier);

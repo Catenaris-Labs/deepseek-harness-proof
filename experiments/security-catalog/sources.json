@@ -86,5 +86,6 @@
   "dsh:packages/client/connection/src/api-path.ts": "8d420a69c9e80584818433e3d909f09e9be13bc9a9d6a5be3bb02c427c328934",
   "dsh:packages/client/connection/src/index.ts": "ff3ae02f2f0e151822d7a1be9a0678f09c6a677df40e6dded84607aa2f74f72f",
   "dsh:packages/api/gateway/src/stream-server.ts": "245c2e454c2e499e7c2058acbd29f86cfd3e1497984830293b5e0c2cc9b0a8ef",
-  "dsh:packages/util/deque/src/index.ts": "6dd9b24cc99aeeffb1e70c880306d76ced4a3b769dbd2131d7f129fa8a6649e7"
+  "dsh:packages/util/deque/src/index.ts": "6dd9b24cc99aeeffb1e70c880306d76ced4a3b769dbd2131d7f129fa8a6649e7",
+  "dsh:packages/api/gateway/src/client/stream-client.ts": "95e5a8d6eeb08c10023472aeeb753d75f73d85005d9d216126b8f93630438534"
 }

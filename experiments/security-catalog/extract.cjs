@@ -926,6 +926,18 @@ assert.equal(decl(normKey,"LEGAL_API_KEY").initializer.getText(),String.raw`/^[\
 assert.equal(decl(decl(normKey,"normalizeApiKey"),"value").initializer.getText(),"raw.trim()");
 require("./extract-web-payload.cjs")({ts,decl,call,field,sendSearch,searchProvider,searchOptions,transport:apiTransport,
   write:content=>fs.writeFileSync(path.join(out,"WebRequestData.lean"),content)});
+pinnedText("pi:package-lock.json");
+const openaiRoot = require("./pi-transport-dependency.cjs")(piRoot,"openai");
+const undiciRoot = require("./pi-transport-dependency.cjs")(piRoot,"undici");
+for (const name of ["ai/catalog/families/deepseek","ai/src/utils/model-operations","ai/src/utils/abort",
+    "ai/src/utils/headers","ai/src/utils/identity"]) pi(name+".ts");
+require("./extract-pi-redirect.cjs")({pi,ts,decl,only,
+  sdk:file=>parse(fs.readFileSync(path.join(openaiRoot,"src",file),"utf8")),
+  undici:file=>parse(fs.readFileSync(path.join(undiciRoot,file),"utf8")),
+  write:s=>fs.writeFileSync(path.join(out,"PiRedirectProgram.ts"),s)});
+require("./extract-pi-deepseek.cjs")({pi,ts,decl,only,field,call,
+  sdk:file=>parse(fs.readFileSync(path.join(openaiRoot,"src",file),"utf8")),
+  write:s=>fs.writeFileSync(path.join(out,"PiDeepSeekProgram.ts"),s)});
 require("./extract-pi-extensions.cjs")({ts,pi,decl,only,call,lower,write:s=>fs.writeFileSync(path.join(out,"PiExtensionProgram.ts"),s)});
 require("./extract-pi-trust.cjs")({ts,pi,decl,only,call,lower,trustDefault,
   write:s=>fs.writeFileSync(path.join(out,"PiTrustProgram.ts"),s)});

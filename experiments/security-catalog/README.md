@@ -18,6 +18,8 @@
 
 使用本仓库的 DSH 子模块和已构建的 LemmaScript 提交 `a3eee9168434d7dec79447e00fcb70d2682d4c0a`，Lean 4.34.0。将 lean 和 lake 加入 PATH，PI_ROOT 指向 Pi 提交 `cf9b1ba2afff889d676cfe76a87357bf5478f171` 的源码根目录。
 
+Pi 的推理与重定向对照使用其锁文件中的 OpenAI SDK 7.59.0 和 Undici 8.12.4。安装 Pi 工作区依赖后可直接复查；独立解包时，将 PI_OPENAI_ROOT 和 PI_UNDICI_ROOT 分别指向含 package.json 的包目录。检查器验证所用实现和建模源码的内容哈希。
+
 HTTP 路由对照还会加载 DSH 锁文件指定的 Zod 4.6.6。已安装 DSH 工作区依赖时脚本从 connection 包解析它。单独准备依赖时，可通过 DSH_ZOD_ROOT 指向同版本、含 package.json 的包目录。
 
 ```sh
@@ -302,3 +304,11 @@ D2 的可观察量包括是否发送，以及请求的 URL、HTTP 方法、逻�
 `launch_import_authority` 连接了从信任决策到顶层动态导入的两趟加载。假定默认全局配置、无额外信任覆盖或扩展信任决定、没有该目录的缓存，且两次资源探测均发现受保护资源。对任意项目包和显式项目路径的展开结果、任意候选排列与缓存，若某次实际发起的导入无法由用户级候选或默认内置候选解释，则需要已保存的肯定决定，或没有已保存决定时用户当次同意。未获信任时改变项目声明和自动发现列表不会改变提交的路径。用户配置可以自行指向项目文件，目录名称本身不能确定授权来源。
 
 源码对照执行设置管理器、信任决定、包管理器的本地文件来源、两趟资源加载、文件与内置分派以及模块缓存。主定理把包展开结果和路径解析抽象为输入。单次模块定理允许异步导入期间缓存代际改变，并验证过期令牌无法把结果写回缓存。批量导入定理固定一次加载中的路径解析函数、缓存代际和按路径给出的导入结果。动态导入器、扩展内部的依赖导入、第三方代码副作用和磁盘文件身份在验证边界之外。[Lean 定理](PiExtensions.lean) · [源码投影](extract-pi-extensions.cjs) · [差分入口](pi-extension-compare.cjs)
+
+### Pi 的 DeepSeek 推理凭据
+
+范围为 Pi 内置目录声明的 `deepseek-flash` 和 `deepseek-v4-pro`，默认 CLI、普通 API key 认证、无自定义 headers、扩展请求处理器、Fetch 或 SDK 环境配置覆盖。固定地址结论要求运行时实际选中的描述仍使用内置 baseUrl 及默认请求头。CLI 支持较新的远程目录和已缓存目录覆盖同类型、同 ID 的条目。目录选择定理给出后写条目的优先级。凭据存储按 provider ID 查询。非空存储密钥优先，记录缺失或密钥为空时尝试 `DEEPSEEK_API_KEY`；若存储读取报错或记录类型不受支持，则停止。CLI 经 ModelRuntime.streamSimple 进入 prepareRequest，按所选 provider 解析凭据并交给适配器。无扩展处理器时，SDK 的请求头和正文回调原样返回输入。SDK 将认证头交给 Headers 规范化，合法值随 `POST https://api.deepseek.com/chat/completions` 发出。SDK 内部重试数为零。Pi 的每次外层重试重新调用同一客户端和请求参数，定理对任意自然数重试额度成立。
+
+`all_retries_and_redirects_bind_credential` 将已选凭据接到默认 Fetch 的重定向循环。对获准继续的 HTTP(S) 请求，只有协议、主机和有效端口都相同才保留认证头。一旦删除，即使后续返回初始源也不会恢复。新的 Pi 重试可在初始地址重新附上凭据。同源 307 可改变路径、保留方法与正文。对请求体，投影检查构造参数的函数和接收完整 options 的辅助函数，提取可读的七个选项字段。固定公开的转录、模型、这些字段、兼容设置和缓存输入，替换认证密钥不会改变 JSON 正文。转发记录的数量和公开字段还以相同的外部响应、退避和取消结果为前提。
+
+差分运行 Pi 的鉴权与请求构造代码、锁定的真实 SDK，以及 CLI 安装的 Undici Fetch。转录转换和采样解析提供公开输入，网络响应来自禁用外部连接的 MockAgent。对照包括存储拒绝、请求头校验失败、重试配额、跨源后返回、同源端口规范化和 20 次重定向上限。Lean 将 WHATWG URL 解析及后续网络准入作为边界，属性针对请求目标源；DNS、代理、TLS 对端、第三方 SDK 钩子与服务端行为需独立验证。OAuth 表单不在本组的 bearer header 结论中。[首跳与重试](PiDeepSeek.lean) · [逐跳传输](PiRedirect.lean) · [SDK 差分](pi-deepseek-compare.cjs) · [Fetch 差分](pi-redirect-compare.cjs)

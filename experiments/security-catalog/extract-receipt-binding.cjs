@@ -1,0 +1,38 @@
+const assert=require("node:assert/strict");
+module.exports=function({ts,dsh,decl,only,call,lower,write}) {
+  const file=dsh("client/file-upload/src/index.ts"),commands=dsh("api/session-controller/src/commands.ts");
+  const method=(tree,name)=>only(tree,n=>ts.isMethodDeclaration(n)&&n.name.getText()===name);
+  const compact=n=>n.getText().replace(/\s+/g,"");
+  const guard=only(file,n=>ts.isClassDeclaration(n)&&n.name?.text==="PromptFileBindingGuard");
+  assert.equal(compact(method(guard,"commit").body),"{this.settled=true}");
+  const dispose=guard.members.find(n=>n.name?.getText()==="[Symbol.dispose]");
+  assert.equal(compact(dispose.body),"{if(this.settled)returnthis.settled=truethis.rollback()}");
+  const bind=method(file,"bindPrompt"),stmts=bind.body.statements;
+  assert.equal(compact(stmts[0]),"conststaged=this.stagedFiles.get(agent.session)");
+  const snapshot=call(bind,"receiptIds.map").arguments[0].body;
+  assert.deepEqual(snapshot.statements.map(compact),["constupload=staged?.get(receiptId)","if(upload===undefined)throwfileNotStaged()","return{upload,previous:upload.requestId}"]);
+  assert.equal(compact(stmts[2]),"for(const{upload}ofbound)upload.requestId=requestId");
+  assert.equal(compact(stmts[3]),"returnnewPromptFileBindingGuard(()=>{for(const{upload,previous}ofbound){if(previous===undefined)deleteupload.requestIdelseupload.requestId=previous}})");
+  const retire=method(file,"retire");
+  assert.equal(compact(call(retire,"this.stagedFiles.get").arguments[0]),"session");
+  const matches=only(retire,n=>ts.isIfStatement(n)&&compact(n.expression)==="upload.requestId===requestId");
+  assert.equal(compact(matches.thenStatement),"staged.delete(receiptId)");
+  const observer=method(file,"observeSessionEvent").body.statements;
+  const parts=decl(commands,"resolvePromptFileReceipts"),mapping=call(parts,"content.map").arguments[0].body.statements;
+  assert.deepEqual(mapping.map(compact).slice(0,2),["if(part.type!=='file')returnpart","constattachment=staged(part.receiptId)"]);
+  assert.equal(compact(mapping.at(-2)),"receiptIds.add(part.receiptId)");
+  assert.equal(compact(mapping.at(-1)),"returnattachment");
+  const prompt=method(commands,"prompt"),admit=decl(prompt,"admit").initializer;
+  assert.equal(compact(call(prompt,"resolvePromptFileReceipts").arguments[1]),"receiptId=>this.ctx.fileUploads.resolve(agent,receiptId)");
+  assert.equal(compact(call(admit,"this.ctx.fileUploads.bindPrompt").parent.parent.parent),
+    "usingbinding=this.ctx.fileUploads.bindPrompt(agent,admission.receiptIds,request.requestId)");
+  const bindAt=call(admit,"this.ctx.fileUploads.bindPrompt"),deliver=call(admit,"agent.followup"),commit=call(admit,"binding.commit");
+  assert.ok(call(admit,"this.ctx.attachments.admitPromptContent").end<bindAt.getStart()&&bindAt.end<deliver.getStart()&&deliver.end<commit.getStart());
+  const code=[];
+  const add=(n,args,expr)=>code.push("function "+n+"("+args+"): boolean { return "+expr+"; }");
+  add("rbPassthrough","tag: string",lower(mapping[0].expression,{"part.type":"tag"}));
+  add("rbSkipEvent","tag: string, source: string, hasId: boolean",lower(observer[0].expression,{"event.type":"tag","event.data.source.kind":"source","'rpcId' in event.data.source":"hasId"}));
+  add("rbStringId","kind: string",lower(observer[1].expression,{"typeof event.data.source.rpcId":"kind"}));
+  add("rbRetireMatch","assigned: boolean, owner: string, request: string","assigned && ("+lower(matches.expression,{"upload.requestId":"owner","requestId":"request"})+")");
+  write(code.join("\n")+"\n");
+};

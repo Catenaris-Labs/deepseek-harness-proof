@@ -459,3 +459,11 @@ FileUploads 把 POST /api/session/uploadFileBinary 注册为 streaming 精确路
 绑定先保存每个对象原有的 requestId，再逐一写入。发送成功就提交。发送同步抛错时，守卫恢复捕获对象的旧值；若发送期间已撤销某个回执，回滚不会把它放回索引。Session 收到带字符串 rpcId 的用户来源 user/message 事件时，删除当前绑定到该请求的条目。释放 Session 会清除它的回执索引。对任意有限操作历史，只保留目标 Session 的操作即可还原其状态，即使另一 Session 复用了相同的公开 ID。[会话投影与回滚定理](ReceiptBinding.lean)
 
 LemmaScript 翻译从固定源码 AST 取出的分支条件。提取器还核对绑定、回滚、更改索引与调用的若干关键语句和顺序。Lean 手写对象身份、可变索引、守卫快照和提示词控制流。模型将附件服务返回值、Agent 存活读数、重复请求读数及发送回调的效果作为输入；结论覆盖至发送调用和守卫结算。差分执行固定源码的回执登记、事件监听、解析、绑定守卫与提示词控制器，通过内存替身提供外部服务。328 项观察包含相同 ID 的两个 Session、绑定途中遇到缺失 ID、异步等待期间更换对象、发送期间撤销、重试以及失败后的回滚。[源码提取](extract-receipt-binding.cjs) · [差分检查](receipt-binding-compare.cjs)
+
+### 默认 Web 提示词的重复受理凭证（O1、O3）
+
+SessionCommandController 在每个 Session 对象上缓存三个值：已经读到的日志位置、见过的消息 ID、认得的请求 ID。新事件按顺序处理。只看 agent/inbox/spliced 的 inserted 部分和 user/message 的消息。一个消息 ID 第一次出现就占住位置，即使它来自继承历史、缺少 rpcId 或来源是工具。只有第一次出现的那条消息已越过继承前缀，来源为 user 或 retry 且带 rpcId，才登记相应请求。之后移除或重新插入该消息，都不会改变它第一次出现时的归属。[源码条件与遍历顺序](extract-prompt-history.cjs)
+
+Lean 给出了请求命中的充要条件，还证明只追加的同一日志按任意批次分段查询，与一次冷扫描结果相同。把这些读数接入提示词控制器后，非空请求返回 accepted 而本次没有调用发送，必能在该 Session 的历史中找到满足首次出现条件的消息。这个结论覆盖入场、进入准入、附件服务返回后和异常处理四个检查点。它要求继承边界固定；“见过请求”的证据是内存会话日志中的事件，对模型是否执行、是否完成、是否已刷盘均无承诺。[历史索引与控制器组合定理](PromptHistory.lean)
+
+差分使用固定源码的 hasPromptRequest、prompt、seq 和 snapshotEvents。内存夹具提供追加日志、外部附件服务及发送回调，按每次查询比较游标、消息集合、请求集合，同时比较实际受理结果与发送次数。覆盖继承历史、复用消息 ID、缺少 rpcId、单批多条、跨会话同名、不同读数时序和异常回查。[差分检查](prompt-history-compare.cjs)

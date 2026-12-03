@@ -1000,3 +1000,6 @@ require("./extract-raw-upload.cjs")({ts,dsh,decl,only,call,lower,
 
 require("./extract-receipt-binding.cjs")({ts,dsh,decl,only,call,lower,
   write:s=>fs.writeFileSync(path.join(out,"ReceiptBindingProgram.ts"),s)});
+
+require("./extract-prompt-history.cjs")({ts,dsh,only,call,lower,
+  write:s=>fs.writeFileSync(path.join(out,"PromptHistoryProgram.ts"),s)});

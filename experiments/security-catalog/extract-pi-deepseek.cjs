@@ -42,6 +42,12 @@ module.exports = ({pi,sdk,ts,decl,only,field,call,write}) => {
   check(decl(auth,"readCredential"),"credentials.read(providerId,{signal})");
   const helper=decl(pi("ai/src/auth/helpers.ts"),"envApiKeyAuth");
   check(helper,"if(credential?.key)","apiKey:credential.key","for(constenvVarofenvVars)","awaitctx.env(envVar)","if(value)return{auth:{apiKey:value},source:envVar}");
+  check(decl(catalog,"remoteModels"),"entry&&isNewer(entry.lastModified,localGeneratedAt)?entry.models:[]");
+  const newer=decl(catalog,"isNewer").body.statements[0].expression;
+  assert.equal(compact(newer),"localGeneratedAt===undefined||(lastModified!==undefined&&lastModified>localGeneratedAt)");
+  check(decl(catalog,"withRemoteCatalog"),
+    "remoteModels(stored,localGeneratedAt).filter((model)=>model.provider===provider.id)",
+    "dynamicModels=restored","if(!context.allowNetwork||context.signal.aborted)return");
   const adapter=pi("ai/src/api/openai-completions.ts");
   check(decl(adapter,"createClient"),"apiKey,baseURL:model.baseUrl,","defaultHeaders:headers");
   check(decl(adapter,"getClientApiKey"),"if(apiKey)returnapiKey;");
@@ -104,6 +110,10 @@ module.exports = ({pi,sdk,ts,decl,only,field,call,write}) => {
   write([line("piDsScheme","","string",JSON.stringify(target.protocol)),
     line("piDsHostname","","string",JSON.stringify(target.hostname)),line("piDsPort","","string",JSON.stringify(target.port)),
     line("piDsResource","","string",JSON.stringify(target.pathname)),line("piDsModels","","string[]",JSON.stringify(names)),line("piDsProvider","","string",JSON.stringify(provider)),
+    line("piDsBase","","string",JSON.stringify(base)),
+    line("piDsCatalogIsNewer","hasLocal: boolean, builtinStamp: number, hasStamp: boolean, stamp: number","boolean",
+      newer.getText().replace("localGeneratedAt === undefined","!hasLocal")
+        .replace("lastModified !== undefined","hasStamp").replace("lastModified > localGeneratedAt","stamp > builtinStamp")),
     line("piDsBodyOptions","","string[]",JSON.stringify([...reads].sort())),
     line("piDsEnv","","string",JSON.stringify(vars[0])),line("piDsUrl","","string",JSON.stringify(base)+' + '+post.arguments[0].getText()),
     line("piDsVerb","","string",JSON.stringify(verb)),line("piDsContentType","","string",JSON.stringify(contentType)),

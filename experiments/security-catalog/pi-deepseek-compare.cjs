@@ -40,7 +40,7 @@ function prepare(manager,model,options) {
   const runtime=Object.assign(new Runtime(),{models:manager,config:{getProvider:()=>undefined},extensionProviders:new Map()});
   return runtime.prepareRequest(model,buildRequestOptions({...options,onPayload:transformProviderPayload}));
 }
-const {mergeModels}=get(core("remote-catalog-provider"),["mergeModels"],operations);
+const {mergeModels,withRemoteCatalog}=get(core("remote-catalog-provider"),["mergeModels","isNewer","remoteModels","withRemoteCatalog"],operations);
 const family=get(ai("catalog/families/deepseek"),["DEEPSEEK_COMPAT","DEEPSEEK_V4_THINKING_LEVEL_MAP","DEEPSEEK_V4_FLASH_THINKING_LEVEL_MAP"]);
 const {MODELS}=get(ai("catalog/providers/deepseek"),["MODELS"],family);
 const helpers=get(ai("src/auth/helpers"),["envApiKeyAuth"]);
@@ -75,10 +75,10 @@ const str=s=>/[\u0000-\u001f]/u.test(s)?"(String.ofList ["+[...s].map(c=>"Char.o
 const opt=s=>s===undefined?"none":"(some "+str(s)+")";
 const record=v=> typeof v==="object" ? "(.key "+str(v.key)+")" : "."+v;
 const fail=(status,hint="",proceed=true)=>({status,hint,proceed});
-async function attempt(model,stored,ambient,budget,failures,text) {
+async function attempt(model,stored,ambient,budget,failures,text,catalog) {
   const reads=[],envReads=[],packets=[],grants=[];
   // Other slots deliberately have valid-looking, different values.
-  const manager=Object.assign(new Models(),{providers:new Map([[provider.id,provider]]),credentials:{read:async id=>{
+  const manager=Object.assign(new Models(),{providers:new Map([[provider.id,catalog?.provider??provider]]),credentials:{read:async id=>{
     reads.push(id);
     if(stored==="readError") throw new Error("fixture store read failed");
     if(id!==provider.id) return {type:"api_key",key:"unrelated-slot"};
@@ -125,7 +125,10 @@ async function attempt(model,stored,ambient,budget,failures,text) {
   checks.observe("("+chosen+".map Grant.source).toArray",grants.map(g=>g.source));
   checks.observe("("+chosen+".map (fun g => (g.key.toList.map Char.toNat).toArray)).toArray",grants.map(g=>g.bytes));
   const fs="["+failures.map(f=>"⟨true,some "+f.status+","+L(f.hint)+","+f.proceed+"⟩").join(",")+"]";
-  const term="dispatch "+L(model.id)+" "+L(body)+" "+store+" "+env+" "+budget+" "+fs;
+  const prefix=catalog
+    ? 'catalogDispatch (fun base => some (base ++ "/chat/completions")) '+L(model.id)+" "+L(body)+" "+catalog.args
+    : "dispatch "+L(model.id)+" "+L(body);
+  const term=prefix+" "+store+" "+env+" "+budget+" "+fs;
   checks.observe("(("+term+").map wireFields).toArray",packets);
   // Preserve the successful/failed distinction, including rejected HTTP credentials.
   checks.observe("(firstHop "+L(model.id)+" "+L(body)+" "+store+" "+env+").isSome",packets.length>0);
@@ -139,6 +142,27 @@ async function run(){
       const selected=mergeModels([m],overlays).find(x=>x.id===m.id);
       const entries=overlays.map(x=>"("+L(x.id)+","+L(x.name)+")").join(",");
       checks.observe("catalogField "+L(m.id)+" "+L(m.name)+" ["+entries+"]",selected.name);
+    }
+    // Restore through the shipped provider wrapper. Every candidate stays on the same mock origin.
+    // Only the public path varies so the actual descriptor used by the SDK is observable.
+    const base=m.baseUrl;
+    for(const localStamp of [undefined,10]) for(const stamp of [undefined,9,10,11]) {
+      const entries=[
+        {...m,baseUrl:base+"/v1"},
+        {...m,baseUrl:base+"/v2"},
+        {...m,type:"image",baseUrl:base+"/image"},
+        {...m,id:m.id+"-other",baseUrl:base+"/other"},
+        {...m,provider:"other",baseUrl:base+"/provider"}
+      ];
+      const wrapped=withRemoteCatalog(provider,"https://catalog.invalid",localStamp);
+      await wrapped.refreshModels({stored:{lastModified:stamp,models:entries},allowNetwork:false,
+        signal:new AbortController().signal,publish:async change=>{change.update();return true;}});
+      const selected=wrapped.getModels().find(x=>x.id===m.id);
+      const stampTerm=n=>n===undefined?"none":"(some "+n+")";
+      const args=stampTerm(localStamp)+" "+stampTerm(stamp)+" ["+entries.map(e=>
+        "⟨"+L(e.provider)+","+operations.isModelType(e,"chat")+","+L(e.id)+","+L(e.baseUrl)+"⟩").join(",")+"]";
+      checks.observe("restoredBase "+L(m.id)+" "+args,selected.baseUrl);
+      await attempt(selected,{key:"fixture-value"},undefined,1,[fail(503)],"public catalog turn",{args,provider:wrapped});
     }
     for(const stored of ["absent","other","readError",{key:""},{key:"stored-value"},{key:"  padded "},
       {key:"line\nbreak"},{key:"λ"},{key:"café"}]){

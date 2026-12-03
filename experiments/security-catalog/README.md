@@ -307,7 +307,7 @@ D2 的可观察量包括是否发送，以及请求的 URL、HTTP 方法、逻�
 
 ### Pi 的 DeepSeek 推理凭据
 
-范围为 Pi 内置目录声明的 `deepseek-flash` 和 `deepseek-v4-pro`，默认 CLI、普通 API key 认证、无自定义 headers、扩展请求处理器、Fetch 或 SDK 环境配置覆盖。固定地址结论要求运行时实际选中的描述仍使用内置 baseUrl 及默认请求头。CLI 支持较新的远程目录和已缓存目录覆盖同类型、同 ID 的条目。目录选择定理给出后写条目的优先级。凭据存储按 provider ID 查询。非空存储密钥优先，记录缺失或密钥为空时尝试 `DEEPSEEK_API_KEY`；若存储读取报错或记录类型不受支持，则停止。CLI 经 ModelRuntime.streamSimple 进入 prepareRequest，按所选 provider 解析凭据并交给适配器。无扩展处理器时，SDK 的请求头和正文回调原样返回输入。SDK 将认证头交给 Headers 规范化，合法值随 `POST https://api.deepseek.com/chat/completions` 发出。SDK 内部重试数为零。Pi 的每次外层重试重新调用同一客户端和请求参数，定理对任意自然数重试额度成立。
+范围为 Pi 内置目录声明的 `deepseek-flash` 和 `deepseek-v4-pro`，默认 CLI、普通 API key 认证、无自定义 headers、扩展请求处理器、Fetch 或 SDK 环境配置覆盖。固定地址结论要求运行时实际选中的描述仍使用内置 baseUrl 及默认请求头。CLI 支持较新的远程目录和已缓存目录覆盖同类型、同 ID 的条目。目录选择定理给出后写条目的优先级。离线恢复时，先检查缓存时间，再按 provider 和聊天类型过滤。如果缓存时间小于或等于内置时间，任意缓存内容都保留内置地址。如果缓存可用，则每次携带认证头的请求都使用 SDK 对实际选中条目的 baseUrl 构造的地址。定理以 SDK 的 URL 构造函数为参数，差分运行锁定的 SDK 检查实际 URL，包括重试。此结论针对普通 API key、相同聊天适配器和默认请求头。凭据存储按 provider ID 查询。非空存储密钥优先，记录缺失或密钥为空时尝试 `DEEPSEEK_API_KEY`；若存储读取报错或记录类型不受支持，则停止。CLI 经 ModelRuntime.streamSimple 进入 prepareRequest，按所选 provider 解析凭据并交给适配器。无扩展处理器时，SDK 的请求头和正文回调原样返回输入。SDK 将认证头交给 Headers 规范化，合法值随 `POST https://api.deepseek.com/chat/completions` 发出。SDK 内部重试数为零。Pi 的每次外层重试重新调用同一客户端和请求参数，定理对任意自然数重试额度成立。
 
 `all_retries_and_redirects_bind_credential` 将已选凭据接到默认 Fetch 的重定向循环。对获准继续的 HTTP(S) 请求，只有协议、主机和有效端口都相同才保留认证头。一旦删除，即使后续返回初始源也不会恢复。新的 Pi 重试可在初始地址重新附上凭据。同源 307 可改变路径、保留方法与正文。对请求体，投影检查构造参数的函数和接收完整 options 的辅助函数，提取可读的七个选项字段。固定公开的转录、模型、这些字段、兼容设置和缓存输入，替换认证密钥不会改变 JSON 正文。转发记录的数量和公开字段还以相同的外部响应、退避和取消结果为前提。
 

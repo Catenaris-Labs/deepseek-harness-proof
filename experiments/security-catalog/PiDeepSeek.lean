@@ -175,6 +175,56 @@ theorem every_dispatch_uses_selected_grant (model body : String) (store : String
   subst packet
   exact ((first_hop_exact ..).mp (by simpa using h)).2
 
+/-- Snapshot of an entry used by the stock offline catalog's provider and chat filters.
+    Producers normalize a legacy entry without an operation type to chat. -/
+structure CatalogEntry where
+  provider : String
+  chat : Bool
+  id : String
+  baseUrl : String
+
+def restoredBase (model : String) (localStamp cacheStamp : Option Int) (entries : List CatalogEntry) : String :=
+  if piDsCatalogIsNewer localStamp.isSome (localStamp.getD 0) cacheStamp.isSome (cacheStamp.getD 0) then
+    catalogField model piDsBase ((entries.filter (fun e => e.provider == piDsProvider && e.chat)).map
+      (fun e => (e.id,e.baseUrl)))
+  else piDsBase
+
+/-- Physical DeepSeek API-key chat, default headers and options, after a successful offline restore.
+    sdkUrl is the SDK URL constructor for the selected base and fixed chat resource. -/
+def catalogDispatch (sdkUrl : String → Option String) (model body : String) (localStamp cacheStamp : Option Int)
+    (entries : List CatalogEntry) (store : String → Record) (env : String → Option String)
+    (budget : Nat) (errors : List Failure) : List Packet := Id.run do
+  let some url := sdkUrl (restoredBase model localStamp cacheStamp entries) | return []
+  return (dispatch model body store env budget errors).map (fun p => {p with url})
+
+theorem catalog_send_uses_selected_base (sdkUrl : String → Option String) (model body : String)
+    (localStamp cacheStamp : Option Int) (entries : List CatalogEntry)
+    (store : String → Record) (env : String → Option String) (budget : Nat) (errors : List Failure) (p : Packet)
+    (sent : p ∈ catalogDispatch sdkUrl model body localStamp cacheStamp entries store env budget errors) :
+    sdkUrl (restoredBase model localStamp cacheStamp entries) = some p.url ∧
+      ∃ g, resolve store env = some g ∧ FilesTransport.headerValue ("Bearer " ++ g.key) = some p.authorization := by
+  cases url : sdkUrl (restoredBase model localStamp cacheStamp entries) with
+  | none => simp [catalogDispatch,url] at sent
+  | some addr =>
+    obtain ⟨q,h,rfl⟩ : ∃ q ∈ dispatch model body store env budget errors, {q with url := addr} = p := by
+      simpa [catalogDispatch,url] using sent
+    obtain ⟨g,hdr,granted,value,rfl⟩ := every_dispatch_uses_selected_grant _ _ _ _ _ _ _ h
+    exact ⟨rfl,g,granted,value⟩
+
+theorem stale_cache_preserves_stock_base (model : String) (builtin stamp : Int) (entries : List CatalogEntry)
+    (older : stamp ≤ builtin) : restoredBase model (some builtin) (some stamp) entries = piDsBase := by
+  simp [restoredBase,piDsCatalogIsNewer,Int.not_lt.mpr older]
+
+theorem stale_cache_sends_to_builtin_api (sdkUrl : String → Option String) (model body : String)
+    (builtin stamp : Int) (entries : List CatalogEntry) (store : String → Record) (env : String → Option String)
+    (budget : Nat) (errors : List Failure) (p : Packet) (older : stamp ≤ builtin)
+    (stock : sdkUrl piDsBase = some piDsUrl)
+    (sent : p ∈ catalogDispatch sdkUrl model body (some builtin) (some stamp) entries store env budget errors) :
+    p.url = "https://api.deepseek.com/chat/completions" := by
+  have h := (catalog_send_uses_selected_base _ _ _ _ _ _ _ _ _ _ _ sent).1
+  rw [stale_cache_preserves_stock_base _ _ _ _ older,stock] at h
+  exact (Option.some.inj h).symm
+
 def publicWire (p : Packet) := (p.url,p.verb,p.contentType,p.body)
 
 theorem sends_public_equal (p q : Packet) (h : publicWire p = publicWire q) (n : Nat) (fs : List Failure) :

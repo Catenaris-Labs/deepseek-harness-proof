@@ -1,0 +1,26 @@
+const assert = require("node:assert/strict");
+module.exports = function ({ts, tree, decl, only, call, lower, write}) {
+  const tracker = only(tree,n=>ts.isClassDeclaration(n) && n.name?.text==="ToolCallRecovery");
+  const observe = decl(tracker,"observe");
+  const cases = only(observe,ts.isSwitchStatement).caseBlock.clauses;
+  const compact = node => node.getText().replace(/\s+/g,"");
+  const byTag = new Map(cases.filter(ts.isCaseClause).map(c=>[c.expression.text,c]));
+  assert.deepEqual([...byTag.keys()],["turn/start","turn/end","step/end","assistant/message","tool/call","tool/result"]);
+  assert.equal(byTag.get("turn/start").statements.length,0);
+  assert.equal(byTag.get("turn/end").statements.length,0);
+  assert.equal(compact(byTag.get("step/end").statements[0]),"this.pendingCalls.clear()");
+  const set = call(observe,"this.pendingCalls.set");
+  assert.deepEqual(set.arguments.map(compact),["block.id","{turn:event.data.turn,step:event.data.step}"]);
+  const test = only(byTag.get("assistant/message"),ts.isIfStatement).expression;
+  const start = byTag.get("tool/call");
+  assert.equal(compact(call(start,"this.pendingCalls.get").arguments[0]),"event.data.callId");
+  assert.equal(compact(only(start,ts.isIfStatement)),"if(entry)entry.callSeq=event.seq");
+  const close = byTag.get("tool/result");
+  assert.equal(compact(decl(close,"callId").initializer),"event.data.message.source.callId");
+  assert.equal(compact(call(close,"this.pendingCalls.delete").arguments[0]),"callId");
+  const results=only(tracker,n=>ts.isMethodDeclaration(n) && n.name.getText()==="results"), loop=only(results,ts.isForOfStatement);
+  assert.equal(compact(loop.expression),"this.pendingCalls");
+  assert.equal(compact(loop.initializer),"const[callId,{turn,step,callSeq}]");
+  const body = lower(test,{"block.type":"tag"});
+  write("function rkToolBlock(tag: string): boolean { return "+body+"; }\n");
+};

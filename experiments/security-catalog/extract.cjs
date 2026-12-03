@@ -982,3 +982,6 @@ require("./extract-waterfall.cjs")({ts,source,dsh,decl,only,call,lower,write:s=>
 require("./extract-batch-admission.cjs")({ts,dsh,decl,only,call,lower,write:s=>fs.writeFileSync(path.join(out,"BatchAdmissionProgram.ts"),s)});
 
 require("./extract-slot-references.cjs")({ts,dsh,decl,only,call,lower,write:s=>fs.writeFileSync(path.join(out,"SlotReferencesProgram.ts"),s)});
+
+require("./extract-recovery-keys.cjs")({ts,tree:repairSrc,decl,only,call,lower,
+  write:s=>fs.writeFileSync(path.join(out,"RecoveryKeyProgram.ts"),s)});

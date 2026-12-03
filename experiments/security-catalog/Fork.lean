@@ -30,7 +30,7 @@ structure Tail where
   step : Option Nat := none
   calls : List Call := []
 
-private def register (c : Call) : List Call → List Call
+def register (c : Call) : List Call → List Call
   | [] => [c]
   | h::t => if h.id = c.id then c::t else h::register c t
 

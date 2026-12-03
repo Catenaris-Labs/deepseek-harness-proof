@@ -51,7 +51,10 @@
       "model": [
         "Unit40.followStages",
         "Unit40.observe",
-        "Unit40.FollowRules.timelines"
+        "Unit40.FollowRules.timelines",
+        "Unit40.Spec.j4_no_repeat",
+        "Unit40.Spec.j4_fixture_retained",
+        "Unit40.Spec.j4_terminal_once"
       ]
     }
   ]

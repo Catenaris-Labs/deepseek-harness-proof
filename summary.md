@@ -6,7 +6,7 @@
 
 阅读时请注意一个区别：Lean 定理证明的是模型的性质。模型和 TypeScript 实现之间没有等价性证明，两者的对应靠真实录制、内核证书和组件差分在有限输入上确立。第二部分的每一处，都是在真实实现上观察到违反规格的运行。
 
-A 档在两份固定源码上分别核对规则读法，用 trace 固定规则和代码出处，用独立 judge 检查真实输出。Q1 和无快照调用保留为待问项。#5 的 170 个原版反例中，有 39 个即使允许三个 waterfall 改写也不满足守卫契约。同一组 25 个手写注入错误，模型检出 22 个，独立 judge 检出 21 个，同时使用检出 22 个。正向修复与 side 的重复补丁另列。十个实现问题的计数不变。[方法和范围](README.zh-CN.md#22-方法) · [变异对照](docs/SMH-MUTATIONS.md)
+A 档在两份固定源码上分别核对规则读法，用 trace 固定规则和代码出处，用独立 judge 检查真实输出。Q1 和无快照调用保留为文档没说清的地方。#5 的 170 个原版反例中，有 39 个即使允许三个 waterfall 改写也不满足守卫契约。同一组 25 个手写注入错误，模型检出 22 个，独立 judge 检出 21 个，同时使用检出 22 个。正向修复与 side 的重复补丁另列。十个实现问题的计数不变。[方法和范围](README.zh-CN.md#22-方法) · [变异对照](docs/SMH-MUTATIONS.md)
 
 ---
 
@@ -14,17 +14,17 @@ A 档在两份固定源码上分别核对规则读法，用 trace 固定规则�
 
 ### 规模
 
-54 个 Lean 工程共 6,086 个定理常量，只依赖 Lean 的三个标准公理，没有 `sorry`。其中单元中手写的模型定理 733 条、规则定理 370 条，共享模型 171 条。173 条状态机精化和 33 条函数精化全部证完；函数精化都经过检查，没有一条两边按定义直接相等。[公理与身份检查](evidence/shared/check-lean-models.py) · [覆盖清单](docs/LEAN-MODEL-COVERAGE.md)
+54 个 Lean 工程共 6,098 个定理常量，只依赖 Lean 的三个标准公理，没有 `sorry`。其中单元中手写的模型定理 733 条、规则定理 377 条，共享模型 171 条。173 条状态机精化和 33 条函数精化全部证完；函数精化都经过检查，没有一条两边按定义直接相等。[公理与身份检查](evidence/shared/check-lean-models.py) · [覆盖清单](docs/LEAN-MODEL-COVERAGE.md)
 
 ### 规则即定理
 
-按 smh 的严格做法，每个单元的模型照原版 `2e39e70` 建，连同其中的 bug；修复版 `254a15c` 是模型的 `fixed` 变体。两版上模型与真实输出的差异都是 0。规格中的每条规则在 `UnitN/Spec.lean` 里写成定理，52 个单元共 370 条。在两版上都成立的规则直接证明；原版违反的规则，在原版模型上证明它的否定（25 条 `¬ 规则`，分布在 14 个单元），反例就是真实代码上复现的那次运行，同一条规则另在 `fixed` 变体上证明成立。第二部分的十个问题，就是这些被证否的规则。每条定理都由该单元的 trace 接到规则原文，只依赖三个标准公理。
+按 smh 的严格做法，每个单元的模型照原版 `2e39e70` 建，连同其中的 bug；修复版 `254a15c` 是模型的 `fixed` 变体。两版上模型与真实输出的差异都是 0。规格中的每条规则在 `UnitN/Spec.lean` 里写成定理，52 个单元共 377 条。在两版上都成立的规则直接证明；原版违反的规则，在原版模型上证伪（26 条定理，分布在 15 个单元：23 条直接是 `¬ 规则`，另 3 条证明反例运行的结果，即单元 14 的 `q4_torn_original`、单元 17 的 `window_original_fails` 和单元 32 的 `k1_original_fails`），反例就是真实代码上复现的那次运行，同一条规则另在 `fixed` 变体上证明成立。第二部分的十个问题，就是这些被证否的规则。每条定理都由该单元的 trace 接到规则原文，只依赖三个标准公理。
 
 | 问题 | 原版上证否的规则定理 |
 | --- | --- |
 | #1 | 单元 31 `i1_original_fails` `i2_original_fails`；单元 32 `k1_original_fails` `k4_original_fails` |
 | #2 | 单元 21 `r2_original_fails` `targets_original_fails` |
-| #3 | 单元 34 `f3_original_fails`；单元 35 `c1_original_fails`；单元 36 `n3_original_fails` |
+| #3 | 单元 34 `f3_original_fails` `f3_fork_original_fails`；单元 35 `c1_original_fails`；单元 36 `n3_original_fails` |
 | #4 | 单元 30 `w4_original_fails`；单元 31 `i3_original_fails`；单元 32 `k3_original_fails`；单元 33 `u4_original_fails`；单元 35 `c2_original_fails`；单元 36 `n4_original_fails` |
 | #5 | 单元 4 `a1_original_fails` `a2_original_fails` `a4_original_fails` `fields_original_fails` |
 | #6 | 单元 23 `a1_original_fails` |

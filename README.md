@@ -59,11 +59,11 @@ Our question: **does the real code keep these promises?**
 
 ### 2.2 Method
 
-The project started with hand-written Lean models of the TypeScript implementation. We organised the documentation into numbered specifications later. The following three parts explain what each kind of evidence establishes.
+The project started with hand-written Lean models of the TypeScript implementation and organised the documentation into numbered specifications later. Each model now follows the original `2e39e70`, bugs included, and the fork `254a15c` is its `fixed` variant. The following three parts explain what each kind of evidence establishes.
 
-1. **Specify the behaviour.** Rules cite an upstream manual, README, JSDoc or design note. We keep a rule for each plausible reading. When one is more demanding we mark it. Incompatible readings and undocumented behaviour remain questions for the authors. Source traces pin both the rule text and the relevant code.
+1. **Specify the behaviour.** Rules cite an upstream manual, README, JSDoc or design note. We keep a rule for each plausible reading. When one is more demanding we mark it. Incompatible readings and undocumented behaviour are listed as places where the documentation is ambiguous. Source traces pin both the rule text and the relevant code.
 2. **Check the accuracy of the model.** Give the same inputs to executable Lean and the production TypeScript probe and compare the observed fields. For larger systems, replay real events, certify finite domains and scan persisted prefixes. Mutation testing measures which deliberate changes the model comparison detects. The production models are hand translations. Neither LemmaScript nor Thales produced an executable translation of the production PTC cancellation predicate. [Translation trial](docs/SMH-TRANSLATION.md)
-3. **Check the specification.** Lean theorems quantify over model inputs. Independent executable predicates (judges) also check real outputs on the declared domains. A judge can accept several outcomes for the same input. Properties comparing two histories, such as guard monotonicity, still need a theorem or a paired test. The named ambiguity checks compare raw rejected inputs and observed results on both pinned versions. A finite run establishes exactly the cases it covered. [Rules](spec/) · [Mutation results](docs/SMH-MUTATIONS.md)
+3. **Check the specification.** Every numbered rule is a Lean theorem over the model inputs: proved where the original keeps it; where it does not, disproved on the original model with the counterexample reproduced on the real code, and proved on the `fixed` variant. Independent executable predicates (judges) also check real outputs on the declared domains. A judge can accept several outcomes for the same input. Properties comparing two histories, such as guard monotonicity, still need a theorem or a paired test. The named ambiguity checks compare raw rejected inputs and observed results on both pinned versions. A finite run establishes exactly the cases it covered. [Rules](spec/) · [Mutation results](docs/SMH-MUTATIONS.md)
 
 ### 2.3 Scope
 
@@ -88,7 +88,7 @@ The real code under test includes the tool registry, scopes, the native and PTC 
 - Unit 3: in PTC mode only `run_code` is directly callable; every sub-call goes through the full pipeline; restricted tools have no binding in the program; a restriction or same-name replacement during a program takes effect immediately.
 - Side check: model-initiated calls carry a step snapshot, so any registry change after preparation makes the call fail instead of running a different definition.
 
-These properties are proved on the Lean models (35 theorems across units 1–4; units 1–52 and side-lookup now hold 733 hand-written model theorems and 370 rule theorems, and the shared model another 171), and the scope-chain and dispatch-time models match the real outputs in the checked domains. Unit 4 compares each version with its own execution semantics. Its independent judge distinguishes the original and patched behaviour. The 2026-11-21 run with smh `67df033` detected 22 of 25 injected bugs. On the same 25 injected faults with smh `a1f8d71`, the model detects 22 and the independent judge detects 21. The combined check detects 22. The forward fix and the side probe are reported separately. [Mutation results](docs/SMH-MUTATIONS.md)
+These properties are proved on the Lean models (35 theorems across units 1–4; units 1–52 and side-lookup now hold 733 hand-written model theorems and 377 rule theorems, and the shared model another 171), and the scope-chain and dispatch-time models match the real outputs in the checked domains. Unit 4 compares each version with its own execution semantics. Its independent judge distinguishes the original and patched behaviour. The 2026-11-21 run with smh `67df033` detected 22 of 25 injected bugs. On the same 25 injected faults with smh `a1f8d71`, the model detects 22 and the independent judge detects 21. The combined check detects 22. The forward fix and the side probe are reported separately. [Mutation results](docs/SMH-MUTATIONS.md)
 
 ### 3.2 Issues found
 
@@ -135,7 +135,9 @@ A code comment shows this is intentional, but the documentation does not say so.
 
 **Observation: programmatic calls without a snapshot.** A call made outside AgentLoop without a step snapshot runs the new definition if the tool is replaced under the same name after policy has allowed it. The documentation makes no promise for such calls. Upstream currently makes them only from the experimental `cua-mcp` package.
 
-#### Open questions for the authors
+#### Where the documentation is ambiguous
+
+Here the documentation allows two readings and both builds follow only one, so these are not bugs. Each reading is written as a rule and run on the real code; which one is intended is for the authors to decide.
 
 **Q1. Should an unknown tool ever prompt for approval?** The documentation leaves the lookup order open. On both pinned versions, a policy that asks for approval can reach the approval responder for an unknown tool. The tool body never runs. The early-rejection reading rejects 600 of 21,000 inputs on each version. The dispatch-time reading accepts all 21,000. The unit 1 probe records whether the approval responder receives a request. This test does not render a browser dialog.
 
@@ -151,7 +153,7 @@ A code comment shows this is intentional, but the documentation does not say so.
 
 ### 3.3 Limitations
 
-Under the current smh workflow, all units 1–52 and side-lookup have completed every step: numbered rules with upstream sources, source traces pinned on both versions, model comparison with the real code, independent judges on both versions and three-way mutation testing with every surviving change explained. Each unit's model follows the original `2e39e70`, bugs included, and the fork `254a15c` is its `fixed` variant; every numbered rule is a Lean theorem in `UnitN/Spec.lean`, proved where it holds and, where the original breaks it, disproved on the original model with the counterexample the real code reproduces and proved on the `fixed` variant (370 rule theorems, 25 of them negations). Rules observed only through the Web or a real Host are compared and judged on the recorded observation of that suite; for the 14 units without a component entry the suite is also the implementation that mutation testing changes. [Progress by unit](docs/SMH-ALIGNMENT.md)
+Under the current smh workflow, all units 1–52 and side-lookup have completed every step: numbered rules with upstream sources, source traces pinned on both versions, model comparison with the real code, independent judges on both versions and three-way mutation testing with every surviving change explained. Each unit's model follows the original `2e39e70`, bugs included, and the fork `254a15c` is its `fixed` variant; every numbered rule is a Lean theorem in `UnitN/Spec.lean`, proved where it holds and, where the original breaks it, disproved on the original model with the counterexample the real code reproduces and proved on the `fixed` variant (377 rule theorems, 26 of them disproving a rule on the original, across 15 units). Rules observed only through the Web or a real Host are compared and judged on the recorded observation of that suite; for the 14 units without a component entry the suite is also the implementation that mutation testing changes. [Progress by unit](docs/SMH-ALIGNMENT.md)
 
 Units 1–4 establish the original gate and lookup results above. The following limits apply to those units. Later Host, PTC and concurrency checks are listed in the [specification inventory](docs/LEAN-MODEL-COVERAGE.md).
 

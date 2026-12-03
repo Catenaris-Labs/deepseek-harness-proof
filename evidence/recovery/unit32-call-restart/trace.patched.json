@@ -14,7 +14,8 @@
     "model": [
       "Unit32.recover",
       "Unit32.Rules.k1",
-      "Unit32.Spec.k1_fixed"
+      "Unit32.Spec.k1_fixed",
+      "Unit32.Spec.k1_original_fails"
     ]
   },
   {
@@ -33,7 +34,8 @@
       "Unit32.applyTurn",
       "Unit32.Rules.k4",
       "Unit32.Spec.k4_fixed",
-      "Unit32.Spec.k4_fixed_rejected"
+      "Unit32.Spec.k4_fixed_rejected",
+      "Unit32.Spec.k4_original_fails"
     ]
   },
   {
@@ -52,7 +54,9 @@
       "Unit32.predictedCards",
       "Unit32.Rules.k3",
       "Unit32.Spec.k3_fixed",
-      "Unit32.Spec.k3_fixed_recovered"
+      "Unit32.Spec.k3_fixed_recovered",
+      "Unit32.Spec.k3_original_fails",
+      "Unit32.Spec.k3_original_card"
     ]
   },
   {
@@ -161,7 +165,11 @@
       "Unit32.observeFixed",
       "Unit32.Rules.Spec",
       "Unit32.Spec.K3",
-      "Unit32.Spec.K4Rejected"
+      "Unit32.Spec.K4Rejected",
+      "Unit32.Spec.k2_fixed",
+      "Unit32.Spec.k2_original_split",
+      "Unit32.Spec.split_turn",
+      "Unit32.Spec.K2"
     ]
   }
 ]

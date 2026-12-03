@@ -14,7 +14,8 @@
     "model": [
       "Unit38.step",
       "Unit38.Spec.j1_stop_keeps_job",
-      "Unit38.Rules.j1"
+      "Unit38.Rules.j1",
+      "Unit38.Spec.j1_running_after_stop"
     ]
   },
   {
@@ -33,7 +34,11 @@
       "Unit38.beforeCrash",
       "Unit38.Spec.j2_record_survives_crash",
       "Unit38.Spec.j3_original_fails",
-      "Unit38.Rules.recordOk"
+      "Unit38.Rules.recordOk",
+      "Unit38.Spec.j2_producer_settlement_survives",
+      "Unit38.Spec.j3_original_counterexample",
+      "Unit38.Spec.j3_fixed",
+      "Unit38.Spec.j3_settled_unchanged"
     ]
   },
   {
@@ -52,7 +57,8 @@
       "Unit38.restart",
       "Unit38.retained",
       "Unit38.Spec.j4_no_live_job",
-      "Unit38.Rules.j4"
+      "Unit38.Rules.j4",
+      "Unit38.Spec.j4_follow_missing"
     ]
   },
   {

@@ -25,4 +25,4 @@ DSH_UNIT31_BASELINE=1 ./evidence/agents/unit31-same-turn-calls/run.sh --reporter
 
 **复核意见：确认。** 写入端无检查、读取端拒绝，两处代码都已核对。
 
-**规则定理。** 模型照原版建，修复版是它的 `fixed` 变体。被违反的规则在原版模型上证明为否定（或证明反例运行的结果），反例即上面在真实代码上复现的运行；同一规则在 `fixed` 变体上证明成立：单元 31 [`i1_original_fails`](../../lean/properties/agents/unit31-same-turn-calls/Unit31/Spec.lean#L29)、[`i2_original_fails`](../../lean/properties/agents/unit31-same-turn-calls/Unit31/Spec.lean#L42)；单元 32 [`k1_original_fails`](../../lean/properties/recovery/unit32-call-restart/Unit32/Spec.lean#L27)、[`k4_original_fails`](../../lean/properties/recovery/unit32-call-restart/Unit32/Spec.lean#L46)。
+**规则定理。** 模型照原版建，修复版是它的 `fixed` 变体。被违反的规则在原版模型上证明为否定（或证明反例运行的结果），反例即上面在真实代码上复现的运行；同一规则在 `fixed` 变体上证明成立：单元 31 [`i1_original_fails`](../../lean/properties/agents/unit31-same-turn-calls/Unit31/Spec.lean#L29)、[`i2_original_fails`](../../lean/properties/agents/unit31-same-turn-calls/Unit31/Spec.lean#L42)；单元 32 [`k1_original_fails`](../../lean/properties/recovery/unit32-call-restart/Unit32/Spec.lean#L27)、[`k4_original_fails`](../../lean/properties/recovery/unit32-call-restart/Unit32/Spec.lean#L59)。

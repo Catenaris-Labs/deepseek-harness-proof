@@ -6,7 +6,11 @@
     "Unit35.judge",
     "Unit35.Rules.Spec",
     "Unit35.Spec.C1",
-    "Unit35.Spec.C2"
+    "Unit35.Spec.C2",
+    "Unit35.Spec.find_start",
+    "Unit35.Spec.find_decl",
+    "Unit35.Spec.render_results",
+    "Unit35.Spec.fixed_cards"
   ],
   "entries": [
     {
@@ -17,7 +21,9 @@
         "Unit35.windowSeries",
         "Unit35.Spec.c1_fixed",
         "Unit35.Spec.c3_fixed",
-        "Unit35.Rules.Spec"
+        "Unit35.Rules.Spec",
+        "Unit35.Spec.c1_original_fails",
+        "Unit35.Spec.c3_original"
       ]
     },
     {
@@ -26,7 +32,8 @@
       "from": "export const toolDefinition: ConversationNodeDefinition<ToolState> = {",
       "model": [
         "Unit35.windowSeries",
-        "Unit35.Spec.c2_fixed"
+        "Unit35.Spec.c2_fixed",
+        "Unit35.Spec.c2_original_fails"
       ],
       "until": "}"
     },

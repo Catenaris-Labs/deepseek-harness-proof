@@ -8,7 +8,7 @@
 
 ## smh 升级后的共享模型与回放
 
-smh 锁定到 `a1f8d71`（与 `dc11554` 相比 Lean 库未变；命令行只有 `smh trace view` 改为也按带命名空间的全名查找声明，其余是文档和 skill 的重组）。下表按编译通过的精化声明列出各工程的会话投影和协议使用方。函数级精化继续检查原有的单次调用性质；状态机精化另对每条声明的输入字母表及任意长度的序列成立。实际 TypeScript 的对照范围见后面的录制与组件表。[共享会话](../lean/model/Model/Session.lean) · [共享协议](../lean/model/Model/Protocols.lean) · [检查入口](../check.sh)
+smh 锁定到 `5d52be8`（与 `a1f8d71` 相比只改了仓库链接；`a1f8d71` 与 `dc11554` 相比 Lean 库未变；命令行只有 `smh trace view` 改为也按带命名空间的全名查找声明，其余是文档和 skill 的重组）。下表按编译通过的精化声明列出各工程的会话投影和协议使用方。函数级精化继续检查原有的单次调用性质；状态机精化另对每条声明的输入字母表及任意长度的序列成立。实际 TypeScript 的对照范围见后面的录制与组件表。[共享会话](../lean/model/Model/Session.lean) · [共享协议](../lean/model/Model/Protocols.lean) · [检查入口](../check.sh)
 
 <a id="protocol-consumers"></a>
 

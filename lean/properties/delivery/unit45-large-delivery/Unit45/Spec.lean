@@ -1,4 +1,5 @@
 import Unit45.Proofs
+import Unit45.Observe
 
 /-! The rules of `spec/delivery/unit45-large-delivery.md` as theorems about the model.
 
@@ -36,5 +37,20 @@ theorem l2_stays_refused (limit : Nat) (bytes extra : List UInt8)
     (large : limit < bytes.length) : downloadBytes limit (bytes ++ extra) = none :=
   extending_oversized_file_stays_refused (limit := limit) (bytes := bytes) (extra := extra) (large := large)
 
+
+/-- L3: an oversized download settles as a save failure: no frame ever has a download, the
+last one reports the failure, and the delivery card stays. The Web observation also keeps
+the delivery record (`observe`). -/
+theorem l3_failure (limit size : Nat) (digest : String) (h : limit < size) :
+    let pending := Json.mkObj [("downloads", toJson (0 : Nat)), ("digest", toJson (none : Option String)),
+      ("failed", toJson false), ("card", toJson true)]
+    browserTransfer ⟨limit, size, digest⟩ = [pending, pending, pending,
+      Json.mkObj [("downloads", toJson (0 : Nat)), ("digest", toJson (none : Option String)),
+        ("failed", toJson true), ("card", toJson true)]] := by
+  simp [browserTransfer, deliver, Nat.not_le.mpr h]
+
+theorem l3_record_kept (mode : String) :
+    (observe ⟨mode⟩).getObjValD "card" = toJson true ∧ (observe ⟨mode⟩).getObjValD "recordKept" = toJson true := by
+  constructor <;> rfl
 
 end Unit45.Spec

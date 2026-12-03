@@ -51,4 +51,29 @@ theorem j3_suffix (xs : List String) (cursor base : Nat)
   read_after_eviction_returns_retained_suffix (xs := xs) (cursor := cursor) (base := base) (evicted := evicted)
 
 
+/-- J4: a follower resuming at a chunk boundary is given only the chunks after it, never one
+it already received. -/
+theorem j4_no_repeat (pre rest : List String) (offset : Nat) (nonempty : ∀ x ∈ pre, 0 < x.utf8ByteSize) :
+    readChunks (offset + (pre.map String.utf8ByteSize).sum) offset (pre ++ rest) = rest := by
+  induction pre generalizing offset with
+  | nil => cases rest <;> simp [readChunks]
+  | cons x xs ih =>
+    have hx := nonempty x (by simp)
+    have tail : ∀ y ∈ xs, 0 < y.utf8ByteSize := fun y hy => nonempty y (by simp [hy])
+    have skip : ¬ offset + (x.utf8ByteSize + (xs.map String.utf8ByteSize).sum) ≤ offset := by omega
+    simp only [List.cons_append, readChunks, List.map_cons, List.sum_cons, skip, ↓reduceIte]
+    have := ih (offset + x.utf8ByteSize) tail
+    rwa [Nat.add_assoc] at this
+
+/-- J4 on the Web fixture: after the first follower read `头\n`, the resumed follower gets the
+remaining retained chunks and the terminal chunk `Z` once, whether or not the ring evicted
+the cursor. -/
+theorem j4_fixture_retained :
+    readChunks "头\n".utf8ByteSize (reconnectRing 64).1 (reconnectRing 64).2 ++ ["Z"] = ["甲甲", "乙乙", "丙丙", "Z"] := by
+  decide
+
+theorem j4_terminal_once (cap : Nat) (h : cap = 12 ∨ cap = 64) :
+    (readChunks "头\n".utf8ByteSize (reconnectRing cap).1 (reconnectRing cap).2 ++ ["Z"]).count "Z" = 1 := by
+  rcases h with rfl | rfl <;> decide
+
 end Unit40.Spec

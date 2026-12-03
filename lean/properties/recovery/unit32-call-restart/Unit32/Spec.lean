@@ -26,7 +26,20 @@ theorem k1_fixed : recover [rejectedTurn] = some ⟨2, []⟩ := by decide
 advertises one call ID twice, and the reader refuses the log. -/
 theorem k1_original_fails : replayable [] (batchLifecycle (originalTurn .rejected)) = false := by decide
 
-/-- K2 and K4 on the fork: the rejected batch runs no tool body; the next Turn may reuse the
+/-- K2: reopening the session on a new Host re-runs no tool body and sends no model request;
+the effects are the ones written before the crash. -/
+def K2 (o : Json) : Prop :=
+  o.getObjValD "effectsAfterReopen" = o.getObjValD "effectsBeforeCrash" ∧
+    o.getObjValD "requestsAfterReopen" = toJson (0 : Nat)
+
+theorem k2_fixed (s : CallRestartScenario) : K2 (observeFixed ⟨s⟩) := by
+  cases s <;> exact ⟨rfl, rfl⟩
+
+/-- On the original the split session reopens the same way; the rejected one cannot be
+read back at all (K1 above), so nothing is reopened. -/
+theorem k2_original_split : K2 (observeOriginal ⟨.split⟩) := ⟨rfl, rfl⟩
+
+/-- K4 on the fork: the rejected batch runs no tool body; the next Turn may reuse the
 rejected ID, runs once and adds one card. -/
 theorem k4_fixed (v : View) (previous : recover [] = some v) :
     let n := v.nextTurn + 1

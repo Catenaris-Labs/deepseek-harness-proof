@@ -8,7 +8,8 @@
     "Unit36.Rules.Spec",
     "Unit36.Spec.N2",
     "Unit36.Spec.N3",
-    "Unit36.Spec.N4"
+    "Unit36.Spec.N4",
+    "Unit36.Spec.original_no_error"
   ],
   "entries": [
     {
@@ -33,7 +34,10 @@
         "Unit35.pagePlan",
         "Unit36.Rules.stages",
         "Unit36.Spec.n2_fixed",
-        "Unit36.Spec.n3_fixed"
+        "Unit36.Spec.n3_fixed",
+        "Unit36.Spec.n2_original",
+        "Unit36.Spec.n3_original_fails",
+        "Unit36.Spec.n3_original_separate"
       ]
     },
     {
@@ -43,7 +47,9 @@
       "model": [
         "Unit34.scriptedCards",
         "Unit36.Rules.both",
-        "Unit36.Spec.n4_fixed"
+        "Unit36.Spec.n4_fixed",
+        "Unit36.Spec.n4_original_fails",
+        "Unit36.Spec.n4_original_merged"
       ]
     },
     {

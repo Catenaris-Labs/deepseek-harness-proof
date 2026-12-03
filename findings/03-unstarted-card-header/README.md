@@ -16,4 +16,4 @@
 
 **复核意见：确认。**
 
-**规则定理。** 模型照原版建，修复版是它的 `fixed` 变体。被违反的规则在原版模型上证明为否定（或证明反例运行的结果），反例即上面在真实代码上复现的运行；同一规则在 `fixed` 变体上证明成立：单元 34 [`f3_original_fails`](../../lean/properties/recovery/unit34-unstarted-step/Unit34/Spec.lean#L58)；单元 35 [`c1_original_fails`](../../lean/properties/ui/unit35-paged-card/Unit35/Spec.lean#L128)；单元 36 [`n3_original_fails`](../../lean/properties/ui/unit36-paged-unknown/Unit36/Spec.lean#L81)。
+**规则定理。** 模型照原版建，修复版是它的 `fixed` 变体。被违反的规则在原版模型上证明为否定（或证明反例运行的结果），反例即上面在真实代码上复现的运行；同一规则在 `fixed` 变体上证明成立：单元 34 [`f3_original_fails`](../../lean/properties/recovery/unit34-unstarted-step/Unit34/Spec.lean#L58)、[`f3_fork_original_fails`](../../lean/properties/recovery/unit34-unstarted-step/Unit34/Spec.lean#L100)；单元 35 [`c1_original_fails`](../../lean/properties/ui/unit35-paged-card/Unit35/Spec.lean#L128)；单元 36 [`n3_original_fails`](../../lean/properties/ui/unit36-paged-unknown/Unit36/Spec.lean#L81)。

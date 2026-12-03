@@ -53,7 +53,9 @@
     "model": [
       "Unit45.browserTransfer",
       "Unit45.observe",
-      "Unit45.CardRules.Spec"
+      "Unit45.CardRules.Spec",
+      "Unit45.Spec.l3_failure",
+      "Unit45.Spec.l3_record_kept"
     ]
   },
   {

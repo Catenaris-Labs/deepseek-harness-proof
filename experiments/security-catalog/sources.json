@@ -122,5 +122,7 @@
   "pi:packages/coding-agent/src/modes/interactive/interactive-mode.ts": "daf761e8fed7018336bc1de0acc8302a600a2a41f30cd7d482c1c42f5a3d3bda",
   "pi:packages/coding-agent/src/utils/paths.ts": "c8a2995b52a181e46cfae3b30f31448d201742d303249f34119ef2fd7a44e672",
   "pi:packages/coding-agent/src/utils/text.ts": "bb323f9607c499115b532021f4f0163c6df04d834aee9c32c3c77b273bd2d7c6",
-  "pi:packages/coding-agent/src/core/trust-manager.ts": "ce480f9a1689e2da996609e9708443c391f9ab0cab5bcc047aebc1613b17e2f9"
+  "pi:packages/coding-agent/src/core/trust-manager.ts": "ce480f9a1689e2da996609e9708443c391f9ab0cab5bcc047aebc1613b17e2f9",
+  "pi:packages/coding-agent/src/core/extensions/loader.ts": "8c8a52d3eb4c1a8ffa54635029901931944ba6e1609fa26b2102feae2c795922",
+  "pi:packages/coding-agent/src/core/source-info.ts": "ad2d4ca1e364c4e3a0c2e113a047d5dbee1a2897d2eeb0d666b5b3fc2e3d51b1"
 }

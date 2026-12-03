@@ -98,6 +98,7 @@
   "dsh:packages/settings/settings/src/schema.ts": "f8bca9076735196c49966e31b729ecb9ed7e3bec4568385f519d3e3d2da50fdc",
   "dsh:packages/shell/tool-bash/src/index.ts": "0092da52690cdf04ec49a41551d4490a5c8c2e672c123a3c5f2f3a6418a48039",
   "dsh:packages/shell/tool-pwsh/src/index.ts": "73c6c563c29e1897bb294cce87401801b7f4975cfd2ec107781fe0ec3c9ce198",
+  "dsh:packages/spill/spill-local/src/cleanup.ts": "e5121a1692a9a67adfab79f5b769379d652b5aaf21532b2ef76733c58467bf86",
   "dsh:packages/spill/spill-local/src/index.ts": "9a975b38d04d35d74c83f52c479c112213c4a9e7e0b6a2b2275609fda12b9af6",
   "dsh:packages/spill/spill-local/src/store.ts": "4c02d76b118bb5b660850500d37a596cb8f6d3887311c21dc609157b6f1c7d50",
   "dsh:packages/spill/spill-policy/src/index.ts": "ba9f8d0f9369a0f1a9f282b48e6ecda166ec1b368dac0dd2c0c743ae8988b342",

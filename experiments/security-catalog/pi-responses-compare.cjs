@@ -1,0 +1,144 @@
+// Follow actual fixed-version credential resolution, provider preparation,
+// request construction, SDK and Fetch into an offline HTTP dispatcher.
+const assert=require("node:assert/strict");
+const [compiler,root,out]=process.argv.slice(2);
+const {file,load,declarations}=require("./source-fixture.cjs")(compiler,root);
+const {ts,only,decl}=require("../lemmascript-catalog/source.cjs")(compiler);
+const {literal:L,oracle}=require("./oracle.cjs");
+const rotation=require("./pi-rotation-compare.cjs");
+const dep=require("./pi-transport-dependency.cjs");
+const u=require(dep(root,"undici"));u.install();
+const {OpenAI}=require(dep(root,"openai"));
+for(const k of Object.keys(process.env))if(k.startsWith("OPENAI_"))delete process.env[k];
+const ai=n=>file("ai/src/"+n+".ts"),core=n=>file("coding-agent/src/core/"+n+".ts");
+const get=(t,n,env={})=>load(declarations(t,n),"({"+n.join(",")+"})",env);
+const tree=ai("api/openai-responses"),models=ai("models"),runtime=core("model-runtime");
+const identity=get(ai("utils/identity"),["mergeClientIdentity","getClientVersion","runtimeDescription","formatUserAgent",
+  "matchesHost","OPENCODE_HOST","isOpenCode","getOpenCodeSessionHeaders","getAttributionHeaders","getIdentityHeaders"],{PI_AI_VERSION:"fixture"});
+const operations=get(ai("utils/model-operations"),["getModelType","isModelType"]);
+const helpers=get(core("provider-composer"),["rawModelHeaders","resolveConfiguredModelHeaders"],{
+  ...operations,...get(core("resolve-config-value"),["resolveHeadersOrThrow"])});
+const prep=["getAuth","prepareRequest","streamSimple"].map(name=>only(runtime,n=>ts.isMethodDeclaration(n)&&n.name.getText()===name&&n.body).getText());
+const Runtime=load("class Actual {"+prep.join("\n")+"}","Actual",{...identity,...helpers,...get(runtime,["mergeHeaders"]),
+  ModelsError:Error,normalizeContext:c=>c,isVirtualModel:()=>false,assertChatModel:m=>assert.equal(m.api,"openai-responses"),
+  lazyStream:(_m,run)=>run()});
+const {buildRequestOptions,transformProviderPayload}=get(core("sdk"),["buildRequestOptions","transformProviderPayload"],{
+  extensionRunnerRef:{},getClientIdentity:()=>undefined,settingsManager:{getProviderRetrySettings:()=>({}),getHttpIdleTimeoutMs:()=>30000,getWebSocketConnectTimeoutMs:()=>30000}});
+const {createProvider}=get(models,["createProvider"],operations);
+const {openaiProvider}=get(ai("providers/openai"),["openaiProvider"],{createProvider,
+  ...get(ai("auth/helpers"),["envApiKeyAuth","lazyOAuth"]),OPENAI_MODELS:{},OPENAI_CLASSIFIER_MODELS:{},
+  loadOpenAIChatGPTOAuth:async()=>{throw Error("unbound fixture credential store");},
+  openAIResponsesApi:()=>({stream:(...args)=>dispatch(...args),streamSimple:(...args)=>simple.streamSimple(...args)}),
+  openAIDecisionsApi:()=>({})});
+const fast=get(ai("api/simple-options"),["resolveSamplingParams","buildBaseOptions"],{
+  clampThinkingLevel:(_m,v)=>v,clampMaxTokensToContext:(_m,_c,max)=>max});
+const retry=get(ai("utils/provider-retry"),["DEFAULT_MAX_RETRY_DELAY_MS","isProviderError","isRetryableProviderError",
+  "createAbortError","validateServerRetryDelayMs","getRetryDelayMs","abortableSleep","retryProviderRequest"],get(ai("utils/headers"),["headersToRecord"]));
+const fixed=get(tree,["detectSessionAffinityFormat","getCompat","getPromptCacheOptions","getPromptCacheRetention",
+  "resolveCacheRetention","isChatGPTSignIn","hasHeader","getClientApiKey","OPENAI_RESPONSES_MIN_OUTPUT_TOKENS",
+  "CONFIGURATION_UPDATE_REQUEST_EFFORT","OPENAI_TOOL_CALL_PROVIDERS"],{getProviderEnvValue:()=>undefined});
+const bodyEnv={...fixed,...fast,...get(ai("api/openai-prompt-cache"),["OPENAI_PROMPT_CACHE_KEY_MAX_LENGTH","clampOpenAIPromptCacheKey"]),
+  // The public transcript converter takes no credential. Include the effort
+  // argument in its observed output to exercise both call paths.
+  prepareResponsesPrompt:(_m,c,_providers,o)=>({input:o.configurationUpdateEffort===undefined?c.messages:
+    [...c.messages,{type:"configuration_update",effort:o.configurationUpdateEffort}],requestTools:c.tools??[]})};
+const original=get(tree,["buildParams","getConfigurationUpdateEffort"],bodyEnv);
+const publicCode=require("./extract-pi-responses.cjs").publicBuilder(ts,tree,decl,only);
+const projected=load(publicCode.functions.join("\n"),"({buildParams,getConfigurationUpdateEffort})",bodyEnv);
+const {createClient}=get(tree,["createClient"],{...fixed,...identity,OpenAI});
+const block=only(tree,n=>ts.isTryStatement(n)&&n.tryBlock.statements[0]?.declarationList?.declarations[0]?.name.getText()==="apiKey").tryBlock;
+const ix=block.statements.findIndex(s=>s.getText().includes("await retryProviderRequest("));
+assert.ok(ix>0);
+const run=load("async function run(model,normalizedContext,options,compat,configurationUpdateEffort){"+
+  Array.from(block.statements).slice(0,ix+1).map(s=>s.getText()).join("\n")+"; return response;}","run",
+  {...fixed,...retry,...original,createClient,createGrammarToolInputProperties:()=>new Map(),getDeclaredTools:()=>[]});
+let observation;
+function dispatch(model,ctx,opts){
+  const compat=fixed.getCompat(model);
+  // Neither public projection ever receives the credential or request headers.
+  const publicOpts=new Proxy(opts,{get(t,k){assert.notEqual(k,"apiKey");assert.notEqual(k,"headers");return t[k];}});
+  observation.bodies=[false,true].map(signed=>{
+    const effort=projected.getConfigurationUpdateEffort(model,publicOpts,compat,signed);
+    return JSON.stringify(projected.buildParams(model,ctx,publicOpts,compat,new Map(),effort,signed));
+  });
+  return run(model,ctx,opts,compat,original.getConfigurationUpdateEffort(model,opts,compat));
+}
+const simple=get(tree,["streamSimple"],{...fast,...fixed,stream:dispatch,clampThinkingLevel:(_m,v)=>v});
+const checks=oracle(out,"PiResponsesObservations","PiResponses",["open PiResponses PiRotation PiOAuth PiGrant PiRedirect PiDeepSeek",
+  'def fields (h : Hop) := #[h.target.origin.protocol,h.target.origin.hostname,h.target.origin.port,h.target.pathQuery,h.verb,h.auth.getD "<absent>",h.body.getD "<absent>"]']);
+const text=s=>/[\u0000-\u001f]/u.test(s)?"(String.ofList ["+[...s].map(c=>"Char.ofNat "+c.codePointAt(0)).join(",")+"])":L(s);
+const mkModel=(base,id)=>({provider:"openai",baseUrl:base,api:"openai-responses",id,reasoning:true,
+  compat:{supportsMidConvoEffort:true,supportsExplicitPromptCacheMode:true},maxTokens:5000});
+async function sample({key,stale=false,profile={},routes=[],budget=0,reject=false}){
+  const record=rotation.initial(),grant=rotation.granted(3600);
+  record.expires=rotation.clock+(stale?0:900000);record.access=stale?"older":key;
+  grant.access_token=key;if(reject)grant.scope="ordinary";
+  return rotation.withCredentialStore(record,grant,async(manager,ctx)=>{
+    const provider=openaiProvider();
+    provider.auth.oauth=manager.providers.get("openai").auth.oauth;
+    manager.providers.set("openai",provider);
+    manager.getProvider=id=>manager.providers.get(id);
+    const rt=Object.assign(new Runtime(),{models:manager,config:{getProvider:()=>undefined},extensionProviders:new Map()});
+    const model=mkModel(provider.baseUrl,"fixture-chat");
+    Object.assign(model,profile.model);
+    const transcript={messages:[{role:"user",content:"ordinary public input"}],tools:[]};
+    const mock=new u.MockAgent();mock.disableNetConnect();
+    const old=u.getGlobalDispatcher();u.setGlobalDispatcher(mock);
+    let current=[];const packets=[],statusCodes=[];
+    const script=[...routes,200];let i=0;observation={};
+    mock.get("https://api.openai.com").intercept({path:/.*/,method:/.*/}).reply(o=>{
+      const url=new URL(o.path,o.origin), hdr=new Headers(o.headers);
+      const status=script[i++];assert.ok(status);
+      if(url.pathname==="/v1/responses"){current=[];packets.push(current);assert.equal(hdr.get("x-stainless-retry-count"),"0");}
+      current.push([url.protocol,url.hostname,url.port,url.pathname+url.search,o.method,hdr.get("authorization")??"<absent>",o.body??"<absent>"]);
+      statusCodes.push(status);
+      const headers=status===200?{"content-type":"text/event-stream"}:status===503?
+        {"content-type":"application/json","x-should-retry":"true","retry-after-ms":"0"}:{location:"/next?public=1"};
+      return {statusCode:status,data:status===200?"data: [DONE]\n\n":'{"error":{"message":"fixture"}}',responseOptions:{headers}};
+    }).persist();
+    try{
+      const options=buildRequestOptions({sessionId:"session-fixture",reasoning:"high",maxTokens:100,temperature:0.25,
+        cacheRetention:"long",maxRetries:budget,maxRetryDelayMs:100,signal:ctx.controller.signal,onPayload:transformProviderPayload,...profile.options});
+      let err;
+      try{await rt.streamSimple(model,transcript,options);}catch(e){err=e;}
+      const denied=reject || key==="" || key.includes("🎈");
+      if(denied)assert.ok(err,"expected rejected request");
+      else if(routes.filter(s=>s===503).length<=budget)assert.ifError(err);
+      else assert.ok(err,"expected retry exhaustion");
+      const c=rotation.callTerm(ctx),locked=rotation.lockTerm(ctx.locked.length?ctx.locked[0]:record);
+      const bodies=observation.bodies??["",""];
+      const body="(fun signed => if signed then "+text(bodies[1])+" else "+text(bodies[0])+")";
+      const failures=routes.filter(s=>s===503).map(()=>'⟨true,some 503,"true",true⟩');
+      const tries="(attempts stock "+body+" false "+c+" "+locked+" "+budget+" ["+failures.join(",")+"])";
+      checks.observe(tries+".length",packets.length);
+      checks.observe('('+tries+'.map (fun p => #[p.url,p.verb,p.authorization,p.body])).toArray',
+        packets.map(([r])=>[r[0]+"//"+r[1]+r[3],r[4],r[5],r[6]]));
+      let off=0;
+      for(let j=0;j<packets.length;j++){
+        const chain=packets[j];
+        const replies=chain.map(()=>{const status=statusCodes[off++];return [301,302,303,307,308].includes(status)?
+          "⟨"+status+',some ⟨stock.destination.origin,"/next?public=1"⟩⟩':"⟨"+status+",none⟩";});
+        const expr='('+tries+'['+j+']?.toList.flatMap (fun p => (hops (start stock p) piRedirectLimit.toNat ['+
+          replies.join(",")+']).map fields)).toArray';
+        checks.observe(expr,chain);
+      }
+      return packets.map(chain=>chain.map(([scheme,host,port,path,verb,,body])=>[scheme,host,port,path,verb,body]));
+    }finally{u.setGlobalDispatcher(old);await mock.close();}
+  });
+}
+(async()=>{
+  for(const stale of [false,true])for(const cfg of [{},{routes:[503,307],budget:1},{routes:[302]},
+    {routes:[503],budget:0},{profile:{options:{samplingParams:{temperature:0.75,store:true}}}}]){
+    for(const [a,b] of [["fixture-OAuth-A","fixture-OAuth-B"],["sk-fixture-A","sk-fixture-B"]]){
+      const left=await sample({stale,key:a,...cfg}),right=await sample({stale,key:b,...cfg});
+      assert.deepEqual(left,right);
+    }
+  }
+  const ordinary=await sample({key:"sk-fixture"}),signed=await sample({key:"fixture-OAuth"});
+  const ordinaryBody=JSON.parse(ordinary[0][0].at(-1)),signedBody=JSON.parse(signed[0][0].at(-1));
+  assert.equal(ordinaryBody.temperature,0.25);
+  assert.ok(!Object.hasOwn(signedBody,"temperature"));
+  await sample({stale:true,key:"dummy",reject:true});
+  for(const key of ["","🎈","dummy  "])await sample({key});
+  console.log("Pi Responses credential-to-dispatch observations:",checks.write());
+})().catch(e=>{console.error(e);process.exitCode=1;});

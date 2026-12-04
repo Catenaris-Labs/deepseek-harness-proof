@@ -137,7 +137,7 @@ function instance(realPath) {
       }
     }catch(e){ctx.error=e;}
   });
-  return {run,credentials};
+  return {run,credentials,client};
 }
 function match(ctx,state) {
   if(!ctx.reads.length)throw ctx.error ?? Error("missing first read");
@@ -163,7 +163,7 @@ function match(ctx,state) {
 }
 async function temporary(work){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),"pi-rotation-"));
-  try{await work(path.join(dir,"auth.json"));}finally{fs.rmSync(dir,{recursive:true,force:true});}
+  try{return await work(path.join(dir,"auth.json"));}finally{fs.rmSync(dir,{recursive:true,force:true});}
 }
 function save(pathname,record){fs.writeFileSync(pathname,JSON.stringify({openai:record,other:{type:"api_key",key:"stable"}}),{mode:0o600});}
 async function single(seen,locked,changes){
@@ -226,6 +226,18 @@ function lockCases(){
     }
   }
 }
+async function withCredentialStore(record, response, action) {
+  return temporary(async filename=>{
+    save(filename,record);
+    const i=instance(filename),ctx=newContext({reply:response});
+    return session.run(ctx,async()=>{
+      try { return await action(i.client,ctx); }
+      finally { await i.credentials.settled(); }
+    });
+  });
+}
+module.exports={withCredentialStore,initial,granted,clock,callTerm,lockTerm};
+if(require.main === module){
 const watchdog=setTimeout(()=>{console.error("Offline credential lock scenario did not settle");process.exit(1);},60000);
 (async()=>{
   lockCases();
@@ -246,3 +258,4 @@ const watchdog=setTimeout(()=>{console.error("Offline credential lock scenario d
   await concurrent({seconds:480});await concurrent({seconds:3600,minimum:4000000});
   console.log("Pi OAuth rotation and file-lock observations:",checks.write());
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>clearTimeout(watchdog));
+}

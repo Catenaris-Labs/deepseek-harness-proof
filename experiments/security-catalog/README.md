@@ -520,6 +520,16 @@ node experiments/security-catalog/workspace-watch-descriptor.cjs --verify-whole-
 
 120 组原版 lookup 与文件订阅场景分别对照资源、作用域和就绪结果，共 360 项。另有 52 组从原版网关和访问策略进入同一服务的场景，每组分别对照准入、进入业务方法和第一帧 ready。覆盖 owner、授权会话、授权仅覆盖其他会话、身份已结束、描述符已卸载、provider 类型不一致、参数错误及目录检查。服务表、文件系统和会话存储在内存中提供。[订阅对照](watch-scope-compare.cjs) · [网关至订阅对照](watch-invocation-compare.cjs)
 
+### DSH 本地二进制文件预览（D2、O3）
+
+`workspaceFiles/readBytes` 从已解析的会话作用域开始。服务先检查目标路径本身的类型，再对解析出的键读取类型、版本和可选大小；两次类型判断都要求普通文件。提供 baseFile 时，同样先检查这个基准文件，再以它的父目录解析相对路径。默认本地读权限允许读取工作区外可读的普通文件。模型将路径库的解析和文件系统的实际解析结果作为输入。[路径和返回值定理](BytePreview.lean)
+
+默认范围上限为 2 MiB，完整文件上限为 32 MiB。完整读取先根据提供者自己的 stat 拒绝过大的文件，再请求从第 0 字节到上限（含）的流。多读的一个字节用于检测文件增长，任一数据块让累计大小超限就没有成功返回。范围读取按 Node 的闭区间 start/end 取数；在成功读取期间内容稳定且 Node 兑现区间语义时，返回字节正好等于从 offset 起最多 length 个字节。固定路径、公开元数据及窗口内容，仅改变窗口外的数据，两次成功响应的元数据与附件内容相同。定理允许 HTTP 表单的随机边界不同。
+
+报告中的 version 和可选文件大小来自 API 的那次 stat。范围响应有 size 时用 offset 加实际返回字节数与该快照比较，没有 size 时用实际返回量与请求量比较。两次 stat 和打开流之间允许文件变化；证明只将版本关联到那次元数据观察。[字节和 EOF 定理](BytePreview.lean)
+
+差分直接运行固定版本的服务方法、本地文件提供者、生成的严格结果编码器和 HTTP multipart 封装。使用临时文件和 Node 文件流，覆盖 75 次预览、72 项原始数值边界、68 项附件对照。附件场景在复制后修改底层数组，再读取响应，并检查 `data` 对应的附件和全部公开字段。范围限制、截断判断、流终点和 EOF 分支由 TypeScript AST 提取后经 LemmaScript 翻译。文件读取循环、服务调用顺序及联合证明在 Lean 中描述。模型从已获调用的文件服务开始，OS 和 Node 流、Blob 复制语义是外部契约。[源码提取](extract-byte-preview.cjs) · [源码对照](byte-preview-compare.cjs)
+
 ### DSH 一批模型调用中的位置与审批（P1、P2、O3）
 
 输入是一次 executeToolBatch 调用中有序的模型工具块。从第零个位置开始，批调度按原顺序准备一个前缀，每项的工具名、callId、参数及传入的 agent、toolSet、signal 来自该位置。空参数解析为空对象，非空参数取宿主 JSON.parse 的结果，解析抛错则保留原文。准备后的分派位置构成准备位置的有序子序列。接入 Cordis 续调定理后，每个输入位置最多进入一次原生工具体。该层允许重复 callId。公共模型批次到达这一层前已检查 ID 互异。[批次定理](BatchAdmission.lean) · [续调定理](Waterfall.lean)

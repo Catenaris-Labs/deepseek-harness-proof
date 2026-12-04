@@ -1052,3 +1052,4 @@ require("./extract-file-write.cjs")({ts,dsh,decl,only,call,write:s=>fs.writeFile
 require("./extract-file-mutations.cjs")({ts,decl,only,call,dsh,pinnedText,dshRoot,write:s=>fs.writeFileSync(path.join(out,"FileMutationProgram.ts"),s),fixture:s=>fs.writeFileSync(path.join(out,"file-mutation-presets.json"),s)});
 require("./extract-file-report.cjs")({ts,dsh,decl,only,call,write:s=>fs.writeFileSync(path.join(out,"FileReportProgram.ts"),s)});
 require("./extract-file-watch.cjs")({ts,dsh,decl,only,call,write:s=>fs.writeFileSync(path.join(out,"FileWatchProgram.ts"),s)});
+require("./extract-byte-preview.cjs")({ts,dsh,decl,only,call,write:s=>fs.writeFileSync(path.join(out,"BytePreviewProgram.ts"),s)});

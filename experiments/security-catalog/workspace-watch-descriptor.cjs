@@ -6,7 +6,7 @@ const {createHash} = require("node:crypto");
 const pins = require("./sources.json");
 const { createRequire } = require("node:module");
 
-module.exports = function watchDescriptor(root, out, verifyWholeHost = false) {
+function loadWorkspaceHost(root, verifyWholeHost = false) {
   const folder = path.resolve(root, "packages/typert/generator");
   const deps = createRequire(path.resolve(process.env.DSH_TYPERT_PROJECT || folder, "package.json"));
   const ts = deps("typescript");
@@ -65,6 +65,11 @@ module.exports = function watchDescriptor(root, out, verifyWholeHost = false) {
     assert.equal(specifier, "@deepseek-ai/dsh-typert-protocol/remote-info");
     return remote;
   }, "host.ts").TYPERT;
+  return host;
+}
+
+module.exports = function watchDescriptor(root, out, verifyWholeHost = false) {
+  const host = loadWorkspaceHost(root,verifyWholeHost);
   const selected = host.invocations.filter(d => d.namespace === "workspaceFiles" && d.method === "changes");
   assert.equal(selected.length, 1);
   const d = selected[0];
@@ -101,6 +106,8 @@ module.exports = function watchDescriptor(root, out, verifyWholeHost = false) {
   fs.writeFileSync(path.join(out,"GeneratedWatch.lean"),data.join("\n"));
   return d;
 };
+
+module.exports.loadWorkspaceHost = loadWorkspaceHost;
 
 if (require.main === module) {
   const [flag,root,out] = process.argv.slice(2);

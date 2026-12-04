@@ -932,6 +932,7 @@ const undiciRoot = require("./pi-transport-dependency.cjs")(piRoot,"undici");
 for (const name of ["ai/catalog/families/deepseek","ai/src/utils/model-operations","ai/src/utils/abort",
     "ai/src/utils/headers","ai/src/utils/identity"]) pi(name+".ts");
 fs.writeFileSync(path.join(out,"PiFormProgram.ts"),require("./extract-pi-form.cjs")(compiler));
+require("./extract-pi-rotation.cjs")({ts,pi,decl,only,lockTree:parse(fs.readFileSync(path.join(require("./pi-lock-dependency.cjs")(piRoot),"lib/lockfile.js"),"utf8")),write:s=>fs.writeFileSync(path.join(out,"PiRotationProgram.ts"),s)});
 require("./extract-pi-grant.cjs")({ts,pi,decl,only,write:s=>fs.writeFileSync(path.join(out,"PiGrantProgram.ts"),s)});
 require("./extract-pi-redirect.cjs")({pi,ts,decl,only,
   sdk:file=>parse(fs.readFileSync(path.join(openaiRoot,"src",file),"utf8")),

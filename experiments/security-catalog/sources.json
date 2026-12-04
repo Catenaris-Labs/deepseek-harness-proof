@@ -225,8 +225,13 @@
   "pi:packages/coding-agent/src/core/virtual-models.ts": "dd836e0623b57bba55fa99b73738427e089a80599a45acc86d7b28219fa26519",
   "pi:packages/coding-agent/src/main.ts": "17b472a17e936c3f954d13b3146809dd4475f898a0479b710d65adcd0bf50583",
   "pi:packages/coding-agent/src/modes/interactive/interactive-mode.ts": "daf761e8fed7018336bc1de0acc8302a600a2a41f30cd7d482c1c42f5a3d3bda",
+  "pi:packages/coding-agent/src/utils/abort.ts": "f3a3265a2fb2b577bf32334ae8849c1f3dd1ac1487b81d7bc2d5007897fb5790",
   "pi:packages/coding-agent/src/utils/paths.ts": "c8a2995b52a181e46cfae3b30f31448d201742d303249f34119ef2fd7a44e672",
   "pi:packages/coding-agent/src/utils/text.ts": "bb323f9607c499115b532021f4f0163c6df04d834aee9c32c3c77b273bd2d7c6",
   "pi:packages/schema/src/": "c670b7a4ce4b479c72b3258208571117c9df8eb2ad40385fa814c9b602e0f13c",
-  "undici:8.12.4": "f266ffbfee31608405dbe290a8c531b6e766efb9a24aa0f7f34d8ee232dda3e2"
+  "undici:8.12.4": "f266ffbfee31608405dbe290a8c531b6e766efb9a24aa0f7f34d8ee232dda3e2",
+  "proper-lockfile:4.1.2": "087369abd08152b651b595027b7a4e81375717fa55639d6780eee1021768e674",
+  "graceful-fs:4.2.11": "a2238cf70b19a67ae0ecd4d786733daf1e758a0984c42c41eb11d602ee84f804",
+  "retry:0.12.0": "ee84dc565b898117fd306b32f5211d1031fc06849546b7f0a9254e84d4cef03b",
+  "signal-exit:3.0.7": "46378f80b5bbe1d8049399d2ebebbd28c153d6dd24c56b38f81111d1bea79a08"
 }

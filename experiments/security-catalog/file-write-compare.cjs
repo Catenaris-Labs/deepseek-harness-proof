@@ -34,9 +34,7 @@ const mutation = load(declarations(tool,["parseWriteArgs"])+"\nfunction make(ctx
 const classes = load("function classes(env){const {probe,FsError,writeFileAtomic,readTextForDiff,normalizeLineEndings,writableRoots,isPathUnder}=env;"+
   "class Local{"+code(tree,["writeTarget","writeText"])+"}\nclass Sandboxed extends Local{"+
   code(backend,["checkedTarget","writeText"])+"} return Sandboxed}","classes");
-const makeAtomic = load("function make(env){const {throwIfAborted,mkdir,dirname,join,basename,chmod,open,randomUUID,"+
-  "copyFileDaclWin32,replaceFileWin32,link,lstat,rm,rename,isENOENT,isAbortError,writeIoError,removeStagingDirOrThrow}=env;"+
-  decl(fsio,"writeFileAtomic").getText().replace(/^export /,"")+";return writeFileAtomic}","make");
+const makeAtomic = require("./fs-publication-fixture.cjs")({load,decl,fsio});
 const rootsFactory = load("function make(env){const {realpathSync,statSync,relative,tmpdir,SandboxInvalidRootError}=env;"+
   code(rootTree,["canonicalPath","additionalRoot","workspaceWritableRoots","writableRoots"]).replace(/export function/g,"function")+
   ";return writableRoots}","make");

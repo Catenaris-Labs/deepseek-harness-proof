@@ -147,6 +147,16 @@ shared_child_source 连接了这条性质和子 agent 的作用域。在复用�
 
 [Lean 定理](PiOAuth.lean)描述授权码交换与凭据刷新送到 fetch 的第一条请求。URL、POST 方法、公开请求头和有序表单字段从[固定源码的 AST](extract-pi-oauth.cjs)投影到 LemmaScript。授权码交换把授权码和 PKCE verifier 送入表单。刷新要求已保存的客户端 ID 是含有非空白字符的字符串，然后把原样的 ID 和刷新 token 放入表单。给定这两个值，替换旧 access token、scopes 或过期时间不改变请求。模型对齐 JS trim 所用的空白字符集合，在 fetch 编码表单前观察键值和顺序。源码省略 redirect，后续接收方由运行时决定。证明从调用这两个内部函数开始，OAuth 提供方须已被选用。[离线对照](pi-oauth-compare.cjs)执行实际 TypeScript 并在首次 fetch 入口截取请求与取消信号，同时核对客户端 ID 无效时的提前拒绝。
 
+### 授权码和刷新表单实际发往哪些 HTTP 请求（D1、D2）
+
+`issued_form_trace` 以原版 Pi 生成的授权码交换或刷新请求为起点。对任意长度的响应序列，定理给出实际携带表单的所有分派目的地、顺序和每次发送的完整编码正文。它沿用默认 CLI 安装的 Undici 及其重定向次数限制。Fetch 将 POST 改为 GET 并清空正文后，后面的所有分派都没有该表单。接收策略可同时约束 origin、路径和查询串。`authorized_recipients_iff` 证明，检查计算出的目的地列表是该策略在这次分派上成立的充要条件。[Lean 定理](PiOAuthTransport.lean)
+
+`credential_substitution` 固定 Fetch 的响应状态和已接纳、解析后的目标。如果带表单的目的地都获准，替换授权码、PKCE verifier 或刷新 token 后，公开的目的地、方法和认证头相同，所有未获准目的地看到的正文也相同。授权端可以接收表单。出站观察止于 HTTP 分派；DNS、代理、TLS、时间、报文长度，以及凭据是否改变服务端响应是独立边界。[重定向控制流](PiRedirect.lean)
+
+编码使用进入 URLSearchParams 后的 Unicode 标量值。本次核对使用 Node v26.4.0。提取器读取运行时内置的 URL 序列化实现，将 ASCII 表与空格规则交给 LemmaScript；UTF-8 字节、百分号编码及字段拼接由 Lean 表达。核对的 Node 实现发生变化会触发源码复核。[编码投影](extract-pi-form.cjs)
+
+离线检查运行原版 Pi 的两条凭据流程以及锁定的 Undici，通过禁用网络的 MockAgent 观察 HTTP 分派。328 项对照包括全部 ASCII、UTF-8 长度边界、孤立代理码元、两种表单的完整正文、不同重定向序列及未获准端可见的请求字段。所有端点响应都由测试提供。[源码对照](pi-oauth-transport-compare.cjs)
+
 ## DSH 工具结果的日志归属
 
 工具批次把开始时 session.append 返回的工具调用序号保存在对应槽位，提交结果时写入该槽位的序号。Session 的单条和插件追加在取完数据快照后使用当前日志长度，批量追加为每一项加上批内下标。恢复构造器检查输入序号与下标相等。[序号定理](JournalSeq.lean)证明，对任意通过该检查的种子和任意有限次上述追加，已提交序号始终从零连续。即使复用公开调用 ID，两次开始的引用仍不同。恢复保留原前缀的情况下，后续追加不会改变种子中的位置。序号的命名空间是一份会话日志，分叉复制的前缀可在不同会话出现相同序号。

@@ -14,6 +14,10 @@ module.exports=({pi,sdk,undici,ts,decl,only,write})=>{
   has(decl(impl,"httpFetch"),"redirectStatusSet.has(actualResponse.status)","request.redirect==='follow'","awaithttpRedirectFetch(fetchParams,response)");
   has(redirect,"responseLocationURL(actualResponse,requestCurrentURL(request).hash)","!urlIsHttpHttpsScheme(locationURL)",
     "request.redirectCount+=1","request.urlList.push(locationURL)","returnmainFetch(fetchParams,true)");
+  const extraction=decl(undici("lib/web/fetch/body.js"),"extractBody");
+  const form=only(extraction,n=>ts.isIfStatement(n)&&compact(n.expression)==="webidl.is.URLSearchParams(object)");
+  assert.deepEqual(form.thenStatement.statements.map(compact),["source=object.toString()","type='application/x-www-form-urlencoded;charset=UTF-8'"]);
+  has(redirect,"request.body=safelyExtractBody(request.body.source)[0]");
   const limit=only(redirect,n=>ts.isBinaryExpression(n)&&n.left.getText()==="request.redirectCount"&&n.operatorToken.kind===ts.SyntaxKind.EqualsEqualsEqualsToken).right.text;
   const rewrite=only(redirect,n=>ts.isIfStatement(n)&&compact(n.thenStatement).includes("request.method='GET'"));
   has(rewrite.thenStatement,"request.body=null","request.headersList.delete(headerName)");

@@ -2,27 +2,14 @@
 // deployment services and filesystem I/O use nominal in-memory values.
 const assert = require("node:assert/strict");
 const [compiler, source, out] = process.argv.slice(2);
-const { ts, only, decl } = require("../lemmascript-catalog/source.cjs")(compiler);
 const { file, load, declarations } = require("./source-fixture.cjs")(compiler, source);
 const { oracle } = require("./oracle.cjs");
-class RemoteError extends Error {
-  constructor(code, message) { super(message); this.code = code; }
-}
-const Feed = require("./workspace-feed-fixture.cjs")(compiler, source, RemoteError);
-const tree = file("api/workspace-files/src/index.ts");
-const klass = only(tree, n => ts.isClassDeclaration(n) && n.name?.text === "WorkspaceFiles");
-const ctor = only(klass, ts.isConstructorDeclaration);
-const method = decl(klass, "changes");
-assert.deepEqual(ts.getDecorators(method).map(d => d.getText()), ["@Remote({ mode: 'stream' })"]);
-const Service = load(decl(tree, "workspaceFileScopeOf").getText() +
-  "\nclass Service extends Base {" + ctor.getText() + "\n" + method.getText() + "}", "Service",
-  { Base: class {}, Remote: () => () => {}, WorkspaceChangeFeed: Feed });
-
+const runtime = require("./gateway-runtime-fixture.cjs")(compiler,source);
+const { RemoteError } = runtime;
+const Service = require("./workspace-watch-service.cjs")(compiler,source,runtime);
+const descriptor = require("./workspace-watch-descriptor.cjs")(source,out);
 const access = file("api/gateway/src/access.ts");
 const callResources = load(declarations(access, ["GLOBAL","read","collect","lookupResources","defaultFieldId","callResources"]), "callResources");
-const paramNames = method.parameters.map(p => p.name.getText());
-assert.deepEqual(paramNames, ["workspaceFileScope","path","signal"]);
-
 const check = oracle(out, "WatchScopeObservations", "WatchScope", [
   "open WatchScope",
   'private def groupIds (sid : String) := ((Resolution.selectedSources (resourcePlan [] []) ' +
@@ -95,10 +82,13 @@ async function run({live=false, stored=true, cached, cwd="header", sid="S", stag
     }
   };
   const service = new Service(ctx, {});
-  const descriptor = { invocation:{kind:"direct"}, cancellation:{parameter:paramNames[2]}, parameters:[
-    {wire:lookup.wire,lookup:paramNames[0]}, {wire:paramNames[1]}]};
-  const resources = callResources({resources:{entries:()=>[]},lookups:{get:k=>k === paramNames[0] ? lookup : undefined}},
-    undefined, descriptor, {workspaceFileScopeId:sid,path:"entry"}, ctrl.signal);
+  const markers = runtime.remoteMethods(service);
+  assert.equal(markers.length,1);
+  assert.equal(markers[0].method,descriptor.method);
+  assert.equal(markers[0].mode,descriptor.mode);
+  assert.equal(markers[0].resources,undefined);
+  const resources = callResources({resources:{entries:()=>[]},lookups:{get:k=>k === lookup.parameter ? lookup : undefined}},
+    markers[0].resources, descriptor, {workspaceFileScopeId:sid,path:"entry"}, ctrl.signal);
   assert.deepEqual(resources,[{kind:"session",id:sid}]);
   check.observe("(groupIds "+JSON.stringify(sid)+").toArray.map (fun x => x.getD "+JSON.stringify("")+")",
     resources.map(r=>r.id));
@@ -141,5 +131,6 @@ async function run({live=false, stored=true, cached, cwd="header", sid="S", stag
       "watchFail","listenerFail","watchCancel"]) await run({...setup,stage});
     for (const kind of ["directory","missing"]) for (const inside of [true,false]) await run({...setup,kind,inside});
   }
+  await require("./watch-invocation-compare.cjs")(compiler,source,out,descriptor,Service,runtime,callResources);
   console.log("Workspace wire lookup and watch setup observations:",check.write());
 })().catch(e=>{console.error(e);process.exitCode=1});

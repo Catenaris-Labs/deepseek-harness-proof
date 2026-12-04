@@ -504,13 +504,21 @@ HTTP 错误可能把服务端返回的详情原样呈现给模型，网络异常
 
 ### DSH 文件订阅使用哪个会话和目录（P1、D3、O3）
 
-对固定版本的 `workspaceFiles/changes` 签名，网关从已校验的 `workspaceFileScopeId` 提取 session 资源。若方法没有替换该种资源的 reader，其他默认资源声明不会改变这个 ID。流调用成功进入时，Peer 在准备阶段存活。调用者是 owner，或授权快照在实际检查位置允许该调用者订阅这个会话。准备好的参数依次为该 ID 解析出的作用域对象、请求中的路径、此次流调用的取消信号。定理显式要求运行时注册的是所列签名、provider 和资源计算方式。[网关和参数定理](WatchScope.lean)
+对固定版本的 `workspaceFiles/changes` 签名，网关从已校验的 `workspaceFileScopeId` 提取 session 资源。若方法没有替换该种资源的 reader，其他默认资源声明不会改变这个 ID。流调用成功进入时，Peer 在准备阶段存活。调用者是 owner，或授权快照在实际检查位置允许该调用者订阅这个会话。准备好的参数依次为该 ID 解析出的作用域对象、请求中的路径、此次流调用的取消信号。签名取自固定包的 Typert Host 产物。部署前提为该描述符当前仍然挂载，原装 provider 仍然提供同一个标称类型，策略、文件系统与服务返回值按各自调用取样。[网关和参数定理](WatchScope.lean)
 
 存活会话使用此次沙箱策略解析出的目录。仅当会话未加载才按同一个 ID 查持久化头部，头部存在后依次取投影缓存中的工作目录、头部 cwd、部署根目录。空字符串保留，取值抛错阻止产生作用域。wire lookup 调用持久化 stat 时没有传递流的取消信号。随后订阅才对流和 follower 的组合信号检查取消，并以所选目录为 cwd 解析请求路径。
 
 发出第一帧 ready 说明在该次准备中成功解析了根和目标，读取了目标元数据或缺失状态，且目标 watcher 已安装，各检查点观察到的状态允许继续。若初始读数是目录，还必须通过该根的包含检查；普通文件和缺失条目遵循文件系统提供者的读取权限。该定理仅陈述首次 ready 时已有的证据。宿主注册和文件系统回调作为输入，操作系统的最终解析、后续通知是否送达以及跨会话的全局数据隔离仍需独立论证。[启动定理](WatchScope.lean)
 
-异步会话查询、回退顺序和订阅准备在 Lean 中手工翻译。目录包含的拒绝条件复用先前从 TypeScript 提取并用 LemmaScript 翻译的 watchForbidden。夹具运行固定源码的 callResources、构造器注册的 lookup、workspaceFileScopeOf、changes 和实际订阅迭代器，以内存服务提供目录、文件元数据与 watcher。120 组场景分别对照权限资源、会话作用域和 ready 的目标，共 360 项。夹具按方法签名提供描述符，Typert 生成器到该描述符的语义对应仍是此处的前提。[源码对照](watch-scope-compare.cjs)
+异步会话查询、回退顺序和订阅准备在 Lean 中手工翻译。目录检查复用了从 TypeScript 提取后用 LemmaScript 翻译的 watchForbidden。固定 DSH 的 WorkspaceAnalyzer 在 Host tsconfig 下分析整个 workspace-files 包，再由 FaceModelEmitter 输出包的 Host JavaScript。测试加载生成的 TYPERT.invocations，读取 changes 的两项参数、字符串 codec、lookup 类型符号、流模式和取消槽，生成供 Lean 使用的定义。该步骤使用 TypeScript 6.0.3、Zod 4.6.6 和生成器自己的依赖。独立运行时，DSH_TYPERT_PROJECT 应指向能解析 TypeScript 与 @jridgewell/gen-mapping 0.3.13 的项目目录，DSH_ZOD_ROOT 可指向相应版本的 Zod。两次生成的整个 Host 包文件逐字节一致，大小为 56,272 字节。日常回归核对来自全 Host 生成的 SHA-256。要重新对照两条路径，在已提供锁定依赖的 DSH 源码树上运行下列命令。参数为 DSH 根目录与已有的输出目录。该命令执行所有 Host 贡献包的分析，并选择 workspace-files 产物。生成器沿用上游打包配置跳过独立的 TypeScript 项目诊断。[描述符生成与转换](workspace-watch-descriptor.cjs)
+
+```sh
+node experiments/security-catalog/workspace-watch-descriptor.cjs --verify-whole-host "$DSH_ROOT" "$OUTPUT_DIR"
+```
+
+对任意会话 ID 和路径字符串，Lean 检查生成描述符对这两个字段的验证结果。对有效挂载，若非 owner 在任何资源检查位置均无此会话的权限，请求在查找会话前即停止。成功进入且打开订阅时，获准的会话、实际参数对象、传入路径和信号、解析目标所用的工作目录相互对应。定理使用当前请求的权限快照，可容纳其他默认资源声明。[组合定理](WatchInvocation.lean)
+
+120 组原版 lookup 与文件订阅场景分别对照资源、作用域和就绪结果，共 360 项。另有 52 组从原版网关和访问策略进入同一服务的场景，每组分别对照准入、进入业务方法和第一帧 ready。覆盖 owner、授权会话、授权仅覆盖其他会话、身份已结束、描述符已卸载、provider 类型不一致、参数错误及目录检查。服务表、文件系统和会话存储在内存中提供。[订阅对照](watch-scope-compare.cjs) · [网关至订阅对照](watch-invocation-compare.cjs)
 
 ### DSH 一批模型调用中的位置与审批（P1、P2、O3）
 

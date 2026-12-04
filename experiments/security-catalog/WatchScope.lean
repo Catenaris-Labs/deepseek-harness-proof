@@ -129,7 +129,7 @@ theorem session_resource (defs readers) (args : Resolution.Args) (sid : String)
   simp [Resolution.lookupSources,resourcePlan,wire]
   exact Or.inl rfl
 
-private theorem group_split (gs : Remote.IdGroups) (sid : String)
+theorem session_group_parts (gs : Remote.IdGroups) (sid : String)
     (found : gs.lookup "session" = some (some [some sid])) :
     ∃ before after, gs = Presets.resources sid before after := by
   induction gs with
@@ -174,7 +174,7 @@ theorem gateway_session (reg : DescriptorRegistry.State GatewayApply.Definition)
   · exact Or.inl owner
   · right
     have role : (t.role r.peer == "owner") = false := by simpa using owner
-    obtain ⟨before,after,located⟩ := group_split (GatewayApply.checked d x v).groups sid
+    obtain ⟨before,after,located⟩ := session_group_parts (GatewayApply.checked d x v).groups sid
       (by rw [groups]; exact session_resource _ _ _ _ (by simp [wire]) unmodified)
     unfold GatewayApply.allowed at hgate
     rw [role,located,show (GatewayApply.checked d x v).action = action from methodName] at hgate

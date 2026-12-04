@@ -1,5 +1,5 @@
 // Expected results come from the pinned transcript and Responses modules.
-// Only message rendering and strict-schema compilation are supplied to Lean.
+// Only the rendered message input is supplied to Lean.
 // The oracle never supplies a selected/converted list.
 const assert = require("node:assert/strict");
 const {literal,oracle} = require("./oracle.cjs");
@@ -12,23 +12,12 @@ function createTranscriptFixture(api,term,out,matchesArgs) {
   function attempt(fn) {
     try { return fn(); } catch { return undefined; }
   }
-  function lookup(cases) {
-    return "(fun arg => " + cases.map(([arg,result]) =>
-      "if matchesArgs [arg] [" + term(arg) + "] then " +
-      (result === undefined ? "none" : "(some " + term(result) + ")") + " else ").join("") + "none)";
-  }
   function ops(args,withInput) {
     const [model,context,providers,options] = args;
-    const tools = context.messages.filter(m=>m.role==="system").flatMap(m=>m.toolsAdded??[]);
-    const schemas = [];
-    for (const t of tools) {
-      if (t.constrainedSampling?.type==="json_schema" || options?.toolOptions?.strict===true)
-        schemas.push([t.parameters,attempt(()=>api.makeStrictJsonSchema(t.parameters))]);
-    }
     const input = withInput ? "(fun a b c d => if matchesArgs [a,b,c,d] [" + args.map(term).join(",") +
       "] then " + term(api.convertResponsesMessages(model,context,providers,options)) +
       ' else (Value.str "unmatched render input"))' : "(fun _ _ _ _ => Value.undef)";
-    return "(⟨"+[input,lookup(schemas)].join(",")+"⟩ : PiTranscript.RenderOps)";
+    return "(⟨"+input+"⟩ : PiTranscript.RenderOps)";
   }
   function compare() {
     const tool=(name,n,config)=>({name,description:"version "+n,parameters:{type:"object",
@@ -88,10 +77,8 @@ function createTranscriptFixture(api,term,out,matchesArgs) {
     for (const t of [a,strict,bad,prefer,grammar,invalid]) {
       for (const toolOptions of [{},{supportsStrictMode:false},{supportsOpenAIGrammarTools:true},
         {strict:true,toolSearchResult:true},{strict:null,supportsOpenAIGrammarTools:true}]) {
-        const options={toolOptions},context={messages:[sys([t])]};
         const result=attempt(()=>api.convertResponsesTools([t],toolOptions)[0]);
-        const rendered=ops([model,context,providers,options],false);
-        const expr="convert "+rendered+" "+term(toolOptions)+" "+term(t);
+        const expr="convert "+term(toolOptions)+" "+term(t);
         if (result===undefined) checks.observe("("+expr+").isNone",true);
         else checks.observe("(("+expr+").map Value.json == some (parsed "+literal(JSON.stringify(result))+"))",true);
       }

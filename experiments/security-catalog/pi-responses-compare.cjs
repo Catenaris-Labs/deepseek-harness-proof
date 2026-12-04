@@ -173,6 +173,17 @@ async function sample({key,stale=false,profile={},routes=[],budget=0,reject=fals
     if(additional) assert.ok(!Object.hasOwn(body,"tools"));
     else assert.deepEqual(body.tools.map(t=>t.description),["revised","extra"]);
   }
+  const schema={type:"object",properties:{path:{type:"string"},flags:{type:"array",items:{type:"string"}}},required:["path"]};
+  const strictTool={name:"inspect",description:"fixture",parameters:schema,constrainedSampling:{type:"json_schema",strict:"require"}};
+  const chain=await sample({key:"fixture",routes:[307],profile:{context:{tools:[strictTool],messages:[]},
+    model:{compat:{supportsStrictMode:true}}}});
+  for(const hop of chain[0]) {
+    const wire=JSON.parse(hop.at(-1)).tools[0];
+    assert.equal(wire.strict,true);
+    assert.equal(wire.parameters.additionalProperties,false);
+    assert.deepEqual(wire.parameters.required,["path","flags"]);
+    assert.deepEqual(wire.parameters.properties.flags.anyOf[1],{type:"null"});
+  }
   const ordinary=await sample({key:"sk-fixture"}),signed=await sample({key:"fixture-OAuth"});
   const ordinaryBody=JSON.parse(ordinary[0][0].at(-1)),signedBody=JSON.parse(signed[0][0].at(-1));
   assert.equal(ordinaryBody.temperature,0.25);
@@ -216,6 +227,7 @@ async function sample({key,stale=false,profile={},routes=[],budget=0,reject=fals
   assert.notDeepEqual(fromFile,fromProcess);
   assert.deepEqual(bodyFor(fallback,{cacheRetention:"short"}),bodyFor(skipped,{cacheRetention:"short"}));
   console.log("Pi Responses credential-to-dispatch observations:",checks.write());
+  console.log("Pi strict schema observations:",bodyFixture.checkSchemas());
   console.log("Pi transcript tool observations:",bodyFixture.checkTranscript());
   console.log("Pi translated request body observations:",bodyFixture.write());
   console.log("Pi serialized body and dispatch bytes:",bodyFixture.writeBytes());

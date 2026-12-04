@@ -97,6 +97,6 @@ function create({ai,ts,load,get,out,optionReads}){
     }
     return wireBody;
   }
-  return {envBody,publicBindings,compare,checkTranscript:transcript.compare,write:()=>checks.write(),writeBytes:()=>bytes.write()};
+  return {envBody,publicBindings,compare,checkTranscript:transcript.compare,checkSchemas:()=>require("./pi-schema-compare.cjs")(publicBindings,term,out),write:()=>checks.write(),writeBytes:()=>bytes.write()};
 }
 module.exports={publicModules,create,term,leanString,simulatedEnvironment,optionTerm,entriesTerm};

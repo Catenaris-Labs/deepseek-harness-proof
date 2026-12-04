@@ -1,3 +1,4 @@
+import PiObjectKeys
 import PiJSONNumber
 import PiBody
 import «PiWireProgram.types»
@@ -20,10 +21,7 @@ def quote (s : String) := "\"" ++ String.join (s.toList.map escapeChar) ++ "\""
 
 /-- Ordinary own array-index properties precede all other enumerable strings.
     The upper endpoint and padded decimal spellings are ordinary string keys. -/
-def index (key : String) : Option Nat := do
-  let n ← key.toNat?
-  guard (n < 4294967295 && key == toString n)
-  return n
+abbrev index := PiObjectKeys.index
 
 private def inOrder (a b : String × String) : Bool :=
   match index a.1, index b.1 with

@@ -1,4 +1,4 @@
-import PiBodyValue
+import PiStrictSchema
 import «PiTranscriptProgram.types»
 
 namespace HarnessSecurity.PiTranscript
@@ -229,7 +229,6 @@ theorem unique_selected_names (ctx opts : Value) :
 
 structure RenderOps where
   input : Value → Value → Value → Value → Value
-  strictSchema : Value → Option Value
 
 /-- ECMAScript WhiteSpace and LineTerminator characters removed by String.trim. -/
 private def trimSpace (c : Char) : Bool :=
@@ -269,8 +268,8 @@ private def deferField (options : Value) : List (String × Value) :=
   if (options.get "toolSearchResult").truth then [("defer_loading",.bool true)] else []
 
 /-- A failed required schema/grammar conversion prevents a successful prompt.
-    Strict JSON-schema compilation is supplied separately. -/
-private def convertFields (ops : RenderOps) (options tool : Value) : Option (String × List (String × Value)) := do
+    Successful strict declarations carry the compiled parameter tree. -/
+private def convertFields (options tool : Value) : Option (String × List (String × Value)) := do
   let config := tool.get "constrainedSampling"
   let kind := config.get "type"
   let strictMode := ((options.get "supportsStrictMode").coalesce (.bool true)).truth
@@ -280,54 +279,74 @@ private def convertFields (ops : RenderOps) (options tool : Value) : Option (Str
         ("definition",grammar.get "definition")])] ++ deferField options)
   let schema := tool.get "parameters"
   let constrained := kind.scalarEq (.str "json_schema")
-  let checked := if constrained && strictMode then ops.strictSchema schema else none
+  let checked := if constrained && strictMode then PiStrictSchema.compile schema else none
   if constrained && (config.get "strict").scalarEq (.str "require") && checked.isNone then none else
     let defaultStrict := match options.get "strict" with
       | .undef => Value.bool false
       | x => x
     let strict := if checked.isSome then Value.bool true else defaultStrict
-    let params ← if strict.scalarEq (.bool true) then checked.orElse (fun _ => ops.strictSchema schema)
+    let params ← if strict.scalarEq (.bool true) then checked.orElse (fun _ => PiStrictSchema.compile schema)
       else some schema
     return ("function",[("parameters",params)] ++ deferField options ++ (if strictMode then [("strict",strict)] else []))
 
-def convert (ops : RenderOps) (options tool : Value) : Option Value :=
-  (convertFields ops options tool).map fun (kind,fields) =>
+def convert (options tool : Value) : Option Value :=
+  (convertFields options tool).map fun (kind,fields) =>
     .obj ([("type",.str kind),("name",tool.get "name"),("description",tool.get "description")] ++ fields)
 
-theorem conversion_preserves_name (ops : RenderOps) (opts tool result : Value)
-    (ok : convert ops opts tool = some result) : result.get "name" = tool.get "name" := by
+/-- When the fixed Responses adapter supports strict tools, successful
+    compilation determines the actual parameters sent in the declaration. -/
+theorem strict_parameters (opts tool params : Value)
+    (kind : (tool.get "constrainedSampling").get "type" = .str "json_schema")
+    (enabled : ((opts.get "supportsStrictMode").coalesce (.bool true)).truth = true)
+    (compiled : PiStrictSchema.compile (tool.get "parameters") = some params) :
+    (convert opts tool).map (fun wire => wire.get "parameters") = some params ∧
+    (convert opts tool).map (fun wire => wire.get "strict") = some (.bool true) := by
+  simp only [convert,convertFields,kind,enabled,compiled]
+  cases loading : (opts.get "toolSearchResult").truth <;>
+    simp [Value.scalarEq,deferField,loading] <;> exact ⟨rfl,rfl⟩
+
+theorem required_invalid_stops_declaration (opts tool : Value)
+    (kind : (tool.get "constrainedSampling").get "type" = .str "json_schema")
+    (required : (tool.get "constrainedSampling").get "strict" = .str "require")
+    (bad : PiStrictSchema.compile (tool.get "parameters") = none) :
+    convert opts tool = none := by
+  simp only [convert,convertFields,kind,required,bad]
+  cases supported : ((opts.get "supportsStrictMode").coalesce (.bool true)).truth <;> rfl
+
+theorem conversion_preserves_name (opts tool result : Value)
+    (ok : convert opts tool = some result) : result.get "name" = tool.get "name" := by
   unfold convert at ok
-  cases h : convertFields ops opts tool with
+  cases h : convertFields opts tool with
   | none => simp [h] at ok
   | some fields =>
     simp only [h,Option.map_some,Option.some.injEq] at ok
     subst result
     rfl
 
-private theorem converted_names (ops : RenderOps) (opts : Value) (table : Table) (out : List Value)
-    (ok : table.mapM (fun p => convert ops opts p.2) = some out) :
+private theorem converted_names (opts : Value) (table : Table) (out : List Value)
+    (ok : table.mapM (fun p => convert opts p.2) = some out) :
     out.map (fun t => t.get "name") = table.map (fun p => p.2.get "name") := by
   induction table generalizing out with
   | nil => cases ok; rfl
   | cons p ps ih =>
     simp only [List.mapM_cons] at ok
-    cases first : convert ops opts p.2 with
+    cases first : convert opts p.2 with
     | none => simp [first] at ok
     | some v =>
-      cases rest : ps.mapM (fun p => convert ops opts p.2) with
+      cases rest : ps.mapM (fun p => convert opts p.2) with
       | none => simp [first,rest] at ok
       | some vs =>
         simp [first,rest] at ok
         subst out
-        simp only [List.map_cons, conversion_preserves_name _ _ _ _ first, ih _ rest]
+        simp only [List.map_cons, conversion_preserves_name _ _ _ first, ih _ rest]
 
-def declarations (ops : RenderOps) (ctx opts : Value) :=
-  (selected ctx opts).mapM fun p => convert ops (opts.get "toolOptions") p.2
+def declarations (ctx opts : Value) :=
+  (selected ctx opts).mapM fun p => convert (opts.get "toolOptions") p.2
 
 /-- Projection onto the two fields read by buildParams. The undefined sentinel
     represents failure, outside the successful-request wire theorems. -/
 def prepare (ops : RenderOps) (model context providers options : Value) : Value :=
-  match declarations ops context options with
+  match declarations context options with
   | none => .undef
   | some tools => .obj [("input",ops.input model context providers options),("requestTools",.arr tools)]
 
@@ -341,10 +360,10 @@ theorem same_tool_history (a b : List Value) (opts : Value)
     (leading : (a.head?.map isSystem).getD false = (b.head?.map isSystem).getD false) :
     systemPrefix a opts = systemPrefix b opts := by simp only [systemPrefix,systems,leading]
 
-theorem selected_names_in_order (ops : RenderOps) (ctx opts : Value) (out : List Value)
-    (ok : declarations ops ctx opts = some out) :
+theorem selected_names_in_order (ctx opts : Value) (out : List Value)
+    (ok : declarations ctx opts = some out) :
     out.map (fun t => t.get "name") = (selected ctx opts).map (fun p => p.2.get "name") :=
-  converted_names _ _ _ _ ok
+  converted_names _ _ _ ok
 
 theorem collapsed_uses_all_system_changes (msgs : List Value) (opts : Value)
     (collapsed : (opts.get "supportsMidConvoSystemMessages").truth = false) :
@@ -359,7 +378,7 @@ theorem inline_changes_have_no_top_level_tools (msgs : List Value) (opts : Value
     systemPrefix msgs opts = [] := by simp [systemPrefix,piTranscriptSupport,mid,additional]
 
 theorem top_level_declarations (ops : RenderOps) (model ctx providers opts : Value) (tools : List Value)
-    (ok : declarations ops ctx opts = some tools) :
+    (ok : declarations ctx opts = some tools) :
     (prepare ops model ctx providers opts).get "requestTools" = .arr tools := by
   simp only [prepare,ok]
   rfl

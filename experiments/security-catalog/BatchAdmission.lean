@@ -1,3 +1,5 @@
+import ExecutorEntry
+import Mathlib.Data.List.Nodup
 import Waterfall
 import «BatchAdmissionProgram.types»
 
@@ -354,5 +356,23 @@ theorem native_body_at_most_once_per_input (n : Nat) (ts : List Tick) (plan : Na
   refine ⟨order.nodup_iff.mpr (List.nodup_range.sublist sub),?_⟩
   intro i hi
   exact Nat.lt_of_lt_of_le (List.mem_range.mp (sub.subset (order.mem_iff.mp hi))) le
+
+/-- For a batch admitted by the public service, even the *public IDs* of the
+    bodies that entered are unique, independently of completion order. -/
+theorem public_batch_body_ids_unique (r : ExecutorEntry.Registry) (path : List Nat)
+    (calls : List ExecutorEntry.Call) (p : ExecutorEntry.Instance)
+    (admitted : ExecutorEntry.entry r path calls = some p)
+    (ticks : List Tick) (plan : Nat → Waterfall.Dispatch) (actual : List (Fin calls.length))
+    (order : (actual.map Fin.val).Perm
+      (bodyIndices ((run calls.length (.choose 0) ticks).2.filterMap sent) plan)) :
+    (actual.map fun i => (calls.get i).id).Nodup := by
+  have positions := (native_body_at_most_once_per_input _ _ _ _ order).1
+  have unique := ((ExecutorEntry.entry_iff ..).mp admitted).1
+  apply List.Nodup.map _ (List.Nodup.of_map Fin.val positions)
+  intro a b same
+  apply Fin.ext
+  have ha : a.val < (calls.map ExecutorEntry.Call.id).length := by simp
+  have hb : b.val < (calls.map ExecutorEntry.Call.id).length := by simp
+  exact (unique.getElem_inj_iff (hi := ha) (hj := hb)).mp (by simpa using same)
 
 end HarnessSecurity.BatchAdmission

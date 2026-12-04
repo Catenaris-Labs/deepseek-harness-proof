@@ -1029,4 +1029,5 @@ require("./extract-account-wire.cjs")({ts,dsh,decl,only,call,field,lower,
 require("./extract-policy-cache.cjs")({ts,dsh,decl,only,lower,write:s=>fs.writeFileSync(path.join(out,"PolicyCacheProgram.ts"),s)});
 require("./extract-policy-persistence.cjs")({ts,dsh,decl,only,lower,write:s=>fs.writeFileSync(path.join(out,"PolicyPersistenceProgram.ts"),s)});
 require("./extract-child-start.cjs")({ts,dsh,decl,only,lower,write:s=>fs.writeFileSync(path.join(out,"ChildStartProgram.ts"),s)});
+require("./extract-scoped-registration.cjs")({ts,source,dsh,decl,only,call,lower,write:s=>fs.writeFileSync(path.join(out,"ScopedRegistrationProgram.ts"),s)});
 require("./extract-delegation-preset.cjs")({ts,dsh,decl,only,call,lower,pinnedText,dshRoot,write:s=>fs.writeFileSync(path.join(out,"DelegationPresetProgram.ts"),s),fixture:s=>fs.writeFileSync(path.join(out,"delegation-tools.json"),s)});

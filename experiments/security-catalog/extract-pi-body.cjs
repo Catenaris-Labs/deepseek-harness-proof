@@ -94,7 +94,18 @@ module.exports = function translate({ts, decl, pi, only}) {
     for(const s of nodes) {
       if(ts.isVariableStatement(s)) {
         assert.equal(s.declarationList.declarations.length,1);
-        const d=s.declarationList.declarations[0], value=sub(d.initializer);
+        const d=s.declarationList.declarations[0];
+        if(ts.isIdentifier(d.name)&&d.name.text==="params"){
+          assert.ok(ts.isObjectLiteralExpression(d.initializer));
+          const initial=d.initializer.properties.map(p=>{
+            assert.ok((ts.isPropertyAssignment(p)||ts.isShorthandPropertyAssignment(p))&&ts.isIdentifier(p.name));
+            return [p.name.text,sub(p.initializer??p.name)];
+          });
+          assert.equal(new Set(initial.map(([k])=>k)).size,initial.length);
+          emit("let mut v_params : List (String × Value) := ["+initial.map(([k,v])=>"("+q(k)+","+v+")").join(",")+"]");
+          scope.add("params");continue;
+        }
+        const value=sub(d.initializer);
         if(ts.isObjectBindingPattern(d.name)) {
           emit("let parts := "+value);
           for(const e of d.name.elements){
@@ -103,7 +114,7 @@ module.exports = function translate({ts, decl, pi, only}) {
           }
         } else {
           assert.ok(ts.isIdentifier(d.name));const name=d.name.text;
-          emit("let "+(name==="params"?"mut ":"")+variable(name)+" := "+value);scope.add(name);
+          emit("let "+variable(name)+" := "+value);scope.add(name);
         }
       } else if(ts.isReturnStatement(s)) emit("return "+sub(s.expression));
       else if(ts.isIfStatement(s)){
@@ -114,11 +125,11 @@ module.exports = function translate({ts, decl, pi, only}) {
         const e=s.expression;
         if(ts.isCallExpression(e)&&e.expression.getText()==="Object.assign"){
           assert.equal(e.arguments.length,2);assert.equal(e.arguments[0].getText(),"params");
-          emit("v_params := "+app("Value.assign",e.arguments.map(sub)));
+          emit("v_params := "+app("Value.assignFields",e.arguments.map(sub)));
         } else{
           assert.ok(ts.isBinaryExpression(e)&&e.operatorToken.kind===ts.SyntaxKind.EqualsToken&&
             ts.isPropertyAccessExpression(e.left)&&e.left.expression.getText()==="params",s.getText());
-          emit("v_params := "+app("Value.put",["v_params",q(e.left.name.text),sub(e.right)]));
+          emit("v_params := "+app("Value.setField",[q(e.left.name.text),sub(e.right),"v_params"]));
         }
       } else throw Error("Unsupported statement "+s.getText());
     }
@@ -129,9 +140,13 @@ module.exports = function translate({ts, decl, pi, only}) {
     const f=decl(name==="resolveSamplingParams"?simple:provider,name);
     const args=f.parameters.map(p=>{assert.ok(ts.isIdentifier(p.name));return p.name.text;});
     const host=name==="resolveCacheRetention"?"(ambient : Ambient)":"(prompt : Prompt) (signed : Bool)";
-    output.push("def "+name+" "+host+" "+
-      args.map(n=>"("+variable(n)+" : "+(n==="options"?"BodyOptions":"Value")+")").join(" ")+" : Value := Id.run do",
+    const signature=host+" "+args.map(n=>"("+variable(n)+" : "+(n==="options"?"BodyOptions":"Value")+")").join(" ");
+    const body=name==="buildParams";
+    output.push("def "+(body?"buildParamsFields":name)+" "+signature+
+      " : "+(body?"List (String × Value)":"Value")+" := Id.run do",
       ...statements(f.body.statements,new Set(args),2),"");
+    if(body)output.push("def buildParams "+signature+" : Value := .obj (buildParamsFields prompt signed "+
+      args.map(variable).join(" ")+")","");
     if(name==="resolveCacheRetention"){
       output.push("structure BodyOptions where","  effectiveRetention : Value",...separate.map(f=>"  x_"+f+" : Value"),
         "", "def effective (ambient : Ambient) (v : Value) := resolveCacheRetention ambient (v.get \"cacheRetention\") (v.get \"env\")",

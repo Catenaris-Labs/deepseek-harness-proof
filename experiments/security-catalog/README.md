@@ -189,9 +189,17 @@ shared_child_source 连接了这条性质和子 agent 的作用域。在复用�
 
 固定模型、转录、兼容选项和公开辅助函数行为，在默认 OpenAI 地址更换有效 token 后，任意一个正文观察结果发生变化，必须同时满足两个条件。第一，token 的 `sk-` 前缀分类不同。第二，当前公开输入下两个分类生成的记录在这项观察上确有不同。这两个条件也足以区分两次观察。观察可以取整个 JSON，也可以只取一个字段。采样参数最后写入，因此一次跨类替换是否真的能从某字段观察到，取决于这些覆盖值。对于同类替换，定理进一步覆盖每次适配器重试以及相同重定向序列的公开观察。[字段与发送定理](PiBody.lean)
 
-分类条件由 LemmaScript 翻译。对象解构、条件赋值、动态取字段、空值合并和对象展开由一个针对固定语法子集的 AST 翻译器处理。它逐句翻译 `buildParams`、`getConfigurationUpdateEffort`、`resolveSamplingParams` 和三个缓存辅助函数，生成 `PiBodyCode.lean`；遇到未知语句或表达式时提取失败。Lean 用普通对象的有序字段模拟写入，保留显式 `undefined` 的覆盖效果，到 JSON 输出阶段才省略。模型面向符合这些接口类型的普通数据、Unicode 标量字符串和有限数值；依赖对象原型、访问器或自定义序列化的行为在此范围之外。缓存键截取、环境取值和推理等级选择已在 Lean 中计算。完整转录与工具转换仍依赖只接受源码指定参数的函数。完整记录到实际字节的编码也由公开编码函数表示。[翻译器](extract-pi-body.cjs) · [对象语义](PiBodyValue.lean)
+分类条件由 LemmaScript 翻译。对象解构、条件赋值、动态取字段、空值合并和对象展开由一个针对固定语法子集的 AST 翻译器处理。它逐句翻译 `buildParams`、`getConfigurationUpdateEffort`、`resolveSamplingParams` 和三个缓存辅助函数，生成 `PiBodyCode.lean`；遇到未知语句或表达式时提取失败。Lean 用普通对象的有序字段模拟写入，保留显式 `undefined` 的覆盖效果，到 JSON 输出阶段才省略。模型面向符合这些接口类型的普通数据、Unicode 标量字符串和有限数值；依赖对象原型、访问器或自定义序列化的行为在此范围之外。缓存键截取、环境取值和推理等级选择已在 Lean 中计算。完整转录与工具转换仍依赖只接受源码指定参数的函数。记录到 UTF-8 正文的转换见下文的字节定理。[翻译器](extract-pi-body.cjs) · [对象语义](PiBodyValue.lean)
 
 源码对照共检查 114 次正文构造，每次分别核对分类与完整 JSON，一共 228 项。51 次取 SDK 交给离线 HTTP 分派器的实际正文，另 63 次直接运行源码构造器。后者覆盖缺省选项、等级映射、工具声明、不同缓存策略、数值边界以及显式 `undefined` 覆盖。转录转换在对照中执行固定版本源码，其调用输入及结果供 Lean 重放。环境、缓存键和推理等级的返回值由 Lean 独立计算。JSON 比较按解析后的字段和值进行；已有的 143 项请求链对照另行核对所观察的原始正文字串等信息。[对照程序](pi-body-compare.cjs)
+
+### Pi Responses 实际发送的正文有哪些字节（D2）
+
+固定公开输入、最终缓存策略、错误和重定向序列，替换同类有效 token 后，各次重试和各跳的目标、方法、正文有无及 UTF-8 字节相同。请求记录从字段列表构造，因此根节点总是对象。SDK 观察根对象的 `stream` 布尔值来选择响应解析器，观察回调返回 `undefined`，保留送入 JSON 编码器的值。对于本文支持的普通对象，嵌套 `stream` 不影响这个决定。编码定理直接使用 Lean 的具体编码函数。[字节定理](PiJSONWire.lean) · [SDK 与 Fetch 源码投影](extract-pi-wire.cjs)
+
+编码覆盖有序普通对象、数组、有限数字和 Unicode 标量字符串。索引属性按数值排序，其余键保持创建顺序。对象中的 `undefined` 被省略，数组中对应位置编码为 `null`。数字模型用整数运算求 binary64 舍入格点；对选中的十进制候选，已证它回舍到目标位模式，且排在它之前的候选都不匹配。全部有限位模式的最短十进制候选存在性，以及整个编码器与 V8 的语义等价，仍缺机器证明。孤立 UTF-16 代理项、循环对象和自定义 `toJSON` 不在当前数据模型中。[数字模型](PiJSONNumber.lean) · [ECMAScript 数字格式](https://tc39.es/ecma262/multipage/ecmascript-data-types-and-values.html#sec-numeric-types-number-tostring) · [JSON 序列化](https://tc39.es/ecma262/multipage/structured-data.html#sec-json.stringify)
+
+差分检查比较 114 个源码请求正文的完整文本，并在 51 次实际适配器发送中比较每一跳的字节与目的地。离线分派器先消费固定版本 Undici 交给传输层的字节迭代器，再由 MockAgent 返回内存响应。另外 151 组检查覆盖 2,202 个由 IEEE 位模式独立还原的浮点数、16 个 SDK 请求的文本、UTF-8 及解析器选择，以及属性索引边界。[请求链对照](pi-responses-compare.cjs) · [编码对照](pi-wire-compare.cjs)
 
 ### Pi 的环境变量何时能影响推理请求正文（D2）
 

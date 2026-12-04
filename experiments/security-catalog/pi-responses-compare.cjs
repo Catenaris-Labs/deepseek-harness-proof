@@ -81,7 +81,26 @@ async function sample({key,stale=false,profile={},routes=[],budget=0,reject=fals
     Object.assign(model,profile.model);
     const transcript={messages:[{role:"user",content:"ordinary public input"}],tools:[]};
     const mock=new u.MockAgent();mock.disableNetConnect();
-    const old=u.getGlobalDispatcher();u.setGlobalDispatcher(mock);
+    const sentBytes=[];
+    // Read the same byte iterator that a network dispatcher receives. Only the
+    // in-memory responder downstream uses MockAgent's string-body interface.
+    class ByteDispatcher extends u.Dispatcher {
+      dispatch(opts,handler){
+        const forward=async()=>{
+          let body;
+          if(opts.body!=null){
+            const chunks=[];
+            for await(const chunk of opts.body){assert.ok(chunk instanceof Uint8Array);chunks.push(chunk);}
+            body=Buffer.concat(chunks);
+          }
+          sentBytes.push(body);
+          mock.dispatch({...opts,body:body?.toString("utf8")},handler);
+        };
+        forward().catch(error=>handler.onResponseError(null,error));
+        return true;
+      }
+    }
+    const old=u.getGlobalDispatcher();u.setGlobalDispatcher(new ByteDispatcher());
     let current=[];const packets=[],statusCodes=[];
     const script=[...routes,200];let i=0;observation={};
     mock.get("https://api.openai.com").intercept({path:/.*/,method:/.*/}).reply(o=>{
@@ -107,19 +126,24 @@ async function sample({key,stale=false,profile={},routes=[],budget=0,reject=fals
       const bodies=observation.bodies??["",""];
       const body="(fun signed => if signed then "+text(bodies[1])+" else "+text(bodies[0])+")";
       const failures=routes.filter(s=>s===503).map(()=>'⟨true,some 503,"true",true⟩');
-      const tries="(attempts stock "+body+" false "+c+" "+locked+" "+budget+" ["+failures.join(",")+"])";
+      const attemptsFor=serialize=>"(attempts stock "+serialize+" false "+c+" "+locked+" "+budget+" ["+failures.join(",")+"])";
+      const tries=attemptsFor(body);
       checks.observe(tries+".length",packets.length);
       checks.observe('('+tries+'.map (fun p => #[p.url,p.verb,p.authorization,p.body])).toArray',
         packets.map(([r])=>[r[0]+"//"+r[1]+r[3],r[4],r[5],r[6]]));
       let off=0;
       for(let j=0;j<packets.length;j++){
         const chain=packets[j];
-        bodyFixture.compare(...observation.bodyInputs,chain[0][6]);
+        const first=off;
         const replies=chain.map(()=>{const status=statusCodes[off++];return [301,302,303,307,308].includes(status)?
           "⟨"+status+',some ⟨stock.destination.origin,"/next?public=1"⟩⟩':"⟨"+status+",none⟩";});
-        const expr='('+tries+'['+j+']?.toList.flatMap (fun p => (hops (start stock p) piRedirectLimit.toNat ['+
-          replies.join(",")+']).map fields)).toArray';
-        checks.observe(expr,chain);
+        const traceOf=(attempts,view)=>'('+attempts+'['+j+']?.toList.flatMap (fun p => (hops (start stock p) piRedirectLimit.toNat ['+
+          replies.join(",")+']).map '+view+')).toArray';
+        checks.observe(traceOf(tries,"fields"),chain);
+        bodyFixture.compare(...observation.bodyInputs,chain[0][6],undefined,{
+          expression:serialize=>traceOf(attemptsFor(serialize),"wireFields"),
+          expected:chain.map((hop,i)=>[...hop.slice(0,5),sentBytes[first+i]?.toString("hex")??"<absent>"]),
+        });
       }
       return packets.map(chain=>chain.map(([scheme,host,port,path,verb,,body])=>[scheme,host,port,path,verb,body]));
     }finally{u.setGlobalDispatcher(old);await mock.close();}
@@ -177,4 +201,5 @@ async function sample({key,stale=false,profile={},routes=[],budget=0,reject=fals
   assert.deepEqual(bodyFor(fallback,{cacheRetention:"short"}),bodyFor(skipped,{cacheRetention:"short"}));
   console.log("Pi Responses credential-to-dispatch observations:",checks.write());
   console.log("Pi translated request body observations:",bodyFixture.write());
+  console.log("Pi serialized body and dispatch bytes:",bodyFixture.writeBytes());
 })().catch(e=>{console.error(e);process.exitCode=1;});

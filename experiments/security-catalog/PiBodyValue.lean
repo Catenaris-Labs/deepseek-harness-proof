@@ -21,7 +21,7 @@ def atKey (v key : Value) := match key with
   | .str k => v.get k
   | _ => .undef
 
-private def setField (k : String) (x : Value) : List (String × Value) → List (String × Value)
+def setField (k : String) (x : Value) : List (String × Value) → List (String × Value)
   | [] => [(k,x)]
   | p :: ps => if p.1 = k then (k,x) :: ps else p :: setField k x ps
 
@@ -48,6 +48,19 @@ theorem get_put_other (v : Value) (k name : String) (x : Value)
 def assign (dest src : Value) := match src with
   | .obj fields => fields.foldl (fun (v : Value) (p : String × Value) => put v p.1 p.2) dest
   | _ => dest
+
+def assignFields (dest : List (String × Value)) (src : Value) :=
+  match src with
+  | .obj fields => fields.foldl (fun (acc : List (String × Value)) (p : String × Value) => setField p.1 p.2 acc) dest
+  | _ => dest
+
+theorem assign_to_object (dest : List (String × Value)) (src : Value) :
+    assign (.obj dest) src = .obj (assignFields dest src) := by
+  cases src <;> try rfl
+  rename_i fields
+  induction fields generalizing dest with
+  | nil => rfl
+  | cons p ps ih => exact ih (setField p.1 p.2 dest)
 
 def truth : Value → Bool
   | .undef | .null => false

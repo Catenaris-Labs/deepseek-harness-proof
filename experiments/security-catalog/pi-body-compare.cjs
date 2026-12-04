@@ -60,12 +60,12 @@ function create({ai,ts,load,get,out,optionReads}){
     clampOpenAIPromptCacheKey:publicBindings.clampOpenAIPromptCacheKey,
     prepareResponsesPrompt};
   const raw=get(tree,["getConfigurationUpdateEffort","buildParams"],envBody);
+  const matchesArgs="private def matchesArgs (a b : List Value) := a.length == b.length && (a.zip b).all (fun (v,w) => (v.scalarEq .undef == w.scalarEq .undef) && v.json == w.json)";
   const checks=oracle(out,"PiBodyObservations","PiBody",[
-    "open HarnessSecurity.PiBody",
-    "private def parsed (s : String) := (Lean.Json.parse s).toOption.get!",
-    "private def matchesArgs (a b : List Value) := a.length == b.length && (a.zip b).all (fun (v,w) => (v.scalarEq .undef == w.scalarEq .undef) && v.json == w.json)",
-  ]);
-  function compare(model,context,options,compat,wire,host) {
+    "open HarnessSecurity.PiBody", "private def parsed (s : String) := (Lean.Json.parse s).toOption.get!",matchesArgs]);
+  const bytes=oracle(out,"PiBodyBytesObservations","PiJSONWire",["open PiBody PiJSONWire PiResponses PiRotation PiOAuth PiGrant PiRedirect PiDeepSeek",matchesArgs,
+    'private def wireFields (h : Hop) := #[h.target.origin.protocol,h.target.origin.hostname,h.target.origin.port,h.target.pathQuery,h.verb,(h.body.map (fun s => hexBytes s.toUTF8)).getD "<absent>"]']);
+  function compare(model,context,options,compat,wire,host,trace) {
     let ambient="⟨some [],false,none,none⟩";
     if(host){
       const envCode=ai("utils/provider-env").statements.filter(n=>!ts.isImportDeclaration(n)).map(n=>n.getText()).join("\n");
@@ -89,8 +89,14 @@ function create({ai,ts,load,get,out,optionReads}){
     const req="(⟨"+[model,context,compat,grammar].map(term).join(",")+"⟩ : Request)";
     checks.observe("credentialClass "+req+" "+term(opts),parts.isChatGPTSignIn(model,options?.apiKey));
     checks.observe("((sourceRecord "+ops+" "+req+" "+term(opts)+").json == parsed "+literal(JSON.stringify(wireBody))+")",true);
+    const record="(sourceRecord "+ops+" "+req+" "+term(opts)+")";
+    bytes.observe("text "+record,wire??JSON.stringify(actual));
+    if(trace){
+      const render="(fun signed => text (PiBody.record "+ops+" "+req+" "+term(opts)+" signed))";
+      bytes.observe(trace.expression(render),trace.expected);
+    }
     return wireBody;
   }
-  return {envBody,compare,write:()=>checks.write()};
+  return {envBody,compare,write:()=>checks.write(),writeBytes:()=>bytes.write()};
 }
 module.exports={publicModules,create,term,leanString,simulatedEnvironment,optionTerm,entriesTerm};

@@ -17,6 +17,9 @@ const fail = () => { throw new FsError("fixture","FS_IO_ERROR"); };
 const actual = (tree,names,env={}) => load(declarations(tree,names),"({"+names.join(",")+"})",env);
 const {restoreLineEndings,applyLiteralEdit,removeFile}=actual(fsio,["restoreLineEndings","applyLiteralEdit","countOccurrences",
   "normalizeLineEndings","removeFile"],{FsError,isPermissionError:()=>false,errorMessage:e=>e.message});
+const makeProbe=load("function make(stat){"+
+  declarations(fsio,["probeStats","pathType","versionOf","isENOENT","isENOTDIR","probe"]).replace(/export (async )?function/g,"$1function")+
+  ";return probe}","make",{brandString:x=>x,fsErrorFromErrno:()=>new FsError("readback","FS_IO_ERROR")});
 const {applyHunks}=actual(file("fs/fs-patch/src/apply.ts"),["WHITE_SPACE","trimWhitespace","normalizePunctuation",
   "MATCH_PASSES","seekSequence","applyHunks"]);
 const {sessionResolveOptions}=actual(file("fs/tool-fs/src/session-cwd.ts"),["sessionResolveOptions"]);
@@ -43,17 +46,26 @@ for(const [name,config] of Object.entries(configs)){
   install(ctx,{...defaultConfig,...config});
   if(ctx.hasEdit)registered.add(name);
 }
+const {mutationResult}=actual(file("fs/tool-fs/src/mutation-result.ts"),["mutationResult"]);
+const {formatEditOutput}=actual(edit,["formatEditOutput"]);
+const renderProperty=only(edit,n=>ts.isPropertyAssignment(n)&&n.name.getText()==="render");
+const renderBody=load("const render="+renderProperty.initializer.getText(),"render",{formatEditOutput});
 const makeEdit=load(declarations(edit,["parseEditArgs"])+"\nfunction make(ctx,sandbox){return {"+body.getText()+"}}","make",
-  {ToolArgsError:FsError,sessionResolveOptions,remediateFsError:e=>e,mutationResult:()=>true});
+  {ToolArgsError:FsError,sessionResolveOptions,remediateFsError:e=>e,mutationResult});
 const methods=(tree,names)=>names.map(n=>decl(tree,n).getText()).join("\n");
 const operations=["editText","patchText","deleteFile","moveFile"];
 const makeProvider=load("function make(env){const {probe,readForEdit,readTextForDiff,applyLiteralEdit,applyHunks,"+
-  "restoreLineEndings,writeFileAtomic,removeFile,FsError,writableRoots,isPathUnder}=env;class Local{"+
-  methods(local,[...operations,"withLock","withLocks","requireFile","writeTarget","patchContent"])+"}\nclass Sandbox extends Local{"+
+  "restoreLineEndings,writeFileAtomic,removeFile,FsError,writableRoots,isPathUnder,brandString}=env;class Local{"+
+  methods(local,[...operations,"withLock","withLocks","requireFile","writeTarget","patchContent","versionAfterWrite","processPath"])+"}\nclass Sandbox extends Local{"+
   methods(sandbox,["checkedTarget",...operations])+"}return Sandbox}","make");
 const defs=["open FileWrite FileMutation Escalation","private def rawSrc : Target := ⟨\"/src\",\"/raw/a\"⟩",
   "private def rawDst : Target := ⟨\"/dst\",\"/raw/b\"⟩"];
 const checks=oracle(out,"FileMutationObservations","FileMutation",defs);
+const reportDefs=["open FileWrite FileMutation Escalation FileReport",
+  'private def rawSrc : Target := ⟨"/src","/raw/a"⟩'];
+const joinedChecks=oracle(out,"EditWatchObservations","FileWatch",reportDefs);
+const WatchFeed=require("./workspace-feed-fixture.cjs")(compiler,dsh,FsError);
+const reportChecks=oracle(out,"FileReportObservations","FileReport",reportDefs);
 const str=JSON.stringify;
 const constructors={missing:".missing",file:'(.file "v")',other:".other"};
 const intents={plain:".unconditional",create:".create",replace:'(.replace "v")',stale:'(.replace "old")'};
@@ -64,7 +76,7 @@ async function trial(kind,options={}){
   const {mode="workspace-write",source="file",dest="missing",version,destination="plain",fault="",
     srcAllowed=true,dstAllowed=true,same=false,platform="linux",hasMode=true,all=false,
     original="old\n",oldText="old",newText="new",crlf=false,hasPatch=false,patchMatches=true,
-    desired,reply="allowed-once",preset="standard"}=options;
+    desired,reply="allowed-once",preset="standard",readbackVersion="after",emitReturns=true,readError,watchRead}=options;
   const agent={session:{}}, controller=new AbortController(), exec={agent,callId:"slot",signal:controller.signal};
   const actor={mode,workspaceRoot:"/work",sessionId:"session"};
   const actualMode=desired===undefined?mode:desired;
@@ -90,7 +102,21 @@ async function trial(kind,options={}){
     rm:async()=>{},isENOENT:e=>e.code==="ENOENT",isAbortError:()=>false,writeIoError:(_p,e)=>e,
     removeStagingDirOrThrow:async(_p,e)=>{throw e},lstat:async()=>({isDirectory:()=>false}),
   });
-  const Provider=makeProvider({probe:async key=>{
+  const err=readError??(fault==="readback"?"EACCES":readbackVersion===null?"ENOENT":undefined);
+  const absent=err==="ENOENT"||err==="ENOTDIR",fatal=err!==undefined&&!absent;
+  const number=readbackVersion==="v2"?9007199254740997n:13n;
+  const fields=[1n,number,7n,-5n,8n];
+  const versionText=fields.join(":");
+  const nativeProbe=makeProbe(async(key,opts)=>{
+    assert.equal(key,s.targetKey);assert.deepEqual(opts,{bigint:true});
+    if(err==="PLAIN")throw {code:"ENOENT"};
+    if(err==="NO_CODE")throw new Error("no code");
+    if(err!==undefined)throw Object.assign(new Error(),{code:err});
+    const [dev,ino,size,mtimeNs,ctimeNs]=fields;
+    return {dev,ino,size,mtimeNs,ctimeNs,mode:384n,isFile:()=>true};
+  });
+  const Provider=makeProvider({brandString:x=>x,probe:async key=>{
+    if(putReturned && kind==="edit")return nativeProbe(key);
     if(putReturned && fault==="readback")fail();
     return asInfo(key===s.targetKey?source:dest);
   },readForEdit:async key=>{assert.equal(key,s.targetKey);if(fault==="read")fail();
@@ -115,19 +141,41 @@ async function trial(kind,options={}){
     assert.deepEqual(keys,kind==="move"?[s.targetKey,d.targetKey]:[s.targetKey]);
     return enterLocks(keys,next);
   };
-  fs.versionAfterWrite=()=>"after";
+  let observed,bodyValue,providerReturned=false;
+  const originalEdit=fs.editText.bind(fs);
+  fs.editText=async(...args)=>{
+    const result=await originalEdit(...args);
+    providerReturned=true;return result;
+  };
   const policy= new escalation.File();
   policy.escalationModes=["workspace-write","danger-full-access"];
   policy.mapError=e=>e;policy.policy={resolve:({session})=>{assert.equal(session,agent.session);return actor}};
   policy.ctx={get:()=>({request:q=>{assert.equal(q.agent,agent);assert.equal(q.callId,exec.callId);
     assert.equal(q.toolName,"edit");return reply;}})};
-  const ctx={fs,workingDirectory:{ensure:async(a,sig)=>{assert.equal(a,agent);assert.equal(sig,exec.signal);return "/work"}},
+  let watch,receivedFrame,feedEvent,closeCount=0;
+  if(watchRead!==undefined){
+    const watchedFs={
+      resolve:async path=>path==="fixture-root"?{targetKey:"/work",displayPath:"/work"}:rawSrc,
+      stat:async target=>{assert.equal(target,rawSrc);return watchRead===null?undefined:{type:"file",version:watchRead}},
+      watch:async()=>async()=>{closeCount++},processPath:target=>fs.processPath(target)
+    };
+    const feed=new WatchFeed({fs:watchedFs,on:(name,fn)=>{assert.equal(name,"fs/observed");feedEvent=fn},
+      effect:()=>{},logger:{error:e=>{throw e}}});
+    watch=feed.follow("fixture-root","relative",controller.signal);
+    assert.deepEqual((await watch.next()).value,{kind:"ready"});
+  }
+  const ctx={fs,emit:(tag,t,note,owner)=>{
+    assert.equal(tag,"fs/observed");assert.equal(t,rawSrc);assert.equal(owner,exec);assert.equal(observed,undefined);
+    assert.equal(note.kind,"present");observed={target:t,callId:owner.callId,version:note.version};
+    if(!emitReturns)fail();
+    feedEvent?.(t,note);
+  },workingDirectory:{ensure:async(a,sig)=>{assert.equal(a,agent);assert.equal(sig,exec.signal);return "/work"}},
     waterfall:async(tag,t,e)=>{assert.equal(tag,"fs/edit-intent");assert.equal(t,rawSrc);assert.equal(e,exec);
       return makeCapture(async(selected,actor)=>{assert.equal(selected,rawSrc);assert.equal(actor,exec);if(fault==="capture")fail()})(t,e,async()=>expected)}};
   let status="failed";
   try{
     if(kind==="edit"&&!registered.has(preset))fail();
-    if(kind==="edit")await makeEdit(ctx,policy).execute({file_path:"relative",old_string:oldText,new_string:newText,
+    if(kind==="edit")bodyValue=await makeEdit(ctx,policy).execute({file_path:"relative",old_string:oldText,new_string:newText,
       replace_all:all,...desired?{sandbox_permissions:desired,justification:"fixture"}:{}},exec);
     if(kind==="patch")await fs.patchText(rawSrc,hunks,expected,exec.signal,actor);
     if(kind==="delete")await fs.deleteFile(rawSrc,expected,exec.signal,actor);
@@ -138,6 +186,14 @@ async function trial(kind,options={}){
       status=result.sourceDeleted?"returned":"sourceRemovalFailed";
     }else status="returned";
   }catch(e){if(!(e instanceof FsError || e instanceof escalation.Refusal))throw e}
+  if(watch){
+    if(observed && emitReturns){
+      const next=await watch.next();
+      assert.equal(next.value.kind,"change");receivedFrame=next.value.change;
+    }
+    await watch.return();assert.equal(closeCount,1);
+  }
+  if(kind==="edit")status=providerReturned?"returned":"failed";
   assert.equal(fs.locks.size,0);
   const id="case"+count++;
   const pol='(⟨'+str(mode)+',"/work",none,some "session"⟩ : Policy)';
@@ -146,7 +202,7 @@ async function trial(kind,options={}){
   const view='(⟨fun k => some (if k = '+str(s.targetKey)+' then '+constructors[source]+' else '+constructors[dest]+'),'+
     '(fun _ => '+(fault==="read"?'none':'some ⟨'+str(original)+','+crlf+'⟩')+'),'+
     '(fun _ _ => '+versionTerm(patched.ok?patched.after:undefined)+'),'+(fault!=="cancel")+','+(fault!=="stage")+','+
-    str(platform)+','+hasMode+','+(fault==="fallback")+','+(fault!=="publish")+','+(fault!=="readback")+','+(fault!=="remove")+',true⟩ : View)';
+    str(platform)+','+hasMode+','+(fault==="fallback")+','+(fault!=="publish")+','+(kind==="edit"?!fatal:fault!=="readback")+','+(fault!=="remove")+',true⟩ : View)';
   const srcV=versionTerm(version);
   let term;
   if(kind==="move")term="move "+srcH+" "+dstH+" "+pol+" ⟨rawSrc,rawDst,"+srcV+","+intents[destination]+","+hasPatch+"⟩ "+view;
@@ -155,7 +211,31 @@ async function trial(kind,options={}){
     const request='⟨some 1,"slot","relative",⟨'+[str(oldText),str(newText),all].join(",")+'⟩,'+args+'⟩';
     const inputs='⟨fun agent path => if agent = some 1 ∧ path = "relative" then some rawSrc else none,'+
       ' fun agent target => if agent = some 1 ∧ target = rawSrc then '+(fault==="capture"?'none':'some ('+srcV+')')+' else none⟩';
-    term='editCall '+str(preset)+' '+request+' '+inputs+' '+pol+' ⟨true,"ask",false,false,false,'+str(reply)+',true⟩ [] '+srcH+' '+view;
+    const decision='⟨true,"ask",false,false,false,'+str(reply)+',true⟩';
+    term='editCall '+str(preset)+' '+request+' '+inputs+' '+pol+' '+decision+' [] '+srcH+' '+view;
+    const run=id+"Run",summary=id+"Report";
+    const readback=absent?'none':'(some '+str(versionText)+')';
+    reportDefs.push("private def "+run+" : Run := ⟨"+[str(preset),request,inputs,pol,decision,"[]",srcH,view].join(",")+"⟩");
+    reportDefs.push("private def "+summary+" := report "+run+" (fun _ => "+readback+") "+emitReturns);
+    const note=observed?'some ⟨rawSrc,some 1,'+str(observed.callId)+','+str(observed.version)+'⟩':'none';
+    const returned=bodyValue?'some ⟨'+[bodyValue.path,bodyValue.before,bodyValue.after].map(str).join(",")+'⟩':'none';
+    if(bodyValue)assert.deepEqual(Object.keys(bodyValue).sort(),["after","before","path"]);
+    reportChecks.observe('('+summary+' == (⟨'+note+','+returned+'⟩ : Output))',true);
+    const event=err===undefined?'StatResult.found ⟨'+fields.map(x=>'('+x.toString()+')').join(',')+'⟩':
+      'StatResult.rejected '+(err!=="PLAIN")+' '+(err!=="NO_CODE")+' '+str(err==="PLAIN"?"ENOENT":err==="NO_CODE"?"":err);
+    reportChecks.observe('(nativeReport '+run+' (fun _ => '+event+') '+emitReturns+
+      ' == (⟨'+note+','+returned+'⟩ : Output))',true);
+    if(watch){
+      const sample=watchRead===null?'some none':'some (some ⟨"file",'+str(watchRead)+'⟩)';
+      const row=receivedFrame?'[⟨'+str(receivedFrame.absolutePath)+','+versionTerm(receivedFrame.version)+'⟩]':'[]';
+      const native='(nativeReport '+run+' (fun _ => '+event+') '+emitReturns+')';
+      const wakes=emitReturns?'('+native+'.notice.toList.map FileWatch.editWake)':'[]';
+      joinedChecks.observe('(FileWatch.drain rawSrc.key '+wakes+' [⟨'+sample+',true,false⟩] == ('+row+' : List FileWatch.Change))',true);
+    }
+    const rendered=bodyValue?renderBody({replace_all:all},bodyValue):[];
+    if(bodyValue){assert.equal(rendered.length,1);assert.equal(rendered[0].type,"text");}
+    reportChecks.observe('('+summary+'.value.map (message '+run+') == '+
+      versionTerm(rendered[0]?.text)+')',true);
   }else term="single "+srcH+" "+pol+" rawSrc "+srcV+" "+view+" ."+kind;
   defs.push("private def "+id+" := "+term);
   const effects=trace.map(e=>e[0]==="remove"?".remove "+str(e[1]):".put ."+e[1]+" "+str(e[2])+" "+str(e[3]));
@@ -181,5 +261,12 @@ async function trial(kind,options={}){
     await trial("edit",{mode:"read-only",desired,reply});
   for(const preset of ["standard","cordis","ptc","minimal"])for(const fault of ["","capture"])
     await trial("edit",{preset,fault});
+  for(const readbackVersion of ["v1","v2",null])for(const emitReturns of [true,false])
+    for(const crlf of [true,false])await trial("edit",{readbackVersion,emitReturns,crlf});
+  for(const readError of ["ENOENT","ENOTDIR","EACCES","PLAIN","NO_CODE"])await trial("edit",{readError});
+  for(const watchRead of ["watch-read",null])for(const mode of ["read-only","workspace-write"])
+    for(const readbackVersion of ["v2",null])await trial("edit",{watchRead,mode,readbackVersion});
+  console.log("Edit-to-workspace-watch deliveries:",joinedChecks.write());
   console.log("File mutation source traces:",checks.write());
+  console.log("Edit notice, structured output and rendered confirmation observations:",reportChecks.write());
 })().catch(e=>{console.error(e);process.exitCode=1});

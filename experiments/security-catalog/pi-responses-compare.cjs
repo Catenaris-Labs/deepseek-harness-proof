@@ -37,13 +37,10 @@ const retry=get(ai("utils/provider-retry"),["DEFAULT_MAX_RETRY_DELAY_MS","isProv
 const fixed=get(tree,["detectSessionAffinityFormat","getCompat","getPromptCacheOptions","getPromptCacheRetention",
   "resolveCacheRetention","isChatGPTSignIn","hasHeader","getClientApiKey","OPENAI_RESPONSES_MIN_OUTPUT_TOKENS",
   "CONFIGURATION_UPDATE_REQUEST_EFFORT","OPENAI_TOOL_CALL_PROVIDERS"],{getProviderEnvValue:()=>undefined});
-const bodyEnv={...fixed,...fast,...get(ai("api/openai-prompt-cache"),["OPENAI_PROMPT_CACHE_KEY_MAX_LENGTH","clampOpenAIPromptCacheKey"]),
-  // The public transcript converter takes no credential. Include the effort
-  // argument in its observed output to exercise both call paths.
-  prepareResponsesPrompt:(_m,c,_providers,o)=>({input:o.configurationUpdateEffort===undefined?c.messages:
-    [...c.messages,{type:"configuration_update",effort:o.configurationUpdateEffort}],requestTools:c.tools??[]})};
-const original=get(tree,["buildParams","getConfigurationUpdateEffort"],bodyEnv);
 const publicCode=require("./extract-pi-responses.cjs").publicBuilder(ts,tree,decl,only);
+const bodyFixture=require("./pi-body-compare.cjs").create({ai,ts,load,get,out,optionReads:publicCode.reads});
+const bodyEnv={...fixed,...bodyFixture.envBody};
+const original=get(tree,["buildParams","getConfigurationUpdateEffort"],bodyEnv);
 const projected=load(publicCode.functions.join("\n"),"({buildParams,getConfigurationUpdateEffort})",bodyEnv);
 const {createClient}=get(tree,["createClient"],{...fixed,...identity,OpenAI});
 const block=only(tree,n=>ts.isTryStatement(n)&&n.tryBlock.statements[0]?.declarationList?.declarations[0]?.name.getText()==="apiKey").tryBlock;
@@ -55,6 +52,7 @@ const run=load("async function run(model,normalizedContext,options,compat,config
 let observation;
 function dispatch(model,ctx,opts){
   const compat=fixed.getCompat(model);
+  observation.bodyInputs=[model,ctx,opts,compat];
   // Neither public projection ever receives the credential or request headers.
   const publicOpts=new Proxy(opts,{get(t,k){assert.notEqual(k,"apiKey");assert.notEqual(k,"headers");return t[k];}});
   observation.bodies=[false,true].map(signed=>{
@@ -67,7 +65,7 @@ const simple=get(tree,["streamSimple"],{...fast,...fixed,stream:dispatch,clampTh
 const checks=oracle(out,"PiResponsesObservations","PiResponses",["open PiResponses PiRotation PiOAuth PiGrant PiRedirect PiDeepSeek",
   'def fields (h : Hop) := #[h.target.origin.protocol,h.target.origin.hostname,h.target.origin.port,h.target.pathQuery,h.verb,h.auth.getD "<absent>",h.body.getD "<absent>"]']);
 const text=s=>/[\u0000-\u001f]/u.test(s)?"(String.ofList ["+[...s].map(c=>"Char.ofNat "+c.codePointAt(0)).join(",")+"])":L(s);
-const mkModel=(base,id)=>({provider:"openai",baseUrl:base,api:"openai-responses",id,reasoning:true,
+const mkModel=(base,id)=>({provider:"openai",baseUrl:base,api:"openai-responses",id,reasoning:true,input:["text"],
   compat:{supportsMidConvoEffort:true,supportsExplicitPromptCacheMode:true},maxTokens:5000});
 async function sample({key,stale=false,profile={},routes=[],budget=0,reject=false}){
   const record=rotation.initial(),grant=rotation.granted(3600);
@@ -116,6 +114,7 @@ async function sample({key,stale=false,profile={},routes=[],budget=0,reject=fals
       let off=0;
       for(let j=0;j<packets.length;j++){
         const chain=packets[j];
+        bodyFixture.compare(...observation.bodyInputs,chain[0][6]);
         const replies=chain.map(()=>{const status=statusCodes[off++];return [301,302,303,307,308].includes(status)?
           "⟨"+status+',some ⟨stock.destination.origin,"/next?public=1"⟩⟩':"⟨"+status+",none⟩";});
         const expr='('+tries+'['+j+']?.toList.flatMap (fun p => (hops (start stock p) piRedirectLimit.toNat ['+
@@ -140,5 +139,32 @@ async function sample({key,stale=false,profile={},routes=[],budget=0,reject=fals
   assert.ok(!Object.hasOwn(signedBody,"temperature"));
   await sample({stale:true,key:"dummy",reject:true});
   for(const key of ["","🎈","dummy  "])await sample({key});
+  const transcript={messages:[
+    {role:"system",content:[{type:"text",text:"use tools"}],toolsAdded:[{name:"echo",description:"public",parameters:{type:"object",properties:{}}}]},
+    {role:"user",content:"ordinary public input"}]};
+  for(const provider of ["openai","github-copilot","xai"])
+    for(const apiKey of ["fixture","sk-fixture",undefined])
+      for(const options of [
+        {},{reasoningEffort:"high",maxTokens:1,temperature:0,reasoningSummary:"concise",cacheRetention:"long"},
+        {maxTokens:0,env:{PI_CACHE_RETENTION:"long"},sessionId:"a".repeat(63)+"🎈end"},
+        {cacheRetention:"none",serviceTier:"flex",reasoningSummary:"detailed",toolChoice:"required"},
+        {samplingParams:{temperature:undefined,model:"selected",include:null,store:true},reasoningEffort:"low"},
+      ]){
+        const m={...mkModel("https://api.openai.com/v1","fixture"),provider,
+          thinkingLevelMap:{high:"medium",xhigh:null},samplingParams:{temperature:0.5},
+          samplingParamsByThinkingLevel:{low:{store:false,model:"level"}}};
+        const opts={...options,apiKey};
+        bodyFixture.compare(m,transcript,opts,fixed.getCompat(m));
+      }
+  for(const reasoning of [false,true])for(const supports of [false,true]){
+    const model={...mkModel("https://api.openai.com/v1","fixture"),reasoning,
+      compat:{supportsMaxOutputTokens:supports,supportsMidConvoEffort:supports,
+        supportsLongCacheRetention:supports,supportsExplicitPromptCacheMode:false},
+      thinkingLevelMap:{off:null,high:null,medium:"medium"}};
+    for(const opts of [undefined,{apiKey:"sk-fixture",maxTokens:-2,cacheRetention:"long",reasoningEffort:"high",temperature:0},
+      {apiKey:"fixture",reasoningEffort:"max",samplingParams:{prompt_cache_retention:"24h",store:undefined}}])
+      bodyFixture.compare(model,transcript,opts,fixed.getCompat(model));
+  }
   console.log("Pi Responses credential-to-dispatch observations:",checks.write());
+  console.log("Pi translated request body observations:",bodyFixture.write());
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -30,12 +30,47 @@ module.exports=function({ts,dsh,decl,only,call,field,lower,write,layout}){
     lists.push("def "+name+" : List String := ["+names.map(s=>JSON.stringify(s)).join(",")+"]");
   }
   keys("attemptKeys",field(attempt,"view"),["id","phase"]);
-  keys("stateKeys",state,["status","attempt","links"]);
-  keys("linkKeys",field(state,"links"),["usageUrl","topUpUrl"]);
-  keys("updateKeys",loop,["type","state"]);
-  keys("itemKeys",item,["type","streamId","value"]);keys("endKeys",end,["type","streamId"]);
-  keys("errorKeys",error,["type","streamId","error"]);
-  keys("failureKeys",field(failure,"error"),["code","message","details"]);
+  // Lower the actual ordered key/value pairs. Each nonliteral leaf must be
+  // accounted for by the calling stage; an unsupported expression stops extraction.
+  function literal(name,root,bindings){
+    const used=new Set();
+    let hasString=false;
+    function emit(n){
+      if(ts.isStringLiteral(n)){hasString=true;return "str "+JSON.stringify(n.text);}
+      if(ts.isObjectLiteralExpression(n)){
+        const pairs=n.properties.map(p=>{
+          assert.ok(ts.isShorthandPropertyAssignment(p)||ts.isPropertyAssignment(p),p.getText());
+          assert.ok(ts.isIdentifier(p.name)||ts.isStringLiteral(p.name),p.name.getText());
+          return "("+JSON.stringify(p.name.text)+","+emit(p.initializer??p.name)+")";
+        });
+        return "obj ["+pairs.join(",")+"]";
+      }
+      const key=n.getText(),arg=bindings.get(key);
+      assert.ok(arg,"unmodeled leaf in "+name+": "+key);
+      used.add(arg);
+      return arg;
+    }
+    const body=emit(root),params=[...bindings.values()];
+    assert.equal(used.size,params.length,name+" has an unreferenced input");
+    lists.push("def "+name+" {α : Type} ("+ (hasString?"str":"_str")+" : String → α) (obj : List (String × α) → α) "+
+      (params.length?"("+params.join(" ")+" : α) ":"")+": α := "+body);
+  }
+  const bindings=(...xs)=>new Map(xs);
+  // AccountWatch lowers these individual RHS computations to awStatus,
+  // awHide and the URL leaves. Here they are plugged back into the object AST.
+  const links=field(state,"links");
+  literal("stateLiteral",state,bindings([field(state,"status").getText(),"status"],
+    [field(state,"attempt").getText(),"attempt"],[field(links,"usageUrl").getText(),"usage"],
+    [field(links,"topUpUrl").getText(),"topUp"]));
+  literal("updateLiteral",loop,bindings(["type","tag"],["state","state"]));
+  literal("itemLiteral",item,bindings(["streamId","id"],["value","value"]));
+  literal("endLiteral",end,bindings(["streamId","id"]));
+  literal("failureLiteral",error,bindings(["streamId","id"],["this.failure(error)","reason"]));
+  const rpc=decl(host,"rpcFailure");
+  const remoteReturn=only(rpc,n=>ts.isReturnStatement(n)&&n.expression!==failure);
+  literal("remoteReason",field(remoteReturn.expression,"error"),bindings(["remote.code","code"],["remote.message","message"],
+    ["remote.details","details"]));
+  literal("ordinaryReason",field(failure,"error"),bindings([field(field(failure,"error"),"message").getText(),"message"]));
   const updates=[];
   function scan(n){if(ts.isCallExpression(n)&&n.expression.getText()==="this.update")updates.push(n.arguments[1]);ts.forEachChild(n,scan);}
   scan(cls(acct,"DeepSeekAccount"));

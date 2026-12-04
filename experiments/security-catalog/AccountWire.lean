@@ -58,28 +58,39 @@ def attempt (keys : List String) (a : AccountWatch.Attempt) :=
   ordered (keys ++ allAttemptKeys).eraseDups (fieldOf a)
 
 def state (keys : List String) (s : StateView) : Output :=
-  let links := ordered linkKeys fun
-    | "usageUrl" => some (str s.usage) | "topUpUrl" => some (str s.topUp) | _ => none
-  ordered stateKeys fun
-    | "status" => some (str s.status)
-    | "attempt" => some ((s.attempt.map (attempt keys)).getD nilValue)
-    | "links" => some links | _ => none
+  stateLiteral str object (str s.status) ((s.attempt.map (attempt keys)).getD nilValue)
+    (str s.usage) (str s.topUp)
 
 def update (keys : List String) (u : String × StateView) : Output :=
-  ordered updateKeys fun | "type" => some (str u.1) | "state" => some (state keys u.2) | _ => none
+  updateLiteral str object (str u.1) (state keys u.2)
 
-def item (id : String) (v : Output) : Output :=
-  ordered itemKeys fun | "type" => some (str "item") | "streamId" => some (str id)
-                       | "value" => some v | _ => none
+def item (id : String) (v : Output) : Output := itemLiteral str object (str id) v
 
-def finish (id : String) := ordered endKeys fun
-  | "type" => some (str "end") | "streamId" => some (str id) | _ => none
+def finish (id : String) := endLiteral str object (str id)
 
 def failure (id code message : String) (details : Output) : Output :=
-  let reason := ordered failureKeys fun
-    | "code" => some (str code) | "message" => some (str message) | "details" => some details | _ => none
-  ordered errorKeys fun
-    | "type" => some (str "error") | "streamId" => some (str id) | "error" => some reason | _ => none
+  failureLiteral str object (str id) (remoteReason str object (str code) (str message) details)
+
+def ordinaryFailure (id message : String) : Output :=
+  failureLiteral str object (str id) (ordinaryReason str object (str message))
+
+theorem ordinary_failure_fields (id message : String) :
+    ordinaryFailure id message = failure id cwInternal message (object []) := rfl
+
+/-- Check the generated constructors against the public schema. A changed
+    expression can change a value even when the field names stay identical. -/
+theorem state_public_schema (keys : List String) (s : StateView) :
+    (state keys s).value = Json.mkObj [
+      ("status",toJson s.status),
+      ("attempt",((s.attempt.map (attempt keys)).getD nilValue).value),
+      ("links",Json.mkObj [("usageUrl",toJson s.usage),("topUpUrl",toJson s.topUp)])] := rfl
+
+theorem update_public_schema (keys : List String) (tag : String) (s : StateView) :
+    (update keys (tag,s)).value = Json.mkObj [("type",toJson tag),("state",(state keys s).value)] := rfl
+
+theorem remote_failure_schema (id code message : String) (details : Output) :
+    (failure id code message details).value = DownlinkWire.failure id
+      (Json.mkObj [("code",toJson code),("message",toJson message),("details",details.value)]) := rfl
 
 theorem attempt_fields (a : AccountWatch.Attempt) (k : String) (v : Output) (found : fieldOf a k = some v) :
     k ∈ allAttemptKeys := by
@@ -113,7 +124,7 @@ inductive Ending | pending | ended | cancelled | ordinaryError (message : String
 def terminal (id : String) : Ending → Option Output
   | .pending | .cancelled => none
   | .ended => some (finish id)
-  | .ordinaryError msg => some (failure id cwInternal msg (object []))
+  | .ordinaryError msg => some (ordinaryFailure id msg)
   | .remoteError code msg details => some (failure id code msg details)
 
 def storeTerminal (error : Option String) (other : Ending) (storeError : Ending) :=
@@ -227,7 +238,7 @@ theorem written_token_bytes (fs : Nat → AccountRoute.Fields) (left right : Nat
 /-- The host passes an ordinary store exception's message into the public
     frame. The source of that message is an explicit confidentiality premise. -/
 theorem ordinary_error_message (id message : String) :
-    ((failure id cwInternal message (object [])).value.getObjVal? "error").bind
+    ((ordinaryFailure id message).value.getObjVal? "error").bind
       (fun reason => reason.getObjVal? "message") = .ok (toJson message) := rfl
 
 end HarnessSecurity.AccountWire

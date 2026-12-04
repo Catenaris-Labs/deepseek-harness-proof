@@ -508,7 +508,7 @@ V4 行解码器从最后一个带 inherited 标志的 session/end-seed 事件取
 
 ### DSH 的账号订阅如何到达浏览器
 
-`account/watch` 的服务端迭代器产出状态后，网关把该值放入带 streamId 的 item 帧，按 JavaScript 属性插入顺序序列化，再通过该连接的发送队列写入 WebSocket。浏览器解析帧，按连接和 streamId 找到迭代器，并在交付前检查挂载和取消状态。连续两次进入 waiting-browser 时，源码先删除旧 authorizeUrl 再加回。即使两次公开的字段名称相同，第二次的字段顺序也可能改变。[源码投影](extract-account-wire.cjs) · [Lean 模型](AccountWire.lean)
+`account/watch` 的服务端迭代器产出状态后，网关把该值放入带 streamId 的 item 帧，按 JavaScript 属性插入顺序序列化，再通过该连接的发送队列写入 WebSocket。浏览器解析帧，按连接和 streamId 找到迭代器，并在交付前检查挂载和取消状态。提取器按 TypeScript AST 逐项翻译对象字面量，保留字段顺序、嵌套对象、字符串常量和每个字段取值的表达式。Lean 直接使用生成的构造函数，并分别核对状态、更新、正常帧和错误帧的公开结构。连续两次进入 waiting-browser 时，源码先删除旧 authorizeUrl 再加回。即使两次公开的字段名称相同，第二次的字段顺序也可能改变。[源码投影](extract-account-wire.cjs) · [Lean 模型](AccountWire.lean)
 
 `written_token_bytes` 比较两次执行。每次读到的 token 可不同，但对应 token 的空值判断相同；公开登录进度、字段顺序、流 ID、错误载荷和物理写入调度相同。此时任意有限调度下传给 WebSocket 的 UTF-8 应用消息字节逐条相同，包括队列积压和闭合套接字丢弃的情况。`socket_read_origin` 将该流的实际写入关联回一次成功且仍有效的账号读取；结束和失败帧均不能产出状态值。普通存储异常的 message 会原样对外返回，结构化远程异常还携带 code 和 details，结论要求这些外部输入固定。
 

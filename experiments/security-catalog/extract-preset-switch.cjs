@@ -1,0 +1,52 @@
+const assert=require("node:assert/strict");
+module.exports=function({ts,dsh,decl,only,call,lower,write}) {
+  const registry=dsh("preset/agent-preset-registry/src/index.ts");
+  const select=decl(registry,"select"), body=select.body.statements;
+  const compact=n=>n.getText().replace(/\s+/gu,"");
+  const annotations=ts.getDecorators(select);
+  assert.deepEqual(annotations.map(compact),["@Remote('select')"]);
+  const controller=dsh("api/session-controller/src/index.ts"), workspace=dsh("api/workspace-controller/src/index.ts");
+  assert.deepEqual(call(controller,"ctx.typert.resources.register").arguments.map(compact),["'session'","{resolve:resolveSessionResource}"]);
+  assert.deepEqual(call(workspace,"ctx.typert.resources.register").arguments.map(compact),["'workspace'","{field:'workspaceId'}"]);
+  dsh("core/agent/src/types.ts");dsh("core/session/src/types.ts");dsh("util/brand/src/index.ts");
+  const turn=decl(select,"turn").initializer;
+  assert.equal(compact(turn.expression.expression),"(this.switches.get(agent.id)??Promise.resolve())");
+  assert.deepEqual(body.slice(1,3).map(compact),["constguard=turn.catch(()=>undefined)","this.switches.set(agent.id,guard)"]);
+  assert.equal(compact(body[3].finallyBlock),"{if(this.switches.get(agent.id)===guard)this.switches.delete(agent.id)}");
+  const work=turn.arguments[0].body.statements;
+  assert.equal(compact(work[0]),"constboundary=this.owner.agents.turnBoundaryOf(agent.session)");
+  assert.equal(compact(work[2]),"constcurrent=this.definitions.get(agentPreset)?.generation");
+  assert.deepEqual(work.slice(4).map(compact),["constpreset=awaitthis.recompose(agent.ctx,agentPreset)","agent.session.append('agent-preset/selected',{agentPreset:preset.id})","returnpreset.id"]);
+  assert.equal(compact(work[3].thenStatement),"returnagentPreset");
+  const tools=decl(registry,"recompose").body.statements;
+  assert.equal(compact(tools[0]),"constpreset=awaitthis.mount(ctx,id)");
+  const agents=dsh("core/agent/src/index.ts");
+  const reg=call(agents,"typeCtx.typert.lookups.register");
+  assert.equal(compact(reg.arguments[1]),"{parameter:'agent',wire:'agentId',resource:'session',hostTypeSymbol:'@deepseek-ai/dsh-agent#Agent',wireTypeSymbol:'@deepseek-ai/dsh-session/types#SessionId',resolve:sessionId=>this.get(sessionId),}");
+  assert.equal(compact(decl(agents,"turnBoundaryOf").body),"{returnthis.turnBoundaryProjectionHandle.stateOf(session)}");
+  const proj=dsh("core/agent/src/projection.ts");
+  const branches=only(proj,ts.isSwitchStatement).caseBlock.clauses;
+  assert.equal(compact(branches[0].statements[0]),"return{...state,openTurnStartSeq:event.seq,lastTurn:event.data.turn,}");
+  assert.equal(compact(branches[1].statements[0]),"return{...state,openTurnStartSeq:null,}");
+  for(const branch of branches.slice(2)){
+    const returned=compact(branch.statements[0]);
+    assert.ok(returned==="returnstate" || (returned.startsWith("return{...state,") && !/lastTurn:|openTurnStartSeq:/.test(returned)));
+  }
+  const pr=compact(decl(proj,"turnBoundaryProjectionDefinition"));
+  assert.ok(pr.includes("init:()=>({openTurnStartSeq:null,lastStepStartSeq:null,lastStepBoundary:null,lastTurn:0,})"));
+  const projection=dsh("preset/agent-preset-registry/src/session.ts");
+  assert.ok(compact(decl(projection,"agentPresetProjectionDefinition")).includes("event.type==='agent-preset/selected'?event.data.agentPreset:state"));
+  const seat=dsh("client/ui-agent-preset/src/client/seat-store.ts");
+  assert.deepEqual(call(seat,"this.ctx.remote.agentPresets.select").arguments.map(compact),["session.id","staged"]);
+  assert.equal(compact(only(registry,n=>ts.isMethodDeclaration(n) && n.name.text==="mount").body.statements[0]),"constgeneration=awaitthis.retain(id)");
+  assert.ok(compact(decl(registry,"bind")).includes("binding.parent.rebind(generation.key)"));
+  const out=[];
+  function flag(name,params,node,replacements){out.push("function "+name+"("+params+"): boolean { return "+lower(node,replacements)+"; }");}
+  flag("psLocked","opened: boolean, last: number",work[1].expression,{"boundary.openTurnStartSeq !== null":"opened","boundary.lastTurn":"last"});
+  flag("psSame","defined: boolean, equalRevision: boolean, logged: boolean",work[3].expression,{"current !== undefined":"defined","this.generationFor(agent.ctx) === current":"equalRevision","this.agentPresetProjectionHandle.stateOf(agent.session) === agentPreset":"logged"});
+  const apply=only(seat,n=>ts.isMethodDeclaration(n)&&n.name.text==="apply");
+  const skip=only(apply,n=>ts.isIfStatement(n)&&n.expression.getText().includes("presetOf(session) === staged"));
+  flag("psSeatSkip","blank: boolean, same: boolean",skip.expression,{"session.blank":"blank","presetOf(session) === staged":"same"});
+  assert.equal(compact(apply.body.statements[0]),"if(this.store.getSnapshot().busy)returnUNCHANGED");
+  write(out.join("\n")+"\n");
+};

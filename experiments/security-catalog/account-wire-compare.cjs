@@ -2,40 +2,14 @@
 // Remote handle. Capture the exact outbound JSON as well as its delivered value.
 const assert=require("node:assert/strict");
 const {EventEmitter}=require("node:events");
-const path=require("node:path");
-const {createRequire}=require("node:module");
 const [compiler,dsh,out]=process.argv.slice(2);
-const {file,load,methods,declarations}=require("./source-fixture.cjs")(compiler,dsh);
+const {load,methods}=require("./source-fixture.cjs")(compiler,dsh);
 const {oracle,literal:L}=require("./oracle.cjs");
 const tick=()=>new Promise(r=>setImmediate(r));
-const zreq=createRequire(path.resolve(dsh,"packages/account/deepseek-account/package.json"));
-const zod=process.env.DSH_ZOD_ROOT||"zod";
-assert.equal(zreq(path.join(zod,"package.json")).version,"4.6.6");
-const z=zreq(zod).z;
-const src=file("account/deepseek-account/src/index.ts"),gw=file("api/gateway/src/index.ts"),
-  ui=file("api/gateway/src/client/index.ts"),errSrc=file("typert/protocol/src/remote-error.ts");
-const cls=(src,n)=>src.statements.find(x=>x.name?.text===n).getText();
-const PlatformAuthError=load(cls(file("account/deepseek-account/src/protocol.ts"),"PlatformAuthError"),"PlatformAuthError");
-const HarnessError=load(cls(file("util/error/src/index.ts"),"HarnessError"),"HarnessError");
-const {RemoteError,remoteErrorOf}=load(cls(errSrc,"RemoteError")+"\n"+declarations(errSrc,["remoteErrorOf"]),
-  "({RemoteError,remoteErrorOf})",{HarnessError});
-const grant=load(declarations(src,["grant"]),"grant",{z});
-const Account=methods(src,["getState","watchState","observeUpdates","changed","update","invalidateDetails"],
-  {grant,KEY:"fixture-key",Remote:()=>{},PlatformAuthError});
+const {Account,Gateway,ui,utils,gatewayFns,cls,descriptors,RemoteError,remoteErrorOf}=
+  require("./account-gateway-fixture.cjs")(compiler,dsh);
 const {Deque,peer}=require("./event-source-fixture.cjs")(compiler,dsh);
-const helpers=["isObject","isPlainObject","remoteRequest","assertPeerLive","isIterable","cancellableStream",
-  "streamAbortFailure","remoteCancelled","rpcFailure","rpcError"];
-helpers.push("endpointOf","methodSignal","assertExactArguments","validateArguments","decode","originalOf",
-  "validateBinding","readBinding","releaseUplink");
-const TypertGatewayError=load(cls(gw,"TypertGatewayError"),"TypertGatewayError",{RemoteError});
-const gatewayFns=load(declarations(gw,helpers)+"\n"+cls(gw,"GatewayInvocation"),
-  "({"+helpers.join(",")+",GatewayInvocation})",{remoteErrorOf,RemoteError,TypertGatewayError,symbols:{original:Symbol()}});
-const Gateway=methods(gw,["openWireStream","openStream","prepareInvocation","resolveReceiverContext","resolveDescriptor"],
-  {...gatewayFns,REMOTE_EVENT_STREAM_ENDPOINT:"remoteEvents/watch",TypertGatewayError,SRC_JSON_CODEC:{mode:"src-json"}});
-const browserHelpers=["endpointOf","mountActive","withdrawn","internalFailure"];
-const utils=load(declarations(ui,browserHelpers),"({"+browserHelpers.join(",")+"})",{RemoteError});
 const Handle=load(cls(ui,"ClientStreamHandle"),"ClientStreamHandle",utils);
-const descriptors=require("./account-typert-fixture.cjs")(compiler,dsh,z);
 const descriptor=descriptors.find(d=>d.namespace==="account"&&d.method==="watch");
 assert.ok(descriptor && descriptor.implementation==="watchState" && descriptor.parameters.length===0);
 const id="watch-1";

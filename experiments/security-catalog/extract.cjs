@@ -1020,7 +1020,8 @@ for(const key of ["account/deepseek-account/src/types.ts","typert/generator/src/
 require("./extract-account-watch.cjs")({ts,dsh,only,decl,field,call,lower,
   write:s=>fs.writeFileSync(path.join(out,"AccountWatchProgram.ts"),s)});
 
-for (const key of ["typert/protocol/src/remote-error.ts","util/error/src/index.ts"]) pinnedText("dsh:packages/"+key);
+for (const key of ["typert/protocol/src/remote-error.ts","util/error/src/index.ts","client/connection/src/client/rpc.ts",
+  "typert/generator/src/model.ts","typert/generator/src/renderer.ts","util/brand/src/index.ts"]) pinnedText("dsh:packages/"+key);
 require("./extract-account-wire.cjs")({ts,dsh,decl,only,call,field,lower,
   write:s=>fs.writeFileSync(path.join(out,"AccountWireProgram.ts"),s),
   layout:s=>fs.writeFileSync(path.join(out,"AccountWireLayout.lean"),s)});

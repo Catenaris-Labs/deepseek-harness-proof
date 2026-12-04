@@ -32,29 +32,7 @@ module.exports=function({ts,dsh,decl,only,call,field,lower,write,layout}){
   keys("attemptKeys",field(attempt,"view"),["id","phase"]);
   // Lower the actual ordered key/value pairs. Each nonliteral leaf must be
   // accounted for by the calling stage; an unsupported expression stops extraction.
-  function literal(name,root,bindings){
-    const used=new Set();
-    let hasString=false;
-    function emit(n){
-      if(ts.isStringLiteral(n)){hasString=true;return "str "+JSON.stringify(n.text);}
-      if(ts.isObjectLiteralExpression(n)){
-        const pairs=n.properties.map(p=>{
-          assert.ok(ts.isShorthandPropertyAssignment(p)||ts.isPropertyAssignment(p),p.getText());
-          assert.ok(ts.isIdentifier(p.name)||ts.isStringLiteral(p.name),p.name.getText());
-          return "("+JSON.stringify(p.name.text)+","+emit(p.initializer??p.name)+")";
-        });
-        return "obj ["+pairs.join(",")+"]";
-      }
-      const key=n.getText(),arg=bindings.get(key);
-      assert.ok(arg,"unmodeled leaf in "+name+": "+key);
-      used.add(arg);
-      return arg;
-    }
-    const body=emit(root),params=[...bindings.values()];
-    assert.equal(used.size,params.length,name+" has an unreferenced input");
-    lists.push("def "+name+" {α : Type} ("+ (hasString?"str":"_str")+" : String → α) (obj : List (String × α) → α) "+
-      (params.length?"("+params.join(" ")+" : α) ":"")+": α := "+body);
-  }
+  const literal=(name,node,inputs)=>lists.push(require("./object-literal.cjs")(ts,name,node,inputs));
   const bindings=(...xs)=>new Map(xs);
   // AccountWatch lowers these individual RHS computations to awStatus,
   // awHide and the URL leaves. Here they are plugged back into the object AST.

@@ -513,3 +513,11 @@ V4 行解码器从最后一个带 inherited 标志的 session/end-seed 事件取
 `written_token_bytes` 比较两次执行。每次读到的 token 可不同，但对应 token 的空值判断相同；公开登录进度、字段顺序、流 ID、错误载荷和物理写入调度相同。此时任意有限调度下传给 WebSocket 的 UTF-8 应用消息字节逐条相同，包括队列积压和闭合套接字丢弃的情况。`socket_read_origin` 将该流的实际写入关联回一次成功且仍有效的账号读取；结束和失败帧均不能产出状态值。普通存储异常的 message 会原样对外返回，结构化远程异常还携带 code 和 details，结论要求这些外部输入固定。
 
 差分检查连接固定源码中的账号类、网关调用准备、流泵、客户端解析器和 Remote 句柄。时钟与进度由测试驱动，使用已登记描述符的 owner、宿主提供的服务视图、可控凭据存储和内存 WebSocket。逐项比较服务端写出的原始 JSON 文本和浏览器读出的值，包括控制字符、Unicode、数字到期时间、存储异常、取消与卸载。模型中的字符串取 Unicode 标量，数字使用运行时 JSON 数字拼写；JavaScript 孤立代理码元、运行时数值转十进制的实现、物理网络及 TLS 仍属于建模边界。[差分程序](account-wire-compare.cjs)
+
+### DSH 的账号状态查询如何生成普通 HTTP 响应
+
+`account/getState` 是一元 RPC。严格描述符的结果编码器由 Typert 按返回类型决定。检查器使用 DSH 锁定的 TypeScript 6.0.3，解析真实 AccountView 及 Branded 字符串声明，并执行 Typert 的类型检查、结果图转换及二进制编码器选择。固定版本得到 28 个节点。Lean 对该图求值，确认没有二进制叶子；实际生成的严格描述符同时缺省 encode 和 decode。对这个方法，Typert 的 schema emitter 也生成了真实的 Zod 结果工厂，差分检查用它校验查询结果。查询交付路径在没有 decode 时直接返回 result.value。源码反射得到的 src-json 描述符走网关的运行时对象遍历。对账号类构造的公开普通对象，遍历保留字段及顺序，附件列表为空。两条路径均由 Connection 的 JSON 响应分支交付。[Typert 图提取](account-state-codec.cjs) · [源码表达式与图的 Lean 投影](extract-account-unary.cjs)
+
+`whole_observation` 同时比较 HTTP 正文字节、浏览器收到的状态，以及从服务器恢复的错误字段。保持公开登录进度、请求 ID、取消与挂载状态、存储错误载荷相同，两次存储读取只要具有相同分类，就得到相同观测；两次还可以分别使用严格描述符和源码反射描述符。成功值要求对得上发出的 rpcId，调用仍存活且挂载仍有效。普通存储异常的 message 会转发，结构化异常还会公开 code 和对象形式的 details。取消或错配在客户端产生本地失败，该定理对这些情况下是否还能读到服务器状态或错误作出判断。[一元查询定理](AccountUnary.lean)
+
+差分连接原版浏览器 API、Connection 的 HTTP 请求和响应解析、服务端 Fetch 处理器、网关调用及账号读取。严格和反射两种路径都执行，并逐项比较响应文本、成功值和错误字段。凭据存储、owner 的服务上下文和 Fetch 传输在进程内提供。类型检查使用含账号包及相关类型声明的 TypeScript Program。字符串和数字沿用账号订阅模型的表示。默认从 DSH 的 typert/generator 包解析 TypeScript。独立安装 6.0.3 时，将 DSH_TYPERT_PROJECT 设为能通过 node_modules 解析该版本的项目目录。[差分程序](account-unary-compare.cjs)

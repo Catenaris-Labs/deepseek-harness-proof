@@ -505,3 +505,11 @@ V4 行解码器从最后一个带 inherited 标志的 session/end-seed 事件取
 远程状态读取返回存储状态、当前登录尝试及平台的 usage 和 top_up 链接。credential-stored 表示记录通过存储格式校验；单凭这条状态无法推出签发方匹配或服务器接受了 token。没有记录时，状态会隐去已成功的尝试。暂时公开的 authorizeUrl 来自登录进度；更新未带该字段时它会从下一份视图中移除。状态订阅忽略纯身份通知，合并同批通知时保留 credentials-changed。读取期间若凭据生命周期已更换、用户取消或账号服务关闭，成功读到的旧视图会被丢弃。读取本身失败时错误先行结束流。固定公开登录视图（含服务器提供的浏览器 URL）、事件及调度，只要每次存储读取的分类相同，替换凭据保持整个有限观察序列、读取次数及错误类别相同。原始存储异常的文本、URL 查询内容以及其他包间接调用 Host 服务不在这条定理的观察范围内。[账号状态源码](../../upstream/packages/account/deepseek-account/src/index.ts) · [差分对照](account-watch-compare.cjs)
 
 对照执行了 Typert 原分析器的装饰器与类型符号识别、调用模型构造、原 emitter 的远程方法表生成及运行时描述符装配，再将结果交给注册表和网关。差分使用真实账号类的方法和标准装饰器，同时比较源码模式、严格描述符注册成功和卸载后的行为。用于描述符路由的实验提供占位的载荷 codec、空 lookup 表和包准入结果；载荷编码、完整工作区编译及所有其他服务的注册行为不由该实验验证。订阅对照在存储 readRecord 处控制暂停和恢复，直接执行真实 getState、watchState、观察循环及登录进度更新。[Typert 对照适配](account-typert-fixture.cjs) · [AST 提取](extract-account-watch.cjs)
+
+### DSH 的账号订阅如何到达浏览器
+
+`account/watch` 的服务端迭代器产出状态后，网关把该值放入带 streamId 的 item 帧，按 JavaScript 属性插入顺序序列化，再通过该连接的发送队列写入 WebSocket。浏览器解析帧，按连接和 streamId 找到迭代器，并在交付前检查挂载和取消状态。连续两次进入 waiting-browser 时，源码先删除旧 authorizeUrl 再加回。即使两次公开的字段名称相同，第二次的字段顺序也可能改变。[源码投影](extract-account-wire.cjs) · [Lean 模型](AccountWire.lean)
+
+`written_token_bytes` 比较两次执行。每次读到的 token 可不同，但对应 token 的空值判断相同；公开登录进度、字段顺序、流 ID、错误载荷和物理写入调度相同。此时任意有限调度下传给 WebSocket 的 UTF-8 应用消息字节逐条相同，包括队列积压和闭合套接字丢弃的情况。`socket_read_origin` 将该流的实际写入关联回一次成功且仍有效的账号读取；结束和失败帧均不能产出状态值。普通存储异常的 message 会原样对外返回，结构化远程异常还携带 code 和 details，结论要求这些外部输入固定。
+
+差分检查连接固定源码中的账号类、网关调用准备、流泵、客户端解析器和 Remote 句柄。时钟与进度由测试驱动，使用已登记描述符的 owner、宿主提供的服务视图、可控凭据存储和内存 WebSocket。逐项比较服务端写出的原始 JSON 文本和浏览器读出的值，包括控制字符、Unicode、数字到期时间、存储异常、取消与卸载。模型中的字符串取 Unicode 标量，数字使用运行时 JSON 数字拼写；JavaScript 孤立代理码元、运行时数值转十进制的实现、物理网络及 TLS 仍属于建模边界。[差分程序](account-wire-compare.cjs)

@@ -4,30 +4,11 @@ const assert = require("node:assert/strict");
 const {EventEmitter} = require("node:events");
 const [compiler,dsh,out] = process.argv.slice(2);
 const {file,load,methods,declarations} = require("./source-fixture.cjs")(compiler,dsh);
-const {ts,only,decl} = require("../lemmascript-catalog/source.cjs")(compiler);
+const {decl} = require("../lemmascript-catalog/source.cjs")(compiler);
 const {gateway,peer,Deque,endpoint} = require("./event-source-fixture.cjs")(compiler,dsh);
 const {Policy} = require("./gateway-fixture.cjs")(compiler,dsh);
 const {literal:L,oracle} = require("./oracle.cjs");
-const ws=file("api/gateway/src/stream-server.ts");
-const cls=k=>only(ws,n=>ts.isClassDeclaration(n)&&n.name.text===k).getText();
-const Inbox=load(cls("UplinkInbox"),"UplinkInbox",{Deque});
-const protocol=file("api/gateway/src/stream-protocol.ts");
-const parse=load(declarations(protocol,["parseMessage","exactKeys","isRecord","validId","parseRemoteStreamClientMessage","parseRemoteStreamServerMessage"]),
-  "({parseRemoteStreamClientMessage,parseRemoteStreamServerMessage})");
-const rawText=load(declarations(ws,["rawText"]),"rawText");
-const browser=file("api/gateway/src/client/stream-client.ts");
-const clientInbox=only(browser,n=>ts.isClassDeclaration(n)&&n.name.text==="StreamInbox");
-const StreamInbox=load(clientInbox.getText(),"StreamInbox",{Deque});
-const clientClass=only(browser,n=>ts.isClassDeclaration(n)&&n.name.text==="RemoteStreamMuxClient");
-const Client=load(clientClass.getText(),"RemoteStreamMuxClient",{...parse,StreamInbox,REMOTE_STREAM_MUX_PATH:decl(protocol,"REMOTE_STREAM_MUX_PATH").initializer.text,randomUUID:()=>"shared",
-  RemoteStreamCarrierError:Error,RemoteError:Error,isRemoteStreamCarrierFailure:()=>true});
-function browserSocket(send){
-  const s=Object.assign(new EventTarget(),{readyState:1,send,close(){this.readyState=3;this.dispatchEvent(new Event("close"));}});
-  s.deliver=data=>s.dispatchEvent(Object.assign(new Event("message"),{data}));
-  return s;
-}
-const Connection=load(cls("RemoteStreamMuxConnection"),"RemoteStreamMuxConnection",{
-  ...parse,rawText,WebSocket:{OPEN:1},UplinkInbox:Inbox,remoteErrorOf:()=>undefined});
+const {ws,Client,browserSocket,Connection}=require("./mux-fixture.cjs")(compiler,dsh,Deque);
 const bindPeer=load(declarations(ws,["bindPeer"]),"bindPeer");
 const registration=decl(decl(file("api/gateway/src/index.ts"),"listen"),"mux").initializer.arguments[0];
 const opener=load("function get(){return "+registration.getText()+"}","get");

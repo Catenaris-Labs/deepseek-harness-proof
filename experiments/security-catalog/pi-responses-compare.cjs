@@ -20,7 +20,7 @@ const helpers=get(core("provider-composer"),["rawModelHeaders","resolveConfigure
   ...operations,...get(core("resolve-config-value"),["resolveHeadersOrThrow"])});
 const prep=["getAuth","prepareRequest","streamSimple"].map(name=>only(runtime,n=>ts.isMethodDeclaration(n)&&n.name.getText()===name&&n.body).getText());
 const Runtime=load("class Actual {"+prep.join("\n")+"}","Actual",{...identity,...helpers,...get(runtime,["mergeHeaders"]),
-  ModelsError:Error,normalizeContext:c=>c,isVirtualModel:()=>false,assertChatModel:m=>assert.equal(m.api,"openai-responses"),
+  ModelsError:Error,normalizeContext:c=>bodyFixture.publicBindings.normalizeContext(c),isVirtualModel:()=>false,assertChatModel:m=>assert.equal(m.api,"openai-responses"),
   lazyStream:(_m,run)=>run()});
 const {buildRequestOptions,transformProviderPayload}=get(core("sdk"),["buildRequestOptions","transformProviderPayload"],{
   extensionRunnerRef:{},getClientIdentity:()=>undefined,settingsManager:{getProviderRetrySettings:()=>({}),getHttpIdleTimeoutMs:()=>30000,getWebSocketConnectTimeoutMs:()=>30000}});
@@ -48,16 +48,19 @@ const ix=block.statements.findIndex(s=>s.getText().includes("await retryProvider
 assert.ok(ix>0);
 const run=load("async function run(model,normalizedContext,options,compat,configurationUpdateEffort){"+
   Array.from(block.statements).slice(0,ix+1).map(s=>s.getText()).join("\n")+"; return response;}","run",
-  {...fixed,...retry,...original,createClient,createGrammarToolInputProperties:()=>new Map(),getDeclaredTools:()=>[]});
+  {...fixed,...retry,...original,createClient,createGrammarToolInputProperties:bodyFixture.publicBindings.createGrammarToolInputProperties,getDeclaredTools:bodyFixture.publicBindings.getDeclaredTools});
 let observation;
 function dispatch(model,ctx,opts){
   const compat=fixed.getCompat(model);
+  ctx=bodyFixture.publicBindings.resolveTranscript(ctx,compat.supportsMidConvoSystemMessages);
+  const grammar=bodyFixture.publicBindings.createGrammarToolInputProperties(
+    bodyFixture.publicBindings.getDeclaredTools(ctx.messages),compat.supportsOpenAIGrammarTools);
   observation.bodyInputs=[model,ctx,opts,compat];
   // Neither public projection ever receives the credential or request headers.
   const publicOpts=new Proxy(opts,{get(t,k){assert.notEqual(k,"apiKey");assert.notEqual(k,"headers");return t[k];}});
   observation.bodies=[false,true].map(signed=>{
     const effort=projected.getConfigurationUpdateEffort(model,publicOpts,compat,signed);
-    return JSON.stringify(projected.buildParams(model,ctx,publicOpts,compat,new Map(),effort,signed));
+    return JSON.stringify(projected.buildParams(model,ctx,publicOpts,compat,grammar,effort,signed));
   });
   return run(model,ctx,opts,compat,original.getConfigurationUpdateEffort(model,opts,compat));
 }
@@ -79,7 +82,7 @@ async function sample({key,stale=false,profile={},routes=[],budget=0,reject=fals
     const rt=Object.assign(new Runtime(),{models:manager,config:{getProvider:()=>undefined},extensionProviders:new Map()});
     const model=mkModel(provider.baseUrl,"fixture-chat");
     Object.assign(model,profile.model);
-    const transcript={messages:[{role:"user",content:"ordinary public input"}],tools:[]};
+    const transcript=profile.context??{messages:[{role:"user",content:"ordinary public input"}],tools:[]};
     const mock=new u.MockAgent();mock.disableNetConnect();
     const sentBytes=[];
     // Read the same byte iterator that a network dispatcher receives. Only the
@@ -157,6 +160,19 @@ async function sample({key,stale=false,profile={},routes=[],budget=0,reject=fals
       assert.deepEqual(left,right);
     }
   }
+  const declaration=(name,description)=>({name,description,parameters:{type:"object",properties:{}}});
+  const old=declaration("read","first"), revised=declaration("read","revised"), extra=declaration("edit","extra");
+  const context={systemPrompt:"local policy",tools:[old],messages:[
+    {role:"user",content:"ordinary input"},
+    {role:"system",timestamp:1,content:"",toolsRemoved:[{name:"read"}]},
+    {role:"system",timestamp:2,content:"",toolsAdded:[revised,extra]}]};
+  for(const [mid,additional,search] of [[false,false,false],[true,false,true],[true,true,true]]) {
+    const profile={context,model:{compat:{supportsMidConvoSystemMessages:mid,supportsAdditionalTools:additional,supportsToolSearch:search}}};
+    const sent=await sample({key:"fixture",profile,routes:[307]});
+    const body=JSON.parse(sent[0][0].at(-1));
+    if(additional) assert.ok(!Object.hasOwn(body,"tools"));
+    else assert.deepEqual(body.tools.map(t=>t.description),["revised","extra"]);
+  }
   const ordinary=await sample({key:"sk-fixture"}),signed=await sample({key:"fixture-OAuth"});
   const ordinaryBody=JSON.parse(ordinary[0][0].at(-1)),signedBody=JSON.parse(signed[0][0].at(-1));
   assert.equal(ordinaryBody.temperature,0.25);
@@ -200,6 +216,7 @@ async function sample({key,stale=false,profile={},routes=[],budget=0,reject=fals
   assert.notDeepEqual(fromFile,fromProcess);
   assert.deepEqual(bodyFor(fallback,{cacheRetention:"short"}),bodyFor(skipped,{cacheRetention:"short"}));
   console.log("Pi Responses credential-to-dispatch observations:",checks.write());
+  console.log("Pi transcript tool observations:",bodyFixture.checkTranscript());
   console.log("Pi translated request body observations:",bodyFixture.write());
   console.log("Pi serialized body and dispatch bytes:",bodyFixture.writeBytes());
 })().catch(e=>{console.error(e);process.exitCode=1;});

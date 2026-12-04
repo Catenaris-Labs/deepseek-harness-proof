@@ -47,7 +47,7 @@ function create({ai,ts,load,get,out,optionReads}){
   let promptCall;
   function prepareResponsesPrompt(...args){
     const value=publicBindings.prepareResponsesPrompt(...args);
-    promptCall={args,value};
+    promptCall={args};
     return value;
   }
   let readEnv=publicBindings.getProviderEnvValue;
@@ -61,6 +61,7 @@ function create({ai,ts,load,get,out,optionReads}){
     prepareResponsesPrompt};
   const raw=get(tree,["getConfigurationUpdateEffort","buildParams"],envBody);
   const matchesArgs="private def matchesArgs (a b : List Value) := a.length == b.length && (a.zip b).all (fun (v,w) => (v.scalarEq .undef == w.scalarEq .undef) && v.json == w.json)";
+  const transcript=require("./pi-transcript-compare.cjs").createTranscriptFixture(publicBindings,term,out,matchesArgs);
   const checks=oracle(out,"PiBodyObservations","PiBody",[
     "open HarnessSecurity.PiBody", "private def parsed (s : String) := (Lean.Json.parse s).toOption.get!",matchesArgs]);
   const bytes=oracle(out,"PiBodyBytesObservations","PiJSONWire",["open PiBody PiJSONWire PiResponses PiRotation PiOAuth PiGrant PiRedirect PiDeepSeek",matchesArgs,
@@ -74,17 +75,16 @@ function create({ai,ts,load,get,out,optionReads}){
       }).getProviderEnvValue;
       ambient="⟨"+optionTerm(host.proc,entriesTerm)+","+host.bun+",none,"+optionTerm(host.raw,leanString)+"⟩";
     }
-    const grammar=new Map();promptCall=undefined;
+    const grammar=publicBindings.createGrammarToolInputProperties(
+      publicBindings.getDeclaredTools(context.messages),compat.supportsOpenAIGrammarTools);
+    promptCall=undefined;
     const effort=raw.getConfigurationUpdateEffort(model,options,compat);
     const actual=raw.buildParams(model,context,options,compat,grammar,effort);
     const observed=promptCall;promptCall=undefined;readEnv=publicBindings.getProviderEnvValue;
     assert.equal(observed.args.length,4);
     const wireBody=wire===undefined?JSON.parse(JSON.stringify(actual)):JSON.parse(wire);
     if(wire!==undefined)assert.deepEqual(wireBody,JSON.parse(JSON.stringify(actual)));
-    const seen=observed.args.map(term).join(",");
-    const prompt="(fun a b c d => if matchesArgs [a,b,c,d] ["+seen+"] then "+term(observed.value)+
-      ' else (Value.obj [("input",Value.str "unmatched public call")]))';
-    const ops="(⟨"+prompt+","+ambient+"⟩ : PublicOps)";
+    const ops="(⟨"+transcript.ops(observed.args,true)+","+ambient+"⟩ : PublicOps)";
     const opts=Object.fromEntries([...optionReads,"apiKey"].filter(k=>Object.hasOwn(options??{},k)).map(k=>[k,options[k]]));
     const req="(⟨"+[model,context,compat,grammar].map(term).join(",")+"⟩ : Request)";
     checks.observe("credentialClass "+req+" "+term(opts),parts.isChatGPTSignIn(model,options?.apiKey));
@@ -97,6 +97,6 @@ function create({ai,ts,load,get,out,optionReads}){
     }
     return wireBody;
   }
-  return {envBody,compare,write:()=>checks.write(),writeBytes:()=>bytes.write()};
+  return {envBody,publicBindings,compare,checkTranscript:transcript.compare,write:()=>checks.write(),writeBytes:()=>bytes.write()};
 }
 module.exports={publicModules,create,term,leanString,simulatedEnvironment,optionTerm,entriesTerm};

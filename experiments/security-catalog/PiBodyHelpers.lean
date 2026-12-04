@@ -1,4 +1,4 @@
-import PiBodyValue
+import PiTranscript
 import «PiOptionProgram.types»
 
 namespace HarnessSecurity.PiBody
@@ -150,7 +150,9 @@ theorem node_other_names_private (x y : Ambient) (nx : x.bun = false) (ny : y.bu
 abbrev Prompt := Value → Value → Value → Value → Value
 
 structure PublicOps where
-  prompt : Prompt
+  transcript : PiTranscript.RenderOps
   ambient : Ambient
+
+def PublicOps.prompt (ops : PublicOps) : Prompt := PiTranscript.prepare ops.transcript
 
 end HarnessSecurity.PiBody

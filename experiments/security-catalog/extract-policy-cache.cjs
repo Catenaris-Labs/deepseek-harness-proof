@@ -1,0 +1,56 @@
+const assert=require("node:assert/strict");
+module.exports=function({ts,dsh,decl,only,lower,write}){
+  const tree=dsh("session/session-projection/src/index.ts"),session=dsh("core/session/src/index.ts");
+  const get=(s,k)=>decl(s,k),compact=n=>n.getText().replace(/\s+/gu,"");
+  const cache=get(tree,"cellFor"),advance=get(tree,"advanceCell"),build=get(tree,"buildCell"),drive=get(tree,"drive");
+  const body=advance.body.statements,loop=body[1];
+  assert.ok(ts.isForStatement(loop));
+  assert.equal(compact(loop.initializer),"letseq=cell.observedSeq+1");
+  assert.equal(compact(loop.condition),"seq<=throughSeq");assert.equal(compact(loop.incrementor),"seq++");
+  const rows=loop.statement.statements;
+  assert.equal(compact(rows[0]),"constevent=session.eventAt(SessionSeq(seq))");
+  assert.ok(ts.isThrowStatement(rows[1].thenStatement.statements[0]));
+  assert.equal(compact(rows[2]),"constnext=def.apply(cell.state,event)");
+  assert.equal(compact(rows.at(-2)),"cell.state=next");assert.equal(compact(rows.at(-1)),"cell.observedSeq=SessionSeq(seq)");
+  assert.equal(compact(decl(session,"eventAt").body.statements[0]),"returnthis.log[seq]");
+  assert.equal(compact(body[0].thenStatement),"return");
+  const lazy=cache.body.statements[1];
+  assert.equal(compact(cache.body.statements[0]),"letcell=registration.cells.get(session)");
+  assert.equal(compact(lazy.expression),"cell===undefined");
+  assert.equal(compact(lazy.thenStatement.statements.at(-1)),"registration.cells.set(session,cell)");
+  assert.ok(compact(lazy.thenStatement.statements[0]).includes("session.snapshotEvents()"));
+  assert.equal(compact(lazy.elseStatement.statements[0]),"this.advanceCell(registration.def,cell,session,cursorBefore(session.seq))");
+  assert.equal(compact(build.body.statements[1]),"for(consteventofevents)state=def.apply(state,event)");
+  assert.equal(compact(build.body.statements.at(-1).expression.properties[1].initializer),"(events.at(-1)?.seq??-1)");
+  const stale=only(drive,n=>ts.isIfStatement(n)&&compact(n.expression).includes("cell.observedSeq>=event.seq"));
+  assert.ok(ts.isContinueStatement(stale.thenStatement));
+  const restore=decl(tree,"restore");
+  const args=decl(restore,"usable").initializer,from=decl(restore,"startIndex").initializer;
+  const reread=only(restore,n=>ts.isIfStatement(n)&&compact(n.expression)==="!usable&&baseSeq>0");
+  const current=only(restore,n=>ts.isIfStatement(n)&&compact(n.expression)==="event===undefined||event.seq!==expectedSeq");
+  assert.equal(compact(decl(restore,"state").initializer),"usable?def.stateSchema.parse(row.val):def.init(header,inheritedEventCount)");
+  assert.equal(compact(decl(restore,"from").initializer),"usable?row.seq:beforeBase");
+  assert.equal(compact(decl(restore,"endSeq").initializer),"events.at(-1)?.seq??cursorBefore(baseSeq)");
+  const fold=only(restore,n=>ts.isForStatement(n)&&n.initializer&&compact(n.initializer)==="letindex=startIndex");
+  assert.equal(compact(fold.condition),"index<events.length");assert.equal(compact(fold.incrementor),"index++");
+  assert.equal(compact(fold.statement.statements.at(-1)),"state=def.apply(state,event)");
+  const lines=[];
+  function fn(name,params,type,node,subs){
+    lines.push("function "+name+"("+params+"): "+type+" { return "+lower(node,subs)+"; }");
+  }
+  fn("pcCaught","observed: number, target: number","boolean",body[0].expression,{"cell.observedSeq":"observed","throughSeq":"target"});
+  fn("pcGap","missing: boolean, actual: number, expected: number","boolean",rows[1].expression,{"event === undefined":"missing","event.seq":"actual","!== seq":"!== expected"});
+  fn("pcUsable","present: boolean, version: number, current: number, water: number, before: number, end: number","boolean",args,
+    {"row !== undefined":"present","row.ver":"version","def.stateVersion":"current","row.seq":"water","beforeBase":"before","endSeq":"end"});
+  fn("pcRetry","usable: boolean, base: number","boolean",reread.expression,{"baseSeq":"base"});
+  fn("pcStart","from: number, base: number","number",from,{"baseSeq":"base"});
+  assert.equal(compact(current.expression),"event===undefined||event.seq!==expectedSeq");
+  const writer=decl(dsh("sandbox/sandbox-policy/src/session-mode.ts"),"setSandboxMode");
+  const publish=only(writer,n=>ts.isCallExpression(n)&&n.expression.getText()==="session.append");
+  assert.equal(publish.arguments.length,2);
+  const props=publish.arguments[1].properties;
+  assert.equal(props.length,1);assert.equal(props[0].name.getText(),"mode");
+  fn("pcModeTag","","string",publish.arguments[0],{});
+  fn("pcModeValue","mode: string","string",props[0].initializer??props[0].name,{});
+  write(lines.join("\n")+"\n");
+};

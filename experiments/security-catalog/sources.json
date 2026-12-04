@@ -111,6 +111,7 @@
   "dsh:packages/session/session-persistence-jsonl/src/index.ts": "d5e518979727457f2dd32ffc0465839188c09d7b8c13a05501ba8c748693049a",
   "dsh:packages/session/session-persistence-jsonl/src/storage.ts": "8ed946abaa2484648c6a250b760abcad7c2aead2f384df591d10adeb6fef1927",
   "dsh:packages/session/session-persistence/src/storage-contract.ts": "062911ece08832418f2fd0dc8fabdd8848897de6b2d97bc7fca54a634e0c99bd",
+  "dsh:packages/session/session-projection/src/index.ts": "8799ce0906032333a8840debae461bab1129167f5ee073acd33b6167247ae64b",
   "dsh:packages/settings/settings/src/index.ts": "f3394bfdb60c7a34f382d3b7020143f2602c0b1e961cbf51f9664ad38c6d6fbe",
   "dsh:packages/settings/settings/src/redact.ts": "901ab42027b7c1bc97451705977fd811dd860c7e69efec7d74ce49db446967dc",
   "dsh:packages/settings/settings/src/schema.ts": "f8bca9076735196c49966e31b729ecb9ed7e3bec4568385f519d3e3d2da50fdc",

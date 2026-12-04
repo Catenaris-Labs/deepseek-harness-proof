@@ -11,7 +11,6 @@ const get=(tree,names,env={})=>load(declarations(tree,names),"({"+names.join(","
 const sandbox=file("sandbox/sandbox/src/escalation.ts");
 const approval=file("interaction/user-approval/src/index.ts");
 const policy=file("sandbox/sandbox-policy/src/index.ts");
-const property=(obj,k)=>obj.properties.find(p=>p.name.text===k);
 class Refusal extends Error {}
 const {escalationDisplayReason}=get(file("sandbox/sandbox/src/locales.ts"),["en","zh","ja","es","fr","de","ru","pt","escalationDisplayReason"]);
 const {approveEscalation,validateEscalationArgs}=get(sandbox,["WIDER_MODES","approveEscalation","validateEscalationArgs"],{
@@ -24,10 +23,7 @@ const Approval=methods(approval,["request","decide","effectivePolicy","overrideO
 const Policy=methods(policy,["resolve","overrideOf","sessionWorkspaceRoot"],{
   isExecutionWorldPath:require("node:path").isAbsolute,
 });
-const modeReg=only(policy,n=>ts.isCallExpression(n)&&n.expression.getText()==="ctx.sessionProjections.register");
-const modeStep=load("","("+property(modeReg.arguments[0],"apply").initializer.getText()+")");
-const approvalDef=decl(approval,"approvalStateDefinition").initializer.expression;
-const approvalStep=load("const projection={"+property(approvalDef,"apply").getText()+"};","projection.apply");
+const caches=require("./policy-cache-fixture.cjs")(compiler,dsh);
 const File=methods(file("fs/tool-fs/src/sandbox.ts"),["resolvePolicy"],{approveEscalation,validateEscalationArgs,ToolArgsError:Refusal});
 function shellProbe(tool,label){
   const tree=file("shell/tool-"+tool+"/src/index.ts");
@@ -71,19 +67,21 @@ async function run(f,src={}){
     {type:"assistant/message",data:{mode:"danger-full-access",policy:"ask"}},
   ];
   const rows=[], questions=[];
-  const session={id:"chosen",header:{cwd:"/fixture"},append(tag,data){
+  const {reg,mode:modeHandle,approval:approvalHandle}=await caches.registry();
+  const session=caches.session("chosen",turn?[{type:"turn/start",data:{}},...history]:history);
+  session.append=(tag,data)=>{
     if(tag===fail)throw new Refusal("fixture failed write");
     rows.push([tag,data]);
-  }};
+    reg.drive(session,caches.append(session,{type:tag,data}));
+  };
   const ctx={}, policyService=new Policy(), svc=new Approval(), abort=new AbortController();
   const caller={session}, toolName=f==="file"?"edit":f==="manager"?"plugin_manager":f==="ptc"?"run_code":f;
   const exec={agent:agent?caller:undefined,signal:abort.signal,callId:"slot"};
   if(early)abort.abort();
   policyService.defaultMode=mode; policyService.workspaceRoot="/fixture"; policyService.additionalWritableRoots=["/shared"];
   policyService.writableRootRegistrations=new WeakMap();policyService.ctx={get:()=>undefined};
-  policyService.sandboxModeProjectionHandle={stateOf(s){assert.equal(s,session);return history.reduce(modeStep,null);}};
-  svc.config={policy:"ask"};svc.approvalProjectionHandle={stateOf(s){
-    assert.equal(s,session);return history.reduce(approvalStep,{turnOpen:turn,policy:null});}};
+  policyService.sandboxModeProjectionHandle=modeHandle;
+  svc.config={policy:"ask"};svc.approvalProjectionHandle=approvalHandle;
   svc.ctx={waterfall:async()=>{if(race)abort.abort();if(throws)throw new Error("fixture answer failed");return reply;}};
   ctx.sandboxPolicy=policyService;
   ctx.get=k=>{if(k==="sandboxPolicy")return policyService;assert.equal(k,"approval");return service?{request(q){

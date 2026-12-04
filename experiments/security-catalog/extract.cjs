@@ -1025,3 +1025,5 @@ for (const key of ["typert/protocol/src/remote-error.ts","util/error/src/index.t
 require("./extract-account-wire.cjs")({ts,dsh,decl,only,call,field,lower,
   write:s=>fs.writeFileSync(path.join(out,"AccountWireProgram.ts"),s),
   layout:s=>fs.writeFileSync(path.join(out,"AccountWireLayout.lean"),s)});
+
+require("./extract-policy-cache.cjs")({ts,dsh,decl,only,lower,write:s=>fs.writeFileSync(path.join(out,"PolicyCacheProgram.ts"),s)});

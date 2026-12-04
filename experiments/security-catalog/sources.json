@@ -124,6 +124,8 @@
   "dsh:packages/spill/spill-policy/src/index.ts": "ba9f8d0f9369a0f1a9f282b48e6ecda166ec1b368dac0dd2c0c743ae8988b342",
   "dsh:packages/spill/spill-policy/src/notice.ts": "89d9e6caba1388ecbe7eb5149bc4adbd0e270f4683ebfd26d1b3138d0ce9de98",
   "dsh:packages/spill/spill-policy/src/retention.ts": "d5bdb2d450d368361703aa7277ccb91507e9123284f6a3a960303691cd8debf1",
+  "dsh:packages/subagent/subagent-fork-in-process/src/index.ts": "1bc4ff5ff22c20937b6224ffe208a3c37b18c2b741ed77330c27432ce23cf30e",
+  "dsh:packages/subagent/subagent-spawn-in-process/src/index.ts": "6bb457b871c8a8a3c638affff51665cba08eaf4f3c9e9738d6137d951b8c4ec0",
   "dsh:packages/subagent/subagent/src/child-agent.ts": "8124eb5650b983227c696e69b912ff3ea68c7ee3a27dfd69edb36bc2cdafb36a",
   "dsh:packages/subagent/subagent/src/manager.ts": "a18a5d3c50d717fa37f9f2974654d6d971b2127dd4c41d87707c838e4db15df3",
   "dsh:packages/terminal/terminal-bash/src/index.ts": "10e130aaa9d52baf26dc4a21cb00c5fb3d67c87ea7560bd2a6d840fe19489545",

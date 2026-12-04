@@ -7,24 +7,12 @@ const {file,methods,declarations,load} = require("./source-fixture.cjs")(compile
 const {literal,oracle} = require("./oracle.cjs");
 const defs=["open Escalation"];
 const check=oracle(out,"EscalationObservations","Escalation",defs);
-const get=(tree,names,env={})=>load(declarations(tree,names),"({"+names.join(",")+"})",env);
-const sandbox=file("sandbox/sandbox/src/escalation.ts");
-const approval=file("interaction/user-approval/src/index.ts");
+const {Approval,File,Refusal,approveEscalation,validateEscalationArgs}=require("./escalation-service-fixture.cjs")(compiler,dsh);
 const policy=file("sandbox/sandbox-policy/src/index.ts");
-class Refusal extends Error {}
-const {escalationDisplayReason}=get(file("sandbox/sandbox/src/locales.ts"),["en","zh","ja","es","fr","de","ru","pt","escalationDisplayReason"]);
-const {approveEscalation,validateEscalationArgs}=get(sandbox,["WIDER_MODES","approveEscalation","validateEscalationArgs"],{
-  SandboxEscalationError:Refusal, escalationDisplayReason,
-  assertNever:()=>{throw Error("unexpected normalized outcome");}
-});
-const Approval=methods(approval,["request","decide","effectivePolicy","overrideOf","approvalStateOf"],{
-  brandString:x=>x,randomUUID:()=>"audit-id",scopeTarget:a=>a,OUTCOMES:get(approval,["OUTCOMES"]).OUTCOMES,
-});
 const Policy=methods(policy,["resolve","overrideOf","sessionWorkspaceRoot"],{
   isExecutionWorldPath:require("node:path").isAbsolute,
 });
 const caches=require("./policy-cache-fixture.cjs")(compiler,dsh);
-const File=methods(file("fs/tool-fs/src/sandbox.ts"),["resolvePolicy"],{approveEscalation,validateEscalationArgs,ToolArgsError:Refusal});
 function shellProbe(tool,label){
   const tree=file("shell/tool-"+tool+"/src/index.ts");
   const body=only(tree,n=>ts.isMethodDeclaration(n)&&n.name.getText()==="execute"&&n.body.getText().includes("const approvedMode")).body.statements;

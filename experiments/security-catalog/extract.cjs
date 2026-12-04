@@ -1028,3 +1028,4 @@ require("./extract-account-wire.cjs")({ts,dsh,decl,only,call,field,lower,
 
 require("./extract-policy-cache.cjs")({ts,dsh,decl,only,lower,write:s=>fs.writeFileSync(path.join(out,"PolicyCacheProgram.ts"),s)});
 require("./extract-policy-persistence.cjs")({ts,dsh,decl,only,lower,write:s=>fs.writeFileSync(path.join(out,"PolicyPersistenceProgram.ts"),s)});
+require("./extract-child-start.cjs")({ts,dsh,decl,only,lower,write:s=>fs.writeFileSync(path.join(out,"ChildStartProgram.ts"),s)});

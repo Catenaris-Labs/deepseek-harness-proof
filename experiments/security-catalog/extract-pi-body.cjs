@@ -6,15 +6,16 @@ module.exports = function translate({ts, decl, pi, only}) {
   const provider = pi("ai/src/api/openai-responses.ts");
   const simple = pi("ai/src/api/simple-options.ts");
   const imports = new Map([
-    ["prepareResponsesPrompt","ops.prompt"], ["getProviderEnvValue","ops.envValue"],
-    ["clampOpenAIPromptCacheKey","ops.clampKey"], ["clampThinkingLevel","ops.clampLevel"],
+    ["prepareResponsesPrompt","prompt"], ["getProviderEnvValue","envValue ambient"],
+    ["clampOpenAIPromptCacheKey","cacheKey"], ["clampThinkingLevel","clampLevel"],
     ["Math.max","Value.maxNum"],
   ]);
   const functions = ["resolveCacheRetention","getPromptCacheRetention","getPromptCacheOptions",
     "resolveSamplingParams","getConfigurationUpdateEffort","buildParams"];
   const translated = new Set();
   const fields = require("./extract-pi-responses.cjs").publicBuilder(ts,provider,decl,only).reads;
-  const names = new Map([["OPENAI_TOOL_CALL_PROVIDERS","ops.providers"],["undefined","Value.undef"]]);
+  const separate = fields.filter(f=>f!=="cacheRetention"&&f!=="env");
+  const names = new Map([["OPENAI_TOOL_CALL_PROVIDERS","(Value.arr (Pure.piToolProviders.toList.map Value.str))"],["undefined","Value.undef"]]);
   const q = JSON.stringify;
   const variable = name => "v_"+name;
   const app = (head,args) => "("+[head,...args].join(" ")+")";
@@ -39,7 +40,7 @@ module.exports = function translate({ts, decl, pi, only}) {
     if(ts.isStringLiteral(n))return "(Value.str "+q(n.text)+")";
     if(ts.isPropertyAccessExpression(n)){
       if(n.expression.getText()==="options") {
-        assert.ok(fields.includes(n.name.text));return "v_options.x_"+n.name.text;
+        assert.ok(separate.includes(n.name.text));return "v_options.x_"+n.name.text;
       }
       return prop(sub(n.expression),n.name.text);
     }
@@ -77,7 +78,11 @@ module.exports = function translate({ts, decl, pi, only}) {
         assert.deepEqual(n.arguments.map(x=>x.getText().replaceAll("?.",".")),["model","options.apiKey"]);
         return "(Value.bool signed)";
       }
-      if(translated.has(fn))return app(fn,["ops","signed",...n.arguments.map(sub)]);
+      if(fn==="resolveCacheRetention"){
+        assert.deepEqual(n.arguments.map(x=>x.getText()),["options?.cacheRetention","options?.env"]);
+        return "v_options.effectiveRetention";
+      }
+      if(translated.has(fn))return app(fn,["prompt","signed",...n.arguments.map(sub)]);
       if(imports.has(fn))return app(imports.get(fn),n.arguments.map(sub));
     }
     throw Error("Unsupported expression "+n.getText());
@@ -119,15 +124,20 @@ module.exports = function translate({ts, decl, pi, only}) {
     }
     return lines;
   }
-  const output=["import PiBodyValue","namespace HarnessSecurity.PiBody",
-    "set_option linter.unusedVariables false", "structure BodyOptions where",
-    ...fields.map(f=>"  x_"+f+" : Value"),"", "def readOptions (v : Value) : BodyOptions := ⟨",
-    "  "+fields.map(f=>prop("v",f)).join(",")+"⟩",""];
+  const output=["import PiBodyHelpers","namespace HarnessSecurity.PiBody","set_option linter.unusedVariables false"];
   for(const name of functions){
     const f=decl(name==="resolveSamplingParams"?simple:provider,name);
     const args=f.parameters.map(p=>{assert.ok(ts.isIdentifier(p.name));return p.name.text;});
-    output.push("def "+name+" (ops : PublicOps) (signed : Bool) "+
-      args.map(n=>"("+variable(n)+" : "+(n==="options"?"BodyOptions":"Value")+")").join(" ")+" : Value := Id.run do",...statements(f.body.statements,new Set(args),2),"");
+    const host=name==="resolveCacheRetention"?"(ambient : Ambient)":"(prompt : Prompt) (signed : Bool)";
+    output.push("def "+name+" "+host+" "+
+      args.map(n=>"("+variable(n)+" : "+(n==="options"?"BodyOptions":"Value")+")").join(" ")+" : Value := Id.run do",
+      ...statements(f.body.statements,new Set(args),2),"");
+    if(name==="resolveCacheRetention"){
+      output.push("structure BodyOptions where","  effectiveRetention : Value",...separate.map(f=>"  x_"+f+" : Value"),
+        "", "def effective (ambient : Ambient) (v : Value) := resolveCacheRetention ambient (v.get \"cacheRetention\") (v.get \"env\")",
+        "def readOptions (ambient : Ambient) (v : Value) : BodyOptions := ⟨effective ambient v,",
+        "  "+separate.map(f=>prop("v",f)).join(",")+"⟩","");
+    }
     translated.add(name);
   }
   return output.concat("end HarnessSecurity.PiBody","").join("\n");

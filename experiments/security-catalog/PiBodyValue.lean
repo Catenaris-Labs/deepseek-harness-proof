@@ -87,13 +87,4 @@ partial def json : Value → Lean.Json
 
 end Value
 
-/-- The remaining calls accept only their explicit source arguments.
-    The prompt converter can observe the class-derived configuration effort. -/
-structure PublicOps where
-  prompt : Value → Value → Value → Value → Value
-  providers : Value
-  clampKey : Value → Value
-  envValue : Value → Value → Value
-  clampLevel : Value → Value → Value
-
 end HarnessSecurity.PiBody

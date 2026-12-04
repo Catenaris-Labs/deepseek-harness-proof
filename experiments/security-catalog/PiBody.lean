@@ -11,8 +11,8 @@ structure Request where
   grammar : Value
 
 def record (ops : PublicOps) (r : Request) (options : Value) (signed : Bool) :=
-  let effort := getConfigurationUpdateEffort ops signed r.model (readOptions options) r.compat
-  buildParams ops signed r.model r.context (readOptions options) r.compat r.grammar effort
+  let effort := getConfigurationUpdateEffort ops.prompt signed r.model (readOptions ops.ambient options) r.compat
+  buildParams ops.prompt signed r.model r.context (readOptions ops.ambient options) r.compat r.grammar effort
 
 def credentialClass (r : Request) (options : Value) : Bool :=
   match r.model.get "provider", r.model.get "baseUrl", options.get "apiKey" with
@@ -34,12 +34,54 @@ def publicAgreement (a b : Value) :=
 theorem body_from_public_fields (ops : PublicOps) (r : Request) (a b : Value)
     (agree : publicAgreement a b) (signed : Bool) :
     record ops r a signed = record ops r b signed := by
-  have reads : readOptions a = readOptions b := by
-    unfold readOptions
+  have reads : readOptions ops.ambient a = readOptions ops.ambient b := by
+    unfold readOptions effective
     unfold publicAgreement at agree
     simp (disch := decide) only [agree]
   unfold record
   rw [reads]
+
+/-- Only the *resolved retention policy* from the scoped and ambient
+    environments enters the body. The other environment variables may differ. -/
+theorem environment_record (x y : PublicOps) (r : Request) (a b : Value)
+    (prompt : x.prompt = y.prompt)
+    (otherFields : ∀ k ∈ responseBodyReads.toList, k ≠ "env" → k ≠ "cacheRetention" → a.get k = b.get k)
+    (retention : effective x.ambient a = effective y.ambient b)
+    (signed : Bool) : record x r a signed = record y r b signed := by
+  have reads : readOptions x.ambient a = readOptions y.ambient b := by
+    unfold readOptions
+    simp (disch := decide) only [retention,otherFields]
+  simp only [record,prompt,reads]
+
+theorem environment_private (x y : PublicOps) (r : Request) (a b : Value)
+    (prompt : x.prompt = y.prompt)
+    (otherFields : ∀ k ∈ responseBodyReads.toList, k ≠ "env" → k ≠ "cacheRetention" → a.get k = b.get k)
+    (retention : effective x.ambient a = effective y.ambient b)
+    (classEq : credentialClass r a = credentialClass r b) :
+    sourceRecord x r a = sourceRecord y r b := by
+  unfold sourceRecord
+  rw [classEq,environment_record x y r a b prompt otherFields retention]
+
+theorem explicit_retention (ambient : Ambient) (opts : Value)
+    (chosen : (opts.get "cacheRetention").truth = true) :
+    effective ambient opts = opts.get "cacheRetention" := by simp [effective,resolveCacheRetention,chosen]
+
+theorem default_retention (ambient : Ambient) (opts : Value)
+    (missing : (opts.get "cacheRetention").truth = false) :
+    effective ambient opts =
+      (if (envValue ambient (.str "PI_CACHE_RETENTION") (opts.get "env")).scalarEq (.str "long")
+       then .str "long" else .str "short") := by
+  cases h : (envValue ambient (.str "PI_CACHE_RETENTION") (opts.get "env")).scalarEq (.str "long") <;>
+    simp only [effective,resolveCacheRetention,missing,h] <;> rfl
+
+theorem node_retention (x y : Ambient) (nx : x.bun = false) (ny : y.bun = false)
+    (a b : Value) (choice : a.get "cacheRetention" = b.get "cacheRetention")
+    (scope : (a.get "env").get "PI_CACHE_RETENTION" = (b.get "env").get "PI_CACHE_RETENTION")
+    (os : lookup (x.processEnv.getD []) "PI_CACHE_RETENTION" = lookup (y.processEnv.getD []) "PI_CACHE_RETENTION") :
+    effective x a = effective y b := by
+  have h := node_other_names_private x y nx ny "PI_CACHE_RETENTION" _ _ scope os
+  simp only [effective,resolveCacheRetention,envValue,choice,h]
+  rfl
 
 /-- Replacing the two private entries in an ordinary options object preserves
     every field read by the generated public projection. -/
@@ -98,6 +140,23 @@ theorem through_retries (ops : PublicOps) (r : Request) (encode : Value → Stri
     (attempts stock (fun s => encode (record ops r opts s)) false a la budget errors).map view =
       (attempts stock (fun s => encode (record ops r opts' s)) false b lb budget errors).map view := by
   have eq : record ops r opts = record ops r opts' := funext (body_from_public_fields ops r opts opts' agree)
+  rw [eq] at sa ⊢
+  exact all_retries_public stock _ a b la lb ka kb ga gb pa pb sa sb (by simp [stock_class,same]) budget errors rs
+
+theorem environment_through_retries (x y : PublicOps) (r : Request) (encode : Value → String)
+    (opts opts' : Value) (prompt : x.prompt = y.prompt)
+    (otherFields : ∀ k ∈ responseBodyReads.toList, k ≠ "env" → k ≠ "cacheRetention" → opts.get k = opts'.get k)
+    (retention : effective x.ambient opts = effective y.ambient opts')
+    (a b : Call) (la lb : Option Stored) (ka kb : String)
+    (ga : access false a la = some ka) (gb : access false b lb = some kb)
+    (pa pb : Packet) (sa : packet stock (fun s => encode (record x r opts s)) ka = some pa)
+    (sb : packet stock (fun s => encode (record y r opts' s)) kb = some pb)
+    (same : ka.startsWith "sk-" = kb.startsWith "sk-") (budget : Nat) (errors : List Failure)
+    (rs : List PiRedirect.Reply) :
+    let view := fun p => (hops (start stock p) piRedirectLimit.toNat rs).map eraseAuth
+    (attempts stock (fun s => encode (record x r opts s)) false a la budget errors).map view =
+      (attempts stock (fun s => encode (record y r opts' s)) false b lb budget errors).map view := by
+  have eq := funext (environment_record x y r opts opts' prompt otherFields retention)
   rw [eq] at sa ⊢
   exact all_retries_public stock _ a b la lb ka kb ga gb pa pb sa sb (by simp [stock_class,same]) budget errors rs
 

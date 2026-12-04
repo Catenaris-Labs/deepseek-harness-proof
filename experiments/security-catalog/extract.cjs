@@ -933,6 +933,7 @@ for (const name of ["ai/catalog/families/deepseek","ai/src/utils/model-operation
     "ai/src/utils/headers","ai/src/utils/identity"]) pi(name+".ts");
 fs.writeFileSync(path.join(out,"PiFormProgram.ts"),require("./extract-pi-form.cjs")(compiler));
 for (const name of require("./pi-body-compare.cjs").publicModules) pi("ai/src/"+name+".ts");
+fs.writeFileSync(path.join(out,"PiOptionProgram.ts"),require("./extract-pi-options.cjs")({pi,ts,decl,only}));
 fs.writeFileSync(path.join(out,"PiBodyCode.lean"),require("./extract-pi-body.cjs")({pi,ts,decl,only}));
 require("./extract-pi-responses.cjs").extract({pi,ts,decl,only,
   sdk:file=>parse(fs.readFileSync(path.join(openaiRoot,"src",file),"utf8")),

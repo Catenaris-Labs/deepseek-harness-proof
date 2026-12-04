@@ -165,6 +165,16 @@ async function sample({key,stale=false,profile={},routes=[],budget=0,reject=fals
       {apiKey:"fixture",reasoningEffort:"max",samplingParams:{prompt_cache_retention:"24h",store:undefined}}])
       bodyFixture.compare(model,transcript,opts,fixed.getCompat(model));
   }
+  const model=mkModel("https://api.openai.com/v1","fixture"), compat=fixed.getCompat(model);
+  const bodyFor=(host,opts)=>bodyFixture.compare(model,transcript,{apiKey:"sk-fixture",...opts},compat,undefined,host);
+  const before={proc:{PRIVATE:"secret-A",PI_CACHE_RETENTION:"long"},bun:false};
+  const after={proc:{PRIVATE:"secret-B",PI_CACHE_RETENTION:"long"},bun:false};
+  assert.deepEqual(bodyFor(before,{env:{PRIVATE:"one"}}),bodyFor(after,{env:{PRIVATE:"two"}}));
+  const fallback={proc:{},bun:true,raw:"PRIVATE=abc\0PI_CACHE_RETENTION=long"};
+  const skipped={...fallback,proc:{PRIVATE:"present"}};
+  const fromFile=bodyFor(fallback,{}),fromProcess=bodyFor(skipped,{});
+  assert.notDeepEqual(fromFile,fromProcess);
+  assert.deepEqual(bodyFor(fallback,{cacheRetention:"short"}),bodyFor(skipped,{cacheRetention:"short"}));
   console.log("Pi Responses credential-to-dispatch observations:",checks.write());
   console.log("Pi translated request body observations:",bodyFixture.write());
 })().catch(e=>{console.error(e);process.exitCode=1;});

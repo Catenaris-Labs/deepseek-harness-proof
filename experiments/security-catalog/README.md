@@ -530,6 +530,14 @@ node experiments/security-catalog/workspace-watch-descriptor.cjs --verify-whole-
 
 差分直接运行固定版本的服务方法、本地文件提供者、生成的严格结果编码器和 HTTP multipart 封装。使用临时文件和 Node 文件流，覆盖 75 次预览、72 项原始数值边界、68 项附件对照。附件场景在复制后修改底层数组，再读取响应，并检查 `data` 对应的附件和全部公开字段。范围限制、截断判断、流终点和 EOF 分支由 TypeScript AST 提取后经 LemmaScript 翻译。文件读取循环、服务调用顺序及联合证明在 Lean 中描述。模型从已获调用的文件服务开始，OS 和 Node 流、Blob 复制语义是外部契约。[源码提取](extract-byte-preview.cjs) · [源码对照](byte-preview-compare.cjs)
 
+### DSH 二进制预览的会话授权（P1、D2）
+
+对固定版本默认本地部署的 `workspaceFiles/readBytes`，从 Typert 实际生成的描述符读取参数顺序、lookup 的 wire 字段和类型符号、取消信号参数，以及 options 的嵌套 Zod 结构。模型区分必传的 options 对象与可选的 range、baseFile，按原 codec 丢弃对象额外成员。数值输入从宿主已解析的 JSON Number 开始。[描述符提取](byte-access-descriptor.cjs) · [参数解码](ByteOptions.lean)
+
+`denied_before_lookup` 证明非 owner 对请求会话缺少授权时无法通过准入。`attachment_origin` 对每个成功返回的模型请求，把授权中的会话 ID、lookup 得到的作用域、实际调用的位置参数、这次调用使用的文件系统及最终 multipart 附件连在一起。`authorized_attachment_cap` 进一步给出获准响应的范围或整文件大小上限。前提包括原版描述符和 provider 已安装、对象引用能取回原作用域，以及范围流遵守给定读取长度。会话选择与路径限制是两件事，默认本地部署允许读取工作区外的部分文件。[组合证明](ByteAccess.lean)
+
+130 项对照涵盖 16 个原版 codec 输入和 38 次 RPC，每次分别比较网关准入、业务方法是否被调用和最终附件。对照运行原版网关、权限判断、lookup、文件服务、结果 codec 和 multipart 封装。会话存储和文件系统使用内存夹具，两个会话有不同的路径及字节内容。[源码对照](byte-access-compare.cjs)
+
 ### DSH 一批模型调用中的位置与审批（P1、P2、O3）
 
 输入是一次 executeToolBatch 调用中有序的模型工具块。从第零个位置开始，批调度按原顺序准备一个前缀，每项的工具名、callId、参数及传入的 agent、toolSet、signal 来自该位置。空参数解析为空对象，非空参数取宿主 JSON.parse 的结果，解析抛错则保留原文。准备后的分派位置构成准备位置的有序子序列。接入 Cordis 续调定理后，每个输入位置最多进入一次原生工具体。该层允许重复 callId。公共模型批次到达这一层前已检查 ID 互异。[批次定理](BatchAdmission.lean) · [续调定理](Waterfall.lean)

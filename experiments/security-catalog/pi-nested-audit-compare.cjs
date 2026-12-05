@@ -5,10 +5,16 @@ const fs=require("node:fs");
 const path=require("node:path");
 const [compiler,pi,out]=process.argv.slice(2);
 require("./extract-pi-nested-audit.cjs")(compiler,pi,out);
-const {file,load,declarations}=require("./source-fixture.cjs")(compiler,pi);
+require("./extract-pi-result-publication.cjs")(compiler,pi,out);
+const {file,load,declarations,methods}=require("./source-fixture.cjs")(compiler,pi);
 const {ts,decl,only}=require("../lemmascript-catalog/source.cjs")(compiler);
 const source=n=>file("coding-agent/src/core/"+n+".ts");
 const tree=source("nested-tool-calls");
+const loop=file("agent/src/agent-loop.ts");
+const createResult=load(declarations(loop,["createToolResultMessage"]),"createToolResultMessage",{Date:{now:()=>12}});
+const emitResult=load(declarations(loop,["emitToolResultMessage"]),"emitToolResultMessage");
+const AgentCore=methods(file("agent/src/agent.ts"),["processEvents"]);
+const combineUsage=load(declarations(source("usage-totals"),["combineUsage"]),"combineUsage");
 const q=JSON.stringify;
 const list=xs=>"["+xs.join(",")+"]";
 const opt=(v,f=String)=>v===undefined?"none":"(some "+f(v)+")";
@@ -31,7 +37,7 @@ function formatRow(row) {
   return rec([rec([str(row.id),str(row.name),str(row.status)]),a,opt(row.error,s=>unitList(units(s))),opt(row.durationMs)]);
 }
 function summary(s){return opt(s,v=>rec([list(v.calls.map(formatRow)),String(v.complete)]));}
-const lean=["import PiNestedReceipt","set_option maxRecDepth 4096","open HarnessSecurity HarnessSecurity.PiNestedAudit"];
+const lean=["import PiResultPublication","set_option maxRecDepth 4096","open HarnessSecurity HarnessSecurity.PiNestedAudit"];
 let serial=0,checks=0;
 const fresh=p=>p+(serial++);
 function def(p,type,term){const n=fresh(p);lean.push("private def "+n+" : "+type+" := "+term);return n;}
@@ -72,7 +78,7 @@ async function receiptCases() {
   const session=source("agent-session");
   const handler=only(session,n=>ts.isPropertyDeclaration(n)&&n.name.getText()==="_handleAgentEvent");
   const Handler=load("class Session {"+[handler.getText(),decl(session,"_emitExtensionEvent").getText(),
-    decl(session,"_emit").getText()].join("\n")+"}","Session");
+    decl(session,"_emit").getText()].join("\n")+"}","Session",{combineUsage});
   const manager=source("session-manager");
   const ManagerNode=only(manager,n=>ts.isClassDeclaration(n)&&n.name?.text==="SessionManager");
   const stamp="2026-01-01T00:00:00.000Z";
@@ -111,41 +117,77 @@ async function receiptCases() {
         if(call.name==="hold")await new Promise(resolve=>pending.set(parent,resolve));
         if(call.name==="throw"){throw new Error("fixture interruption");}
         clock.t++;
-        return {toolCall:call,isError:call.name==="error",result:{content:[{type:"text",text:call.name==="error"?"bounded error":"done"}],details:{}}};
+        return {toolCall:call,isError:call.name==="error",result:{...(call.name==="usage"?{usage:exampleUsage}:{}),content:[{type:"text",text:call.name==="error"?"bounded error":"done"}],details:{}}};
       }
     });
     const app=Object.assign(new Handler(),{_nestedToolCalls:runner,sessionManager:sm,_eventListeners:[],
       _entryIdsByMessage:new Map(),_extensionRunner:{emit:async()=>{},emitMessageEnd:async()=>undefined},_retryAttempt:0});
-    const send=(kind,message)=>app._handleAgentEvent({type:kind,message});
+    const agent=Object.assign(new AgentCore(),{_state:{messages:[],pendingToolCalls:new Set()},
+      activeRun:{abortController:new AbortController()},listeners:[app._handleAgentEvent]});
+    const send=(kind,message)=>agent.processEvents({type:kind,message});
     await send("message_end",{role:"assistant",content:[],stopReason:"toolUse"});
-    async function write(parent,note,beforeEnd=async()=>{}) {
-      const message={role:"toolResult",toolCallId:parent,toolName:"fixture",timestamp:12,content:[{type:"text",text:note}],isError:false};
-      const before=JSON.stringify(message);
+    const json=value=>"(Lean.Json.parse "+str(JSON.stringify(value))+").toOption.get!";
+    const exampleUsage={input:2,output:1,cacheRead:0,cacheWrite:0,totalTokens:3,
+      cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}};
+    const fileRows=()=>fs.readFileSync(sm.getSessionFile(),"utf8").trimEnd().split("\n").map(line=>JSON.parse(line));
+    async function write(parent,note,beforeEnd=async()=>{},opts={}) {
+      const content=Object.hasOwn(opts,"content")?opts.content:[{type:"text",text:note}];
+      const outcome={toolCall:{id:parent,name:"fixture"},isError:!!opts.failed,durationMs:opts.duration,
+        result:{content,details:opts.details,usage:opts.usage}};
+      const message=createResult(outcome);
+      const original=JSON.stringify(message);
+      const baseState=state;
+      const term=def("result","PiResultPublication.Outcome",rec([str(parent),str("fixture"),
+        json(content??null),opt(opts.details,json),opt(opts.usage,json),outcome.isError,opt(opts.duration),12]));
+      guard("PiResultPublication.stock "+term,json(message));
+      const before=fileRows(), stop=Symbol("return after start");
       const observation=def("take","PiNestedReceipt.Runner × Option Summary",
         "PiNestedReceipt.event "+state+' "message_start" "toolResult" '+str(parent));
-      state=observation+".1";
-      await send("message_start",message);
-      guard(observation+".2",summary(message.nestedCalls));
-      await beforeEnd();
-      await send("message_end",message);
-      const rows=fs.readFileSync(sm.getSessionFile(),"utf8").trimEnd().split("\n").map(line=>JSON.parse(line));
-      const row=rows.at(-1);assert.deepEqual(row.message,message);
-      const json=s=>"(Lean.Json.parse "+str(s)+").toOption.get!";
-      const observed="PiFilePlan.messageEntry "+str(row.id)+" "+opt(row.parentId??undefined,str)+" "+str(row.timestamp)+
-        " (PiNestedReceipt.enrich (fun xs => Lean.toJson (String.ofList (xs.map Char.ofNat))) "+
-        json(before)+" "+observation+".2)";
-      guard("("+observed+")",json(JSON.stringify(row)));
+      let merged="none";
+      try {
+        await emitResult(message,async event=>{
+          assert.equal(event.message,message);
+          await agent.processEvents(event);
+          if(event.type==="message_start"){
+            state=observation+".1";
+            guard(observation+".2",summary(message.nestedCalls));
+            if(opts.merged)merged=opt(message.usage,json);
+            await beforeEnd();
+            assert.deepEqual(fileRows(),before);
+            if(opts.stop)throw stop;
+          }
+        });
+      } catch(e){if(e!==stop)throw e;}
+      const delta=fileRows().slice(before.length);
+      assert.equal(delta.length,opts.stop?0:1);
+      const row=delta[0];
+      if(row)assert.deepEqual(row.message,JSON.parse(JSON.stringify(message)));
+      const address=rec([str(row?.id??"unused"),opt(row?.parentId??undefined,str),str(stamp),0]);
+      const model="PiResultPublication.publish "+(opts.stop?1:2)+" "+baseState+" {flushed := true} "+term+" "+address+
+        " (fun xs => Lean.toJson (String.ofList (xs.map Char.ofNat))) "+merged+" (fun _ => "+state+")";
+      guard("Lean.toJson ("+model+").rows",json(delta));
+      if(row && !opts.merged){
+        const observed="PiFilePlan.messageEntry "+str(row.id)+" "+opt(row.parentId??undefined,str)+" "+str(row.timestamp)+
+          " (PiNestedReceipt.enrich (fun xs => Lean.toJson (String.ofList (xs.map Char.ofNat))) "+
+          json(JSON.parse(original))+" "+observation+".2)";
+        guard(observed,json(row));
+      }
     }
     const a=run("P","hold",{slot:1});
     while(!pending.has("P"))await Promise.resolve();
     await run("Q","branch",{slot:2});await run("P","error",{slot:3});
-    await write("Q","finished subtree");await write("P","snapshot while a call is active",async()=>{ pending.get("P")();await a; });
-    await write("P","second take");await run("P","leaf",{renewed:true});await write("P","fresh root");
+    await write("Q","finished subtree");await write("P","snapshot while a call is active",async()=>{ pending.get("P")();await a;await run("P","leaf",{reused:true}); });
+    await write("P","new recorder using the same parent id");await write("P","second take");await run("P","leaf",{renewed:true});await write("P","fresh root");
     await assert.rejects(run("R","throw",{}),/fixture interruption/);
     mutate("PiNestedReceipt.leave "+state+" "+handles.get("R/1").term);
     await write("R","interrupted nested host");
     await run("Z","leaf",{});runner.clear();mutate("PiNestedReceipt.clear "+state);
     await write("Z","cleared scope");
+    await run("usage","usage",{});
+    await write("usage","separate usage update",undefined,{content:null,details:null,usage:exampleUsage,duration:0,merged:true});
+    await run("cut","leaf",{});
+    await write("cut","cut after start",undefined,{stop:true});
+    await write("cut","later reuse after taken snapshot",undefined,{content:undefined,details:{kind:"second"},failed:true});
   } finally {fs.rmSync(folder,{recursive:true,force:true});}
 }
 async function main(){

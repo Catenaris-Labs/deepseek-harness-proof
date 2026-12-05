@@ -53,7 +53,7 @@ module.exports = function wireFixture(compiler, dsh, out) {
   api.OpenAI = require(openai).OpenAI;
   for (const name of ["utils/text","utils/estimate","utils/transcript","utils/hash","utils/sanitize-unicode","utils/provider-env",
       "utils/provider-retry","utils/error-body","utils/event-stream","utils/headers","utils/pi-user-agent",
-      "api/constrained-sampling","api/transform-messages","api/openai-prompt-cache","api/openai-responses-shared"]) {
+      "api/github-copilot-headers","api/constrained-sampling","api/transform-messages","api/openai-prompt-cache","api/openai-responses-shared"]) {
     Object.assign(api,loadModule(name));
   }
   Object.assign(api,loadModule("models",["EXTENDED_THINKING_LEVELS","getSupportedThinkingLevels","clampThinkingLevel"]));
@@ -97,3 +97,5 @@ module.exports = function wireFixture(compiler, dsh, out) {
     return bodies[0];
   };
 };
+
+module.exports.packageRoot = packageRoot;

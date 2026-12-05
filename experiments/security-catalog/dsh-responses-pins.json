@@ -17,7 +17,9 @@
     "api/simple-options": "9b3cc0ae6daa86fdc050bc0cb0f3f986401e64ccddbde6757183c9f8ad411be2",
     "models": "5624951d7fa7c436427b28ef6975051b91690e5e6341d84ab89ad3f1e1adc3d8",
     "api/openai-responses": "abb110a531362658ce21c478a782bcac936ef41e922a80b067f444ccf3c39f7e",
-    "utils/estimate": "b5b606011ab0dce2a5db309dd812c9b8ddd0bbcbc9416de699fb9cd087cc84d6"
+    "utils/estimate": "b5b606011ab0dce2a5db309dd812c9b8ddd0bbcbc9416de699fb9cd087cc84d6",
+    "api/github-copilot-headers": "cd09a447ea282f5df02aab057f372d48ab95d72adb1d9d74510a2b5e1c7d78b3"
   },
-  "openaiCommonJS": "3cae5570c2aadea2a275e9f98dd1fb9851d4a825c437452ca63ee765415fd3f6"
+  "openaiCommonJS": "3cae5570c2aadea2a275e9f98dd1fb9851d4a825c437452ca63ee765415fd3f6",
+  "piDistRuntime": "7c4f7effbabf70a47ec210c989855785394ef866c1d74988e3df27cc7a667f35"
 }

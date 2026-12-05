@@ -21,7 +21,7 @@ const defs=['open Lean PiImageContext','private def json (s : String) := (Json.p
   'private def contentJson : Content → Json | .string s => toJson s | .parts ws => toJson (ws.map (fun | .text s => ImageRequest.textBlock s | .inlineData mt s => Json.mkObj [("type",toJson "image"),("data",toJson s),("mimeType",toJson mt)] | .file _ => Json.null))',
   'private def observedTurn (t : Turn) := if t.role == "toolResult" then Json.mkObj [("role",toJson t.role),("content",contentJson t.content),("toolCallId",toJson t.toolId),("toolName",toJson t.toolName),("isError",toJson t.isError),("timestamp",toJson 0)] else Json.mkObj [("role",toJson t.role),("content",contentJson t.content),("timestamp",toJson 0)]',
   'private def service (settings r : Json) : PiImageContext.Reply := let v := Fork.val settings (Fork.txt r "fixture"); if Fork.txt v "status" == "throw" then .threw else if Fork.txt v "status" == "reject" then .rejected else .ready ⟨Fork.txt v "mediaType",Fork.nat v "width",Fork.nat v "height",(Fork.arr (Fork.val v "data")).map (fun b => UInt8.ofNat (b.getNat?.toOption.getD 0))⟩ (Fork.nat v "reported")'];
-const check=oracle(out,"PiImageContextObservations","DshResponsesImages",defs);
+const check=oracle(out,"PiImageContextObservations","DshResponsesOptions",defs);
 const id=key=>"sha256:"+key.repeat(64);
 const ref=(key,fixture,width)=>({attachmentId:id(key),mediaType:"image/png",name:fixture,width,height:15,bytes:12,fixture});
 const a=ref("a","first",15),again=ref("a","last",21),b=ref("b","b",30),c=ref("c","c",17);
@@ -100,6 +100,9 @@ async function compare(rows,{store=true,vision=true,sys=false,byteCap,countCap,q
   let postedInput;
   if(contextAtSdk){
     dispatches++;
+    for(const key of ["onPayload","samplingParams","fetch","transformHeaders"]){
+      check.observe("DshResponsesOptions.dispatchCase "+JSON.stringify(key)+" false false",Object.hasOwn(optionsAtSdk,key));
+    }
     if (!anthropic) {
       const body = await wireCapture(model,contextAtSdk,optionsAtSdk);
       postedInput=body.input;

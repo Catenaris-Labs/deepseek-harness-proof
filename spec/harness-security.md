@@ -108,6 +108,8 @@ DSH 通过 `llm-pi-ai` 发送时，`restored_dispatch` 将 Pi SDK 收到的用�
 
 对于 OpenAI Responses，`restored_request_field` 进一步把用户和工具结果编码器产生的每个 `input_image` 项追溯到附件读取，给出包含媒体类型和 Base64 字节的完整数据 URL。对于选中的用户和工具结果图片，编码保持顺序和重复次数。固定路径解析等其他输入，只改变未选中引用的附件服务响应，转换成败及投影出的用户消息、工具结果和图片字段都相同。常规请求还需满足采样配置保留构造好的 `input`，后续没有回调或编码观察器改写这些字段。固定版本对照已核对到本地 Fetch 收到的 POST 正文。该定理尚未覆盖助理的原始回放项及其他 provider 协议。[Responses 图片字段与采样定理](../experiments/security-catalog/DshResponsesImages.lean)
 
+对固定 pi-ai 目录中原生使用 OpenAI Responses 的 132 个聊天模型，`stock_input_preserved` 消除了上一条里的两项配置前提。在默认解析路径上，DSH 及 provider 传给协议的选项不提供 `onPayload` 或请求级 `samplingParams`。7 个 provider 的这些模型在常规采样字段和各思考级别中也都没有 `input` 覆盖项。因此编码器构造的整个 `input` 在交给 OpenAI 客户端前保留原值。这不涉及安装外部编码观察器的部署。[默认路由输入保持定理](../experiments/security-catalog/DshResponsesOptions.lean)
+
 ### DSH 上传索引写到哪一步，重启才能读到（D1、D3）
 
 DSH 在目标索引旁创建一个仅所有者可读写的临时文件，把完整 JSON 写进去，然后用同目录的 `rename` 替换目标。读索引只打开目标路径。进程在第一次写入的重命名前退出，另一个进程会读到空索引；替换已有索引时则保留旧记录。一次成功的重命名使新索引对随后打开目标的进程可见。外层函数还要释放文件锁才会成功返回，因此解锁报错或进程退出时，新记录可能已经可读。碰到已有可复用记录的重复提交，以及没有匹配记录的清理，都可以成功返回而无需替换目标文件。[DSH 原子写入](../upstream/packages/util/atomic-write/src/index.ts) · [索引的提交和清理](../upstream/packages/llm/llm-deepseek/src/upload-index.ts)

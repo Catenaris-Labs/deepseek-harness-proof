@@ -76,6 +76,8 @@ DSH 的 `llm-pi-ai` 适配器先检查模型是否支持图片、附件服务是
 
 在 OpenAI Responses 路由，模型继续计算普通用户消息的 `content` 以及普通和自定义工具结果的 `output` 中的图片项。LemmaScript 翻译工具结果的角色判定、图片项标签、细节级别和数据 URL 构造。Lean 翻译列表遍历、工具结果的图片收集和字段来源。`restored_request_field` 把这些位置中的每次图片出现追溯到恢复后实际选用的附件和返回字节。`sampling_precedence` 描述采样配置中同名 `input` 键的覆盖顺序，`ordinary_input_preserved` 给出构造好的输入保持原值的条件。固定会话、配置、路径解析和本次选中引用的读取结果后，改变其他附件的读取结果，成功或失败、全部投影出的用户消息和工具结果以及常规图片字段均保持相同。参见 `unselected_replies_private` 和 `unselected_wire_private`。图片定理针对常规编码分支。助理回放携带的原始 JSON、外部回调改写正文和传输观察器改写 JSON 都在这条定理的范围之外。原生对照把 DSH 产生的上下文交给固定版 provider，并在 OpenAI 客户端的 Fetch 入口读取正文。[模型与定理](DshResponsesImages.lean) · [固定版本与 HTTP 对照](dsh-responses-wire.cjs)
 
+固定的 pi-ai 1.3.0 安装目录中有 7 个 provider 的 132 个聊天模型原生使用 `openai-responses`。对没有协议或模型覆盖、按原装目录解析的这些条目，`stock_input_preserved` 证明普通 Responses 编码器构造的整个 `input` 在两次采样参数合并和 `onPayload` 回调阶段保持原值。定理对任意已构造的 JSON 输入和任意两次有效思考级别成立。DSH 构造调用参数的字段从源码 AST 提取后交给 LemmaScript。Lean 同时检查固定目录的普通采样映射和所有按思考级别的映射。源码对照使用 DSH 的 `resolveRouteModels`、`buildProvider` 和 `createModels`，提供虚构的本地 API key，逐个记录实际分派至协议的参数，再使用这组参数在本地 Fetch 核对 POST 正文。端点和传输在对照中替换。该性质从已经构造好的 `input` 开始，消息回放内容的授权来源仍由各自的来源定理处理。[请求参数与输入保持定理](DshResponsesOptions.lean) · [目录与分派对照](dsh-responses-options.cjs)
+
 普通会话的冷恢复沿请求 ID 打开写句柄。模型先检查观察到的会话 ID、工作目录、投影是否就绪，以及观察或已发布的会话是否由子 agent 管理。准备成功时，磁盘头也必须匹配目标 ID。固定该会话的输入、服务结果和时钟，改变其他会话的内容不会改变打开的句柄、追加记录或准备出的历史。[冷恢复定理](ColdRestore.lean)
 
 冷恢复会在补写修复事件后检查继承前缀。会话头的 `isSeeded` 为假时，只能继承零条，任何会话声明的继承条数都不能超过修复后的日志长度。如果分界处有继承标记，其后不能再有继承标记。源码只在分界处已经有标记时才做最后一项检查。比较表达式由固定版本构造函数提取，经 LemmaScript 生成 Lean；数组取值和后缀扫描用 Lean 列表建模。差分运行 V4 的 `Session.fromRestore`，包含修复后长度才够、重复标记、分界处没有标记而后面有标记的情况。[继承边界定理](ColdRestore.lean)

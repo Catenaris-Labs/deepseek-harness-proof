@@ -1149,3 +1149,5 @@ require("./extract-pi-trigger.cjs")({ts,pi,decl,only,lower,
 require("./extract-pi-summary.cjs")({ts,pi,decl,only,lower,
   program:s=>fs.writeFileSync(path.join(out,"PiSummaryProgram.ts"),s),
   layout:s=>fs.writeFileSync(path.join(out,"PiSummaryText.lean"),s)});
+
+fs.writeFileSync(path.join(out,"PiCheckpointRow.lean"),require("./extract-pi-write.cjs")(ts,sessions,only));

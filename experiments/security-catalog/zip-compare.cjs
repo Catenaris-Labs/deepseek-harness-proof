@@ -13,7 +13,10 @@ const collect = (tree,names,env) => load(declarations(tree,names),"({"+names.joi
 const {traceSession} = collect(tracing,["traceSession","cloneRecord","buildDescendants"],{SessionQueryError:Missing});
 const funcs = ["sessionLogExportDeps","flushLiveSessionLog","readSessionLogText","serializeSessionLog",
   "safeSessionIdSegment","sessionLogZipEntries","sessionLogZipFilename","attachmentRefsInArtifact","collectEventAttachmentRefs","collectAttachmentRefs"];
-const filename="session.v2.jsonl";
+const {session,sessionFormatLogFilename}=require("./session-format-fixture.cjs")(compiler,dsh);
+const filename=load(declarations(archive,["SESSION_LOG_FILENAME"]),"SESSION_LOG_FILENAME",
+  {sessionFormatLogFilename,SESSION_FORMAT_VERSION:session.SESSION_FORMAT_VERSION});
+
 const api=collect(archive,funcs,{SessionPersistenceNotFoundError:Missing,SESSION_LOG_FILENAME:filename});
 const option=s=>s===null?"none":"(some "+literal(s)+")";
 const rows=[
@@ -21,9 +24,9 @@ const rows=[
   ["leaf","early",5],["side","other",1],["twin","root",8]
 ];
 function stored(id,parent,ts,other) {
-  const h={version:2,id,createdAt:ts,...(parent!==null?{parentSession:parent}:{}),isSeeded:false};
+  const h={version:session.SESSION_FORMAT_VERSION,id,createdAt:ts,...(parent!==null?{parentSession:parent}:{}),isSeeded:false};
   const label=id==="other"||id==="side"?other+id:id;
-  const events=[{type:"session/title",data:{title:label}}];
+  const events=[{type:"session/title",seq:0,time:ts,data:{title:label}}];
   return {header:h,events,content:JSON.stringify({type:"session",...h,delegationDepth:0})+"\n"+JSON.stringify(events[0])+"\n"};
 }
 const order='(fun a b : ZipExport.Row => decide (a.createdAt < b.createdAt ∨ (a.createdAt = b.createdAt ∧ a.id ≤ b.id)))';

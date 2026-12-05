@@ -8,8 +8,11 @@ const tree=file("session-query/session-log-export/src/archive.ts");
 const names=["sessionLogZipEntries","attachmentRefsInArtifact","collectEventAttachmentRefs","collectAttachmentRefs",
   "headOf","isUnreadableReference","UNREADABLE_ATTACHMENT_CODES","MISSING_ATTACHMENTS_FILENAME","MEDIA_TYPE_EXTENSIONS",
   "mediaEntryPath","fileEntryPath","safeSessionIdSegment"];
+const {session,sessionFormatLogFilename}=require("./session-format-fixture.cjs")(compiler,dsh);
+const filename=load(declarations(tree,["SESSION_LOG_FILENAME"]),"SESSION_LOG_FILENAME",
+  {sessionFormatLogFilename,SESSION_FORMAT_VERSION:session.SESSION_FORMAT_VERSION});
 const {sessionLogZipEntries}=load(declarations(tree,names),"({sessionLogZipEntries})",{
-  SESSION_LOG_FILENAME:"session.v2.jsonl",flushLiveSessionLog:async()=>{},
+  SESSION_LOG_FILENAME:filename,flushLiveSessionLog:async()=>{},
   readSessionLogText:async(s,id)=>s.get(id)
 });
 const defs=[

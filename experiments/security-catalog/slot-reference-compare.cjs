@@ -2,12 +2,8 @@
 // input blocks and tool outcomes. Source seqs are read exclusively from Session.
 const assert = require("node:assert/strict");
 const [compiler,dsh,out] = process.argv.slice(2);
-const {file,load,declarations} = require("./source-fixture.cjs")(compiler,dsh);
-const deepFreeze=load(declarations(file("util/values/src/index.ts"),["deepFreeze"]),"deepFreeze");
-const createToolResultMessage=load(declarations(file("llm/llm/src/message.ts"),["createMessage","createToolResultMessage"]),
-    "createToolResultMessage",{deepFreeze,brandString:value=>value,randomUUID:require("node:crypto").randomUUID});
+const {Session,version,createToolResultMessage} = require("./journal-session.cjs")(compiler,dsh);
 const {execute} = require("./waterfall-fixture.cjs")(compiler,dsh,createToolResultMessage);
-const {Session,attachments} = require("./journal-session.cjs")(compiler,dsh);
 const {oracle,literal} = require("./oracle.cjs");
 const check = oracle(out,"SlotReferenceObservations","SlotReferences",[
   "open SlotReferences",
@@ -21,15 +17,14 @@ const calls = ["{}","{}","[]"].map(args=>({id:"repeat",name:"tool",arguments:arg
 const tick = ()=>new Promise(resolve=>setImmediate(resolve));
 const content = text=>[{type:"text",text}];
 function fixture(logging,failWrite=false) {
-  const session = Session.fromRestore("session",[],{id:"session",version:2,createdAt:0,cwd:"/fixture",isSeeded:false},0,"detached");
-  attachments.set(session,{announcement:"complete",emitCtx:{},carrier:{}});
+  const session = Session.fromRestore("session",[],{id:"session",version,createdAt:0,cwd:"/fixture",isSeeded:false},0,"detached");
   const actions = [];
   const agent = {session:{append(tag,...args) {
     if (failWrite && tag==="tool/result") throw Error("fixture append interrupted");
     return session.append(tag,...args);
   }}};
   function observe() {
-    const rows = session.log.map((e,i)=>{
+    const rows = session.snapshotEvents().map((e,i)=>{
       assert.equal(e.seq,i);
       if (e.type==="tool/call") return [e.type,e.data.callId,e.data.name,e.data.arguments];
       if (e.type==="tool/result") {

@@ -1,3 +1,4 @@
+import «RestoreCutProgram.types»
 import ApprovalLog
 import «RelayReplayProgram.types»
 
@@ -231,6 +232,7 @@ structure Source where
   diskHeader : Header
   persisted : List Json
   inherited : Nat
+  isSeeded : Bool
   prepareOK : Bool
 
 structure Stage where
@@ -245,6 +247,24 @@ private def refused (sid : String) (s : Source) :=
       Pure.resumeSubagentOwned s.observed.origin || !s.projectionReady ||
       (s.publishedOrigin.any Pure.resumeSubagentOwned)
 
+def inheritedMarker (e : Json) : Bool :=
+  Pure.cutMarked (kind e) (val (data e) "inherited" == Json.bool true)
+
+/-- The constructor checks later markers only when the event at the cut is marked. -/
+def cutAccepted (seeded : Bool) (cut : Nat) (base : List Json) : Bool :=
+  !Pure.cutRejectUnseeded seeded cut && !Pure.cutRejectLength cut base.length &&
+    !Pure.cutRejectLater (base[cut]?.any inheritedMarker) ((base.drop (cut+1)).any inheritedMarker)
+
+theorem cutAccepted_iff (seeded : Bool) (cut : Nat) (base : List Json) :
+    cutAccepted seeded cut base = true ↔
+      (seeded = false → cut = 0) ∧ cut ≤ base.length ∧
+      (base[cut]?.any inheritedMarker = true → (base.drop (cut+1)).any inheritedMarker = false) := by
+  unfold cutAccepted
+  generalize base[cut]?.any inheritedMarker = marked
+  generalize (base.drop (cut+1)).any inheritedMarker = later
+  cases seeded <;> cases marked <;> cases later <;>
+    simp [Pure.cutRejectUnseeded, Pure.cutRejectLength, Pure.cutRejectLater]
+
 /-- A successful write-open and complete read of the selected handle;
 prepareOK summarizes the other header, envelope and transition validations.
 The sampled clock is used only for the constructor's ordinary resume marker. -/
@@ -255,8 +275,8 @@ def cold (sid : String) (s : Source) (clock : Json) : Stage :=
     | none => opened
     | some closers =>
       let written := {opened with repairAppend := closers}
-      if s.diskHeader.id != sid || !s.prepareOK then written else
-        let base := s.persisted ++ closers
+      let base := s.persisted ++ closers
+      if s.diskHeader.id != sid || !s.prepareOK || !cutAccepted s.isSeeded s.inherited base then written else
         let mark := if (base.getLast?.map kind) = some "session/end-seed" then [] else
           [row "session/end-seed" base.length clock (obj [])]
         {written with prepared := some (base ++ mark),suffixAppend := mark,inherited := some s.inherited}
@@ -281,7 +301,8 @@ theorem open_requires_ordinary_target (sid : String) (s : Source) (clock : Json)
     refine ⟨?_,who⟩
     split at opened
     · exact (Option.some.inj opened).symm
-    · split at opened <;> exact (Option.some.inj opened).symm
+    · dsimp only at opened
+      split at opened <;> exact (Option.some.inj opened).symm
 
 theorem restored_history (sid : String) (s : Source) (clock : Json) (events : List Json)
     (ok : (cold sid s clock).prepared = some events) :
@@ -293,6 +314,24 @@ theorem restored_history (sid : String) (s : Source) (clock : Json) (events : Li
     | none => simp [cold,deny,hr] at ok
     | some cs =>
       by_cases same : s.diskHeader.id = sid <;> cases hp : s.prepareOK <;>
+        cases hc : cutAccepted s.isSeeded s.inherited (s.persisted ++ cs) <;>
+        simp_all [cold]
+
+/-- Publication can only use an inherited prefix admitted on the post-repair history. -/
+theorem restored_cut (sid : String) (s : Source) (clock : Json) (events : List Json)
+    (ok : (cold sid s clock).prepared = some events) :
+    let base := s.persisted ++ (cold sid s clock).repairAppend
+    (s.isSeeded = false → s.inherited = 0) ∧ s.inherited ≤ base.length ∧
+    (base[s.inherited]?.any inheritedMarker = true →
+      (base.drop (s.inherited+1)).any inheritedMarker = false) := by
+  apply (cutAccepted_iff ..).mp
+  by_cases deny : refused sid s = true
+  · simp [cold,deny] at ok
+  · cases hr : repair s.persisted with
+    | none => simp [cold,deny,hr] at ok
+    | some cs =>
+      by_cases same : s.diskHeader.id = sid <;> cases hp : s.prepareOK <;>
+        cases hc : cutAccepted s.isSeeded s.inherited (s.persisted ++ cs) <;>
         simp_all [cold]
 
 end HarnessSecurity.ColdRestore

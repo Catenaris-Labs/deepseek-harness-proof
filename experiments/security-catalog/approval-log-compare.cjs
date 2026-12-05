@@ -11,13 +11,18 @@ const projection=decl(source,"approvalStateDefinition").initializer;
 const proj=projection.expression.properties.find(p=>p.name.getText()==="apply");
 const apply=load("const p={"+proj.getText()+"}","p.apply");
 let clock=101, rejectTag, uuid;
-const {Session}=require("./journal-session.cjs")(compiler,dsh,{now:()=>clock,validate:e=>{
-  if(e.type===rejectTag) throw Error("fixture precommit failure");
-}});
+const {Session,version,attach}=require("./journal-session.cjs")(compiler,dsh,()=>clock);
 const Service=methods(source,["request","decide","effectivePolicy","overrideOf","approvalStateOf"],{
   brandString:s=>s,randomUUID:()=>uuid,scopeTarget:()=>undefined,OUTCOMES:load(declarations(source,["OUTCOMES"]),"OUTCOMES")});
-const makeSession=id=>Session.fromRestore(id,[],{id,version:2,createdAt:0,cwd:"/fixture",isSeeded:false},0,"detached");
-const stateOf=s=>s.log.reduce((state,e)=>apply(state,e),{turnOpen:false,policy:null});
+function makeSession(id) {
+  const session=Session.fromRestore(id,[],{id,version,createdAt:0,cwd:"/fixture",isSeeded:false},0,"detached");
+  attach(session,(_mode,[,name,,event])=>{
+    if(name==="session/event" && event.type===rejectTag) throw Error("fixture precommit failure");
+    return [];
+  });
+  return session;
+}
+const stateOf=s=>s.snapshotEvents().reduce((state,e)=>apply(state,e),{turnOpen:false,policy:null});
 const service=(policy,waterfall)=>Object.assign(new Service(),{config:{policy},ctx:{waterfall},approvalProjectionHandle:{stateOf}});
 const cold=load(declarations(recovery,["CLOSER_TEXT","TOOL_NOT_STARTED","TOOL_OUTCOME_UNKNOWN","openTurnClosers",
   "interruptedInboxRestores","interruptedTurnClosers"])+recovery.statements.find(n=>n.name?.text==="ToolCallRecovery").getText(),
@@ -51,7 +56,7 @@ async function one(mode,raw){
   clock=101;rejectTag=undefined;
   const session=makeSession("S");
   if(mode!=="closed")session.append("turn/start",{turn:1});
-  const log=session.log.slice(),controller=new AbortController(),policy=mode==="never"?"never":"ask";
+  const log=session.snapshotEvents().slice(),controller=new AbortController(),policy=mode==="never"?"never":"ask";
   const req={agent:{session},toolName:"read",signal:controller.signal,
     ...(raw==="rejected"?{}:{reason:"",callId:"repeat"})};
   const middle=[];
@@ -72,8 +77,8 @@ async function one(mode,raw){
   catch(e){if(!["closed","fail-ask","fail-decision"].includes(mode))throw e;}
   finally {rejectTag=undefined;}
   const q=question(policy,raw,mode==="early",mode==="race",mode==="throw");
-  compareRun(log,middle,req,uuid,q,101,clock,mode!=="closed",mode!=="fail-ask",mode!=="fail-decision",session.log,result);
-  for(let i=log.length;i<=session.log.length;i++)compareRecovery(session.log.slice(0,i));
+  compareRun(log,middle,req,uuid,q,101,clock,mode!=="closed",mode!=="fail-ask",mode!=="fail-decision",session.snapshotEvents(),result);
+  for(let i=log.length;i<=session.snapshotEvents().length;i++)compareRecovery(session.snapshotEvents().slice(0,i));
 }
 async function interleaved(separate,reverse){
   clock=201;
@@ -83,10 +88,10 @@ async function interleaved(separate,reverse){
   const resolvers=[];
   const api=service("ask",()=>new Promise(r=>resolvers.push(r)));
   const req=s=>({agent:{session:s},toolName:"read",callId:"reused",reason:""});
-  const l=req(left),r=req(right),ls=left.log.slice();uuid="A";
+  const l=req(left),r=req(right),ls=left.snapshotEvents().slice();uuid="A";
   const p=api.request(l);
   await Promise.resolve();
-  const rs=right.log.slice();uuid="B";clock=202;
+  const rs=right.snapshotEvents().slice();uuid="B";clock=202;
   const q=api.request(r);
   await Promise.resolve();
   const order=reverse?[1,0]:[0,1];
@@ -96,11 +101,11 @@ async function interleaved(separate,reverse){
     const sess=i===0?left:right;
     const result=i===0?"allowed-once":"rejected";
     const before=i===0?ls:rs;
-    const middle=sess.log.slice(before.length+1);
+    const middle=sess.snapshotEvents().slice(before.length+1);
     resolvers[i](result);
     assert.equal(await (i===0?p:q),result);
-    compareRun(before,middle,i===0?l:r,i===0?"A":"B",question("ask",result),i===0?201:202,clock,true,true,true,sess.log,result);
-    observations.push(...[left,right].map(s=>s.log.slice()));
+    compareRun(before,middle,i===0?l:r,i===0?"A":"B",question("ask",result),i===0?201:202,clock,true,true,true,sess.snapshotEvents(),result);
+    observations.push(...[left,right].map(s=>s.snapshotEvents().slice()));
   }
   for(const rows of observations) compareRecovery(rows);
 }

@@ -26,8 +26,8 @@ module.exports = function(compiler,dsh,sessionClock=Date) {
       if (id.startsWith("node:")) return require(id);
       if (id==="@js-temporal/polyfill") return {Temporal:globalThis.Temporal};
       if (id.startsWith(".")) return source(path.join(path.dirname(name),id));
-      if (id==="@deepseek-ai/cordis") return {Service:class {},Context:class {}};
-      if (id==="@deepseek-ai/dsh-scope") return {}; // Detached Session needs no service scope.
+      if (id==="@deepseek-ai/cordis") return {Service:class {constructor(ctx){this.ctx=ctx;}},Context:class {static filter=Symbol.for("fixture.cordis.filter");}};
+      if (id==="@deepseek-ai/dsh-scope") return source("core/scope/src/index.ts");
       if (id==="@deepseek-ai/dsh-session") return session;
       if (id==="@deepseek-ai/dsh-session-persistence") return source("session/session-persistence/src/errors.ts");
       if (id==="@deepseek-ai/dsh-llm") return {}; // Historical stream migrations are never called.
@@ -47,6 +47,8 @@ module.exports = function(compiler,dsh,sessionClock=Date) {
   }
   const session={...source("core/session/src/known-event-types.ts"),...source("core/session/src/types.ts")};
   const core=source("core/session/src/index.ts");
-  return {Session:core.Session, adoptSessionEvent:core.adoptSessionEvent, format:source(pkg+"format.ts"),
+  return {Session:core.Session, SessionStore:core.SessionStore, appendPluginRecord:core.appendPluginRecord,
+    createToolResultMessage:source("llm/llm/src/message.ts").createToolResultMessage,
+    sessionFormatLogFilename:source("session/session-format/src/filename.ts").sessionFormatLogFilename, adoptSessionEvent:core.adoptSessionEvent, format:source(pkg+"format.ts"),
     zstd:source(pkg+"zstd.ts"),session,errors:source("session/session-persistence/src/errors.ts")};
 };

@@ -530,6 +530,14 @@ node experiments/security-catalog/workspace-watch-descriptor.cjs --verify-whole-
 
 差分直接运行固定版本的服务方法、本地文件提供者、生成的严格结果编码器和 HTTP multipart 封装。使用临时文件和 Node 文件流，覆盖 75 次预览、72 项原始数值边界、68 项附件对照。附件场景在复制后修改底层数组，再读取响应，并检查 `data` 对应的附件和全部公开字段。范围限制、截断判断、流终点和 EOF 分支由 TypeScript AST 提取后经 LemmaScript 翻译。文件读取循环、服务调用顺序及联合证明在 Lean 中描述。模型从已获调用的文件服务开始，OS 和 Node 流、Blob 复制语义是外部契约。[源码提取](extract-byte-preview.cjs) · [源码对照](byte-preview-compare.cjs)
 
+### DSH 网关访问拒绝的 HTTP 响应（P1、D2）
+
+固定版普通 RPC 解码参数后，网关先计算访问策略，再查询接收者和业务参数。对每个请求，模型保留绑定列表及顺序、每次条件调用的结果，以及可选的策略解释。Lean 证明带拒绝原因的决定与原准入模型对放行与否完全一致；同一请求只要在这一步被拒绝，任何后续 provider、接收者及方法的选择都无法让它进入业务方法。[网关准入与拒绝原因](Refusal.lean)
+
+策略在第一个未获准的资源处停止。如果规则扫描到末尾，采用该资源上第一个匹配条件给出的拒绝理由；后续匹配条件仍可批准，抛错则产生固定策略错误。没有条件理由时才使用策略解释或默认理由。HTTP 错误的 details.reason 会原样公开选中的理由。固定请求标识和动作时，两个拒绝响应的 JSON 值和有序序列化同时相同，当且仅当选中的理由相同。另有独立定理允许任意替换 bindings、condition 和 explain 所抛异常的消息，保持其余策略输入固定时，公开拒绝响应不变。这里假设 Host 的错误上报正常返回，并固定回调的其他可见效果。该结论覆盖可表示为 Lean String 的理由及 HTTP 错误正文；资源读取器可以在策略判断前运行。内部日志、计时、参数验证失败、进入业务方法后的异常不在这条定理内。[响应与回调异常证明](Refusal.lean)
+
+门控和绑定扫描复用了 LemmaScript 翻译出的判断。HTTP 错误代码、消息模板、details 字段和默认理由取自固定版的 TypeScript AST，响应使用已有的 RPC 序列化模型。118 组内存调用运行原策略、网关和 HTTP 封装，分别对照策略理由与完整 JSON 响应文本。覆盖多个资源、重复资源、空理由、后续批准、异常、owner 和快照例外。[源码投影](extract-refusal.cjs) · [差分对照](refusal-compare.cjs)
+
 ### DSH 二进制预览的会话授权（P1、D2）
 
 对固定版本默认本地部署的 `workspaceFiles/readBytes`，从 Typert 实际生成的描述符读取参数顺序、lookup 的 wire 字段和类型符号、取消信号参数，以及 options 的嵌套 Zod 结构。模型区分必传的 options 对象与可选的 range、baseFile，按原 codec 丢弃对象额外成员。数值输入从宿主已解析的 JSON Number 开始。[描述符提取](byte-access-descriptor.cjs) · [参数解码](ByteOptions.lean)

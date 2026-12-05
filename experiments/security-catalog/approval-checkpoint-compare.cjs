@@ -9,6 +9,7 @@ module.exports=function compare(compiler,dsh,out){
     'private def j (s : String) := (Json.parse s).toOption.getD .null',
     'private def logOf (s : String) := Fork.arr (j s)'];
   const check=oracle(out,"ApprovalCheckpointObservations","ApprovalCheckpoint",defs);
+  const routed=oracle(out,"JournalRouteApprovalObservations","JournalRoute",defs);
   const json=v=>"(j "+literal(JSON.stringify(v))+")";
   let scenario=0;
   async function run({c,session,store,writer,writes,ops,exec,hooks,atHold,releaseHold}){
@@ -53,6 +54,15 @@ module.exports=function compare(compiler,dsh,out){
       check.observe("toJson "+native+".1 == "+json(session.log),true);
       const listeners="[.jsonl true ."+status+" .ok"+(c.otherFail?",.other .failed":"")+"]";
       check.observe("allowed "+state+" "+plan+" "+listeners+" true false "+native+".2",entered===1);
+      const sid=literal(session.id),cut="("+plan+".length - "+(invokes?2:0)+")";
+      const lift="(JournalRoute.onWriter "+sid+" 0)";
+      const before="([.registry "+sid+" .claim,.registry "+sid+' (.adopt "write" 0)] ++ ('+plan+".take "+cut+").map "+lift+")";
+      const during="(("+plan+".drop "+cut+").map "+lift+")";
+      const empty="(fun _ => JournalRoute.Slot.free)";
+      const trace="(JournalRoute.diskTrace 0 "+empty+" ("+before+" ++ "+during+"))";
+      routed.observe("toJson ((receipts "+state+" "+trace+").flatMap Receipt.rows) == "+json(rows),true);
+      routed.observe(native+".2 && JournalRoute.gate (fun _ => "+state+") "+empty+" "+sid+" "+
+        before+" "+during+(c.otherFail?" [.failed]":" []")+" ."+status+" .ok true false",entered===1);
       if(entered){
         assert.equal(bodyCursor,session.log.length);
         assert.deepEqual(rows,session.log);
@@ -62,5 +72,5 @@ module.exports=function compare(compiler,dsh,out){
     if(c.hold){await atHold;observe(true);releaseHold();}
     await tool;observe(false);
   }
-  return {run,write:()=>check.write()};
+  return {run,write:()=>{const count=check.write();console.log("Routed native approval observations:",routed.write());return count;}};
 };

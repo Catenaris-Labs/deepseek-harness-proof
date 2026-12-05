@@ -2,7 +2,7 @@
 // teardown, parent routing, lifecycle emitter and receipt settlement.
 const assert=require("node:assert/strict");
 const {oracle,literal}=require("./oracle.cjs");
-module.exports=function fixture(compiler,dsh,out) {
+module.exports=function fixture(compiler,dsh,out,mintId=()=>"message") {
   const {file,load,methods,declarations}=require("./source-fixture.cjs")(compiler,dsh);
   const tree=name=>file("subagent/subagent/src/"+name+".ts");
   const defs=(src,names,env={})=>load(declarations(src,names),"({"+names.join(",")+"})",env);
@@ -10,14 +10,14 @@ module.exports=function fixture(compiler,dsh,out) {
   const values=file("util/values/src/index.ts");
   const deepFreeze=defs(values,["deepFreeze"]).deepFreeze;
   const message=defs(msg,["CONTEXT_SUMMARY_MAX_CHARS","boundContextSummary","createMessage","createUserMessage"],
-    {brandString:x=>x,randomUUID:()=>"message",deepFreeze});
+    {brandString:x=>x,randomUUID:mintId,deepFreeze});
   const {createSettlementMessage}=defs(tree("continuation-messages"),["settlementSummary","createSettlementMessage"],message);
   const {agentAddress}=defs(tree("names"),["agentAddress"],{ROOT_AGENT_NAME:"root"});
-  const {activationAgent,captureLocalResult}=defs(tree("activation"),["activationAgent","captureLocalResult"],{
+  const {activationAgent,captureLocalResult,requireLocalActivation}=defs(tree("activation"),["activationAgent","captureLocalResult","requireLocalActivation"],{
     finalAssistantOutput:es=>es[0].blocks,epochStopReason:es=>es[0].reason});
   const {createLifecycleEmitter}=defs(tree("lifecycle"),["createLifecycleEmitter","renderThrown"]);
   const Manager=methods(tree("manager"),["close","finishDisposal","wake","flushFinalState","notifySettlement",
-    "runInfo","sendWaking","rootOf","closingTeardownFor"],{captureLocalResult,activationAgent,agentAddress,
+    "runInfo","sendWaking","rootOf","closingTeardownFor","deliver"],{requireLocalActivation,captureLocalResult,activationAgent,agentAddress,
     createSettlementMessage,SubagentError:Error,FiberState:{ACTIVE:"active"},errorChain:String,failureMessage:String});
   const check=oracle(out,"ChildSettlementObservations","ChildSettlement",[
     "open ChildSettlement",
@@ -52,6 +52,7 @@ module.exports=function fixture(compiler,dsh,out) {
     function send(kind,m) {
       arm=kind;order.push("send");
       if(sendFail) throw Error("fixture delivery");
+      cfg.forward?.(kind,m);
       delivered=m;
     }
     const root={id:"parent",ctx:{fiber:{state:active?"active":"inactive"}},session:{header:{}},status:idle?"idle":"working",
@@ -70,6 +71,9 @@ module.exports=function fixture(compiler,dsh,out) {
     manager.ctx={logger,agents:{get:id=>id==="parent" && found ? root : undefined}};
     manager.closingRoots=new Set(closing?[root]:[]);
     manager.resident=new Map([["child",activation]]);
+    if (cfg.resident) manager.resident.set(root.id,{kind:"local",handle:{agent:root},root:runRoot,
+      closing:cfg.parentClosing ? Promise.resolve() : undefined,poke:Promise.withResolvers(),
+      structured:{acceptsInput:()=>!cfg.inputClosed}});
     const emit=createLifecycleEmitter({logger,events:{dispatch:(_,args)=>{
       assert.strictEqual(args[0],runRoot);assert.equal(args[1],"subagent/end");
       return [()=>{throw Error("observer");},info=>{order.push("end");end=info;}];
@@ -91,6 +95,7 @@ module.exports=function fixture(compiler,dsh,out) {
       assert.equal(delivered.role,"user");
       assert.ok(delivered.content.every(b=>b.type==="text" && b.text.length));
     }
+    if (cfg.forward) return {arm,delivered,end,receipt:result};
     const val=v=>v===undefined?"absent":String(v.id);
     const actual=[end.stopReason,String(end.lastAssistantMessage?.length??0),arm,String(teardown),
       result.data?.stopReason??"rejected",val(result.data?.structured)];
@@ -102,6 +107,6 @@ module.exports=function fixture(compiler,dsh,out) {
     check.observe("view ["+history.join(",")+"] "+literal(reason)+" "+literal(sendFail?"sending-failed":"sent")+" "+
       [throwRead||idleFail,dispose,step,turn,active,found,same,closing,idle,accepted,caller,omit].join(" "),actual);
   }
-  return {async inspect(handle,history){for(const cfg of cases) await compare(handle,history,cfg);},
+  return {drive:(handle,cfg)=>compare(handle,[],cfg),async inspect(handle,history){for(const cfg of cases) await compare(handle,history,cfg);},
     finish(){console.log("Recorded "+check.write()+" native child settlement observations.");}};
 };

@@ -1,5 +1,5 @@
-// Run the installed hooks and the JSONL writer against explicitly scheduled,
-// in-memory filesystem promises. No process, file or network side effects.
+// Checkpoint scenarios schedule in-memory filesystem promises. The parent
+// notice scenarios additionally round-trip temporary JSONL files.
 const assert = require("node:assert/strict");
 const path = require("node:path").posix;
 const [compiler,dsh,out] = process.argv.slice(2);
@@ -31,6 +31,7 @@ const entryMethods = ["persistBatch","materialize","materializePosix","appendLin
 const status = v => "(Status."+v+")";
 const joined=require("./approval-checkpoint-compare.cjs")(compiler,dsh,out);
 const prompts=require("./prompt-checkpoint-compare.cjs")(compiler,dsh,out);
+const notices=require("./notice-journal-compare.cjs")(compiler,dsh,out);
 let visits=0;
 async function scenario(c) {
   const ops=[],hooks=new Map(),writes=[],events=[],controller=new AbortController();
@@ -64,12 +65,13 @@ async function scenario(c) {
   const ctx={sessions:store,on:(name,fn)=>{hooks.set(name,[...(hooks.get(name)||[]),fn]);return ()=>{};},
     logger:{warn:()=>{}},effect:generator=>{[...generator()];return ()=>{};},
     events:{dispatch:(_mode,[,name])=>hooks.get(name)||[]}};
-  const s=Object.assign(new Session(),{id:"s",log:[],surfaceManager:{validateNext(){}}});
-  const entry={id:"s",session:s,carrier:{},emitCtx:ctx};
-  attachments.set(s,entry); store.store=new Map(c.live?[["s",entry]]:[]); store.ctx=ctx;
+  const sid=c.notice?"parent":"s";
+  const s=Object.assign(new Session(),{id:sid,log:[],surfaceManager:{validateNext(){}}});
+  const entry={id:sid,session:s,carrier:{},emitCtx:ctx};
+  attachments.set(s,entry); store.store=new Map(c.live?[[sid,entry]]:[]); store.ctx=ctx;
   store.get=id=>store.store.get(id)?.session;
   s.append=(type,data)=>{const row={type,data,seq:s.log.length,time:1};s.commit(row,entry);return row;};
-  const writer=Object.assign(new Writer(),{id:"s",state:{cursor:0,materialized:c.existing},header:{id:"s",cwd:"/fixture"},
+  const writer=Object.assign(new Writer(),{id:sid,state:{cursor:0,materialized:c.existing},header:{id:sid,cwd:"/fixture"},
     chain:Promise.resolve(),buffered:[],storage:ioDisk,access:"write",ensureLease:async()=>{}});
   if(c.backend){
     const tracker=Object.assign(new Tracker(),{writers:new Map(),openHandles:new Set(),name:"fixture"});
@@ -79,6 +81,7 @@ async function scenario(c) {
   }
   if(c.otherFail)ctx.on("session/flush",()=>{throw Error("fixture listener");});
   installPolicy(ctx);
+  if(c.notice)return notices.run(c,s,store,writer);
   if(c.prompt)return prompts.run({c,session:s,store,writer,writes,ops,atHold,releaseHold:()=>release()});
   const seq=new Batch();
   seq.input={agent:{session:s},log:{turn:0,step:0}};
@@ -156,6 +159,9 @@ async function scenario(c) {
     for (const opts of [{},{existing:false},{hold:"file-sync"},{existing:false,hold:"session-dir-sync"},
       {fail:"file-sync"},{existing:false,fail:"link"}]) await scenario({...base,prompt:true,aborted,...opts});
   }
+  for (const compression of ["none","zstd"]) await scenario({...base,notice:true,existing:false,compression});
+  for (const route of [{owned:false},{backend:false}]) await scenario({...base,...route,notice:true,existing:false,compression:"none"});
+  console.log("Parent notice journal observations:",notices.write());
   console.log("Prompt-to-disk observations:",prompts.write());
   console.log("Approval-to-disk observations:",joined.write());
   console.log("Recorded "+checks.write()+" checkpoint observations across "+visits+" offline dispatches.");

@@ -24,9 +24,10 @@ const fixed=get(api,["hasHeader","getClientApiKey","createClient","CHATGPT_USAGE
   OpenAI,getCompat:()=>({}),getIdentityHeaders:()=>({})
 });
 const variable=only(api,n=>ts.isVariableDeclaration(n)&&n.name.getText()==="stream"&&ts.isArrowFunction(n.initializer));
-const stream=load("const "+variable.getText(),"stream",{...normalization,...fixed,...retry,...eventStream,
+const adapter=(bindings={})=>load("const "+variable.getText(),"stream",{...normalization,...fixed,...retry,...eventStream,
   resolveTranscript:x=>x,getCompat:()=>({}),getConfigurationUpdateEffort:()=>undefined,resolveCacheRetention:()=>"none",
-  createGrammarToolInputProperties:()=>undefined,getDeclaredTools:()=>[],buildParams:()=>({input:[],model:"fixture",stream:true})});
+  createGrammarToolInputProperties:()=>undefined,getDeclaredTools:()=>[],buildParams:()=>({input:[],model:"fixture",stream:true}),...bindings});
+const stream=adapter();
 const {streamAssistantResponse}=get(file("agent/src/agent-loop.ts"),["streamAssistantResponse"],{
   normalizeContext:x=>x,mergeClientIdentity:()=>({}),DEFAULT_AGENT_IDENTITY:{}});
 const session=core("agent-session");
@@ -103,4 +104,5 @@ async function trial(raw,status,provider,abort,key,flushed,failFetch){
   checks.observe("("+predicted+".extract 3995 4080)",units(observed.message).slice(3995,4080));
   console.log("Pi terminal HTTP error display: "+checks.write()+" differential observations in "+serial+" requests");
   await require("./pi-connection-observations.cjs")(out,trial);
+  await require("./pi-stream-failure-compare.cjs")({out,folder,get,ai,api,file,load,ts,adapter,lazy,Handler,Manager,streamAssistantResponse});
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1084,3 +1084,5 @@ fs.writeFileSync(path.join(out, "PiErrorDisplayProgram.ts"), require("./extract-
   sdk:file=>parse(fs.readFileSync(path.join(openaiRoot,"src",file),"utf8"))}));
 fs.writeFileSync(path.join(out, "PiConnectionProgram.ts"), require("./extract-pi-connection-display.cjs")({pi,ts,decl,only,
   sdk:file=>parse(fs.readFileSync(path.join(openaiRoot,"src",file),"utf8"))}));
+
+fs.writeFileSync(path.join(out, "PiStreamFailureProgram.ts"), require("./extract-pi-stream-failure.cjs")({pi,ts,decl,only}));

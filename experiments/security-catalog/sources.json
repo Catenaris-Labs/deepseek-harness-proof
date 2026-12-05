@@ -307,5 +307,7 @@
   "pi:packages/coding-agent/src/extensions/llama/provider.ts": "e085d5eaebb70e4064baf5744588d02781cf6d2e7f703f0b5b59023a565347bd",
   "pi:packages/ai/src/utils/error-body.ts": "aebab90c2e64630dc834ef5e65af4d56a5f9d24aeaff020891539497b160ba8a",
   "pi:packages/ai/src/api/lazy.ts": "c96f02c439e513b3b855535578148c167c75008ea406f6da19e2d2671d0c8195",
-  "pi:packages/ai/src/utils/event-stream.ts": "9fd5e33a8e295d88b5911af71d7afbfd437c9620288808d18331f16811e24dac"
+  "pi:packages/ai/src/utils/event-stream.ts": "9fd5e33a8e295d88b5911af71d7afbfd437c9620288808d18331f16811e24dac",
+  "pi:packages/ai/src/utils/streaming-json.ts": "eb237f041513bae5780b7a6f526c91028bb9eb1bf78b7dd5a5f7dc1b8f712210",
+  "pi:packages/ai/src/utils/json-parse.ts": "b101d288394a45498a50e06966c753ffb55a2b4900bec24ecbecafb7c17591bd"
 }

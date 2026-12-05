@@ -1164,3 +1164,5 @@ fs.writeFileSync(path.join(out,"DispatchReportProgram.ts"),
   require("./extract-dispatch-report.cjs")({ts,gate,contract:dsh("core/tools/src/contracts.ts"),decl,only,lower}));
 
 fs.writeFileSync(path.join(out,"ResultOwnerProgram.ts"),require("./extract-result-owner.cjs")({ts,gate,decl,only,lower}));
+
+fs.writeFileSync(path.join(out,"ResultJournalFields.lean"),require("./extract-result-journal.cjs")({ts,dsh,decl,only,call}));

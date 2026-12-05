@@ -37,7 +37,7 @@ const errors=Object.fromEntries(["ToolOutputError","ToolNotFoundError"].map(name
 }));
 const helpers=get(pipeline,["createExecutionToken","snapshotProjection","snapshotToolValue","materializePresentation","toolErrorMessage","errorInfo",
   "projectionError","failureMessageFromContent","toolErrorResult","toolAbortedResult","toolAbortedBeforeDispatchResult","isUnclassifiedCancellation","fuseToolSignals","isAborted"],{...values,...errors,...cancelCodes,HarnessError:harness});
-const Slot=methods(pipeline,["createExecution","dispatch","normalizeDispatchResult","wrapperFailureResult","dispatchToolBody","createSuccessResult","materializeFinalResult","markCanonical",
+const Slot=methods(pipeline,["prepare","createExecution","dispatch","normalizeDispatchResult","wrapperFailureResult","dispatchToolBody","createSuccessResult","materializeFinalResult","markCanonical",
   "complete","finish","applyFinalContent","notifyResult","postExecute","callerCancelled","cancellationResult"],
   {...helpers,...values,...schema,...errors,...cancelCodes,scopeTarget:base=>base});
 const searchTool = (Controller=AbortController) => get(tool,["applyWebSearchTool","presentSearchCall","presentSearchResult","parseSearchArgs",
@@ -137,6 +137,7 @@ async function run(c,mode,secret) {
   n++;
 }
 async function main(){
+  await require("./result-journal-compare.cjs")({compiler,dsh,out,Slot,defineTool,HarnessError:harness});
   await require("./result-owner-compare.cjs")({out,Slot,defineTool,errors,validate:schema.validateJsonSchemaValue});
   await require("./dispatch-report-compare.cjs")({out,Slot,defineTool,HarnessError:harness});
   await require("./search-credential-result-compare.cjs")({compiler,dsh,out,Runtime,Slot,provider,deps,WebError,harness,

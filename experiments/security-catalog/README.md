@@ -62,13 +62,15 @@ Pi 的 SessionManager.createBranchedSession 从叶子沿 parentId 读到根，�
 
 固定版本的 DSH 按当前可见顺序重放消息。成功替换必须引用被移出的每一条消息，区间前后的节点保持原顺序。若区间从首条系统消息开始，只能用一条新的系统消息替换这一条；因此在任意已出现系统首条消息的前缀之后，成功冷恢复仍以系统消息开头。替换事件自身为 `tool/result` 时，目标必须是单条当前工具结果，两份 `data` 除 `message.content` 外逐字段相同。该条件允许其他种类的消息在满足其余规则时覆盖工具结果。[替换与重放定理](SurfaceRewrite.lean) · [冷恢复定理](ColdRestore.lean)
 
-标量判断从固定源码提取并由 LemmaScript 生成 Lean，区间查找、列表替换、JSON 字段处理和历史折叠在 Lean 中翻译。对照程序调用固定源码的 `foldSurface`，比较接受或拒绝以及成功时的全部可见序号。投影回调的成功或失败作为输入，回调返回的渲染文本不在这组定理中。[源码提取](extract-surface-rewrite.cjs) · [原生对照](surface-rewrite-compare.cjs)
+标量判断从固定源码提取并由 LemmaScript 生成 Lean，区间查找、列表替换、JSON 字段处理和历史折叠在 Lean 中翻译。对照程序调用固定源码的 `foldSurface`，比较接受或拒绝以及成功时的全部可见序号。通用节点模型把投影回调结果作为输入。下述固定版本的图片投影模型计算回调结果和派生消息。[源码提取](extract-surface-rewrite.cjs) · [原生对照](surface-rewrite-compare.cjs)
+
+固定格式目录注册 `image/offload`。恢复时，一批目标必须互异，每个目标都须是当前可见的用户消息或工具结果，图片序号非空、严格递增。对每个成功选中的图片，重放保留原有字段并设置 `offloaded: true`；其他内容块、消息身份及未选中的消息保持原样。一批中有任何无效选择，整批失败。连续两次投影以先前已投影的消息为输入。固定实现只计算 `message.content` 第一层的图片序号，嵌套块原样保留。Lean 定理连接了事件准入、被改写的消息、所选图片和冷恢复后的派生消息。这里的输出边界是 `Session.deriveMessages()`，发送给 provider 的请求还有后续转换。[图片投影模型与定理](ImageOffload.lean) · [源码对照](image-offload-compare.cjs) · [冷恢复](ColdRestore.lean)
 
 普通会话的冷恢复沿请求 ID 打开写句柄。模型先检查观察到的会话 ID、工作目录、投影是否就绪，以及观察或已发布的会话是否由子 agent 管理。准备成功时，磁盘头也必须匹配目标 ID。固定该会话的输入、服务结果和时钟，改变其他会话的内容不会改变打开的句柄、追加记录或准备出的历史。[冷恢复定理](ColdRestore.lean)
 
 冷恢复会在补写修复事件后检查继承前缀。会话头的 `isSeeded` 为假时，只能继承零条，任何会话声明的继承条数都不能超过修复后的日志长度。如果分界处有继承标记，其后不能再有继承标记。源码只在分界处已经有标记时才做最后一项检查。比较表达式由固定版本构造函数提取，经 LemmaScript 生成 Lean；数组取值和后缀扫描用 Lean 列表建模。差分运行 V4 的 `Session.fromRestore`，包含修复后长度才够、重复标记、分界处没有标记而后面有标记的情况。[继承边界定理](ColdRestore.lean)
 
-对固定 V4，`issue_zero_iff` 给出会话头字段检查通过的充要条件。它覆盖记录形状及原型、旧字段 `seedLength` 的自有属性、版本、目标 ID、创建时间、工作目录、父会话、继承标志、来源、委派深度与预设名。数字按 JavaScript 已表示的值判断，安全整数上界是 2⁵³−1，目录按 POSIX 判断。对于含孤立代理项的 JavaScript 字符串，每个 UTF-16 码元分别嵌入 Lean 字符串，定理证明该嵌入保持身份相等和斜杠识别。冷恢复在补写修复记录后克隆磁盘头，将克隆后稳定、可冻结的数据记录传给构造函数；直接调用构造函数时则检查传入对象的原型。无效会话头阻止准备成功，此前已追加的修复记录会保留。该字段定理从稳定的数据记录开始；克隆、冻结和带副作用的对象访问仍是运行时边界。可见节点顺序由 `SurfaceRewrite.runFrom` 计算。投影回调结果由 `surface.projection` 给出，其余构造和存储准备失败由 `remainingPrepareOK` 表示。差分使用固定源码的 `SessionStore.prepare`、`enter`、`announce` 及真实 V4 构造函数。[字段定理](RestoreHeader.lean) · [恢复定理](ColdRestore.lean) · [原生输入对照](restore-header-compare.cjs)
+对固定 V4，`issue_zero_iff` 给出会话头字段检查通过的充要条件。它覆盖记录形状及原型、旧字段 `seedLength` 的自有属性、版本、目标 ID、创建时间、工作目录、父会话、继承标志、来源、委派深度与预设名。数字按 JavaScript 已表示的值判断，安全整数上界是 2⁵³−1，目录按 POSIX 判断。对于含孤立代理项的 JavaScript 字符串，每个 UTF-16 码元分别嵌入 Lean 字符串，定理证明该嵌入保持身份相等和斜杠识别。冷恢复在补写修复记录后克隆磁盘头，将克隆后稳定、可冻结的数据记录传给构造函数；直接调用构造函数时则检查传入对象的原型。无效会话头阻止准备成功，此前已追加的修复记录会保留。该字段定理从稳定的数据记录开始；克隆、冻结和带副作用的对象访问仍是运行时边界。可见节点顺序由 `SurfaceRewrite.runFrom` 计算。选择固定图片投影时，Lean 从修复后的日志计算回调结果；自定义注册表使用 `surface.projection`，其余构造和存储准备失败由 `remainingPrepareOK` 表示。差分使用固定源码的 `SessionStore.prepare`、`enter`、`announce` 及真实 V4 构造函数。[字段定理](RestoreHeader.lean) · [恢复定理](ColdRestore.lean) · [原生输入对照](restore-header-compare.cjs)
 
 工具变更跨越两条记录。恢复后，只要系统、开发者、用户、助手或工具结果消息的内容里有 `tool-addition`，它就必须属于开发者消息，工具名非空，块里没有内联的 `tool` 定义。它的 `headerSeq` 必须指向同一份返回历史中更早的 `request/header`。被引用头中恰有一个同名工具，其描述是字符串、参数是对象，可选的 `deferLoading` 在出现时必须为真。该定义也等于工具历史投影按名字查找的结果。这里证明的是历史声明的出处；运行工具时的授权另由权限规则决定。[恢复定理](ColdRestore.lean) · [定义选择与角色约束](ToolRecord.lean)
 

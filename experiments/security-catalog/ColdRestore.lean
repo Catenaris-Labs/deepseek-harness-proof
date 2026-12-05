@@ -1,4 +1,4 @@
-import SurfaceRewrite
+import ImageOffload
 import SeedEvent
 import RestoreHeader
 import «RestoreCutProgram.types»
@@ -239,7 +239,17 @@ structure Source where
   negativeZeroHeaderRefs : List Nat
   eventSigns : SeedEvent.Signs
   surface : SurfaceRewrite.Context
+  /-- Stock projection registry, with negative-zero positions for image targets. -/
+  stockImageSigns : Option (List Nat)
   remainingPrepareOK : Bool
+
+def surfaceContext (s : Source) (events : List Json) : SurfaceRewrite.Context :=
+  if s.stockImageSigns.isSome then ImageOffload.catalogContext s.surface events else s.surface
+
+def surfaceAccepted (s : Source) (events : List Json) : Bool :=
+  match s.stockImageSigns with
+  | some signs => (ImageOffload.stock s.surface signs events).isSome
+  | none => (SurfaceRewrite.runFrom s.surface 0 [] events).isSome
 
 structure Stage where
   writeHandle : Option String := none
@@ -282,7 +292,7 @@ def cold (sid : String) (s : Source) (clock : Json) : Stage :=
     | some closers =>
       let written := {opened with repairAppend := closers}
       let base := s.persisted ++ closers
-      if RestoreHeader.issue sid s.diskHeader != 0 || !(s.remainingPrepareOK && ToolRecord.accepted base s.negativeZeroHeaderRefs && SeedEvent.accepted base s.eventSigns && (SurfaceRewrite.runFrom s.surface 0 [] base).isSome) || !cutAccepted s.diskHeader.seeded s.inherited base then written else
+      if RestoreHeader.issue sid s.diskHeader != 0 || !(s.remainingPrepareOK && ToolRecord.accepted base s.negativeZeroHeaderRefs && SeedEvent.accepted base s.eventSigns && surfaceAccepted s base) || !cutAccepted s.diskHeader.seeded s.inherited base then written else
         let mark := if (base.getLast?.map kind) = some "session/end-seed" then [] else
           [row "session/end-seed" base.length clock (obj [])]
         {written with prepared := some (base ++ mark),suffixAppend := mark,inherited := some s.inherited}
@@ -315,7 +325,7 @@ private theorem prepared_facts (sid : String) (s : Source) (clock : Json) (event
     RestoreHeader.issue sid s.diskHeader = 0 ∧
     (ToolRecord.accepted (s.persisted ++ (cold sid s clock).repairAppend) s.negativeZeroHeaderRefs = true ∧
      SeedEvent.accepted (s.persisted ++ (cold sid s clock).repairAppend) s.eventSigns = true ∧
-     (SurfaceRewrite.runFrom s.surface 0 [] (s.persisted ++ (cold sid s clock).repairAppend)).isSome = true) ∧
+     surfaceAccepted s (s.persisted ++ (cold sid s clock).repairAppend) = true) ∧
     cutAccepted s.diskHeader.seeded s.inherited (s.persisted ++ (cold sid s clock).repairAppend) = true ∧
     (cold sid s clock).inherited = some s.inherited ∧
     events = s.persisted ++ (cold sid s clock).repairAppend ++ (cold sid s clock).suffixAppend := by
@@ -327,22 +337,48 @@ private theorem prepared_facts (sid : String) (s : Source) (clock : Json) (event
       by_cases accepted : RestoreHeader.issue sid s.diskHeader = 0 <;> cases hp : s.remainingPrepareOK <;>
         cases records : ToolRecord.accepted (s.persisted ++ cs) s.negativeZeroHeaderRefs <;>
         cases seed : SeedEvent.accepted (s.persisted ++ cs) s.eventSigns <;>
-        cases sr : (SurfaceRewrite.runFrom s.surface 0 [] (s.persisted ++ cs)).isSome <;>
+        cases sr : surfaceAccepted s (s.persisted ++ cs) <;>
         cases hc : cutAccepted s.diskHeader.seeded s.inherited (s.persisted ++ cs) <;> simp_all [cold]
 
 theorem restored_surface (sid : String) (s : Source) (clock : Json) (events : List Json)
     (ok : (cold sid s clock).prepared = some events) :
-    ∃ nodes, SurfaceRewrite.runFrom s.surface 0 [] (s.persisted ++ (cold sid s clock).repairAppend) = some nodes :=
-  Option.isSome_iff_exists.mp (prepared_facts _ _ _ _ ok).2.1.2.2
+    let base := s.persisted ++ (cold sid s clock).repairAppend
+    ∃ nodes, SurfaceRewrite.runFrom (surfaceContext s base) 0 [] base = some nodes := by
+  have h := (prepared_facts _ _ _ _ ok).2.1.2.2
+  cases profile : s.stockImageSigns with
+  | none => simpa [surfaceAccepted,surfaceContext,profile,Option.isSome_iff_exists] using h
+  | some signs =>
+    simp only [surfaceAccepted,profile,Option.isSome_iff_exists] at h
+    obtain ⟨out,done⟩ := h
+    exact ⟨out.nodes,by simpa [surfaceContext,profile] using
+      (ImageOffload.history_structure _ _ _ 0 {} out done)⟩
+
+/-- Messages derived from the cold restore's repaired log with the stock callback. -/
+def stockMessages (sid : String) (s : Source) (clock : Json) : Option (List Json) := do
+  let stage := cold sid s clock
+  let _ ← stage.prepared
+  let signs ← s.stockImageSigns
+  let view ← ImageOffload.stock s.surface signs (s.persisted ++ stage.repairAppend)
+  return ImageOffload.transcript view
+
+theorem prepared_stock_messages (sid : String) (s : Source) (clock : Json) (events : List Json)
+    (ok : (cold sid s clock).prepared = some events) (signs : List Nat)
+    (profile : s.stockImageSigns = some signs) :
+    ∃ view, ImageOffload.stock s.surface signs (s.persisted ++ (cold sid s clock).repairAppend) = some view ∧
+      stockMessages sid s clock = some (view.nodes.filterMap (ImageOffload.render view)) := by
+  have h := (prepared_facts _ _ _ _ ok).2.1.2.2
+  simp only [surfaceAccepted,profile,Option.isSome_iff_exists] at h
+  obtain ⟨view,hit⟩ := h
+  exact ⟨view,hit,by simp [stockMessages,ok,profile,hit,ImageOffload.transcript]⟩
 
 /-- At any replay cut where a system row is already first, the successful cold
     restore finishes with a system row first (possibly a newer system row). -/
 theorem restored_system_head (sid : String) (s : Source) (clock : Json) (events xs ys : List Json)
     (nodes : List SurfaceRewrite.Node) (ok : (cold sid s clock).prepared = some events)
     (cut : s.persisted ++ (cold sid s clock).repairAppend = xs ++ ys)
-    (seen : SurfaceRewrite.runFrom s.surface 0 [] xs = some nodes)
+    (seen : SurfaceRewrite.runFrom (surfaceContext s (xs ++ ys)) 0 [] xs = some nodes)
     (system : SurfaceRewrite.headTag nodes = "system/message") :
-    ∃ out, SurfaceRewrite.runFrom s.surface 0 [] (xs ++ ys) = some out ∧
+    ∃ out, SurfaceRewrite.runFrom (surfaceContext s (xs ++ ys)) 0 [] (xs ++ ys) = some out ∧
       SurfaceRewrite.headTag out = "system/message" := by
   obtain ⟨out,complete⟩ := restored_surface _ _ _ _ ok
   rw [cut] at complete

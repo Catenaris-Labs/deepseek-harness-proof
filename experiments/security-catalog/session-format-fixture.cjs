@@ -31,7 +31,7 @@ module.exports = function(compiler,dsh,sessionClock=Date) {
       if (id==="@deepseek-ai/dsh-session") return session;
       if (id==="@deepseek-ai/dsh-session-persistence") return source("session/session-persistence/src/errors.ts");
       if (id==="@deepseek-ai/dsh-llm") return {}; // Historical stream migrations are never called.
-      if (id==="@deepseek-ai/dsh-compaction-image-offload/projection") return {}; // Installed replay hook is unused in transformed validation.
+      if (id==="@deepseek-ai/dsh-compaction-image-offload/projection") return source("compaction/compaction-image-offload/src/projection.ts");
       if (id==="@deepseek-ai/dsh-brand") return source("util/brand/src/index.ts");
       if (id==="@deepseek-ai/dsh-util-time") return source("util/time/src/instant.ts");
       if (id.startsWith("@deepseek-ai/dsh-util-")) return source("util/"+id.split("dsh-util-")[1]+"/src/index.ts");
@@ -47,7 +47,8 @@ module.exports = function(compiler,dsh,sessionClock=Date) {
   }
   const session={...source("core/session/src/known-event-types.ts"),...source("core/session/src/types.ts")};
   const core=source("core/session/src/index.ts");
-  return {foldSurface:source("core/session/src/surface.ts").foldSurface, Session:core.Session, SessionStore:core.SessionStore, appendPluginRecord:core.appendPluginRecord,
+  return {stockProjections:source("session/session-format-catalog/src/message-projections.ts").currentSessionMessageProjections,
+    deriveEventMessage:source("core/session/src/surface.ts").deriveEventMessage, foldSurface:source("core/session/src/surface.ts").foldSurface, Session:core.Session, SessionStore:core.SessionStore, appendPluginRecord:core.appendPluginRecord,
     createToolResultMessage:source("llm/llm/src/message.ts").createToolResultMessage,
     sessionFormatLogFilename:source("session/session-format/src/filename.ts").sessionFormatLogFilename, adoptSessionEvent:core.adoptSessionEvent, format:source(pkg+"format.ts"),
     zstd:source(pkg+"zstd.ts"),session,errors:source("session/session-persistence/src/errors.ts")};

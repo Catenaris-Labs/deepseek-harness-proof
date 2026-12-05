@@ -25,9 +25,10 @@ const Api=methods(apiSource,["resumeObserved","presetForObservation"],{
 const Loop=methods(loops,["resumeWith","appendUnstoredSuffix"],{SessionLogOffset:int,
   raceAbortCall:fn=>fn(),interruptedTurnClosers:recovery,SessionPreparation:{
     create:s=>({session:s,[Symbol.dispose](){}})}});
-const {Session,SessionStore,session:sessionTypes}=require("./session-format-fixture.cjs")(compiler,dsh,{now:()=>999});
+const {Session,SessionStore,stockProjections,session:sessionTypes}=require("./session-format-fixture.cjs")(compiler,dsh,{now:()=>999});
 const version=sessionTypes.SESSION_FORMAT_VERSION;
 const {jsonTerm:json,signsTerm,seedCases,compareSeed}=require("./seed-event-compare.cjs");
+const {negativeTargets,coldImages}=require("./image-offload-compare.cjs");
 const {contextTerm,restoreCases}=require("./surface-rewrite-compare.cjs");
 const {negativeRefs,toolCases,compareToolRows}=require("./tool-record-compare.cjs");
 const record=(...xs)=>xs.map(([type,data,op],seq)=>({type,data,seq,time:100+seq,...(op?{surfaceOp:op}:{})}));
@@ -47,13 +48,15 @@ const logs=[
 ];
 logs.forEach((events,i)=>defs.push("private def log"+i+" : List Json := ["+events.map(json)+"]"));
 let counter=0;
-async function compare(i,{disk="source",observed="source",cwd=true,origin="",published="",projections=true,reject=false,probeEarlyAppend=false,cutOverride,seededOverride,cutError,headerPatch,headerError,headerPrototype=Object.prototype,eventError}={}){
+async function compare(i,{disk="source",observed="source",cwd=true,origin="",published="",projections=true,reject=false,probeEarlyAppend=false,cutOverride,seededOverride,cutError,headerPatch,headerError,headerPrototype=Object.prototype,stockImages=false,eventError}={}){
   const api=new Api(),loop=new Loop(),opens=[],appends=[];
-  let history, cut, readArgs, announced;
-  const store=new SessionStore({inject(){},logger:{warn(message){throw Error(message);}},
+  let history, cut, readArgs, announced, derived;
+  const store=new SessionStore({inject(){},effect:install=>install(),logger:{warn(message){throw Error(message);}},
     events:{dispatch:(_mode,[,name])=>name==="session/created"?[session=>{
       assert.equal(session.id,"source");announced=session.snapshotEvents();
+      if(stockImages)derived=session.deriveMessages();
     }]:[]}});
+  if(stockImages)for(const projection of stockProjections)store.registerMessageProjection(projection);
   const persisted=logs[i], inherited=cutOverride??(i===8?1:0);
   const header=Object.assign(Object.create(headerPrototype),
     {id:disk,version,createdAt:0,cwd:"/fixture",isSeeded:seededOverride??(inherited>0),...headerPatch});
@@ -87,7 +90,7 @@ async function compare(i,{disk="source",observed="source",cwd=true,origin="",pub
   if(opens.length)assert.deepEqual(readArgs,[0,undefined]);
   assert.deepEqual(opens,opens.length?[["source","write"]]:[]);
   const source="⟨⟨"+[literal(observed),cwd,literal(origin)].join(",")+"⟩,"+projections+","+
-    (published?"some "+literal(published):"none")+","+encodedHeader(structuredClone(header))+",log"+i+","+inherited+",["+negativeRefs(persisted).join(",")+"],"+signsTerm(persisted)+","+contextTerm(persisted)+","+!reject+"⟩";
+    (published?"some "+literal(published):"none")+","+encodedHeader(structuredClone(header))+",log"+i+","+inherited+",["+negativeRefs(persisted).join(",")+"],"+signsTerm(persisted)+","+contextTerm(persisted)+","+(stockImages?"some ["+negativeTargets(persisted)+"]":"none")+","+!reject+"⟩";
   const idx=counter++,name="coldCase"+idx;
   defs.push("private def "+name+' := cold "source" '+source+" (toJson 999)");
   const delivered='(SessionRegistry.resumeArg emptyRegistry "source" '+source+' (toJson 999) 0 1 [] true true true)';
@@ -96,6 +99,10 @@ async function compare(i,{disk="source",observed="source",cwd=true,origin="",pub
   checks("writes",appends);
   check.observe('('+name+'.writeHandle.getD "")',opens[0]?.[0]??"");
   check.observe(name+".prepared.isSome",result);
+  if(stockImages){
+    const expected=derived===undefined?"none":"some (["+derived.map(json)+"] : List Json)";
+    check.observe('(stockMessages "source" '+source+' (toJson 999) == '+expected+")",true);
+  }
   if(result) {
     check.observe("("+name+".inherited == some "+cut+")",true);
     checks("prepared",history);
@@ -135,6 +142,12 @@ async function compare(i,{disk="source",observed="source",cwd=true,origin="",pub
     defs.push("private def log"+i+" : List Json := ["+events.map(json)+"]");
     await compare(i,{eventError:expectedError});
   }
+  for(const {events,expectedError} of coldImages()){
+    const i=logs.push(events)-1;
+    defs.push("private def log"+i+" : List Json := ["+events.map(json)+"]");
+    await compare(i,{stockImages:true,eventError:expectedError});
+  }
+  await compare(3,{stockImages:true});
   compareSeed(check,Session,version,json);
   compareToolRows(check,Session,version,json);
   compareHeaders(check,Session,version);

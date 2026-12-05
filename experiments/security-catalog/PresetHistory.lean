@@ -133,7 +133,7 @@ def operations (sid : String) : Action → List Op
   | .cold k => [.cold k]
   | .settle k result => [.settle k result]
 
-private theorem route_plan (sid : String) (plan : List Action) :
+theorem route_plan (sid : String) (plan : List Action) :
     (plan.flatMap (operations sid)).filterMap eventOf =
     ((plan.flatMap inputOf).flatMap (rows sid)).map observed := by
   induction plan with
@@ -154,12 +154,12 @@ private theorem no_external (sid : String) (plan : List Action) (e : E) :
   dsimp only at eq
   split at eq <;> simp at eq
 
-private def ledger (sid : String) (plan : List Action) :=
+def ledger (sid : String) (plan : List Action) :=
   (plan.flatMap inputOf).flatMap (rows sid)
 
 /-- Locate a log position inside one invocation's contribution. Repeated
     invocations with identical sampled values still have distinct positions. -/
-private theorem locate (sid : String) (plan : List Action) (pos : Nat) (src : Source)
+theorem locate (sid : String) (plan : List Action) (pos : Nat) (src : Source)
     (hit : (ledger sid plan)[pos]? = some src) :
     ∃ left c right j, plan = left ++ .call c :: right ∧
       (rows sid (.rpc c))[j]? = some src ∧ pos = (ledger sid left).length + j := by

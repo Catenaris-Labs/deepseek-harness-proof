@@ -5,13 +5,17 @@ open Pure PolicyPersistence PolicyCache PolicyPublication
 
 abbrev ModeRecord := Record (Option String)
 
-/-- One lifecycle, with an active sandbox projection. Tickets identify
+/-- One lifecycle, with one active projection unit. Tickets identify
     distinct snapshots across the await between capture and publication. -/
-structure State where
+structure ProjectionState (σ : Type) where
   events : List E
-  cell : Option (Cell (Option String))
-  pending : Nat → Option ModeRecord
-  slot : Slot ModeRecord
+  cell : Option (Cell σ)
+  pending : Nat → Option (Record σ)
+  slot : Slot (Record σ)
+
+abbrev State := ProjectionState (Option String)
+
+def emptyFor : ProjectionState σ := ⟨[], none, fun _ => none, ⟨none, none⟩⟩
 
 def empty : State := ⟨[], none, fun _ => none, ⟨none, none⟩⟩
 
@@ -21,27 +25,29 @@ inductive Op
   | cold (ticket : Nat)
   | settle (ticket : Nat) (outcome : Option Outcome)
 
-private def assign (pending : Nat → Option ModeRecord) (ticket : Nat) (row : Option ModeRecord) :=
+private def assign (pending : Nat → Option α) (ticket : Nat) (row : Option α) :=
   fun i => if i = ticket then row else pending i
 
 /-- Capture uses the attached object's projection cell, or coldSnapshot's
     current memory slot. For a live capture, the row here is prospective:
     a flush/detachment failure settles without submitting it to storage. -/
-def step (v : Int) (sid : String) (h : Header) (s : State) : Op → State
+def stepWith (fold : σ → E → σ) (init : σ) (v : Int) (sid : String) (h : Header) (s : ProjectionState σ) : Op → ProjectionState σ
   | .append event => {s with events := s.events ++ [event]}
   | .live k =>
-    let result := read mode none s.cell (numbered 0 s.events)
+    let result := read fold init s.cell (numbered 0 s.events)
     let row := (snapshot v result).map (fun r => ⟨sid, identity h, r⟩)
     let cell := match result with | .ok c | .gap c => some c
     {s with cell, pending := assign s.pending k row}
   | .cold k =>
-    let row := refreshRow mode none v sid h s.slot.memory (numbered 0 s.events)
+    let row := refreshRow fold init v sid h s.slot.memory (numbered 0 s.events)
     {s with pending := assign s.pending k row}
   | .settle k outcome =>
     let slot := match s.pending k, outcome with
       | some r, some o => publish s.slot r o
       | _, _ => s.slot
     {s with slot, pending := assign s.pending k none}
+
+abbrev step := stepWith mode none
 
 /-- At the put boundary, the live capture is the exact payload selected by
     PolicyPersistence.write. putOK=true here observes the submitted payload
@@ -52,35 +58,35 @@ theorem live_submits_capture (v : Int) (sid : String) (h : Header) (s : State)
       flushOK jsonOK true).saved = some r) :
     (step v sid h s (.live k)).pending k = some r := by
   obtain ⟨row,slot,header,_⟩ := write_evidence _ _ _ _ _ _ _ _ _ submit
-  simp [step,assign,row,← slot,← header]
+  simp [step,stepWith,assign,row,← slot,← header]
 
-private def CellPrefix (xs : List E) (c : Option (Cell (Option String))) : Prop :=
-  c = none ∨ ∃ pre tail, xs = pre ++ tail ∧ c = some ⟨pre.length, pre.foldl mode none⟩
+private def CellPrefix (fold : σ → E → σ) (init : σ) (xs : List E) (c : Option (Cell σ)) : Prop :=
+  c = none ∨ ∃ pre tail, xs = pre ++ tail ∧ c = some ⟨pre.length, pre.foldl fold init⟩
 
-private def Valid (v : Int) (sid : String) (h : Header) (s : State) : Prop :=
-  let backed := fun r => Backed mode none v sid h r s.events
-  CellPrefix s.events s.cell ∧ backed s.slot.memory ∧ backed s.slot.file ∧ ∀ k, backed (s.pending k)
+private def Valid (fold : σ → E → σ) (init : σ) (v : Int) (sid : String) (h : Header) (s : ProjectionState σ) : Prop :=
+  let backed := fun r => Backed fold init v sid h r s.events
+  CellPrefix fold init s.events s.cell ∧ backed s.slot.memory ∧ backed s.slot.file ∧ ∀ k, backed (s.pending k)
 
-private theorem cell_read (xs : List E) (c : Option (Cell (Option String))) (ok : CellPrefix xs c) :
-    read mode none c (numbered 0 xs) = .ok ⟨xs.length, xs.foldl mode none⟩ := by
+private theorem cell_read (fold : σ → E → σ) (init : σ) (xs : List E) (c : Option (Cell σ)) (ok : CellPrefix fold init xs c) :
+    read fold init c (numbered 0 xs) = .ok ⟨xs.length, xs.foldl fold init⟩ := by
   rcases ok with rfl | ⟨pre,tail,rfl,rfl⟩
   · exact cold_read ..
   · exact warm_read ..
 
-private theorem preserved (v : Int) (sid : String) (h : Header) (s : State) (op : Op)
-    (ok : Valid v sid h s) : Valid v sid h (step v sid h s op) := by
+private theorem preserved (fold : σ → E → σ) (init : σ) (v : Int) (sid : String) (h : Header) (s : ProjectionState σ) (op : Op)
+    (ok : Valid fold init v sid h s) : Valid fold init v sid h (stepWith fold init v sid h s op) := by
   obtain ⟨cell, mem, file, pending⟩ := ok
-  have absent : Backed mode none v sid h none s.events := Or.inl rfl
+  have absent : Backed fold init v sid h none s.events := Or.inl rfl
   cases op with
   | append e =>
     refine ⟨?_, backed_append _ _ _ _ _ _ _ _ mem, backed_append _ _ _ _ _ _ _ _ file,
       fun k => backed_append _ _ _ _ _ _ _ _ (pending k)⟩
     rcases cell with miss | ⟨pre,tail,eq,c⟩
     · exact Or.inl miss
-    · exact Or.inr ⟨pre,tail++[e],by simp [step,eq,List.append_assoc],c⟩
+    · exact Or.inr ⟨pre,tail++[e],by simp [stepWith,eq,List.append_assoc],c⟩
   | live k =>
-    have readOK := cell_read _ _ cell
-    simp only [Valid,step,readOK,snapshot,Option.map_some]
+    have readOK := cell_read fold init _ _ cell
+    simp only [Valid,stepWith,readOK,snapshot,Option.map_some]
     refine ⟨Or.inr ⟨s.events,[],by simp,rfl⟩, mem, file, ?_⟩
     intro i
     by_cases eq : i = k
@@ -91,44 +97,44 @@ private theorem preserved (v : Int) (sid : String) (h : Header) (s : State) (op 
     refine ⟨cell,mem,file,?_⟩
     intro i
     by_cases eq : i = k
-    · simpa [step,assign,eq] using cold_refresh_supplies_prefix mode none v sid h
+    · simpa [stepWith,assign,eq] using cold_refresh_supplies_prefix fold init v sid h
         s.slot.memory s.events [] mem
-    · simpa [step,assign,eq] using pending i
+    · simpa [stepWith,assign,eq] using pending i
   | settle k result =>
     have slots :
-        Backed mode none v sid h (step v sid h s (.settle k result)).slot.memory s.events ∧
-        Backed mode none v sid h (step v sid h s (.settle k result)).slot.file s.events := by
+        Backed fold init v sid h (stepWith fold init v sid h s (.settle k result)).slot.memory s.events ∧
+        Backed fold init v sid h (stepWith fold init v sid h s (.settle k result)).slot.file s.events := by
       cases row : s.pending k with
-      | none => simpa [step,row] using And.intro mem file
+      | none => simpa [stepWith,row] using And.intro mem file
       | some r =>
         have validRow := pending k
         rw [row] at validRow
         cases result with
-        | none => simpa [step,row] using And.intro mem file
-        | some o => cases o <;> simp_all [step,publish]
+        | none => simpa [stepWith,row] using And.intro mem file
+        | some o => cases o <;> simp_all [stepWith,publish]
     refine ⟨cell,slots.1,slots.2,?_⟩
     intro i
     by_cases eq : i = k
-    · simpa [step,assign,eq] using absent
-    · simpa [step,assign,eq] using pending i
+    · simpa [stepWith,assign,eq] using absent
+    · simpa [stepWith,assign,eq] using pending i
 
 /-- The inputs are events and scheduling decisions. No checkpoint payload
     or premise about the state inside a checkpoint is supplied by the caller. -/
-theorem generated_replay (v : Int) (sid : String) (h : Header) (ops : List Op) :
-    let final := ops.foldl (step v sid h) empty
+theorem projection_replay (fold : σ → E → σ) (init : σ) (v : Int) (sid : String) (h : Header) (ops : List Op) :
+    let final := ops.foldl (stepWith fold init v sid h) emptyFor
     ∀ record ∈ [final.slot.memory, final.slot.file],
-      prepared mode none v record sid h (numbered 0 final.events) =
-        .ok (cursor final.events.length) (final.events.foldl mode none) := by
-  have foldOK (s : State) (ok : Valid v sid h s) : Valid v sid h (ops.foldl (step v sid h) s) := by
+      prepared fold init v record sid h (numbered 0 final.events) =
+        .ok (cursor final.events.length) (final.events.foldl fold init) := by
+  have foldOK (s : ProjectionState σ) (ok : Valid fold init v sid h s) : Valid fold init v sid h (ops.foldl (stepWith fold init v sid h) s) := by
     induction ops generalizing s with
     | nil => exact ok
-    | cons op rest ih => exact ih _ (preserved _ _ _ _ _ ok)
-  have absent : Backed mode none v sid h none [] := Or.inl rfl
-  have valid := foldOK empty ⟨Or.inl rfl, absent, absent, fun _ => absent⟩
+    | cons op rest ih => exact ih _ (preserved fold init _ _ _ _ _ ok)
+  have absent : Backed fold init v sid h none [] := Or.inl rfl
+  have valid := foldOK emptyFor ⟨Or.inl rfl, absent, absent, fun _ => absent⟩
   dsimp only
   intro record member
   simp only [List.mem_cons,List.not_mem_nil,or_false] at member
-  have backed : Backed mode none v sid h record (ops.foldl (step v sid h) empty).events := by
+  have backed : Backed fold init v sid h record (ops.foldl (stepWith fold init v sid h) emptyFor).events := by
     rcases member with rfl | rfl
     · exact valid.2.1
     · exact valid.2.2.1
@@ -136,20 +142,30 @@ theorem generated_replay (v : Int) (sid : String) (h : Header) (ops : List Op) :
   unfold prepared
   cases hit : lookup record sid h <;> simp_all
 
-private theorem fold_source (events : List E) (start : Option String) :
-    (events.foldl mode start = start ∧ ∀ e ∈ events, escalationModeEvent e.tag = false) ∨
-    ∃ pre e tail, events = pre ++ e :: tail ∧ escalationModeEvent e.tag = true ∧
-      events.foldl mode start = some e.mode ∧ ∀ later ∈ tail, escalationModeEvent later.tag = false := by
+theorem generated_replay (v : Int) (sid : String) (h : Header) (ops : List Op) :
+    let final := ops.foldl (step v sid h) empty
+    ∀ row ∈ [final.slot.memory,final.slot.file],
+      prepared mode none v row sid h (numbered 0 final.events) =
+        .ok (cursor final.events.length) (final.events.foldl mode none) :=
+  projection_replay mode none v sid h ops
+
+def setField (test : α → Bool) (field : α → String) (old : Option String) (e : α) :=
+  if test e then some (field e) else old
+
+theorem last_field_source (test : α → Bool) (field : α → String) (events : List α) (start : Option String) :
+    (events.foldl (setField test field) start = start ∧ ∀ e ∈ events, test e = false) ∨
+    ∃ pre e tail, events = pre ++ e :: tail ∧ test e = true ∧
+      events.foldl (setField test field) start = some (field e) ∧ ∀ later ∈ tail, test later = false := by
   induction events generalizing start with
   | nil => exact Or.inl ⟨rfl,by simp⟩
   | cons x rest ih =>
-    rcases ih (mode start x) with ⟨same,quiet⟩ | ⟨pre,e,tail,shape,isMode,value,last⟩
-    · cases tag : escalationModeEvent x.tag with
+    rcases ih (setField test field start x) with ⟨same,quiet⟩ | ⟨pre,e,tail,shape,isMode,value,last⟩
+    · cases tag : test x with
       | false =>
-        refine Or.inl ⟨by simpa [mode,tag] using same, ?_⟩
+        refine Or.inl ⟨by simpa [setField,tag] using same, ?_⟩
         simpa [tag] using quiet
       | true =>
-        exact Or.inr ⟨[],x,rest,rfl,tag,by simpa [mode,tag] using same,quiet⟩
+        exact Or.inr ⟨[],x,rest,rfl,tag,by simpa [setField,tag] using same,quiet⟩
     · exact Or.inr ⟨x :: pre,e,tail,by rw [shape]; rfl,isMode,value,last⟩
 
 /-- Every explicit recovered mode comes from the last mode-setting event of
@@ -165,7 +181,8 @@ theorem recovered_has_last_writer (v : Int) (sid : String) (h : Header) (ops : L
   intro member observed
   rw [generated_replay v sid h ops row member] at observed
   have picked := (Cold.ok.inj observed).2
-  rcases fold_source _ none with ⟨unchanged,_⟩ | ⟨pre,e,tail,shape,tag,value,last⟩
+  change List.foldl (setField (fun e : E => escalationModeEvent e.tag) (fun e => e.mode)) none _ = some m at picked
+  rcases last_field_source (fun e : E => escalationModeEvent e.tag) (fun e => e.mode) _ none with ⟨unchanged,_⟩ | ⟨pre,e,tail,shape,tag,value,last⟩
   · rw [unchanged] at picked
     contradiction
   · exact ⟨pre,e,tail,shape,tag,Option.some.inj (value.symm.trans picked),last⟩
@@ -174,13 +191,17 @@ def eventOf : Op → Option E
   | .append e => some e
   | _ => none
 
-theorem events_of_run (ops : List Op) (s : State) (v : Int) (sid : String) (h : Header) :
-    (ops.foldl (step v sid h) s).events = s.events ++ ops.filterMap eventOf := by
+theorem projection_events (fold : σ → E → σ) (init : σ) (ops : List Op) (s : ProjectionState σ) (v : Int) (sid : String) (h : Header) :
+    (ops.foldl (stepWith fold init v sid h) s).events = s.events ++ ops.filterMap eventOf := by
   induction ops generalizing s with
   | nil => simp
   | cons op rest ih =>
     rw [List.foldl_cons,ih]
-    cases op <;> simp [step,List.filterMap_cons,eventOf,List.append_assoc]
+    cases op <;> simp [stepWith,List.filterMap_cons,eventOf,List.append_assoc]
+
+theorem events_of_run (ops : List Op) (s : State) (v : Int) (sid : String) (h : Header) :
+    (ops.foldl (step v sid h) s).events = s.events ++ ops.filterMap eventOf :=
+  projection_events mode none ops s v sid h
 
 /-- Route the edit at the selected command position to this live object. If
     no later event sets a mode, either cache read retains that exact authorized

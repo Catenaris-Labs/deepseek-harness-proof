@@ -41,17 +41,21 @@ const snapshotJsonValue = load(declarations(valueTree, ["hasIntrinsicConstructor
   "snapshotJsonValue"]), "snapshotJsonValue");
 const Writer = methods(cacheTree, ["write", "coldSnapshot", "put", "markClean", "requireTable", "recordFor",
   "hydratePrepared"], {...ids, snapshotJsonValue, SessionLogOffset: x => x});
-const mixed = oracle(out, "PolicyHistoryObservations", "PolicyHistory", [
+const mixed = oracle(out, "PolicyHistoryObservations", "ApprovalProjection", [
   "open PolicyHistory PolicyPersistence PolicyCache",
   'private def header : Header := ⟨4,12,some "/fixture",false,0⟩',
   'private def run (ops : List Op) := ops.foldl (PolicyHistory.step 1 "mixed" header) empty',
+  'private def approvalRun (ops : List Op) := ApprovalProjection.run "mixed" header ops',
+  'private def view (v : ApprovalProjection.Value) := #[v.policy.getD "unset",toString v.turnOpen]',
+  'private def approvalSaved (r : Option (Record ApprovalProjection.Value)) := ((r.bind (fun x => x.row.parsed)).map view).getD #[]',
+  'private def approvalRecovered (s : ProjectionState ApprovalProjection.Value) (r : Option (Record ApprovalProjection.Value)) := match prepared ApprovalProjection.applyEvent ApprovalProjection.initial 1 r "mixed" header (numbered 0 s.events) with | .ok _ v => view v | _ => #["error"]',
   'private def stamp (r : Option ModeRecord) := (r.map (fun x => x.row.watermark)).getD (-1)',
   'private def stored (r : Option ModeRecord) := ((r.bind (fun x => x.row.parsed)).join).getD "unset"',
   'private def recovered (s : State) (r : Option ModeRecord) := match prepared mode none 1 r "mixed" header (numbered 0 s.events) with | .ok _ m => m.getD "unset" | _ => "error"'
 ]);
 
 async function compareMixed(table, openFresh, setFault) {
-  const {reg, mode} = await registry(true);
+  const {reg, mode, approval} = await registry();
   const sessionObject = session("mixed");
   sessionObject.header = {id: "mixed", version: 4, createdAt: 12, cwd: "/fixture", isSeeded: false};
   const ops = [], warnings = [];
@@ -107,12 +111,21 @@ async function compareMixed(table, openFresh, setFault) {
       const reader = Object.assign(new Cache(), {table: source, ctx: {sessionProjections: reg}});
       reader.hydratePrepared(target, target.snapshotEvents());
       mixed.observe("recovered " + state + " " + ref, mode.stateOf(target) ?? "unset");
+      const approvalState = "(approvalRun [" + ops.join(",") + "])";
+      const approvalSlot = approvalState + ".slot." + field;
+      const saved = record?.rows.approvalState.val, read = approval.stateOf(target);
+      mixed.observe("approvalSaved " + approvalSlot, saved ? [saved.policy ?? "unset",String(saved.turnOpen)] : []);
+      mixed.observe("approvalRecovered " + approvalState + " " + approvalSlot, [read.policy ?? "unset",String(read.turnOpen)]);
     }
   }
   await cold(0, "acknowledged");
   appendMode("read-only");
+  append(sessionObject,{type:"approval/policy",data:{policy:"never"}});
+  ops.push('.append ⟨"approval/policy","","never"⟩');
   const first = capture(1);
   appendMode("workspace-write");
+  append(sessionObject,{type:"approval/policy",data:{policy:"ask"}});
+  ops.push('.append ⟨"approval/policy","","ask"⟩');
   const second = capture(2);
   append(sessionObject, {type: "turn/start", data: {}});
   ops.push('.append ⟨"turn/start","",""⟩');

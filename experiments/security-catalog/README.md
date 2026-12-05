@@ -945,3 +945,13 @@ PresetHistory.lean 将参数验证后的 permissionPresets/set 授权与运行�
 rpc_history_last_authority 接受一系列远程调用及缓存操作，从空缓存开始。对恢复出的显式模式，定理定位最后一次写入该模式的 RPC 在操作序列中的位置以及这次调用内的事件位置，同时给出会话 ID、对应的授权检查、请求选中的预设和原来的沙箱设置。Auto 写入还须通过调用时的准入检查。对于混有其他写入入口的日志，recovered_source_at 保留其他入口的来源，允许在两条日志事件之间穿插任意缓存操作；该结论要求模型记录与会话实际追加事件顺序对应。
 
 preset-history-compare.cjs 将固定版本的 gateway、setPreset、Session 对象与投影缓存放在同一组对照中。检查比较完整事件顺序、缓存序号、存入的模式及补放后的模式，覆盖不同会话、权限拒绝、部分写入、重复选择、Auto 拒绝和较早快照晚提交。该对照使用内存键值表；JSON 后端和文件同步的独立对照见 policy-publication-compare.cjs。
+
+### 会话恢复后的审批策略与请求
+
+固定 DSH 的 approvalState 投影有两个字段。policy 保存最后一次显式设置的审批策略，初值为空。turnOpen 保存当前是否在回合中。extract-approval-projection.cjs 从固定源码 approvalStateDefinition 的 AST 提取初始回合状态和各个返回分支对 turnOpen 的更新，再交给 LemmaScript 翻译。policy 字段复用原有的源码提取。共同的缓存历史模型现在接受投影的初始值与更新函数；原沙箱定理继续使用相同的入口。
+
+ApprovalProjection.lean 证明两项字段恢复后都与同一日志上的全量重放相等。对于 permissionPresets/set，显式审批策略可以追溯到最后一次实际写入它的已授权 RPC 及调用内的位置。一个切换若只写到了沙箱字段，之后即使提交了挂起的缓存写，审批覆盖值仍是请求前的值。没有覆盖值时，服务使用部署设置，设置缺省时使用 ask。
+
+request_grant_iff 把恢复出的投影接到 request 和 decide。服务在请求入口读取 turnOpen，追加 approval/asked 后才采样 policy，中间可有同步监听器追加事件。模型保留这两个读取点。得到 allowed-once 要求入口回合已打开、两次审计追加均成功，决策时策略允许询问且答复有效，取消和监听器异常均未生效。该结论覆盖同一会话对象的连续日志与投影，缓存文件的崩溃持久性仍依赖文件系统。
+
+源码对照运行真实预设、投影恢复和审批请求方法，检查切换中断、已保存或缺省策略、回合开闭、询问后改策略、审计追加失败，以及 JSON 替换后目录同步报错时内存和重新开表各自可见的两项字段。

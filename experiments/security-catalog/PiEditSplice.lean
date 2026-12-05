@@ -285,7 +285,7 @@ def written (raw : Units) (gs : List Gap) :=
   if raw = norm raw then reverseApply raw (offsets 0 gs)
   else stitch false (pieces (endingAt raw) 0 raw gs)
 
-private theorem clean_norm (p : Bool) (s : Units) : 13 ∉ scan p s := by
+theorem clean_norm (p : Bool) (s : Units) : 13 ∉ scan p s := by
   induction s generalizing p with
   | nil => simp [scan]
   | cons x xs ih => by_cases isCR : x = 13 <;> cases p <;> by_cases lf : x = 10 <;> simp_all [scan] <;> omega

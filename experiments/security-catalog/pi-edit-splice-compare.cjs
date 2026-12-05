@@ -7,8 +7,9 @@ require("./extract-pi-edit-splice.cjs")(compiler,pi,out);
 const tool=n=>file("coding-agent/src/core/tools/"+n+".ts");
 const source=(tree,names,env={})=>load(tree.statements.filter(n=>!ts.isImportDeclaration(n)).map(n=>n.getText()).join("\n"),names,env);
 const Diff=require(require("./pi-transport-dependency.cjs")(pi,"diff"));
-const diff=source(tool("edit-diff"),"({applyEditsToNormalizedContent,normalizeToLF,applyReplacementsToOriginal,applyReplacements,generateEditDiff,getLineEndingAt})",{Diff});
+const diff=source(tool("edit-diff"),"({applyEditsToNormalizedContent,normalizeToLF,applyReplacementsToOriginal,applyReplacements,generateEditDiff,getLineEndingAt,normalizeForFuzzyMatch,countOccurrences,fuzzyFindText})",{Diff});
 // Retain the closure's moving CRLF cursor across an increasing list of queries.
+const matching=require("./pi-edit-match-compare.cjs")(compiler,pi,out,diff);
 const mapper=decl(tool("edit-diff"),"applyReplacementsToOriginal").body.statements.slice(0,3);
 const cursor=load("function cursor(originalContent) {"+mapper.map(n=>n.getText()).join("\n")+";return toOriginal;}",
   "cursor");
@@ -57,7 +58,7 @@ async function main(){
       ["top  \r\n‘one’ and “two”\r\nother  ",[exact("'one'","ONE"),exact('"two"',"TWO")]],
       ["Ａ\r\nkeep  \nfoo",[exact("A","B"),exact("foo","last")]],
       ["xyz",[exact("x","\ud800")]],
-      ...["before","write-error","after"].map(mode=>["\uFEFFa\r\nb",[exact("b","c")],false,mode]),
+      ...["diff-error","before","write-error","after"].map(mode=>["\uFEFFa\r\nb",[exact("b","c")],false,mode]),
       ["abc",[exact("absent","x")],true], ["aaa",[exact("a","x")],true],
       ["abc",[exact("ab","x"),exact("bc","y")],true], ["abc",[exact("ab","ab")],true]
     ];
@@ -73,12 +74,12 @@ async function main(){
           if(mode==="write-error")throw Error("fixture write refused");
           await fs.promises.writeFile(p,body,encoding);if(mode==="after")ctl.abort();},
         ...diff,applyEditsToNormalizedContent:(...args)=>{plan=diff.applyEditsToNormalizedContent(...args);return plan;},
-        generateEditDiff:(...args)=>{details=diff.generateEditDiff(...args);assert.equal(args[2],plan.newContent);if(mode==="before")ctl.abort();return details;}
+        generateEditDiff:(...args)=>{if(mode==="diff-error")throw Error("fixture display failure");details=diff.generateEditDiff(...args);assert.equal(args[2],plan.newContent);if(mode==="before")ctl.abort();return details;}
       });
       const edit=make(root),input=edit.prepareArguments({path:rel,edits});
       if(rejected){
         await assert.rejects(edit.execute("fixture",input));assert.equal(actualWrite,undefined);
-        assert.deepEqual(await fs.promises.readFile(dst),read);continue;
+        assert.deepEqual(await fs.promises.readFile(dst),read);const {bom,text}=splitBom(read.toString("utf8"));matching.record(text,edits,plan,undefined,{rel,bom});continue;
       }
       let result;
       if(mode)await assert.rejects(edit.execute("fixture",input,ctl.signal));
@@ -94,8 +95,10 @@ async function main(){
         assert.equal(diff.normalizeToLF(payload),plan.newContent);
         compare(text,plan.replacements,payload);
       }
+      matching.record(text,edits,plan,actualWrite?.slice(bom.length),{rel,bom,mode,actualWrite,message:result?.content[0].text});
       const output=await fs.promises.readFile(dst);
-      assert.deepEqual(output,mode==="write-error"||mode==="before"?read:Buffer.from(actualWrite,"utf-8"));
+      assert.deepEqual(output,mode==="write-error"||mode==="before"||mode==="diff-error"?read:Buffer.from(actualWrite,"utf-8"));
+      if(mode==="diff-error")continue;
       const q=JSON.stringify, rs=list(plan.replacements.map(r=>"⟨"+[r.matchIndex,r.matchLength,units(r.newText)].join(",")+"⟩"));
       const term="(finish "+q(rel)+" "+q(rel)+" "+edits.length+" "+units(bom)+" "+units(text)+" ((gaps 0 "+rs+").getD []) "+
         [mode==="before",mode!=="write-error",mode==="after"].join(" ")+")";
@@ -103,6 +106,7 @@ async function main(){
       check(term+".request",actualWrite===undefined?"none":"some ("+q(rel)+","+units(actualWrite)+")");
     }
   }finally{fs.rmSync(root,{recursive:true,force:true});}
+  matching.finish();
   fs.writeFileSync(path.join(out,"PiEditSpliceObservations.lean"),defs.join("\n")+"\n");
   console.log("Pi edit splices:",plans,"plans,",checks,"source observations");
 }

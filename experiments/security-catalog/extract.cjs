@@ -1078,3 +1078,5 @@ fs.writeFileSync(path.join(out, "PiHookRegistrations.lean"),
   require("./extract-pi-hook-registrations.cjs")({ts, pi, decl}));
 fs.writeFileSync(path.join(out, "PiBuiltinResourceProgram.ts"),
   require("./extract-pi-builtin-resource.cjs")({ts, pi, decl, only}));
+fs.writeFileSync(path.join(out, "PiAuthHeaderProgram.ts"), require("./extract-pi-auth-headers.cjs")({pi,ts,decl,only,
+  sdk:file=>parse(fs.readFileSync(path.join(openaiRoot,"src",file),"utf8"))}));

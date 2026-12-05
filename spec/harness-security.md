@@ -55,3 +55,9 @@ DSH 选择原装 `dsh web`（base + web-app），Pi 选择原装本地 coding ag
 在全新本地 CLI 配置中，全局和项目没有额外安装或自动发现的扩展，也没有额外的内联工厂。加载器从源码列出的四个内置工厂中构造注册表。源码检查跟踪了工厂拿到的扩展 API，包括传给 `tool_search` 的整个 API 对象和传给 `codemode` 辅助函数的引用。四个工厂都不订阅发送正文前的事件。由此，Lean 可直接推出该配置下 SDK 收到的工具字段与构造时一致。只替换 API 密钥和请求头、保持凭据分类不变时，交给 SDK 的正文在模型中序列化为相同字节。鉴权请求头本身可以不同。对于另行安装的扩展，仍需检查其监听器。结论的观察点为 SDK 接收正文时。[加载器与凭据定理](../experiments/security-catalog/PiBuiltinHooks.lean)
 
 离线对照运行固定版本的四个工厂、加载器 API、最终扩展选择和 runner 查询，覆盖工厂顺序、禁用子集、未知名称和初始化失败。请求测试把实际得到的注册表交给 SDK 选项构造函数，使用固定版 SDK 和离线 HTTP dispatcher 比较正文。渲染器、schema 内容以及 llama 的传输实现只提供工厂初始化所需的数据。[工厂对照](../experiments/security-catalog/pi-builtin-hook-compare.cjs) · [请求字节对照](../experiments/security-catalog/pi-responses-compare.cjs)
+
+### Pi 的 OpenAI Responses 鉴权头（D1）
+
+在固定版本的默认本地部署中，选择物理 OpenAI 路由、仅加载内置扩展、不配置额外鉴权头时，任何带 `Authorization` 的重定向跳转都保持初始协议、主机和端口，头值来自本次凭据存储返回的密钥，经 Bearer 编码和 HTTP 值规范化得到。请求选项构造时捕获的内置 runner 不注册 `before_provider_headers`。正文中的工具字段和密钥分类另由上节覆盖。[默认鉴权头定理](../experiments/security-catalog/PiAuthHeaders.lean)
+
+有显式配置时，Pi 先按大小写不敏感的名称合并会话、已解析凭据和请求头，再按对象属性的原始拼写合并模型及请求选项。SDK 按最终属性顺序处理大小写别名；最后匹配的值决定 `Authorization`，显式 `null` 会清除该头。SDK 环境变量 `OPENAI_CUSTOM_HEADERS` 的优先级低于 Pi 交给客户端的默认头。差分检查使用固定源码和真实 SDK，以本地记录器捕获发送。模型覆盖普通字符串或 null 的头对象，鉴权字段投影以有效 HTTP 字段名、其他字段可正常构造为前提；外部扩展、代理以及其他鉴权协议仍需单独论证。[请求头对照](../experiments/security-catalog/pi-auth-header-compare.cjs)

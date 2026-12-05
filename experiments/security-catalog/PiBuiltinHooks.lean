@@ -16,16 +16,18 @@ def buckets (paths : List String) (kept : String → Bool) (event : String) :=
   ((builtinCalls registrations paths).filter (fun entry => kept entry.1)).map
     (fun entry => entry.2.filter (· == event))
 
-private theorem absent_lookup (name : String) (events : List String)
-    (taken : registrations name = some events) : "before_provider_request" ∉ events := by
+private theorem absent_lookup (event : String)
+    (absent : directRegistrations.all (fun row => !(row.2.contains event)) = true) (name : String) (events : List String)
+    (taken : registrations name = some events) : event ∉ events := by
   obtain ⟨row, found, eq⟩ := Option.map_eq_some_iff.mp taken
   cases eq
   have mem := List.mem_of_find?_eq_some found
-  have excludes := List.all_eq_true.mp stock_direct_events row mem
+  have excludes := List.all_eq_true.mp absent row mem
   simpa using excludes
 
-theorem builtin_buckets_empty (paths : List String) (kept : String → Bool) :
-    (buckets paths kept "before_provider_request").any (fun group => !group.isEmpty) = false := by
+theorem unregistered_event_empty (event : String)
+    (excluded : directRegistrations.all (fun row => !(row.2.contains event)) = true) (paths : List String) (kept : String → Bool) :
+    (buckets paths kept event).any (fun group => !group.isEmpty) = false := by
   apply List.any_eq_false.mpr
   intro group member
   obtain ⟨entry, retained, rfl⟩ := List.mem_map.mp member
@@ -33,13 +35,17 @@ theorem builtin_buckets_empty (paths : List String) (kept : String → Bool) :
   obtain ⟨path, _, bind⟩ := List.mem_filterMap.mp call
   obtain ⟨events, found, pair⟩ := Option.map_eq_some_iff.mp bind
   cases pair
-  have absent := absent_lookup _ _ found
-  have filtered : events.filter (· == "before_provider_request") = [] := by
+  have absent := absent_lookup event excluded _ _ found
+  have filtered : events.filter (· == event) = [] := by
     apply List.eq_nil_iff_forall_not_mem.mpr
-    intro event mem
+    intro name mem
     obtain ⟨inside, cmp⟩ := List.mem_filter.mp mem
     exact absent ((beq_iff_eq.mp cmp) ▸ inside)
   simp [filtered]
+
+theorem builtin_buckets_empty (paths : List String) (kept : String → Bool) :
+    (buckets paths kept "before_provider_request").any (fun group => !group.isEmpty) = false :=
+  unregistered_event_empty _ stock_direct_events paths kept
 
 /-- Compose the fixed loader's actual selected builtin handlers with SDK argument
     selection. An external extension can participate when its own bucket is empty.

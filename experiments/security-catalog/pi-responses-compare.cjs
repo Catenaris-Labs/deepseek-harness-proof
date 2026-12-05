@@ -28,10 +28,14 @@ const {createProvider}=get(models,["createProvider"],operations);
 const {openaiProvider}=get(ai("providers/openai"),["openaiProvider"],{createProvider,
   ...get(ai("auth/helpers"),["envApiKeyAuth","lazyOAuth"]),OPENAI_MODELS:{},OPENAI_CLASSIFIER_MODELS:{},
   loadOpenAIChatGPTOAuth:async()=>{throw Error("unbound fixture credential store");},
-  openAIResponsesApi:()=>({stream:(...args)=>dispatch(...args),streamSimple:(...args)=>simple.streamSimple(...args)}),
+  openAIResponsesApi:()=>({stream:(...args)=>dispatch(...args),streamSimple:(...args)=>{
+    const opts=args[2]??{};
+    observation.simpleInputs={reasoning:opts.reasoning,samplingParams:opts.samplingParams};
+    return simple.streamSimple(...args);
+  }}),
   openAIDecisionsApi:()=>({})});
 const fast=get(ai("api/simple-options"),["resolveSamplingParams","buildBaseOptions"],{
-  clampThinkingLevel:(_m,v)=>v,clampMaxTokensToContext:(_m,_c,max)=>max});
+  clampThinkingLevel:(...args)=>bodyFixture.publicBindings.clampThinkingLevel(...args),clampMaxTokensToContext:(_m,_c,max)=>max});
 const retry=get(ai("utils/provider-retry"),["DEFAULT_MAX_RETRY_DELAY_MS","isProviderError","isRetryableProviderError",
   "createAbortError","validateServerRetryDelayMs","getRetryDelayMs","abortableSleep","retryProviderRequest"],get(ai("utils/headers"),["headersToRecord"]));
 const fixed=get(tree,["detectSessionAffinityFormat","getCompat","getPromptCacheOptions","getPromptCacheRetention",
@@ -64,7 +68,7 @@ function dispatch(model,ctx,opts){
   });
   return run(model,ctx,opts,compat,original.getConfigurationUpdateEffort(model,opts,compat));
 }
-const simple=get(tree,["streamSimple"],{...fast,...fixed,stream:dispatch,clampThinkingLevel:(_m,v)=>v});
+const simple=get(tree,["streamSimple"],{...fast,...fixed,stream:dispatch,clampThinkingLevel:(...args)=>bodyFixture.publicBindings.clampThinkingLevel(...args)});
 const checks=oracle(out,"PiResponsesObservations","PiResponses",["open PiResponses PiRotation PiOAuth PiGrant PiRedirect PiDeepSeek",
   'def fields (h : Hop) := #[h.target.origin.protocol,h.target.origin.hostname,h.target.origin.port,h.target.pathQuery,h.verb,h.auth.getD "<absent>",h.body.getD "<absent>"]']);
 const text=s=>/[\u0000-\u001f]/u.test(s)?"(String.ofList ["+[...s].map(c=>"Char.ofNat "+c.codePointAt(0)).join(",")+"])":L(s);
@@ -144,6 +148,7 @@ async function sample({key,stale=false,profile={},routes=[],budget=0,reject=fals
           replies.join(",")+']).map '+view+')).toArray';
         checks.observe(traceOf(tries,"fields"),chain);
         bodyFixture.compare(...observation.bodyInputs,chain[0][6],undefined,{
+          toolInput:profile.toolFields?observation.simpleInputs:undefined,
           expression:serialize=>traceOf(attemptsFor(serialize),"wireFields"),
           expected:chain.map((hop,i)=>[...hop.slice(0,5),sentBytes[first+i]?.toString("hex")??"<absent>"]),
         });
@@ -175,7 +180,7 @@ async function sample({key,stale=false,profile={},routes=[],budget=0,reject=fals
   }
   const schema={type:"object",properties:{path:{type:"string"},flags:{type:"array",items:{type:"string"}}},required:["path"]};
   const strictTool={name:"inspect",description:"fixture",parameters:schema,constrainedSampling:{type:"json_schema",strict:"require"}};
-  const chain=await sample({key:"fixture",routes:[307],profile:{context:{tools:[strictTool],messages:[]},
+  const chain=await sample({key:"fixture",routes:[307],profile:{toolFields:true,context:{tools:[strictTool],messages:[]},
     model:{compat:{supportsStrictMode:true}}}});
   for(const hop of chain[0]) {
     const wire=JSON.parse(hop.at(-1)).tools[0];
@@ -226,6 +231,8 @@ async function sample({key,stale=false,profile={},routes=[],budget=0,reject=fals
   const fromFile=bodyFor(fallback,{}),fromProcess=bodyFor(skipped,{});
   assert.notDeepEqual(fromFile,fromProcess);
   assert.deepEqual(bodyFor(fallback,{cacheRetention:"short"}),bodyFor(skipped,{cacheRetention:"short"}));
+  await require("./pi-request-tools-compare.cjs").scenarios(sample,assert);
+  console.log("Pi resolved tool fields:",bodyFixture.writeToolFields());
   console.log("Pi Responses credential-to-dispatch observations:",checks.write());
   console.log("Pi strict schema observations:",bodyFixture.checkSchemas());
   console.log("Pi transcript tool observations:",bodyFixture.checkTranscript());

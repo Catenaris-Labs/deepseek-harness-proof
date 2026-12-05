@@ -62,6 +62,7 @@ function create({ai,ts,load,get,out,optionReads}){
   const raw=get(tree,["getConfigurationUpdateEffort","buildParams"],envBody);
   const matchesArgs="private def matchesArgs (a b : List Value) := a.length == b.length && (a.zip b).all (fun (v,w) => (v.scalarEq .undef == w.scalarEq .undef) && v.json == w.json)";
   const transcript=require("./pi-transcript-compare.cjs").createTranscriptFixture(publicBindings,term,out,matchesArgs);
+  const toolFields=require("./pi-request-tools-compare.cjs").create(out,term,matchesArgs);
   const checks=oracle(out,"PiBodyObservations","PiBody",[
     "open HarnessSecurity.PiBody", "private def parsed (s : String) := (Lean.Json.parse s).toOption.get!",matchesArgs]);
   const bytes=oracle(out,"PiBodyBytesObservations","PiJSONWire",["open PiBody PiJSONWire PiResponses PiRotation PiOAuth PiGrant PiRedirect PiDeepSeek",matchesArgs,
@@ -91,12 +92,13 @@ function create({ai,ts,load,get,out,optionReads}){
     checks.observe("((sourceRecord "+ops+" "+req+" "+term(opts)+").json == parsed "+literal(JSON.stringify(wireBody))+")",true);
     const record="(sourceRecord "+ops+" "+req+" "+term(opts)+")";
     bytes.observe("text "+record,wire??JSON.stringify(actual));
+    if(trace?.toolInput) toolFields.compare({ops,req,opts:term(opts),actual,wire:wireBody,raw:trace.toolInput,bodyOptions:options});
     if(trace){
       const render="(fun signed => text (PiBody.record "+ops+" "+req+" "+term(opts)+" signed))";
       bytes.observe(trace.expression(render),trace.expected);
     }
     return wireBody;
   }
-  return {envBody,publicBindings,compare,checkTranscript:transcript.compare,checkSchemas:()=>require("./pi-schema-compare.cjs")(publicBindings,term,out),write:()=>checks.write(),writeBytes:()=>bytes.write()};
+  return {envBody,publicBindings,compare,checkTranscript:transcript.compare,checkSchemas:()=>require("./pi-schema-compare.cjs")(publicBindings,term,out),write:()=>checks.write(),writeBytes:()=>bytes.write(),writeToolFields:()=>toolFields.write()};
 }
 module.exports={publicModules,create,term,leanString,simulatedEnvironment,optionTerm,entriesTerm};

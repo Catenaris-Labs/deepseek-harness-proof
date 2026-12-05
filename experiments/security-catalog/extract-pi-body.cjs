@@ -26,8 +26,8 @@ module.exports = function translate({ts, decl, pi, only}) {
     if(ts.isStringLiteral(init)) names.set(name,app("Value.str",[q(init.text)]));
     else {assert.ok(ts.isNumericLiteral(init));names.set(name,app("Value.num",[init.text]));}
   }
-  function expr(n,locals) {
-    const sub = e => expr(e,locals);
+  function expr(n,locals,rawOptions=false) {
+    const sub = e => expr(e,locals,rawOptions);
     if(ts.isParenthesizedExpression(n)||ts.isAsExpression(n)) return sub(n.expression);
     if(ts.isIdentifier(n)) {
       assert.notEqual(n.text,"options","An entire options object escaped the field projection");
@@ -40,6 +40,7 @@ module.exports = function translate({ts, decl, pi, only}) {
     if(ts.isStringLiteral(n))return "(Value.str "+q(n.text)+")";
     if(ts.isPropertyAccessExpression(n)){
       if(n.expression.getText()==="options") {
+        if(rawOptions)return prop("raw",n.name.text);
         assert.ok(separate.includes(n.name.text));return "v_options.x_"+n.name.text;
       }
       return prop(sub(n.expression),n.name.text);
@@ -87,7 +88,7 @@ module.exports = function translate({ts, decl, pi, only}) {
     }
     throw Error("Unsupported expression "+n.getText());
   }
-  function statements(nodes,scope,indent) {
+  function statements(nodes,scope,indent,stages) {
     const lines=[];
     const emit=s=>lines.push(" ".repeat(indent)+s);
     const sub=n=>expr(n,scope);
@@ -118,6 +119,22 @@ module.exports = function translate({ts, decl, pi, only}) {
         }
       } else if(ts.isReturnStatement(s)) emit("return "+sub(s.expression));
       else if(ts.isIfStatement(s)){
+        if(stages && scope.has("params")) {
+          // A top-level conditional updates only params. Keep each update as
+          // a named function so a field proof need not enumerate all paths.
+          const body = statements([s],new Set(scope),2);
+          const assignment = body.join("\n").match(/Value\.setField "([^"]+)"/);
+          const label = assignment ? assignment[1] : "sampling";
+          const name = "responseApply_"+label;
+          const dependencies = [...scope].filter(k => k!=="params" &&
+            new RegExp("\\bv_"+k+"\\b").test(body.join("\n")));
+          const params = dependencies.map(k=>"("+variable(k)+" : "+(k==="options"?"BodyOptions":"Value")+")");
+          assert.ok(!/\b(prompt|signed|ambient)\b/.test(body.join("\n")),s.getText());
+          stages.push("def "+name+" (initial : List (String × Value)) "+params.join(" ")+
+            " : List (String × Value) := Id.run do","  let mut v_params := initial",...body,"  return v_params","");
+          emit("v_params := "+[name,"v_params",...dependencies.map(variable)].join(" "));
+          continue;
+        }
         const branch=b=>statements(ts.isBlock(b)?b.statements:[b],new Set(scope),indent+2);
         emit("if "+truth(sub(s.expression))+" then");lines.push(...branch(s.thenStatement));
         if(s.elseStatement){emit("else");lines.push(...branch(s.elseStatement));}
@@ -142,9 +159,11 @@ module.exports = function translate({ts, decl, pi, only}) {
     const host=name==="resolveCacheRetention"?"(ambient : Ambient)":"(prompt : Prompt) (signed : Bool)";
     const signature=host+" "+args.map(n=>"("+variable(n)+" : "+(n==="options"?"BodyOptions":"Value")+")").join(" ");
     const body=name==="buildParams";
-    output.push("def "+(body?"buildParamsFields":name)+" "+signature+
+    const stages=[];
+    const translatedBody=statements(f.body.statements,new Set(args),2,body?stages:undefined);
+    output.push(...stages,"def "+(body?"buildParamsFields":name)+" "+signature+
       " : "+(body?"List (String × Value)":"Value")+" := Id.run do",
-      ...statements(f.body.statements,new Set(args),2),"");
+      ...translatedBody,"");
     if(body)output.push("def buildParams "+signature+" : Value := .obj (buildParamsFields prompt signed "+
       args.map(variable).join(" ")+")","");
     if(name==="resolveCacheRetention"){
@@ -155,5 +174,27 @@ module.exports = function translate({ts, decl, pi, only}) {
     }
     translated.add(name);
   }
+  // streamSimple computes sampling once in buildBaseOptions, then stream's
+  // request builder merges those options again. Check both transfer sites.
+  const baseOptions=decl(simple,"buildBaseOptions");
+  const sampling=decl(baseOptions,"samplingParams").initializer;
+  assert.equal(sampling.expression.getText(),"resolveSamplingParams");
+  const baseResult=baseOptions.body.statements.at(-1).expression;
+  const transferred=baseResult.properties.filter(p=>p.name?.text==="samplingParams");
+  assert.equal(transferred.length,1);assert.ok(ts.isShorthandPropertyAssignment(transferred[0]));
+  assert.ok(!baseResult.properties.some(ts.isSpreadAssignment));
+  const streamSimple=decl(provider,"streamSimple").initializer.body;
+  const base=decl(streamSimple,"base").initializer.expression;
+  assert.deepEqual(base.properties.map(p=>p.getText()),["...buildBaseOptions(model, context, options, options?.apiKey)","toolChoice: options?.toolChoice"]);
+  const final=streamSimple.statements.at(-1).expression;
+  assert.equal(final.expression.getText(),"stream");
+  assert.deepEqual(final.arguments[2].expression.properties.map(p=>p.getText()),["...base","reasoningEffort"]);
+  const clamped=decl(streamSimple,"clampedReasoning").initializer;
+  const effort=decl(streamSimple,"reasoningEffort").initializer;
+  output.push("def simpleSampling (prompt : Prompt) (signed : Bool) (v_model raw : Value) : Value :=",
+    "  "+expr(sampling,new Set(["model"]),true),
+    "def simpleEffort (v_model raw : Value) : Value :=",
+    "  let v_clampedReasoning := "+expr(clamped,new Set(["model"]),true),
+    "  "+expr(effort,new Set(["clampedReasoning"]),true),"");
   return output.concat("end HarnessSecurity.PiBody","").join("\n");
 };

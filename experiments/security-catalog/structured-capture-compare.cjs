@@ -44,6 +44,7 @@ const inner=(k,failed=false)=>({tag:"inner",k,failed});
 const outer=(k,failed=false)=>({tag:"outer",k,failed});
 const term=e=>e.tag==="submit" ? [".submit",e.k,e.v,e.valid,e.stepEmpty,e.turnEmpty].join(" ") :
   ["."+e.tag,e.k,e.failed].join(" ");
+const settlement=require("./child-settlement-compare.cjs")(compiler,dsh,out);
 const plans=[
   [sub(0,12,false),sub(0,13,true,false),sub(0,14,true,true,false),inner(0),sub(0,11),inner(0),inner(0,true),sub(2,3),inner(2),outer(7)],
   [sub(1,1),inner(2),outer(7),inner(1),inner(1,true),outer(8),outer(7,true),outer(7),sub(0,2),inner(0)],
@@ -120,8 +121,10 @@ async function compare(plan) {
     }
     history.push(term(e)); observe();
   }
+  await settlement.inspect(handle,history);
 }
 (async()=>{
   for (const plan of plans) await compare(plan);
+  settlement.finish();
   console.log("Recorded "+check.write()+" native structured child capture observations from "+plans.length+" histories.");
 })().catch(e=>{console.error(e);process.exitCode=1;});

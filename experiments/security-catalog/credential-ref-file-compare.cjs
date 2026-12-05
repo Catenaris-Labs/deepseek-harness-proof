@@ -28,7 +28,7 @@ module.exports = async function compare({root,out,file,methods,read,controller,m
     {source:"process",values:{GHOST:"ambient"}},{source:"user-env",values:{FALLBACK:"fallback"}}
   ]);
   const Local = methods(local,["set","unset","write","enqueue","isClosed","refresh","reconcileFromDisk",
-    "warnIgnoredKeys","changedRefs","changedRecords","describe","inherited","dotenvFallback"],{...helpers,...brands,...atomic,...launch,
+    "warnIgnoredKeys","changedRefs","changedRecords","readRecord","listRecords","describeRecord","describe","inherited","dotenvFallback"],{...helpers,...brands,...atomic,...launch,
     ...read(local,["maskCredential"]),
     DOCUMENT_LOCK_WAIT_MS:30000,mkdir:fs.mkdir,dirname:path.dirname,readFile:fs.readFile});
   const checks = oracle(out,"CredentialRefFileObservations","CredentialRefFile",["open CredentialRefFile",
@@ -144,6 +144,7 @@ module.exports = async function compare({root,out,file,methods,read,controller,m
     assert.deepEqual(masks[0].badges,masks[1].badges);
     assert.deepEqual(masks[0].events,masks[1].events);
     assert.notEqual(masks[0].badges.A.masked,masks[2].badges.A.masked);
+    await require("./credential-record-file-compare.cjs")({yaml,Local,helpers,filename,out,controller,model,id,reply});
     console.log(checks.write()+" local credential reference file observations");
   } finally {
     await fs.rm(dir,{recursive:true,force:true});

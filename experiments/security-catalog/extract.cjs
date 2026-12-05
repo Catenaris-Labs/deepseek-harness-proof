@@ -955,6 +955,9 @@ require("./extract-pi-extensions.cjs")({ts,pi,decl,only,call,lower,write:s=>fs.w
 require("./extract-pi-trust-store.cjs")({ts,pi,decl,only,call,field,
   write:s=>fs.writeFileSync(path.join(out,"PiTrustStoreProgram.ts"),s)});
 
+require("./extract-pi-prompt-request.cjs")({ts,pi,decl,only,call,
+  write:s=>fs.writeFileSync(path.join(out,"PiPromptRequestProgram.ts"),s)});
+
 require("./extract-pi-trust.cjs")({ts,pi,decl,only,call,lower,trustDefault,
   write:s=>fs.writeFileSync(path.join(out,"PiTrustProgram.ts"),s)});
 require("./extract-pi-invocation.cjs")({ts,pi,decl,only,call,field,

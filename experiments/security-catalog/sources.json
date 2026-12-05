@@ -241,6 +241,7 @@
   "pi:packages/ai/src/utils/text.ts": "afd14685bef440b184b32c2ddb8bc5c751c542e5114d4384b66befbc6af0cec3",
   "pi:packages/ai/src/utils/transcript.ts": "1a99597907e03b3716de601e3beff5b97698f8b1d5ba67f71f37eeea57b92218",
   "pi:packages/ai/src/utils/validation.ts": "78675918c09c649aba19b6d268cc07aacb25629351ae2950d18d5b3d282867ad",
+  "pi:packages/coding-agent/src/core/system-prompt.ts": "eef891d637974d09a6611d33e52d66d5f2a93d6e9512259ba45f593c42143617",
   "pi:packages/coding-agent/src/core/agent-session.ts": "32d6249e2f96646f8935f7e0e87279ae9ac90a3c959d5291df7249ccdaa5b8bc",
   "pi:packages/coding-agent/src/core/auth-storage.ts": "e985e018d633f5c5713b9ee48f3d22a75f034da6028f66efcdd7f91b3bff7781",
   "pi:packages/coding-agent/src/core/extensions/loader.ts": "8c8a52d3eb4c1a8ffa54635029901931944ba6e1609fa26b2102feae2c795922",

@@ -63,21 +63,47 @@ function fixture(trusted, project, globalFiles) {
   const current = Object.assign(new Session(), {_resourceLoader: instance, _cwd: cwd,
     _toolRegistry: new Map(), _hiddenDeclarations: [], _toolPromptGuidelines: new Map()});
   current._rebuildSystemPrompt([]);
-  return build(current._baseSystemPromptOptions);
+  return current._baseSystemPromptOptions;
 }
-for (const trusted of [false, true]) {
-  for (let p = 0; p < states.length; p++) for (let g = 0; g < states.length; g++) {
-    const files = (dir, i, shift) => [sample(dir, "SYSTEM.md", states[i]),
-      sample(dir, "APPEND_SYSTEM.md", states[(i + shift) % states.length])];
-    const project = files(path.join(cwd, ".pi"), p, 1);
-    const globalFiles = files(agentDir, g, 3);
-    const actual = fixture(trusted, project, globalFiles);
-    const term = "(PiPromptFiles.sections " + trusted + " " + pair(...project) + " " +
-      pair(...globalFiles) + " " + literal(builtin) + ")";
-    const codes = s => Array.from(s, c => c.codePointAt(0));
-    checks.observe("(" + term + ".preamble.toList.map Char.toNat).toArray", codes(actual.preamble));
-    checks.observe("(" + term + ".addendum.toList.map (fun s => (s.toList.map Char.toNat).toArray)).toArray",
-      actual.addendum === undefined ? [] : [codes(actual.addendum)]);
+async function run() {
+  const requests = require("./pi-prompt-request-compare.cjs")({compiler,root,out,file,load,methods,declarations,
+    ts,session,prompt,normalize,build,builtin});
+  let index = 0;
+  for (const trusted of [false, true]) {
+    for (let p = 0; p < states.length; p++) for (let g = 0; g < states.length; g++) {
+      const files = (dir, i, shift) => [sample(dir, "SYSTEM.md", states[i]),
+        sample(dir, "APPEND_SYSTEM.md", states[(i + shift) % states.length])];
+      const project = files(path.join(cwd, ".pi"), p, 1);
+      const globalFiles = files(agentDir, g, 3);
+      const options = fixture(trusted, project, globalFiles);
+      const actual = build(options);
+      const capture = await requests.observe(options, trusted + " " + pair(...project) + " " + pair(...globalFiles), index);
+      if (!trusted) {
+        const other = files(path.join(cwd, ".pi"), (p + 3) % states.length, 2);
+        const replay = await requests.observe(fixture(false, other, globalFiles),
+          "false " + pair(...other) + " " + pair(...globalFiles), index, capture.history);
+        assert.deepEqual(replay.bodies, capture.bodies);
+      }
+      index++;
+      const term = "(PiPromptFiles.sections " + trusted + " " + pair(...project) + " " +
+        pair(...globalFiles) + " " + literal(builtin) + ")";
+      const codes = s => Array.from(s, c => c.codePointAt(0));
+      checks.observe("(" + term + ".preamble.toList.map Char.toNat).toArray", codes(actual.preamble));
+      checks.observe("(" + term + ".addendum.toList.map (fun s => (s.toList.map Char.toNat).toArray)).toArray",
+        actual.addendum === undefined ? [] : [codes(actual.addendum)]);
+    }
   }
+  // Identical preamble text still selects the custom branch, removing
+  // tools/rules/docs. A BOM-only file resolves to empty and keeps them.
+  for (const body of [builtin,"\uFEFF","项目🚀"]) {
+    const project = ["SYSTEM.md","APPEND_SYSTEM.md"].map(n => sample(path.join(cwd,".pi"),n,"body"));
+    const globalFiles = ["SYSTEM.md","APPEND_SYSTEM.md"].map(n => sample(agentDir,n,"absent"));
+    project[0].body = body;
+    const options = fixture(true,project,globalFiles);
+    const actual = build(options);
+    assert.equal(Object.hasOwn(actual,"tools"),body === "\uFEFF");
+    await requests.observe(options, "true " + pair(...project) + " " + pair(...globalFiles), index++);
+  }
+  console.log(checks.write() + " Pi structured prompt and " + requests.finish() + " SDK request observations");
 }
-console.log(checks.write() + " Pi structured prompt observations");
+run().catch(error => {console.error(error); process.exitCode = 1;});

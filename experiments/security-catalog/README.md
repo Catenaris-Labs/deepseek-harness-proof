@@ -66,6 +66,10 @@ Pi 的 SessionManager.createBranchedSession 从叶子沿 parentId 读到根，�
 
 固定格式目录注册 `image/offload`。恢复时，一批目标必须互异，每个目标都须是当前可见的用户消息或工具结果，图片序号非空、严格递增。对每个成功选中的图片，重放保留原有字段并设置 `offloaded: true`；其他内容块、消息身份及未选中的消息保持原样。一批中有任何无效选择，整批失败。连续两次投影以先前已投影的消息为输入。固定实现只计算 `message.content` 第一层的图片序号，嵌套块原样保留。Lean 定理连接了事件准入、被改写的消息、所选图片和冷恢复后的派生消息。这里的输出边界是 `Session.deriveMessages()`，发送给 provider 的请求还有后续转换。[图片投影模型与定理](ImageOffload.lean) · [源码对照](image-offload-compare.cjs) · [冷恢复](ColdRestore.lean)
 
+固定版本 DeepSeek Messages 适配器会把标记为 `offloaded` 的图片位置换成一个文本块。同一个附件 ID 可以有多次出现；在通过准入且读取成功的请求中，只要另有一次保留，适配器仍会读取该附件。读取使用首个保留位置的引用，每个 ID 最多读取一次，预算和 Files 诊断则逐次计算。已选中的位置只产生占位文本；该文本可以带附件身份、名称和可用的只读路径。成功序列化产生的每个图片源都来自保留的引用：Files 模式写入文件 ID，内联模式写入对应请求版本的媒体类型和 Base64 字节。组合定理 `restored_file_credential` 把恢复后请求中的 Files ID 追溯到保留的引用、本次请求的凭据范围和对应版本的上传索引记录。[读取与序列化定理](ImageRequest.lean)
+
+原生对照从 `Session.fromRestore` 的消息出发，调用固定源码的 `prepareImages`、`prepareFileIds` 和 `serialize`，并在适配器的 Fetch 边界截获 POST 请求体。它覆盖同 ID 不同名称、非 ASCII 字符和孤立代理项、用户与工具结果合并、读取失败、预算超限、Files 回退和扩展处理。定理观察媒体来源和扩展合并前已存在的正文键；扩展字段定理以贡献者返回时的基准对象为输入。附件读取和远端文件 ID 是服务结果，预算规格针对通过配置校验的正整数步长及可精确表示的总量。[源码提取](extract-image-request.cjs) · [原生对照](image-request-compare.cjs)
+
 普通会话的冷恢复沿请求 ID 打开写句柄。模型先检查观察到的会话 ID、工作目录、投影是否就绪，以及观察或已发布的会话是否由子 agent 管理。准备成功时，磁盘头也必须匹配目标 ID。固定该会话的输入、服务结果和时钟，改变其他会话的内容不会改变打开的句柄、追加记录或准备出的历史。[冷恢复定理](ColdRestore.lean)
 
 冷恢复会在补写修复事件后检查继承前缀。会话头的 `isSeeded` 为假时，只能继承零条，任何会话声明的继承条数都不能超过修复后的日志长度。如果分界处有继承标记，其后不能再有继承标记。源码只在分界处已经有标记时才做最后一项检查。比较表达式由固定版本构造函数提取，经 LemmaScript 生成 Lean；数组取值和后缀扫描用 Lean 列表建模。差分运行 V4 的 `Session.fromRestore`，包含修复后长度才够、重复标记、分界处没有标记而后面有标记的情况。[继承边界定理](ColdRestore.lean)

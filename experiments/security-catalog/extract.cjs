@@ -1090,6 +1090,7 @@ fs.writeFileSync(path.join(out, "PiFinalArgumentsProgram.ts"), require("./extrac
 fs.writeFileSync(path.join(out,"UploadIndexProgram.ts"),require("./extract-upload-index.cjs")({dsh,ts,decl,only}));
 fs.writeFileSync(path.join(out,"InterruptProgram.ts"),require("./extract-interrupt.cjs")({dsh,ts,decl,only,pinnedText,dshRoot,fixture:s=>fs.writeFileSync(path.join(out,"interrupt-profiles.json"),s)}));
 fs.writeFileSync(path.join(out,"RelayProgram.ts"),require("./extract-relay.cjs")({dsh,ts,decl,only}));
+fs.writeFileSync(path.join(out,"ImageRequestProgram.ts"),require("./extract-image-request.cjs")({dsh,ts,decl,only}));
 fs.writeFileSync(path.join(out,"ImageOffloadProgram.ts"),require("./extract-image-offload.cjs")({dsh,ts,decl,only}));
 fs.writeFileSync(path.join(out,"SurfaceRewriteProgram.ts"),require("./extract-surface-rewrite.cjs")({dsh,ts,decl}));
 fs.writeFileSync(path.join(out,"ToolRecordProgram.ts"),require("./extract-tool-record.cjs")({dsh,ts,decl,only}));

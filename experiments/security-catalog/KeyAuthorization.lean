@@ -254,4 +254,133 @@ theorem search_dispatch (parse : String → Option Authorization.Url) (account :
   rw [fields,headers]
   rfl
 
+
+/-- The lookup may reveal absence, a rejection category, or a provider failure.
+    For accepted keys only their usability is public. -/
+inductive ReadStatus | missing | failed (error : Fault) | rejected (reason : Reason) | usable
+  deriving DecidableEq, Repr
+
+def status : Read → ReadStatus
+  | .ready _ => .usable
+  | .none => .missing
+  | .rejected why => .rejected why
+  | .failed e => .failed e
+
+theorem usable_iff (s : Sources) (err : String → Option Fault) (ref : String) :
+    status (read s err ref) = .usable ↔ err ref = none ∧ ∃ src raw key,
+      selected s ref = some (src,raw) ∧ normalize raw = .ok key := by
+  cases f : err ref with
+  | some e => simp [read,status,f]
+  | none =>
+    cases sel : selected s ref with
+    | none => simp [read,status,f,sel]
+    | some p =>
+      obtain ⟨src,raw⟩ := p
+      cases n : normalize raw <;> simp [read,status,f,sel,n]
+
+theorem diagnostics_private (owner ref : String) (a b : Read) (same : status a = status b) :
+    publicFailure owner ref a = publicFailure owner ref b := by
+  cases a <;> cases b <;> simp_all [status,publicFailure]
+
+open Authorization in
+private def headerNames : Authorization.Reply Issued → Authorization.Reply Issued
+  | .grant g => .grant {g with headers := g.headers.map fun p => (p.1,"")}
+  | .failed e => .failed e
+  | .absent => .absent
+
+/-- Public authorization trace: ordered reads, refusal code, destination,
+    bound reference, credential kind and ordered header names. -/
+def authorizationView (a : Authorization.Attempt) : Authorization.Attempt :=
+  {a with outcome := headerNames a.outcome}
+
+open Authorization in
+private theorem choose_view (f : Candidate → Attempt) (xs : List Candidate) :
+    authorizationView (choose f xs) = choose (fun c => authorizationView (f c)) xs := by
+  induction xs with
+  | nil => rfl
+  | cons c cs ih =>
+    cases h : f c with
+    | mk rs o =>
+      cases o <;> simp only [choose,h,authorizationView,headerNames]
+      exact congrArg (fun a : Attempt => (⟨rs ++ a.reads,a.outcome⟩ : Attempt)) ih
+
+open Authorization in
+private theorem choose_agree (f g : Candidate → Attempt) (xs : List Candidate)
+    (agree : ∀ c ∈ xs, f c = g c) : choose f xs = choose g xs := by
+  induction xs with
+  | nil => rfl
+  | cons c cs ih =>
+    have top := agree c (by simp)
+    have tail := ih (fun x hx => agree x (by simp [hx]))
+    simp only [choose,top,tail]
+
+private theorem release_view (b : Authorization.Bound) (names : List String) (a z : Read)
+    (same : status a = status z) : headerNames (release b names a) = headerNames (release b names z) := by
+  cases a <;> cases z <;> simp_all [status,headerNames,release,List.map_map,Function.comp_def]
+
+open Authorization in
+/-- Only the selected API-key connection's reference needs to agree in public status.
+    Unrelated secrets and layer contents can vary arbitrarily on both sides. -/
+theorem authorization_private (parse : String → Option Url) (connect : String → Option Connection)
+    (r : Request) (base : Stores) (s t : Sources) (es et : String → Option Fault)
+    (same : ∀ c, connect "api-key" = some c →
+      status (read s es c.reference) = status (read t et c.reference)) :
+    authorizationView (authorize parse connect r (stores s es base)) =
+      authorizationView (authorize parse connect r (stores t et base)) := by
+  unfold authorize
+  rw [choose_view,choose_view]
+  apply choose_agree
+  intro candidate mem
+  cases candidate with
+  | unresolved k => rfl
+  | bound b =>
+    by_cases key : b.kind = "api-key"
+    · obtain ⟨k,_,bound⟩ := List.mem_filterMap.mp mem
+      obtain ⟨conn,hit,kind,ref⟩ := binding_ref _ _ _ _ _ bound
+      rw [← kind,key] at hit
+      rw [candidate_exact _ _ _ _ _ _ key,candidate_exact _ _ _ _ _ _ key]
+      cases hc : base.cancelled "api-key" <;> simp [authorizationView,ref,release_view _ _ _ _ (same _ hit)]
+    · cases result : parse b.endpoint <;> simp [Authorization.resolve,key,stores,result]
+      rfl
+
+open WebEgress in
+def searchView (out : Observed) :=
+  (out.journal, out.sent.map fun http => (http.endpoint,http.verb,http.redirect,http.body))
+
+open Authorization WebEgress in
+private theorem message_view (o : MessageOptions) (q : String) (a b : Authorization.Reply Issued)
+    (before record ok after : Bool) (same : headerNames a = headerNames b) :
+    searchView (messageOut o q a before record ok after) = searchView (messageOut o q b before record ok after) := by
+  cases a <;> cases b <;> simp_all [headerNames]
+  cases before <;> cases ok <;> cases after <;> simp [searchView,messageOut]
+
+open Authorization WebEgress in
+/-- From raw credential sources to the stock search journal and Fetch call.
+    Includes misses, both billing routes, account fallback and no-send schedules. -/
+theorem search_noninterference (parse : String → Option Url) (account : Option Connection) (o : MessageOptions)
+    (base : Stores) (s t : Sources) (es et : String → Option Fault) (query : String)
+    (early recording saved late : Bool)
+    (same : status (read s es o.reference) = status (read t et o.reference)) :
+    searchView (messages parse account o (stores s es base) query early recording saved late) =
+      searchView (messages parse account o (stores t et base) query early recording saved late) := by
+  have auth := authorization_private parse (messageConnection o account) (messageRequest o) base s t es et
+    (fun c h => by simp [messageConnection] at h; subst c; exact same)
+  apply message_view
+  exact congrArg Attempt.outcome auth
+
+open Authorization WebEgress in
+/-- Replacing a well-formed referenced key by any other well-formed key,
+    even from a different source, preserves both public outputs. -/
+theorem raw_keys_private (parse : String → Option Url) (account : Option Connection)
+    (o : MessageOptions) (base : Stores) (s t : Sources) (es et : String → Option Fault)
+    (query : String) (early recording saved late : Bool)
+    (left : selected s o.reference = some (srcA,rawA)) (right : selected t o.reference = some (srcB,rawB))
+    (validA : normalize rawA = .ok keyA) (validB : normalize rawB = .ok keyB)
+    (availableA : es o.reference = none) (availableB : et o.reference = none) :
+    searchView (messages parse account o (stores s es base) query early recording saved late) =
+      searchView (messages parse account o (stores t et base) query early recording saved late) := by
+  apply search_noninterference
+  exact ((usable_iff ..).2 ⟨availableA,_,_,_,left,validA⟩).trans
+    ((usable_iff ..).2 ⟨availableB,_,_,_,right,validB⟩).symm
+
 end HarnessSecurity.KeyAuthorization

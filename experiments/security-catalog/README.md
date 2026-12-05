@@ -782,3 +782,11 @@ V4 行解码器从最后一个带 inherited 标志的 session/end-seed 事件取
 `configured_iff` 给出固定快照下配置标志与来源条目存在性的关系，已配置的空白字符串仍然会在授权时被拒绝。`candidate_exact` 说明候选在读取之前检查取消，并使用绑定时捕获的引用。请求头名称来自读取返回后的请求字段。对格式错误，固定调用方、引用名和拒绝类别，替换秘密内容会得到完全相同的错误码和消息。提供者自行抛出的异常会原样传播，另属一种可见结果。[授权与错误定理](KeyAuthorization.lean) · [凭据读取](../../upstream/packages/credentials/credentials/src/index.ts) · [认证候选](../../upstream/packages/account/deepseek-auth/src/index.ts)
 
 字符区间和判定分支经 LemmaScript 翻译；诊断模板及缺省值取自 TypeScript AST；字符串裁剪、异步读取和服务分支在 Lean 中建模。数值列表表示 JavaScript 字符串迭代产生的码点，能保留孤立代理项。离线差分覆盖全部 ASCII 字符、空白边界、来源遮蔽、失败、读取前和读取期间的取消，以及读取期间变更引用和请求头。组合检查执行原装搜索、授权和凭据提供者代码，在 Fetch 入口比对地址、方法、重定向、完整请求头及请求体。URL 解析使用宿主观察值。[源码提取](extract-key-authorization.cjs) · [差分检查](key-authorization-compare.cjs)
+
+### 替换原始 API key 后，搜索的哪些输出保持相同（D2）
+
+`raw_keys_private` 比较两次原装搜索。固定搜索配置、账号服务状态、查询和调度，两次通过具名引用各自读到可用的原始密钥。这两把密钥的内容、长度、来源均可不同。定理给出的相等项包括传给会话记录器的 JSON、是否向 Fetch 分派，以及分派时的 URL、方法、重定向策略和 JSON 正文。两次实际使用哪把密钥写入认证头，分别由 `search_dispatch` 在其适用路由上给出。记录后的取消可以保留记录而阻止分派。[搜索非干扰定理](KeyAuthorization.lean)
+
+`authorization_private` 从原装授权循环推导出两次尝试读到的引用或账号地址及次序相同，返回的种类、目的地、绑定引用、头名称和拒绝码也相同。候选顺序由请求的账单配置和已连接的路由决定。输入条件只约束此次 API-key 连接所绑定引用的读取状态：两边都可用、都缺失、以同一种格式原因拒绝，或抛出相同的提供者错误。其他引用的内容可任意变化。固定账号侧输入后，账号优先成功与账号缺失后继续读取 API key 两条路径均在结论内。对具名 API-key 候选自己的公开诊断，还可比较错误消息。此处的日志观察止于记录回调，正文按 JSON 值比较。工具随后展示的搜索结果、外部服务响应、HTTP 客户端和日志文件的最终字节是另外的出口。[授权非干扰定理](KeyAuthorization.lean) · [原装授权循环](../../upstream/packages/account/deepseek-auth/src/index.ts)
+
+配对差分运行固定源码的搜索、授权候选、本地凭据服务与记录回调，使用相同查询、调度和独立的凭据表，捕获实际传给 Fetch 的参数。比较程序检查会话记录、请求正文字符串、认证头名称、读取次序和拒绝；在两次都使用不同 API key 发送时，还检查认证头值确实不同。账号服务返回值、记录接收端和 Fetch 为离线替身。该证明复用既有 LemmaScript 生成的账单选择和凭据校验，以及从源码 AST 提取的请求结构。[源码差分](key-authorization-compare.cjs)

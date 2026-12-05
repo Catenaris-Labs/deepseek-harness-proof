@@ -51,8 +51,20 @@ async function scenario(c){
   const stored=c.stored===undefined?{}:{[ref]:c.stored};
   const layers=["process","project-env","user-env"].map((source,i)=>({source,values:c.env?.[i]===undefined?{}:{[ref]:c.env[i]}}));
   const snapshot=launch.createLaunchEnvironmentSnapshot(layers);
-  const calls=[], controller=new AbortController();
-  const ctx={get:k=>k==="credentials"?(c.bare?undefined:store):k===launch.DSH_LAUNCH_ENVIRONMENT_KEY?snapshot:undefined};
+  const calls=[], controller=new AbortController(), searchSignal=new AbortController();
+  const journal=[];
+  const session={requestContext:()=>({provider:c.route}),append:(tag,data)=>{
+    if(c.recordFail)throw new FixtureError("fixture append failed","RECORD");
+    journal.push({tag,data});
+    if(c.afterRecord)searchSignal.abort();
+  }};
+  const accountToken=c.accountToken;
+  const accountService={resolveRequestCredential:async endpoint=>{
+    calls.push(["account",endpoint]);
+    return accountToken?{headers:{"x-dsh-auth-token":accountToken}}:undefined;
+  }};
+  const ctx={get:k=>k==="credentials"?(c.bare?undefined:store):k===launch.DSH_LAUNCH_ENVIRONMENT_KEY?snapshot:
+    k==="agents"&&c.session?{currentInitiator:()=>({session})}:k==="deepseekAccount"&&c.route==="account"?accountService:undefined};
   const store=Object.assign(new Store(),{ctx,values:new Map(Object.entries(stored))});
   const original=store.resolve.bind(store), describe=store.describe.bind(store);
   let resolves=0, describes=0;
@@ -62,7 +74,7 @@ async function scenario(c){
   const endpoint=(c.foreign?"https://other.invalid":conn.baseURL)+"/messages";
   const request={destination:{url:endpoint},connections:{"api-key":conn},consumer:"fixture",accepts:["api-key"],
     billing:"api-key",apiKeyHeaders:c.headers};
-  const Auth=methods(auth,["authorize","order","candidate","candidates","apiKey","routeKind","unconnected"],{
+  const Auth=methods(auth,["authorize","order","candidate","candidates","apiKey","routeKind","unconnected","account"],{
     ...normalizer,...defaults,...refs,DeploymentError:FixtureError,DeepSeekAuthError:FixtureError,
     resolveCredentialRef:async(context,name)=>{
       calls.push(["api-key",name]);
@@ -72,6 +84,7 @@ async function scenario(c){
     }
   });
   const service=Object.assign(new Auth(),{ctx,connections:new Map()});
+  if(c.route==="account")service.connections.set("account",{route:"account",connection:()=>({baseURL:conn.baseURL})});
   ctx.deepseekAuth=service;
   defs.push("private def "+id+"S : Sources := ⟨id,"+
     list(layers.map(l=>"⟨"+q(l.source)+",none,"+rows(l.values)+"⟩"))+","+(c.bare?"none":"some "+rows(stored))+"⟩");
@@ -82,6 +95,19 @@ async function scenario(c){
     assert.equal(resolves,0);
     assert.equal(describes,c.bare?0:1);
   }
+  let statusTerm;
+  try {
+    const value=await refs.resolveCredentialRef(ctx,ref);
+    if(value===undefined)statusTerm=".missing";
+    else {
+      const verdict=normalizer.normalizeApiKey(value);
+      statusTerm=verdict.ok?".usable":verdict.reason==="empty"?".rejected .blank":".rejected .illegal";
+    }
+  }catch(e){
+    if(!(e instanceof FixtureError))throw e;
+    statusTerm="(.failed ⟨"+q(e.code)+","+q(e.message)+"⟩)";
+  }
+  eq("status (read "+s+" "+f+" "+q(ref)+")",statusTerm);
   if(c.early)controller.abort(new FixtureError("fixture abort","ABORTED"));
   let grant, failure;
   try{grant=await service.authorize(request,controller.signal);}catch(e){if(!(e instanceof FixtureError))throw e;failure=e;}
@@ -107,16 +133,42 @@ async function scenario(c){
   }
   if(!c.search)return;
   const cfg={baseURL,apiKeyEnv:ref,model:"fixture-model",apiVersion:"v",maxUses:3,maxTokens:32};
-  let http;
+  let http, searchError, authorization, authError;
+  const authorize=service.authorize.bind(service);
+  service.authorize=async(...args)=>{
+    try{return authorization=await authorize(...args);}
+    catch(e){authError=e;throw e;}
+  };
   const Search=methods(provider,["search","authHeaders"],{...constants,...helpers,WebError:FixtureError,mapAnthropicResponse:()=>({}),
     fetch:async(url,init)=>{assert.equal(http,undefined);http={url,...init};return {ok:true,json:async()=>({content:[]})};}});
-  try{await Object.assign(new Search(),{resolveOptions:()=>resolveOptions(ctx,cfg)}).search({query:"fixture"});}
-  catch(e){if(!(e instanceof FixtureError))throw e;}
-  assert.equal(Boolean(http),Boolean(grant));
-  const options="(⟨"+[baseURL,"",ref,cfg.model,cfg.apiVersion].map(q).join(",")+",32,3⟩ : MessageOptions)";
-  const sent="(messages "+id+"U none "+options+" "+state+' "fixture" false false true false).sent';
+  calls.length=0;
+  if(c.beforeSearch)searchSignal.abort();
+  try{await Object.assign(new Search(),{resolveOptions:()=>resolveOptions(ctx,cfg)}).search({query:"fixture"},searchSignal.signal);}
+  catch(e){if(!(e instanceof FixtureError))throw e;searchError=e;}
+  const account=c.route==="account", lease=accountToken?'(.grant ⟨'+q(accountToken)+',⟨"https://issuer.invalid","","","issuer.invalid"⟩⟩)':".absent";
+  const source=account?"(stores "+s+" "+f+" ⟨fun _ => .absent,⟨true,false,false,"+q(baseURL)+', "https://issuer.invalid",'+lease+"⟩,fun _ => false⟩)":state;
+  const accountConnection=account?"(some ⟨"+q(baseURL)+',"DEEPSEEK_API_KEY"⟩)':"none";
+  const options="(⟨"+[baseURL,c.route??"",ref,cfg.model,cfg.apiVersion].map(q).join(",")+",32,3⟩ : MessageOptions)";
+  const run=id+"Search";
+  defs.push("private def "+run+" := messages "+id+"U "+accountConnection+" "+options+" "+source+
+    ' "fixture" '+[Boolean(c.beforeSearch),Boolean(c.session),!c.recordFail,Boolean(c.afterRecord)].join(" "));
   const expected=http?"(some (⟨"+[q(http.url),q(http.method),q(http.redirect),json(http.headers),json(JSON.parse(http.body))].join(",")+"⟩ : Http))":"none";
-  eq(sent,expected);
+  eq(run+".sent",expected);
+  assert.ok(journal.length<=1);
+  eq(run+".journal",journal.length?"(some "+json(journal[0].data)+")":"none");
+  if(journal.length)checks.observe("WebRequestData.recordTag",journal[0].tag);
+  if(!c.beforeSearch){
+    const attempt=id+"SearchAuth";
+    defs.push("private def "+attempt+" := authorize "+id+"U (messageConnection "+options+" "+accountConnection+") (messageRequest "+options+") "+source);
+    checks.observe("((authorizationView "+attempt+").reads.map (fun p => #[p.1,p.2])).toArray",calls);
+    checks.observe("tag (authorizationView "+attempt+").outcome",authorization?.kind??authError?.code??"absent");
+    if(authorization){
+      checks.observe("(match (authorizationView "+attempt+").outcome with | .grant g => g.headers.map Prod.fst |>.toArray | _ => #[])",Object.keys(authorization.headers));
+    }
+  }
+  if(c.beforeSearch)assert.deepEqual(calls,[]);
+  return {run,public:{journal,request:http?{url:http.url,method:http.method,redirect:http.redirect,body:http.body}:undefined},
+    reads:[...calls],header:http?.headers,searchError:searchError?.code};
 }
 (async()=>{
   const cases=[{stored:" managed ",env:["proc"],search:true},{bare:true,env:["","project","user"],search:true},
@@ -126,5 +178,31 @@ async function scenario(c){
     {stored:" old ",mutate:true},{stored:"key",early:true},{stored:"key",midAbort:true},
     {stored:"key",foreign:true},{stored:"file",env:["ambient"],fail:true},{stored:"",env:["env"]}];
   for(const c of cases)await scenario(c);
+  // Each pair fixes public inputs and scheduling. Storage and key material may both change.
+  const usable=[{stored:" first-key "},{bare:true,env:[undefined,"second-key"]}];
+  const pairs=[
+    [usable,{session:true}],
+    [usable,{session:true,route:"account"}],
+    [usable,{session:true,route:"account",accountToken:"fixture-account"}],
+    [usable,{session:true,afterRecord:true}],
+    [usable,{session:true,recordFail:true}],
+    [usable,{session:true,beforeSearch:true}],
+    [[{stored:"bad key"},{bare:true,env:["bad\nkey"]}],{session:true}],
+    [[{stored:"   "},{bare:true,env:["\t"]}],{session:true}],
+    [[{stored:"first",fail:true},{stored:"second",fail:true}],{session:true}],
+    [[{},{bare:true,env:[""]}],{session:true}]
+  ];
+  for(const [inputs,schedule] of pairs){
+    const left=await scenario({...inputs[0],...schedule,search:true});
+    const right=await scenario({...inputs[1],...schedule,search:true});
+    assert.deepEqual(left.public,right.public);
+    assert.deepEqual(left.reads,right.reads);
+    assert.equal(Boolean(left.public.request),inputs===usable&&!schedule.beforeSearch&&!schedule.afterRecord&&!schedule.recordFail);
+    assert.equal(left.public.journal.length,Number(inputs===usable&&!schedule.beforeSearch&&!schedule.recordFail));
+    if(schedule.route==="account")assert.deepEqual(left.reads.map(p=>p[0]),schedule.accountToken?["account"]:["account","api-key"]);
+    assert.equal(left.searchError,right.searchError);
+    if(left.header&&!schedule.accountToken)assert.notDeepEqual(left.header,right.header);
+    eq("searchView "+left.run,"searchView "+right.run);
+  }
   console.log("DSH key authorization source observations:",checks.write());
 })().catch(e=>{console.error(e);process.exitCode=1;});

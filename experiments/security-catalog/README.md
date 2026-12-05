@@ -82,6 +82,8 @@ DSH 为 `anthropic-messages` 保存请求前缀摘要。下一次请求会重新
 
 恢复助理消息时，`DshReplayEnvelope.lean` 的 `native_iff` 给出回放记录被接纳的充要条件。`join_position` 证明逐位置配对，`native_payload_independent` 证明改变可接纳的回放附加字段不会改变正文或工具调用参数。`failed_state_erased` 证明同一正文上的不同无效回放记录产生相同的回退消息，且不会登记摘要。回退时遇到不支持的图片块可能没有输出消息。`restored_signature_iff` 把对象身份、摘要登记与下一次发送时的签名保留条件串起来。标量判断由 LemmaScript 转译，字段表和块构造从固定 TypeScript 的 AST 提取。模型将 JavaScript 字符串转换的正常返回值及 JSON 解析结果作为参数。差分检查通过实际恢复和适配器入口核对消息、降级通知和摘要归属。
 
+从上一次请求向前追溯，`DshReplayWriter.lean` 的 `sent_digest` 把摘要写成对实际发送消息的有序折叠。`pruning_preserves_admission` 证明按 token 上限裁掉工具调用时，对齐的元数据仍可导入。`journal_registration_iff` 给出在已成功追加事件的前提下，恢复的新对象取得特定请求摘要的充要条件。`roundtrip_signature_iff` 把它与下一次请求中的签名保留条件连起来。定理从按首次出现顺序组装出的块、已经锁存的工具参数错误、结束原因、重复调用判断及中断正文开始，哈希函数作为参数。写入器的字段和来源取自 TypeScript AST，参数错误和块保留判断由 LemmaScript 转译。差分检查运行原版 step、组装器、Session.append 和恢复器，用普通 JSONL 和 Zstandard 日志分别做真实写入和重开，再对比下一次 SDK 收到的消息。检查也分别读取消息回放字段与原始 finish 记录。
+
 普通会话的冷恢复沿请求 ID 打开写句柄。模型先检查观察到的会话 ID、工作目录、投影是否就绪，以及观察或已发布的会话是否由子 agent 管理。准备成功时，磁盘头也必须匹配目标 ID。固定该会话的输入、服务结果和时钟，改变其他会话的内容不会改变打开的句柄、追加记录或准备出的历史。[冷恢复定理](ColdRestore.lean)
 
 冷恢复会在补写修复事件后检查继承前缀。会话头的 `isSeeded` 为假时，只能继承零条，任何会话声明的继承条数都不能超过修复后的日志长度。如果分界处有继承标记，其后不能再有继承标记。源码只在分界处已经有标记时才做最后一项检查。比较表达式由固定版本构造函数提取，经 LemmaScript 生成 Lean；数组取值和后缀扫描用 Lean 列表建模。差分运行 V4 的 `Session.fromRestore`，包含修复后长度才够、重复标记、分界处没有标记而后面有标记的情况。[继承边界定理](ColdRestore.lean)

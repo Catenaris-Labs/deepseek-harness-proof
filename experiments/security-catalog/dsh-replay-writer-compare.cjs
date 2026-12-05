@@ -1,0 +1,202 @@
+// Run the stock request binder, event translator, assistant stream, step settlement,
+// Session.append, stock restore and replay importer on synthetic SDK events.
+const assert = require("node:assert/strict");
+const {createHash,randomUUID,randomBytes} = require("node:crypto");
+const [compiler,dsh,out] = process.argv.slice(2);
+const {file,methods,load,declarations} = require("./source-fixture.cjs")(compiler,dsh);
+const native = require("./pinned-image-module.cjs")(compiler,dsh);
+const {oracle} = require("./oracle.cjs");
+
+const fixture=require("./session-format-fixture.cjs")(compiler,dsh);
+const {Session,session,stockProjections,format,zstd}=fixture;
+const fs=require("node:fs/promises"),path=require("node:path");
+const reader=require("./cold-reader-fixture.cjs")(compiler,dsh,fixture);
+const Disk=methods(file("session/session-persistence-jsonl/src/index.ts"),
+  ["persistBatch","materialize","materializePosix","syncDirPosix","writeSyncedTempFile",
+   "encodeMaterialization","encodeEventBatch","appendLines","rollbackAppend"],
+  {...format,...zstd,...fs,dirname:path.dirname,randomBytes});
+async function reopen(header,rows){
+  const root=await fs.mkdtemp(path.join(out,"writer-journal-"));
+  const compression=histories%2===0?"none":"zstd";
+  try{
+    const disk=Object.assign(new Disk(),{root,compression,coldLogMemo:new Map(),tracker:{materialized(){}},
+      ensureRootEncoding:async()=>{},rejectExistingLog:async()=>{},rejectOppositeArtifact:async()=>{}});
+    await disk.persistBatch(header,rows.slice(0,-1),false,0);
+    await disk.persistBatch(header,rows.slice(-1),true,0);
+    const cold=await reader(root,compression).readStoredLog(format.logPath(root,header.cwd,header.id,compression),header.id);
+    assert.deepEqual(cold.events,rows);
+    return Session.fromRestore(header.id,cold.events,cold.meta,cold.inheritedEventCount,cold.eventState,stockProjections);
+  }finally{await fs.rm(root,{recursive:true,force:true});}
+}
+const dir="llm/llm-pi-ai/src/";
+class LlmError extends Error {
+  constructor(msg,code){super(msg);this.code=code;}
+  static fromFailure(f){return new LlmError(f.message,f.code);}
+}
+const util=native("util/values/src/index.ts","deepFreeze,snapshotJsonValue,assertNever");
+const brandString=s=>s;
+const {createAssistantMessage}=native("llm/llm/src/message.ts","createAssistantMessage",{...util,brandString,randomUUID});
+const {BlockAssembler}=native("llm/llm/src/assembler.ts","BlockAssembler",{...util,brandString,createAssistantMessage});
+const {AssistantStreamAccumulator}=native("llm/llm/src/assistant-stream.ts","AssistantStreamAccumulator",{...util,BlockAssembler});
+const {AssistantStreamAttempt}=native("core/agent-loop/src/assistant-stream.ts","AssistantStreamAttempt",{brandString,BlockAssembler,AssistantStreamAccumulator});
+const {toPiReplayState,toPiAssistant}=native(dir+"replay.ts","toPiReplayState,toPiAssistant",{LlmError});
+const {toStreamChunks}=native(dir+"stream.ts","toStreamChunks",{toPiReplayState,LlmError,brandString,
+  isContextOverflow:()=>false,isContextWindowExceededError:()=>false,isQuotaExceededError:()=>false,EMPTY_RESPONSE_CODE:"EMPTY_RESPONSE"});
+const hashes=new Map();
+function recordHash(algorithm){
+  const actual=createHash(algorithm),parts=[];
+  return {update(s){actual.update(s);parts.push(s);return this;},digest(encoding){
+    const digest=actual.digest(encoding);hashes.set(parts.join(""),digest);return digest;
+  }};
+}
+const {bindThinkingToPrefix}=native(dir+"prefix-binding.ts","bindThinkingToPrefix",{createHash:recordHash});
+const duplicateToolCallError=load(declarations(file("core/tools/src/executor.ts"),["duplicateToolCallError"]),"duplicateToolCallError",{LlmError});
+const Agent=methods(file("core/agent-loop/src/agent.ts"),["step"],{AssistantStreamAttempt,duplicateToolCallError,createAssistantMessage,
+  renderPrompt:()=>"",assembleContextFor:()=>({}),renderContextSections:()=>[],LlmError});
+const usage={input:1,output:2,totalTokens:3,cacheRead:0,cacheWrite:0};
+const text={type:"text",text:"visible",textSignature:"text.sig"};
+const think={type:"thinking",thinking:"thought",thinkingSignature:"think.sig",redacted:false};
+const tool={type:"toolCall",id:"id-1",name:"lookup",arguments:{},namespace:"scope",thoughtSignature:"call.sig"};
+const base=[text,tool,think];
+const defs=["open DshReplayWriter DshWriterSource DshReplayEnvelope DshThinkingPrefix PiBody"];
+const check=oracle(out,"DshWriterObservations","DshReplayWriter",defs);
+const q=JSON.stringify;
+function lean(v){
+  if(v===null)return "Value.null";
+  if(v===undefined)return "Value.undef";
+  if(typeof v==="string")return "(.str "+q(v)+")";
+  if(typeof v==="number")return "(.num "+v+")";
+  if(typeof v==="boolean")return "(.bool "+v+")";
+  if(Array.isArray(v))return "(.arr "+list(v)+")";
+  return "(.obj ["+Object.entries(v).map(([k,x])=>"("+q(k)+","+lean(x)+")").join(",")+"])";
+}
+const list=xs=>"["+xs.map(lean).join(",")+"]";
+function digestTable(name,entries){
+  const key=input=>input.split("\0").map(q).join(" ++ String.singleton (Char.ofNat 0) ++ ");
+  defs.push("private def "+name+" (s : String) := ((["+entries.map(([input,digest])=>"("+key(input)+","+q(digest)+")").join(",")+"] : List (String × String)).lookup s).getD "+q(""));
+}
+const opt=s=>s===undefined?"none":"(some "+q(s)+")";
+function block(b,bad){
+  if(b.type==="text")return {type:"text",text:b.text};
+  if(b.type==="thinking")return {type:"reasoning",text:b.thinking};
+  return {type:"tool-call",id:b.id,name:b.name,arguments:bad?"":JSON.stringify(b.arguments)};
+}
+function* streamBlocks(bs,bad){
+  for(const [i,b] of bs.entries()){
+    if(b.type==="toolCall"){
+      yield {type:"toolcall_start",contentIndex:i,partial:{content:bs}};
+      yield {type:"toolcall_delta",contentIndex:i,delta:bad?"":"{}"};
+      yield {type:"toolcall_end",contentIndex:i,toolCall:{...b,...bad?{argumentsError:"invalid"}:{}}};
+    }else{
+      yield {type:b.type+"_end",contentIndex:i,content:b.text??b.thinking};
+    }
+  }
+}
+let histories=0,messages=0,attempts=0,restored=0;
+async function observe(options={}){
+  const {bs=base,final=bs,stop="toolUse",route="anthropic-messages",terminal="done",bad=false,
+    cancel,sourceModel="alias",sourceProvider="local",system="writer fixture"}=options;
+  const requested=Object.hasOwn(options,"requested")?options.requested:"alias";
+  const ctx={systemPrompt:system,messages:[{role:"user",content:"question"}]};
+  hashes.clear();
+  const sent=bindThinkingToPrefix(ctx,route,new Map(),false,()=>{});
+  const m={api:route,model:"upstream-model",provider:"local",responseModel:"native-revision",responseId:"id",providerThinkingLevel:"high",
+    stopReason:stop,content:final,usage};
+  if(options.minimal){delete m.responseId;delete m.responseModel;delete m.providerThinkingLevel;}
+  const abort=new AbortController(), id="writer-"+histories;
+  const h={id,cwd:"/fixture",createdAt:0,isSeeded:false,version:session.SESSION_FORMAT_VERSION};
+  const open=seed=>Session.fromRestore(id,seed,h,0,"detached",stockProjections);
+  const current=open([]),records=[],chunks=[];
+  current.append("turn/start",{turn:1});
+  current.append("step/start",{turn:1,step:1});
+  async function* events(){
+    yield* streamBlocks(bs,bad);
+    if(cancel==="before"){abort.abort();throw abort.signal.reason;}
+    if(terminal==="done")yield {type:"done",message:m};
+    if(terminal==="error")yield {type:"error",error:m};
+  }
+  const agent=Object.assign(new Agent(),{phase:{kind:"running",turn:1,step:1,abort},assistantAttemptCounter:0,assistantStreamRevision:0,
+    session:{id,surface:current.surface,append(...args){const event=current.append(...args);records.push(event);return event;}},
+    prepareRequest:()=>({config:{},preparedCall:{toolUpdate:"native",stream:()=>toStreamChunks(events(),undefined,abort.signal,requested,sent.digest)}}),
+    loopCtx:{systemPrompt:{refreshContext:()=>({})},agentLoop:{config:{maxParallelToolCalls:{get:()=>1}}},
+      tools:{execute:()=>({concluded:true,additionalContexts:[]})}},runtimeContext:{project:()=>undefined},systemPrompt:{project:()=>[]},
+    buildRequest:()=>({provider:sourceProvider,model:sourceModel}),dispatch:{waterfall:()=>undefined,emit(_name,{frame}){
+      if(frame.type==="chunk"){chunks.push(frame.chunk);if(cancel==="after"&&frame.chunk.type==="finish")abort.abort();}
+    }}});
+  let error;
+  try{await agent.step({messages:[],assembly:{tools:[]},selection:{}},new Map());}catch(e){error=e;}
+  assert.equal(records.length,1,error?.stack);
+  const event=records[0]; assert.ok(["assistant/message","assistant/attempt"].includes(event.type));
+  const actualMessage=event.type==="assistant/message";
+  if(actualMessage)messages++;else attempts++;
+  const head="dw"+histories++, asm=bs.map(b=>block(b,bad)), part=asm.filter(b=>["text","reasoning"].includes(b.type)&&b.text.trim());
+  const finish=chunks.find(c=>c.type==="finish"),kind=finish?.reason.kind??"stop";
+  const delivered=terminal==="done"&&cancel!=="before", duplicate=kind!=="max-tokens"&&new Set(bs.filter(b=>b.type==="toolCall").map(b=>b.id)).size<bs.filter(b=>b.type==="toolCall").length;
+  const exit=cancel?"interrupted":(!finish?"failed":"complete");
+  const checkBody=(xs)=>"("+xs+").map jsText";
+  defs.push("private def "+head+"Msg : Value := "+lean(m));
+  const hash=head+"Hash", request=head+"Request";
+  digestTable(hash,[...hashes]);
+  defs.push("private def "+request+" := bindPrefix "+hash+" (fun _ => none) "+q(route)+" false "+lean({systemPrompt:system})+" [⟨0,"+lean(ctx.messages[0])+"⟩]");
+  check.observe("("+request+".digest == "+opt(sent.digest)+")",true);
+  const args=q(kind)+" "+list(asm)+" "+head+"Msg "+opt(requested)+" "+request+".digest";
+  const c="(carries "+delivered+" "+bad+" "+head+"Msg)";
+  const raw=head+"Raw";
+  defs.push("private def "+raw+" := written "+args+" "+c);
+  check.observe(c,finish?.replayState!==undefined);
+  if(finish?.replayState){
+    check.observe("jsText (envelope (header "+head+"Msg (requestedModel "+head+"Msg "+opt(requested)+") "+opt(sent.digest)+") (marks "+head+"Msg))",q(finish.replayState));
+  }
+  const count=asm.length===final.length;
+  const call="journal ."+exit+" "+q(kind)+" "+duplicate+" "+list(asm)+" "+list(part)+" "+head+"Msg "+opt(requested)+" "+request+".digest "+delivered+" "+bad;
+  defs.push("private def "+head+"Event := "+call);
+  check.observe(head+"Event.isSome",actualMessage);
+  const cold=await reopen(h,current.snapshotEvents());
+  const finishRow=cold.eventAt(event.seq).data.stream.find(r=>r.type==="chunk"&&r.chunk.type==="finish");
+  const logged=finishRow?.chunk.replayState;
+  assert.deepEqual(logged,finish?.replayState);
+  check.observe("(if "+c+" then jsText (envelope (header "+head+"Msg (requestedModel "+head+"Msg "+opt(requested)+") "+request+".digest) (marks "+head+"Msg)) else "+q("null")+")",q(logged??null));
+  if(actualMessage){
+    const committed=event.data.message,meta=committed.source.replayState;
+    check.observe(checkBody("("+head+"Event.map Prod.fst).getD []")+" == "+JSON.stringify(committed.content.map(x=>q(x))),true);
+    check.observe("jsText "+raw,q(meta??null));
+    const recovered=cold.deriveMessages();
+    if(committed.content.length){
+      assert.equal(recovered.length,1);
+      const table=new Map(),notices=[],saved=recovered[0],sdk=toPiAssistant(saved,s=>notices.push(s),table);
+      const d=table.get(sdk);
+      const parse='(fun _ => Value.obj [])', str='(fun v => stringVal v)';
+      const post="(run "+str+" "+parse+" "+lean({provider:sourceProvider,model:sourceModel})+" "+list(saved.content)+" "+raw+")";
+      check.observe("("+post+".digest == "+opt(d)+")",true);
+      check.observe(post+".diagnostic",notices.length>0);
+      for(const [i,nextSystem,manual] of [[0,system,false],[1,system+" edited",false],[2,system+" edited",true]]){
+        const nextHash=head+"NextHash"+i, handoff=head+"Hand"+i;
+        const tail={role:"toolResult",content:[]};
+        hashes.clear();
+        const next=bindThinkingToPrefix({systemPrompt:nextSystem,messages:[ctx.messages[0],sdk,tail]},route,table,manual,()=>{});
+        // The assistant decision reads the two preceding hashes. Its own hash and
+        // the final tool result are outside the observed SDK-message position.
+        digestTable(nextHash,[...hashes].slice(0,2));
+        defs.push("private def "+handoff+" := bindPrefix "+nextHash+" (record (fun _ => none) 1 "+post+".digest) "+q(route)+" "+manual+" "+
+          lean({systemPrompt:nextSystem})+" [⟨0,"+lean(ctx.messages[0])+"⟩,⟨1,"+post+".message.getD .undef⟩,⟨2,"+lean(tail)+"⟩]");
+        check.observe("("+handoff+".sent[1]?.map jsText == some "+q(q(next.context.messages[1]))+")",true);
+      }
+      restored++;
+    }else assert.deepEqual(recovered,[]);
+    assert.equal(meta!==undefined,count&&finish?.replayState!==undefined);
+  }
+}
+async function main(){
+  for(const options of [{},{stop:"length"},{bs:[tool],stop:"length"},{bs:[text],final:[]},{bs:[text],final:[think]},
+    {bs:[text],stop:"stop",sourceModel:"other"},{route:"openai-responses"},{system:"changed"},
+    {bad:true},{bad:true,stop:"length"},{bs:[tool,tool]},{bs:[tool,tool],stop:"length"},
+    {terminal:"error",stop:"aborted"},{terminal:"eof"},{stop:"pending"},{cancel:"before"},
+    {cancel:"after"},{cancel:"after",bs:[think,text],stop:"stop"},{cancel:"after",bs:[tool]},
+    {bs:[{...text,text:"   "}],cancel:"before"},{bs:[],stop:"stop"},{bs:[],stop:"length"},
+    {requested:undefined,sourceModel:"upstream-model",minimal:true,bs:[think],stop:"stop"},
+    {bs:[text,tool,think],cancel:"after",stop:"length"},
+    {bs:[{...text,text:" "},think],cancel:"after",stop:"stop"},
+    {bs:[text,{...text,text:"second"}],final:[{...text,textSignature:"first"},text],stop:"stop"}])await observe(options);
+  console.log(histories+" real step settlements, "+messages+" message events, "+attempts+" attempt events, "+restored+" restored messages, "+histories+" disk reopens, "+check.write()+" observations");
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});

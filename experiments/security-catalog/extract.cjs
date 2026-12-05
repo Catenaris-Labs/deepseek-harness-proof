@@ -1138,3 +1138,7 @@ fs.writeFileSync(path.join(out,"PiDiskProgram.ts"),[
   ...versionTests.map((s,j) => "function "+["pdCurrent","pdNeedsTree","pdNeedsRoles"][j]+
     "(version: number): boolean { return "+s.expression.getText().replace("CURRENT_SESSION_VERSION",piVersion)+"; }")
 ].join("\n")+"\n");
+
+require("./extract-pi-context-secrecy.cjs")({ts,pi,decl,only,
+  program:s=>fs.writeFileSync(path.join(out,"PiSecrecyProgram.ts"),s),
+  layout:s=>fs.writeFileSync(path.join(out,"PiContextText.lean"),s)});

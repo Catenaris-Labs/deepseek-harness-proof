@@ -12,6 +12,6 @@ module.exports = function sessionSource(compiler, pi) {
     assert.equal(defs.length, 1, name);
     return defs[0].getText();
   }).join("\n");
-  const api = load(code, "({buildContextEntries,buildSessionProjection})", helpersEnv);
+  const api = load(code, "({buildContextEntries,buildSessionProjection,sessionEntryToContextMessages})", helpersEnv);
   return { methods, source, api, load, declarations };
 };

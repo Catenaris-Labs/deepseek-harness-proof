@@ -25,6 +25,7 @@ const controller=methods(file("api/session-controller/src/commands.ts"),["hasPro
 const leanList=xs=>"["+xs.join(",")+"]";
 const text=s=>JSON.stringify(s); // JSON escaping is also Lean-compatible for these printable fixture strings.
 let serial=0;
+let rewrite;
 function msg(id,rpcId,kind="user"){
   return {role:"user",id,source:{kind,rpcId},content:[{type:"text",text:"多行\n正文🌲"}]};
 }
@@ -76,7 +77,7 @@ async function scenario(root,compression,seeded) {
   const device=()=>Object.assign(new Disk(),{root,compression,coldLogMemo:new Map()});
   const encoder=device();
   const header=Buffer.from(JSON.stringify(format.toHeaderLine(meta,seeded?cut:undefined))+"\n");
-  const upto=events.length-1;
+  const upto=events.length-(seeded ? 2 : 1);
   const first=Buffer.from(await encoder.encodeMaterialization(meta,cut,events.slice(0,upto)));
   const last=Buffer.from(await encoder.encodeEventBatch(events.slice(upto)));
   const dest=format.generationLogPath(root,meta.cwd,id,4,compression);
@@ -144,6 +145,8 @@ async function scenario(root,compression,seeded) {
       for(const rid of ["P","A","B","D"])audit.observe("summary ("+native+".map Recovery.view) "+L(rid),
         [cold.events.length,cold.inheritedEventCount,committed,reader.hasPromptRequest(view,rid)?1:0]);
     }
+    if (mustSalvage || (bytes.length===1 && !seeded) || (complete && seeded))
+      await rewrite.sample({root,compression,dest,full,cold,device});
   }
   await assert.rejects(device().readStoredLog(dest,"another"),/does not match header id/);
   // Observe byte framing on the actual scanner, including UTF-8 split mid-codepoint.
@@ -163,16 +166,23 @@ async function scenario(root,compression,seeded) {
 }
 (async()=>{
   if(process.argv[5]==="--cold-read"){
-    const [root,dest,id]=process.argv.slice(6);
-    const disk=Object.assign(new Disk(),{root,compression:"zstd",coldLogMemo:new Map()});
+    const [root,dest,id,compression="zstd",detail]=process.argv.slice(6);
+    const disk=Object.assign(new Disk(),{root,compression,coldLogMemo:new Map()});
     const cold=await disk.readStoredLog(dest,id);
     const restored=Session.fromRestore(id,cold.events,cold.meta,cold.inheritedEventCount,cold.eventState);
     const query=new controller();query.promptReceipts=new WeakMap();
+    if(detail==="events"){
+      console.log(JSON.stringify({events:cold.events, known:["fresh0","fresh1"].map(r=>query.hasPromptRequest(restored,r)),
+        inherited:cold.inheritedEventCount,cut:cold.tornTruncateTo,tail:cold.recoveredTail}));
+      return;
+    }
     console.log(JSON.stringify({rows:cold.events.length,known:["P","A","B","D"].map(r=>query.hasPromptRequest(restored,r))}));
     return;
   }
+  rewrite=require("./cold-rewrite-compare.cjs")(compiler,dsh,out,format,zstd);
   const root=await fs.mkdtemp(path.join(out,"physical-log-"));
   try {await recoverableRows();for(const c of ["none","zstd"])for(const seeded of [false,true])await scenario(root,c,seeded);}
   finally{await fs.rm(root,{recursive:true,force:true});}
+  await rewrite.finish();
   console.log("Recorded "+audit.write()+" physical session log observations.");
 })().catch(e=>{console.error(e);process.exitCode=1;});

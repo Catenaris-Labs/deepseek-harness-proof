@@ -91,6 +91,41 @@ theorem strict_entry (s : Setup) (op : Op) (decodeJson : CordisWire.Decode) (typ
   obtain ⟨_,_,_,_,_,arr,v,m,am,_,_,rfl⟩ := (GatewayApply.prepare_iff ..).mp hp
   exact ⟨role,alive,rfl,rfl,rfl,vs,hv,by simpa [GatewayApply.packet,definition,GatewayApply.Definition.schema] using am⟩
 
+/-- The fourth argument observed by the stock invoke body originates in the
+    input's args field and satisfies the recursive wire property. -/
+theorem invoke_payload_origin (s : Setup) (typeId : Nat) (peer : HttpRouting.Peer)
+    (raw : Json) (p : GatewayApply.Prepared) (out : Json)
+    (selected : mounted s .invoke CordisJson.decode typeId)
+    (entered : enter s .invoke peer raw = some p) (observed : p.args[3]? = some (.json out)) :
+    s.tables.role peer = "owner" ∧ CordisJson.Safe out ∧
+      ∃ input, (raw.getObjVal? "args").toOption = some input ∧ CordisJson.decode input = some out := by
+  let op := Op.invoke
+  let r : GatewayApply.Request := ⟨peer,action op,raw⟩
+  obtain ⟨role,_,_,d,values,desc,valid,prepared⟩ := body_owner op s.reg s.source s.tables s.access r
+    s.host p (fun d h => by unfold mounted at selected; rw [selected] at h; cases h; rfl) entered
+  change DescriptorRegistry.resolve s.reg s.source (action .invoke) = some d at desc
+  unfold mounted at selected
+  rw [selected] at desc
+  cases desc
+  let field := CordisWire.parameter "args" "json" false CordisJson.decode
+  obtain ⟨arg,got,slot⟩ := (GatewayApply.applied_arguments _ _ _ prepared).2.2.2.2.1 3 field rfl
+  rw [observed] at slot
+  cases slot
+  have value : HttpRouting.valueAt values "args" = some (some out) := by
+    cases h : HttpRouting.valueAt values "args" with
+    | none => simp [GatewayApply.parameter,field,CordisWire.parameter,h] at got
+    | some v =>
+      cases v <;> simp [GatewayApply.parameter,field,CordisWire.parameter,h] at got
+      simp [got]
+  have kinds : ∀ q ∈ (stockDefinition typeId .invoke).params, q.wire = "args" →
+      q.source = "json" ∧ q.mode = "strict" ∧ ∀ j, q.decode j = (CordisJson.decode j).map some := by
+    intro q mem named
+    simp only [stockDefinition,definition,params,List.mem_cons,List.not_mem_nil,or_false] at mem
+    rcases mem with rfl | rfl | rfl | rfl <;> simp_all [CordisWire.parameter]
+  obtain ⟨input,source,decoded⟩ := HttpRouting.strict_value_origin _ raw values "args" out
+    CordisJson.decode rfl kinds valid value
+  exact ⟨role,CordisJson.output_safe _ _ decoded,input,source,decoded⟩
+
 structure Login where
   existsRoute : Bool
   aborted : Bool

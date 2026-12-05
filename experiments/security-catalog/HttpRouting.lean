@@ -311,9 +311,9 @@ private theorem one_param_fields (raw : Json) (p : Param) (rows : Entries)
       subst rows
       simp
 
-private theorem param_fields (ps : List Param) (raw : Json) (pieces : List Entries)
+private theorem param_field_origin (ps : List Param) (raw : Json) (pieces : List Entries)
     (done : ps.mapM (paramEntries raw) = some pieces) :
-    ∀ kv ∈ pieces.flatten, kv.1 ∈ ps.map Param.wire := by
+    ∀ kv ∈ pieces.flatten, ∃ p ∈ ps, ∃ rows, paramEntries raw p = some rows ∧ kv ∈ rows := by
   induction ps generalizing pieces with
   | nil =>
     change some [] = some pieces at done
@@ -330,8 +330,9 @@ private theorem param_fields (ps : List Param) (raw : Json) (pieces : List Entri
         subst pieces
         intro kv member
         rcases List.mem_append.mp member with left | right
-        · exact List.mem_cons.mpr (Or.inl (one_param_fields _ _ _ hx kv left))
-        · exact List.mem_cons.mpr (Or.inr (ih _ ht kv right))
+        · exact ⟨p,by simp,head,hx,left⟩
+        · obtain ⟨q,hq,rows,source,mem⟩ := ih _ ht kv right
+          exact ⟨q,List.mem_cons_of_mem _ hq,rows,source,mem⟩
 
 theorem validated_fields_declared (d : Descriptor) (raw : Json) (rows : Entries)
     (ok : validate d raw = some rows) : ∀ kv ∈ rows, kv.1 ∈ expectedKeys d := by
@@ -351,7 +352,45 @@ theorem validated_fields_declared (d : Descriptor) (raw : Json) (rows : Entries)
         · obtain ⟨key,keyMem,eq⟩ := List.mem_map.mp ctx
           subst kv
           exact List.mem_append_left _ keyMem
-        · exact List.mem_append_right _ (param_fields _ _ _ hp kv param)
+        · obtain ⟨p,member,rs,projected,mem⟩ := param_field_origin _ _ _ hp kv param
+          exact List.mem_append_right _ (List.mem_map.mpr ⟨p,member,(one_param_fields _ _ _ projected kv mem).symm⟩)
+
+/-- Follow a decoded JSON field through ordered Object.fromEntries to the raw
+    request. Every descriptor entry for this wire must use the indicated codec. -/
+theorem strict_value_origin (d : Descriptor) (raw : Json) (values : Entries) (key : String)
+    (output : Json) (codec : Json → Option Json) (direct : d.contextKey = none)
+    (kind : ∀ p ∈ d.params, p.wire = key → p.source = "json" ∧ p.mode = "strict" ∧
+      ∀ j, p.decode j = (codec j).map some)
+    (valid : validate d raw = some values) (field : valueAt values key = some (some output)) :
+    ∃ input, (raw.getObjVal? key).toOption = some input ∧ codec input = some output := by
+  obtain ⟨pair,found,snd⟩ := Option.map_eq_some_iff.mp field
+  have name : pair.1 = key := by simpa using List.find?_some found
+  have member := List.mem_reverse.mp (List.mem_of_find?_eq_some found)
+  cases ho : raw.getObj?.toOption with
+  | none => simp [validate,ho] at valid
+  | some obj =>
+    cases hk : keysOK d obj.keys with
+    | false => simp [validate,ho,hk] at valid
+    | true =>
+      cases hp : d.params.mapM (paramEntries raw) with
+      | none => simp [validate,ho,hp] at valid
+      | some parts =>
+        simp [validate,ho,hk,hp,direct] at valid
+        subst values
+        obtain ⟨p,hp,rows,projected,atRow⟩ := param_field_origin _ _ _ hp pair member
+        have wire := (one_param_fields _ _ _ projected pair atRow).symm.trans name
+        obtain ⟨json,strict,decoder⟩ := kind p hp wire
+        cases hi : (raw.getObjVal? key).toOption with
+        | none =>
+          simp [paramEntries,wire,hi] at projected
+          subst rows
+          simp at atRow
+        | some input =>
+          cases hc : codec input <;>
+            simp [paramEntries,wire,hi,json,strict,Pure.httpStrictCodec,decoder,hc] at projected
+          subst rows
+          simp at atRow
+          exact ⟨input,rfl,by grind⟩
 
 structure Checked where
   action : String

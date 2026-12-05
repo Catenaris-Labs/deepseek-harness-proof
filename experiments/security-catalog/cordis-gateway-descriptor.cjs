@@ -1,11 +1,22 @@
 // Emit Lean argument decoders and Gateway definitions from the strict descriptor
-// instances used by DSH. Only the recursive JsonValue leaf is a codec parameter.
+// instances used by DSH, including the recursive JsonValue schema graph.
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
 const generatedHost=require("./generated-package-host.cjs");
 const {literal:q}=require("./oracle.cjs");
 module.exports=function emit(root,out,verifyWhole=false) {
+  const deps = require("node:module").createRequire(path.resolve(
+    process.env.DSH_TYPERT_PROJECT || path.join(root,"packages/typert/generator"), "package.json"));
+  const zodRoot = path.dirname(deps.resolve((process.env.DSH_ZOD_ROOT || "zod")+"/package.json"));
+  const hashes = {
+    "schemas.cjs": "7e35563b275bcc457a6d8ae0f5e1354b3c499ddd38401439f16bed1b8f357e41",
+    "util.cjs": "c7fd0ee0303e7344463692d0936d59c982ed28bb1b73dbd97d2b887ae15d80f1"
+  };
+  for (const [file, hash] of Object.entries(hashes)) {
+    const bytes = fs.readFileSync(path.join(zodRoot,"v4/core",file));
+    assert.equal(require("node:crypto").createHash("sha256").update(bytes).digest("hex"),hash,file);
+  }
   const base="packages/extensions/cordis-host-runner/";
   const name="@deepseek-ai/dsh-cordis-host-runner";
   const host=generatedHost(root,name,["package.json","tsconfig.json","src/index.ts","src/types.ts"].map(p=>base+p),
@@ -39,12 +50,24 @@ module.exports=function emit(root,out,verifyWhole=false) {
         const union=d.getter()._zod.def;
         assert.equal(union.type,"union");
         assert.deepEqual(union.options.map(s=>s._zod.def.type),["string","number","boolean","null","array","record"]);
+        const [text, number, bool, nil, array, record] = union.options;
+        for (const node of [s, d.getter(), text, number, bool, nil, array, record, record._zod.def.keyType]) {
+          assert.ok(!node._zod.def.coerce && !node._zod.def.checks?.length);
+        }
+        // A described lazy schema can be a wrapper around the same getter.
+        const child = array._zod.def.element;
+        assert.equal(child, record._zod.def.valueType);
+        assert.equal(child._zod.def.type, "lazy");
+        assert.equal(child._zod.def.getter, d.getter);
+        assert.ok(!child._zod.def.checks?.length);
+        assert.deepEqual(record._zod.def.keyType._zod.def, {type: "string"});
+        assert.equal(record._zod.def.mode, undefined);
         return "recursiveJson";
       }
       default:throw Error("Unexpected Cordis wire codec "+d.type);
     }
   }
-  const rows=["import CordisWire","namespace HarnessSecurity.GeneratedCordisGateway","open Lean CordisWire",
+  const rows=["import CordisWire","import CordisJson","namespace HarnessSecurity.GeneratedCordisGateway","open Lean CordisWire",
     "inductive Op | "+ops.join(" | ")+" deriving DecidableEq, Repr",
     "def member : Op → String",...ops.map(k=>"  | ."+k+" => "+q(k)),
     'def action (op : Op) := "dynamicCordisRunner/" ++ member op',
@@ -71,6 +94,7 @@ module.exports=function emit(root,out,verifyWhole=false) {
     "def definition (recursiveJson : Decode) (typeId : Nat) (op : Op) : GatewayApply.Definition :=",
     '  ⟨params recursiveJson op,"dynamicCordisRunner","dynamicCordisRunner",member op,none,false,false,none,',
     '    fun p => if hasAgent op && p.wire == "agentId" then some (agentLookup typeId) else none⟩',
+    "def stockDefinition := definition CordisJson.decode",
     "end HarnessSecurity.GeneratedCordisGateway","");
   fs.writeFileSync(path.join(out,"GeneratedCordisGateway.lean"),rows.join("\n"));
   return descriptors;

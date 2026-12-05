@@ -33,7 +33,7 @@ const defs=[
   'private def access (live : Bool) : HttpRouting.Access := ⟨fun _ => live,fun _ => none,fun _ _ => [],fun _ _ => true,fun _ _ _ _ => none⟩',
   'private def lookupHost (ok : Bool) : GatewayApply.Host := ⟨1,fun _ => none,fun _ => some ⟨"agentId",1,fun j => if ok && j == some (.str "session") then some 17 else none⟩, fun _ k => some ⟨true,true,k,true,"dynamicCordisRunner"⟩, fun _ _ => 1,fun _ _ _ _ => some 1,fun _ _ => some 1⟩',
   'private def run (op : Op) (strict owner live provider withdrawn : Bool) (raw : Json) := Id.run do',
-  '  let d := if strict then definition some 1 op else reflected some 1 op',
+  '  let d := if strict then stockDefinition 1 op else reflected CordisJson.decode 1 op',
   '  let row : DescriptorRegistry.Descriptor GatewayApply.Definition := ⟨action op,"id",d,true⟩',
   '  let base := if strict || withdrawn then DescriptorRegistry.step {} (.register 0 [row]) else {}',
   '  let reg := if withdrawn then DescriptorRegistry.step base (.withdraw 0 [row]) else base',
@@ -57,7 +57,7 @@ function argumentsFor(d) {
   }
   return result;
 }
-async function scenario(d,strict,owner,flag,args) {
+async function scenario(d,strict,owner,flag,args,wireText) {
   const isSettle=d.method==="resolveRequestRun";
   const runner=new Runner(), g=new Gateway(), pol=new Policy(), selected=[];
   runner.registry=new Registry();
@@ -114,7 +114,7 @@ async function scenario(d,strict,owner,flag,args) {
     }catch(e){if(!(e instanceof TypertGatewayError) && !(e instanceof RemoteError))throw e;}
   }
   if(!owner || withdrawn)assert.equal(lookups,0);
-  const term="run ."+d.method+" "+[strict,owner,flag!=="closed",provider,withdrawn].join(" ")+" (readJson "+q(JSON.stringify(args))+")";
+  const term="run ."+d.method+" "+[strict,owner,flag!=="closed",provider,withdrawn].join(" ")+" (readJson "+q(wireText ?? JSON.stringify(args))+")";
   audit.observe("("+term+").map packetView == "+(selected.length?"some (readJson "+q(JSON.stringify(selected[0]))+")":"none"),true);
   if(flag==="commit"){
     const inputs='(fun k => if k = "ticket" then some ⟨"plugin","pkg","run","run",true⟩ else none) (fun k => if k = "plugin" then some ⟨⟨"run","pkg"⟩,some "ticket"⟩ else none)';
@@ -139,7 +139,47 @@ async function scenario(d,strict,owner,flag,args) {
       for(const r of [{ok:false,reason:"rejected"},{ok:false,reason:"client-half-failed",startedHere:false},
           {ok:true,pluginRunId:"run",waitingFor:[false]},{ok:"true",pluginRunId:"run"}])await scenario(d,strict,true,"resolution",{...args,resolution:r});
     }
+    if (["invoke","resolveInspectQuery","syncInspectManifest"].includes(d.method)) {
+      if (strict) {
+        const makeWire = value => {
+          if (d.method === "invoke") return {...args,args:value};
+          if (d.method === "resolveInspectQuery") return {...args,resolution:{ok:true,data:value}};
+          const manifest = structuredClone(args);
+          manifest.providers[0].methods[0].inputSchema = value;
+          return manifest;
+        };
+        // Preserve the original token through JS parsing and the Lean fixture.
+        for (const token of ["1e309", "9007199254740993"]) {
+          const wire = JSON.stringify(makeWire(["NUMERIC_TOKEN"])).replace('"NUMERIC_TOKEN"', token);
+          await scenario(d,strict,true,"numeric",JSON.parse(wire),wire);
+        }
+      }
+      const nested = JSON.parse('[{"nested":[{"__proto__":1,"ordinary":null}],"constructor":2,"":true},[]]');
+      if (d.method === "invoke") await scenario(d,strict,true,"recursive",{...args,args:nested});
+      if (d.method === "resolveInspectQuery") await scenario(d,strict,true,"recursive",{...args,resolution:{ok:true,data:nested}});
+      if (d.method === "syncInspectManifest") {
+        const manifest = structuredClone(args);
+        manifest.providers[0].methods[0].inputSchema = nested;
+        manifest.providers[0].methods[0].outputSchema = {output:nested};
+        await scenario(d,strict,true,"recursive",manifest);
+      }
+    }
     if(d.method==="runHostHalf")await scenario(d,strict,true,"direct",{...args,requestId:null});
+  }
+  // JSON.stringify would turn an overflow into null. Retain the input decimal
+  // text for Lean and pass the JS parser's actual value to the generated codec.
+  const codec = descriptors.find(d => d.method === "invoke").parameters.find(p => p.wire === "args").codec.create();
+  const threshold = (2n ** 1024n) - (2n ** 970n);
+  for (const wire of [
+    "null","false",'""',"[]","{}", "0","-1.25","1.7976931348623157e308","5e-324",
+    "1e309","-1e309", String(threshold), String(-threshold), String(threshold-1n), String(1n-threshold),
+    "9007199254740993","-2e-500","0.100000000000000005", "[0,1e309]",
+    '{"nested":[{"n":-1e309}]}','{"__proto__":1e309,"kept":3}',
+    '{"a":[{"__proto__":0,"constructor":2}],"toString":true}', '{"0":[],"":null}'
+  ]) {
+    const parsed = codec.safeParse(JSON.parse(wire));
+    const actual = parsed.success ? "some (readJson "+q(JSON.stringify(parsed.data))+")" : "none";
+    audit.observe("CordisJson.decode (readJson "+q(wire)+") == "+actual,true);
   }
   console.log("Cordis gateway:",audit.write(),"source comparisons for",descriptors.length,"methods");
 })().catch(e=>{console.error(e);process.exitCode=1;});

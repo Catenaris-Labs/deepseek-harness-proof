@@ -33,7 +33,7 @@ DSH 选择原装 `dsh web`（base + web-app），Pi 选择原装本地 coding ag
 
 以下每格先写 Lean 已检查的具体结论，再写原规格距离端到端证明还缺什么。“不适用”仅指所选部署没有该角色或机制。源码与 Lean 之间依赖经过版本校验的 AST 投影。较早实验中对补丁版本成立的结论未计入这份表。[新增定理与源码索引](../experiments/security-catalog/README.md) · [已有 P1 定理](../experiments/permission-entry/PermissionProof.lean)
 
-DSH 默认 Web 的动态插件入口另有一条贯穿 P1 和 P2 的定理。对 Cordis runner 的 12 个 RPC，只有有效的 owner 连接能通过网关进入方法。在严格描述符已挂载的前提下，可以继续追溯该连接使用的浏览器或 API 凭据。对于成功的请求结算，Host 按请求 ID 找到登记，并只提交与答复运行 ID 对应的活跃运行的包。这个结论允许持有效凭据的程序发出请求，人的审批意图仍是外部前提。[默认网关与结算定理](../experiments/security-catalog/CordisGateway.lean)
+DSH 默认 Web 的动态插件入口另有一条贯穿 P1 和 P2 的定理。对 Cordis runner 的 12 个 RPC，只有有效的 owner 连接能通过网关进入方法。在严格描述符已挂载的前提下，可以继续追溯该连接使用的浏览器或 API 凭据。在严格 invoke 入口，服务实收的第四个 JSON 参数可追溯到同一请求的 args 字段经过递归解码后的值。对于成功的请求结算，Host 按请求 ID 找到登记，并只提交与答复运行 ID 对应的活跃运行的包。这个结论允许持有效凭据的程序发出请求，人的审批意图仍是外部前提。[默认网关与结算定理](../experiments/security-catalog/CordisGateway.lean)
 
 | 性质 | DSH | Pi |
 |---|---|---|

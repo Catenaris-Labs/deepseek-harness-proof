@@ -28,7 +28,9 @@
 
 默认 Web 的 Cordis runner 暴露 12 个普通 RPC 方法。Typert 从固定 TypeScript 包生成严格描述符，提取器将方法名、参数顺序、解码规则和 Agent 查找信息写入 Lean。对这组方法，默认组合中没有为其他角色直接注册可放行的策略。网关模型证明，每次成功进入方法都要求调用连接仍有效且角色为 owner。严格描述符已挂载时，还能把实际调用者追溯到浏览器凭据或 API 凭据对应的连接，并把传给服务的参数追溯到请求。对于 resolveRequestRun，成功结算必须有对应请求，且答复的运行 ID 等于该插件当前的运行 ID，提交的是该运行的包。owner 描述持凭据连接的权限；人的点击意图仍由界面和浏览器环境决定。[网关定理](CordisGateway.lean)
 
-源码对照运行严格描述符和装饰器反射两条路径，核对 12 个反射签名，再比较方法实际收到的参数、拒绝和结算结果。四个审批相关方法的严格参数解码均已展开。invoke、resolveInspectQuery、syncInspectManifest 中的递归 JsonValue 解码作为模型参数；对这些方法的 owner 定理对任意该参数均成立。差分使用进程内连接、测试提供的 Agent 查询结果和服务上下文，并实际调用请求结算方法。[描述符提取](cordis-gateway-descriptor.cjs) · [源码对照](cordis-gateway-compare.cjs)
+源码对照运行严格描述符和装饰器反射两条路径，核对 12 个反射签名，再比较方法实际收到的参数、拒绝和结算结果。固定描述符将 invoke、resolveInspectQuery、syncInspectManifest 的递归 JsonValue 接到具体 Lean 解码器。提取器核对 Typert 生成的 Zod 分支和数组、记录指回同一递归规则的关系。Lean 对有限 JSON 值逐层解码，数组保持元素顺序，对象仅跳过名为 `__proto__` 的字段，数值沿用仓库的 binary64 舍入和十进制输出模型。对已挂载的严格 invoke，若服务实收的第四个参数是 JSON 值，就能从其值追溯到请求的 args 字段，并证明输出中的各层对象和数字符合上述约束。该定理描述正常执行的有限 JSON 输入；JavaScript 引擎调用栈耗尽属于运行环境边界。反射调用采用单独的源码路径。[递归解码定理](CordisJson.lean) · [服务参数溯源](CordisGateway.lean)
+
+差分使用进程内连接、测试提供的 Agent 查询结果和服务上下文，并实际调用请求结算方法。[描述符提取](cordis-gateway-descriptor.cjs) · [源码对照](cordis-gateway-compare.cjs)
 
 对通过 guardedPlugin 交给 Host 半部的原始 tools 接口，两种标准读取方式均得到同一个工具视图。其自有方法为 register、schemas 和 get。注册时先检查普通记录和动态工具标记，再使用这次 apply 的上下文交给实际工具服务；额外的注册选项不会转交。`live_registration_origin` 给出任意有限调用和释放历史中仍存活的注册所对应的调用位置、上下文和释放令牌。`other_scopes_preserve_slot` 证明其他作用域的直接工具调用保留这个槽位。`lookup_scoped` 将查询成功返回的元数据追溯到该上下文可见的定义。工具实现的身份可以独立更换。这里的作用域是运行插件的 Host 上下文；用户请求的会话归属另由 run 检查。[工具注册与查询](DynamicTools.lean)
 

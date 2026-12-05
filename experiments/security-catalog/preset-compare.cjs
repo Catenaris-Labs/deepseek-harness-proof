@@ -29,14 +29,18 @@ const tagged = e=>[e.type,e.data.preset ?? e.data.mode ?? e.data.policy ?? ""];
 const termState = s=>"⟨"+[option(s.preset),option(s.sandbox),option(s.approval),s.seeded].join(",")+"⟩";
 const eventWire = "fun (e : HarnessSecurity.Presets.Event) => match e with | .preset n => #[\"permission/preset\",n] | .sandbox m => #[\"sandbox/mode\",m] "+
   "| .policy p => #[\"approval/policy\",p] | .endSeed => #[\"session/end-seed\",\"\"] | .unrelated => #[\"other\",\"\"]";
-function fixture(start,auto,admit,limit,live=true) {
+function fixture(start,auto,admit,limit,live=true,subject) {
   const service=new Preset(), rows=[];
   let state=start;
-  const session={id:"target",append(type,data) {
+  const session=subject ?? {id:"target"};
+  const original=session.append;
+  session.append=function(type,data) {
     if(rows.length===limit) throw Error("fixture append refused");
+    const result=original?.call(this,type,data);
     rows.push({session:this.id,type,data});
     state=applyPermissionEvent(state,{type,data});
-  }};
+    return result;
+  };
   service.presets=entries;
   service.autoAdmit=auto ? ()=>{if(!admit) throw Error("fixture auto gate");} : undefined;
   service.permissionProjectionHandle={stateOf:()=>state};
@@ -44,7 +48,7 @@ function fixture(start,auto,admit,limit,live=true) {
   service.ctx={shell:{sandboxMode:defaults.sandbox},approval:{config:{policy:defaults.approval}},
     sessions:{get:sid=>sid===session.id && live ? session : undefined}};
   Object.defineProperty(service,"names",{configurable:true,get:()=>Object.keys(entries)});
-  return {service,rows,session,state:()=>state};
+  return {service,rows,session,state:()=>state,release:()=>{if (subject) session.append=original;}};
 }
 function checkPin(start,auto,admit) {
   const f=fixture(start,auto,admit,Infinity);
@@ -54,11 +58,12 @@ function checkPin(start,auto,admit) {
   const term=lean+"pin "+catalog+" "+auto+" "+admit+" "+bundle(defaults)+' "workspace-write" '+termState(start);
   observe.observe("("+term+" |>.map ("+eventWire+")).toArray",f.rows.map(tagged));
 }
-async function checkSet({target,rule="allow",owner=false,live=true,auto=true,admit=true,limit=3,start=initial}) {
-  const f=fixture(start,auto,admit,limit,live);
+async function checkSet({target,rule="allow",owner=false,live=true,auto=true,admit=true,limit=3,start=initial,subject}) {
+  const f=fixture(start,auto,admit,limit,live,subject);
+  const sid=f.session.id;
   const action="permissionPresets/set";
   const gw=new Gateway(),pol=new Policy(),principal={kind:owner?"owner":"member"};
-  const resourceId=rule==="otherSession"?"elsewhere":"target";
+  const resourceId=rule==="otherSession"?"elsewhere":sid;
   const registered=rule!=="noPolicy";
   const decisions={kind:"session",id:resourceId};
   const condition=rule==="readOnly" ? ({args})=>({kind:args.request.preset==="read-only" ? "allow":"deny",reason:"fixture"}) : undefined;
@@ -74,16 +79,17 @@ async function checkSet({target,rule="allow",owner=false,live=true,auto=true,adm
   gw.resolveParameter=async(p,args)=>args[p.wire];
   gw.ctx={typert:{resources:{entries:()=>[{kind:"workspace",field:"workspaceId"},{kind:"session",resolve:resolveSessionResource}]}},
     remoteAccess:pol};
-  const req={sessionId:"target",preset:target};
+  const req={sessionId:sid,preset:target};
   const success=await gw.invoke({namespace:descriptor.namespace,method:"set",args:{request:req},
-    peer:{principal},signal:new AbortController().signal}).then(value=>({value}),e=>({error:e}));
+    peer:{principal},signal:new AbortController().signal}).then(value=>({value}),e=>({error:e})).finally(f.release);
   if(success.error) assert.ok(["gateway/bad-request","remote-access/denied"].includes(success.error.code),String(success.error));
   const metadata=termState(start);
   const decision=rule==="readOnly" ? '(if req.target = "read-only" then "allow" else "deny")' : '"allow"';
   const policy=registered ? '(fun req _ _ => some [⟨"session",'+literal("id:"+resourceId)+',#["permissionPresets/set"],'+
     !!condition+',false,'+decision+"⟩])" : "(fun _ _ _ => none)";
-  const read='(fun sid => if sid = "target" ∧ '+live+' = true then some ⟨'+metadata+','+metadata+'⟩ else none)';
-  const written=lean+'switchLog ⟨"target",'+literal(target)+'⟩ '+[owner,registered,auto,admit].join(" ")+
+  const read='(fun sid => if sid = '+literal(sid)+' ∧ '+live+' = true then some ⟨'+metadata+','+metadata+'⟩ else none)';
+  const request='⟨'+literal(sid)+','+literal(target)+'⟩';
+  const written=lean+'switchLog '+request+' '+[owner,registered,auto,admit].join(" ")+
     ' [("workspace",some [])] [] '+policy+' '+read+' '+catalog+' '+bundle(defaults)+' '+limit;
   observe.observe("("+written+" |>.map (fun (sid,e) => #[sid] ++ ("+eventWire+") e)).toArray",
     f.rows.map(e=>[e.session,...tagged(e)]));
@@ -91,6 +97,9 @@ async function checkSet({target,rule="allow",owner=false,live=true,auto=true,adm
     const state=termState(f.state());
     observe.observe(lean+"derive "+catalog+" "+auto+" "+bundle(defaults)+" "+state,success.value.currentValue);
   }
+  const call = "(⟨" + [request,owner,registered,auto,admit,'[("workspace",some [])]',"[]",
+    policy,read,catalog,bundle(defaults),limit].join(",") + "⟩ : PresetHistory.Call)";
+  return {call,state:f.state()};
 }
 (async()=>{
   for(const saved of [null,"auto","read-only"]) for(const sandbox of [null,"workspace-write","danger-full-access"])
@@ -102,6 +111,7 @@ async function checkSet({target,rule="allow",owner=false,live=true,auto=true,adm
   for(const target of ["auto","danger-full-access"]) for(const limit of [0,1,2,3])
     for(const opts of [{},{auto:false},{admit:false},{live:false},
       {start:{preset:"auto",sandbox:"danger-full-access",approval:"never",seeded:true}}]) await checkSet({target,limit,...opts});
+  await require("./preset-history-compare.cjs")({compiler,dsh,out,checkSet,initial});
   await require("./permission-command-compare.cjs")({compiler,dsh,out,fixture,catalog,defaults,bundle,termState,eventWire,initial});
   console.log("Recorded "+observe.write()+" preset-switch and restore observations for Lean.");
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -174,7 +174,7 @@ def eventOf : Op → Option E
   | .append e => some e
   | _ => none
 
-private theorem events_of_run (ops : List Op) (s : State) (v : Int) (sid : String) (h : Header) :
+theorem events_of_run (ops : List Op) (s : State) (v : Int) (sid : String) (h : Header) :
     (ops.foldl (step v sid h) s).events = s.events ++ ops.filterMap eventOf := by
   induction ops generalizing s with
   | nil => simp

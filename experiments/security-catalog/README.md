@@ -26,6 +26,10 @@
 
 直接运行的五个面板按钮将页面持有的会话、插件、包、模式及 Client 标志传给编排器。定理从已挂载按钮的回调输入开始，Host 独立核对会话归属、包、版本模式及该插件是否还有待处理请求。直接路径只为所选含 Client 代码的版本写授权。若 Host 已发布启动 Promise，会返回已有 Promise。盘点记录和实际运行状态可能在页面等待时变化；直接成功结算要求会话仍拥有插件、答复运行 ID 与 Host 活跃运行一致。差分执行原版 TSX 回调、浏览器编排器、Web 适配器和 Host 方法。React 渲染、操作者身份和网络交付属于这些定理的外部输入。[面板定理](HostPanel.lean) · [面板源码对照](host-panel-compare.cjs)
 
+默认 Web 的 Cordis runner 暴露 12 个普通 RPC 方法。Typert 从固定 TypeScript 包生成严格描述符，提取器将方法名、参数顺序、解码规则和 Agent 查找信息写入 Lean。对这组方法，默认组合中没有为其他角色直接注册可放行的策略。网关模型证明，每次成功进入方法都要求调用连接仍有效且角色为 owner。严格描述符已挂载时，还能把实际调用者追溯到浏览器凭据或 API 凭据对应的连接，并把传给服务的参数追溯到请求。对于 resolveRequestRun，成功结算必须有对应请求，且答复的运行 ID 等于该插件当前的运行 ID，提交的是该运行的包。owner 描述持凭据连接的权限；人的点击意图仍由界面和浏览器环境决定。[网关定理](CordisGateway.lean)
+
+源码对照运行严格描述符和装饰器反射两条路径，核对 12 个反射签名，再比较方法实际收到的参数、拒绝和结算结果。四个审批相关方法的严格参数解码均已展开。invoke、resolveInspectQuery、syncInspectManifest 中的递归 JsonValue 解码作为模型参数；对这些方法的 owner 定理对任意该参数均成立。差分使用进程内连接、测试提供的 Agent 查询结果和服务上下文，并实际调用请求结算方法。[描述符提取](cordis-gateway-descriptor.cjs) · [源码对照](cordis-gateway-compare.cjs)
+
 对通过 guardedPlugin 交给 Host 半部的原始 tools 接口，两种标准读取方式均得到同一个工具视图。其自有方法为 register、schemas 和 get。注册时先检查普通记录和动态工具标记，再使用这次 apply 的上下文交给实际工具服务；额外的注册选项不会转交。`live_registration_origin` 给出任意有限调用和释放历史中仍存活的注册所对应的调用位置、上下文和释放令牌。`other_scopes_preserve_slot` 证明其他作用域的直接工具调用保留这个槽位。`lookup_scoped` 将查询成功返回的元数据追溯到该上下文可见的定义。工具实现的身份可以独立更换。这里的作用域是运行插件的 Host 上下文；用户请求的会话归属另由 run 检查。[工具注册与查询](DynamicTools.lean)
 
 LemmaScript 翻译了源码中的标记、方法名、版本模式、审批标志和名称比较。Lean 手工组合了注册表更新、释放和元数据读取。差分执行固定源码的 run、requireGroup、startHostHalf、guardedPlugin 和工具注册表。测试宿主提供插件调度、Agent 和激活回调，并用 Cordis 的 Context.extend 创建子上下文。定理以字符串工具名和描述、正常返回的属性读取为前提。检查器读取工具对象上的标记；它能证明注册时的标记值。参数快照取自 snapshotJsonValue。定理仅覆盖这些直接接口；Node 虚拟机的隔离性及任意注入服务的行为另计。[源码差分](dynamic-tools-compare.cjs) · [运行请求差分](dynamic-run-compare.cjs)

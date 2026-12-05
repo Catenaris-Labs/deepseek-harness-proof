@@ -60,5 +60,5 @@ module.exports=function profile(compiler,root) {
   const reachable=registrations.filter(([pkg])=>bundles.includes(pkg)||[...mounts].some(n=>n===pkg||n.startsWith(pkg+"/")));
   assert.ok(mounts.has("@deepseek-ai/dsh-api-remote-access"));
   assert.ok(catalog.OPTIONAL_BUNDLES.includes(registrations[0][0]));
-  return {bundles,registrations,reachable};
+  return {bundles,mounts,registrations,reachable};
 };

@@ -24,12 +24,14 @@ const {file,load,methods,declarations}=require("./source-fixture.cjs")(compiler,
     "validateBinding","readBinding","releaseUplink","encodeRpcResult","encodeRuntimeResult","methodParameterNames","invalidSignature");
   const TypertGatewayError=load(cls(gw,"TypertGatewayError"),"TypertGatewayError",{RemoteError});
   const gatewayFns=load(declarations(gw,helpers)+"\n"+cls(gw,"GatewayInvocation"),
-    "({"+helpers.join(",")+",GatewayInvocation})",{remoteErrorOf,RemoteError,TypertGatewayError,symbols:{original:Symbol()}});
+    "({"+helpers.join(",")+",GatewayInvocation})",{remoteErrorOf,RemoteError,TypertGatewayError,symbols:{original:Symbol()},NEVER_ABORTED_SIGNAL:new AbortController().signal});
   const wireNames=["REMOTE_EVENT_RESULT_ENDPOINT","REMOTE_EVENT_STREAM_ENDPOINT"];
   const wire=load(declarations(file("api/gateway/src/stream-protocol.ts"),wireNames),"({"+wireNames.join(",")+"})");
   const defaults=load(declarations(gw,["SRC_JSON_CODEC","EMPTY_ASYNC_ITERABLE"]),"({SRC_JSON_CODEC,EMPTY_ASYNC_ITERABLE})");
-  const Gateway=methods(gw,["openWireStream","openStream","prepareInvocation","resolveReceiverContext","resolveDescriptor","resolveSrcDescriptor","srcDescriptor","invokeRpc","invokePrepared","dispatchRpc"],
-    {...gatewayFns,...wire,...defaults,remoteMethods,TypertGatewayError});
+  const resourceFile=file("api/gateway/src/access.ts");
+  const callResources=load(declarations(resourceFile,["GLOBAL","read","collect","lookupResources","defaultFieldId","callResources"]),"callResources");
+  const Gateway=methods(gw,["resourceReaders","resolveParameter","openWireStream","openStream","prepareInvocation","resolveReceiverContext","resolveDescriptor","resolveSrcDescriptor","srcDescriptor","invokeRpc","invokePrepared","dispatchRpc"],
+    {...gatewayFns,...wire,...defaults,remoteMethods,TypertGatewayError,RemoteError,remoteErrorOf,callResources,NEVER_ABORTED_SIGNAL:new AbortController().signal});
   const browserHelpers=["endpointOf","mountActive","withdrawn","internalFailure","rebuiltFailure","cancelledFailure","carrierFailure"];
   const utils=load(declarations(ui,browserHelpers),"({"+browserHelpers.join(",")+"})",{RemoteError});
   return {Gateway,z,ui,utils,Remote,remoteMethods,TypertGatewayError,gatewayFns,cls,RemoteError,remoteErrorOf};

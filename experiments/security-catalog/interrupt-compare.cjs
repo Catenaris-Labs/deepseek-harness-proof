@@ -77,9 +77,9 @@ function context(o={}) {
   }})};
   const stateTerm=()=>{
     const activation=a=>"⟨"+(a.kind==="local"?".localAgent "+agent(a.handle.agent):".external 8")+","+agent(a.root)+","+ids(a.ancestors)+","+(a.closing!==undefined)+"⟩";
-    const s=caller.session;
-    return "(⟨"+literalMap(live,agent)+","+literalMap(resident,activation)+",(fun _ => ⟨"+
-      L(s.header.origin)+","+opt(s.identity,String)+","+s.inheritedEventCount+","+s.seq+"⟩)⟩ : State)";
+    const session=s=>"⟨"+L(s.header.origin)+","+opt(s.identity,String)+","+s.inheritedEventCount+","+s.seq+"⟩";
+    const byAgent="(fun a => "+[...live.values()].map(a=>"if a = "+agent(a)+" then "+session(a.session)+" else ").join("")+session(caller.session)+")";
+    return "(⟨"+literalMap(live,agent)+","+literalMap(resident,activation)+","+byAgent+"⟩ : State)";
   };
   function change(){
     if(o.staleCaller)live.set(caller.id,caller===branch?replacement:newRoot);
@@ -209,4 +209,5 @@ async function main(){
       await webCase(owner,policy,grant,o,id);
   console.log("Subagent interruption: "+check.write()+" source observations");
 }
-main().catch(e=>{console.error(e);process.exitCode=1;});
+module.exports={context,agent,catTerm,apply,Runtime,SubagentError,ToolContextUnavailableError};
+if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1;});

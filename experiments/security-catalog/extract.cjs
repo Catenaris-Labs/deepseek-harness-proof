@@ -1089,3 +1089,4 @@ fs.writeFileSync(path.join(out, "PiStreamFailureProgram.ts"), require("./extract
 fs.writeFileSync(path.join(out, "PiFinalArgumentsProgram.ts"), require("./extract-pi-final-arguments.cjs")({pi,ts,decl,only}));
 fs.writeFileSync(path.join(out,"UploadIndexProgram.ts"),require("./extract-upload-index.cjs")({dsh,ts,decl,only}));
 fs.writeFileSync(path.join(out,"InterruptProgram.ts"),require("./extract-interrupt.cjs")({dsh,ts,decl,only,pinnedText,dshRoot,fixture:s=>fs.writeFileSync(path.join(out,"interrupt-profiles.json"),s)}));
+fs.writeFileSync(path.join(out,"RelayProgram.ts"),require("./extract-relay.cjs")({dsh,ts,decl,only}));

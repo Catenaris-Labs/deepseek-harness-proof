@@ -125,6 +125,7 @@
   "dsh:packages/llm/llm-deepseek/src/upload-index.ts": "33fec15645d8e7bef9714aa25aed2be01ee9759309d73056533cf51830f1dd7d",
   "dsh:packages/llm/llm/package.json": "8d8d0a10677eca74ec8362df6198c55daa4a6e9f53e69dade7295d5d5d950484",
   "dsh:packages/llm/llm/src/attribution.ts": "52af791077c32506841d6b936bf82e6af58f9f3269f383405811ae51bb2b6ad0",
+  "dsh:packages/llm/llm/src/content.ts": "c6d1f53b9497b775a6204a8b6b0244c661160824d6e05d511d2e3de671486139",
   "dsh:packages/llm/llm/src/message.ts": "34fc9f586d0cdfe3ecf6b90fc38290289be815bc90c9c7383eda6cd73eee2662",
   "dsh:packages/llm/token-meter/src/estimate.ts": "30ecc576a77aa3a65fb8173c551e13d7651ddba2d7bbd907845a003f17ee189d",
   "dsh:packages/preset/agent-preset-registry/src/index.ts": "4ced4d7244d5579ab27846fe302d0d919a768a0e83fa5e534aa1c63d50b7c12b",

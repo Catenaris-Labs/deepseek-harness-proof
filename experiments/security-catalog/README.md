@@ -536,7 +536,17 @@ node experiments/security-catalog/workspace-watch-descriptor.cjs --verify-whole-
 
 策略在第一个未获准的资源处停止。如果规则扫描到末尾，采用该资源上第一个匹配条件给出的拒绝理由；后续匹配条件仍可批准，抛错则产生固定策略错误。没有条件理由时才使用策略解释或默认理由。HTTP 错误的 details.reason 会原样公开选中的理由。固定请求标识和动作时，两个拒绝响应的 JSON 值和有序序列化同时相同，当且仅当选中的理由相同。另有独立定理允许任意替换 bindings、condition 和 explain 所抛异常的消息，保持其余策略输入固定时，公开拒绝响应不变。这里假设 Host 的错误上报正常返回，并固定回调的其他可见效果。该结论覆盖可表示为 Lean String 的理由及 HTTP 错误正文；资源读取器可以在策略判断前运行。内部日志、计时、参数验证失败、进入业务方法后的异常不在这条定理内。[响应与回调异常证明](Refusal.lean)
 
-门控和绑定扫描复用了 LemmaScript 翻译出的判断。HTTP 错误代码、消息模板、details 字段和默认理由取自固定版的 TypeScript AST，响应使用已有的 RPC 序列化模型。118 组内存调用运行原策略、网关和 HTTP 封装，分别对照策略理由与完整 JSON 响应文本。覆盖多个资源、重复资源、空理由、后续批准、异常、owner 和快照例外。[源码投影](extract-refusal.cjs) · [差分对照](refusal-compare.cjs)
+门控和绑定扫描复用了 LemmaScript 翻译出的判断。HTTP 错误代码、消息模板、details 字段和默认理由取自固定版的 TypeScript AST，响应使用已有的 RPC 序列化模型。128 组内存调用运行原策略、网关和 HTTP 封装，分别对照策略理由与完整 JSON 响应文本。覆盖多个资源、重复资源、空理由、后续批准、异常、owner 和快照例外。[源码投影](extract-refusal.cjs) · [差分对照](refusal-compare.cjs)
+
+### DSH 策略异常在 Host 中的可见性（D2、O3）
+
+普通 RPC 到达权限判断后，绑定列表、匹配规则的条件和拒绝解释都可能抛出异常。模型追踪实际到达的回调、它接收的资源位置和它抛出的值。Lean 证明，到达错误上报的调用会以 `policy-failed` 被拒绝。反向推断有一个限制：策略也可以正常返回理由字符串 `policy-failed`；这两种情况下，调用方收到的拒绝正文可以完全相同。[异常来源与公开响应定理](PolicyWarnings.lean)
+
+第一次上报某个策略注册对象的异常时，DSH 先把该对象加入集合，再向 Host 的 `logger.warn` 依次传入说明和原异常对象。此后该注册再次失败时，两次调用都被跳过。`invalidate(principal)` 在筛选订阅者前清空整个集合。定理对任意有限请求和失效历史给出哪些异常值会被交给 logger。它以两个 warn 正常返回、上报期间没有重入为前提，观察边界止于 logger 接收参数，日志如何格式化、存储及谁可读取取决于日志后端。[历史定理](PolicyWarnings.lean) · [源码投影](extract-policy-warnings.cjs)
+
+默认部署的适用性另有源码检查。固定版 Web 配置选择 base 和 web-app，base 挂载 RemoteAccess。在仓库各包 src 目录中，具名的直接策略注册调用来自可选的 LiveShare，注册 share-viewer；该包未出现在这两个默认包的显式挂载中。扫描范围限于被 Git 跟踪的 JS、TS 源码和包声明的补丁，未建模反射式加载。在没有已注册策略时，Lean 证明上述回调不会生成告警。固定 RPC 标识和动作，非 owner 在准入处观察到的拒绝正文（或没有拒绝）相同，当且仅当两次资源解析同为有效或同为无效。这一位信息可见，资源 ID 与排列在这一观察面上不可区分。[部署检查](policy-profile.cjs)
+
+190 项告警对照检查了 128 次 RPC、17 次真实注册/上报/失效操作及 14 次连续决策/失效操作。后两组在每个前缀比较告警顺序和去重集合；回调测试还比较 logger 收到的对象与抛出对象是否为同一个引用。[源码差分](policy-warning-compare.cjs)
 
 ### DSH 二进制预览的会话授权（P1、D2）
 

@@ -15,6 +15,7 @@ const Gateway=methods(tree,["invokeRpc","invokePrepared","prepareInvocation"],{.
 const fullResponse=load(declarations(file("client/connection/src/rpc-host.ts"),["fullResponse"]),"fullResponse");
 const checks=oracle(out,"RefusalObservations","Refusal",["open Refusal", 'private def sess (s : String) := Remote.session s']);
 const q=JSON.stringify, list=xs=>"["+xs.join(",")+"]";
+const warningChecks=require("./policy-warning-compare.cjs")(compiler,root,out);
 const cases=[
   ["S","allow"],["S","deny","first"],["S","deny","second"],["S","throw"],
   ["T","deny","other resource"],["T","unconditional"],["S","deny",""],["S","deny",'public "note"'],
@@ -24,7 +25,8 @@ async function run({owner=false,ep="fixture/read",ids=["S"],state="installed",ru
   const [namespace,method]=ep.split("/");
   let bindingReads=0,lookups=0,entries=0,iteration=0;
   const pol=new Policy();
-  pol.report=()=>{};
+  const thrown=new Error(fault);
+  const compareWarnings=warningChecks.attach(pol,thrown);
   pol.policies=new Map();
   const ruleTerms=rules.map(i=>{
     const [id,what,reason,other]=cases[i];
@@ -34,17 +36,17 @@ async function run({owner=false,ep="fixture/read",ids=["S"],state="installed",ru
       "(some (fun _ _ => "+answer+"))";
     return "⟨"+(id==="global"?"Remote.global":"sess "+q(id))+",#["+q(a)+"],"+cb+"⟩";
   });
-  if(state!=="absent") pol.policies.set("member",{policy:{
+  if(state!=="absent") pol.policies.set("member",{kind:"member",policy:{
     bindings(){bindingReads++;
-      if(state==="failed")throw Error(fault);
+      if(state==="failed")throw thrown;
       return rules.map(i=>{
         const [id,mode,reason,other]=cases[i];
         return {resource:id==="global"?{kind:"global"}:{kind:"session",id},role:{actions:[other?"other/method":ep]},
-          condition:mode==="unconditional"?undefined:()=>{if(mode==="throw")throw Error(fault);
+          condition:mode==="unconditional"?undefined:()=>{if(mode==="throw")throw thrown;
             if(mode==="later")return iteration++===0?{kind:"allow"}:{kind:"deny",reason:"later"};
             return mode==="allow"?{kind:"allow"}:{kind:"deny",reason};}};
       });},
-    explain:ex==="absent"?undefined:()=>{if(ex==="failed")throw Error(fault);return ex;}
+    explain:ex==="absent"?undefined:()=>{if(ex==="failed")throw thrown;return ex;}
   }});
   const d={service:namespace,namespace,method,parameters:[],invocation:{kind:"direct"},result:{mode:"src-json"}};
   const target={[method]:()=>{entries++;}};
@@ -70,6 +72,7 @@ async function run({owner=false,ep="fixture/read",ids=["S"],state="installed",ru
   if(!result.ok)assert.equal(result.error.code,"remote-access/denied");
   checks.observe("(decision "+args+").toList.toArray", result.ok?[]:[result.error.details.reason]);
   checks.observe("((rejected "+q(id)+" "+args+").map AccountWire.Output.text).toList.toArray",result.ok?[]:[body]);
+  compareWarnings(owner,args);
   return body;
 }
 (async()=>{
@@ -82,5 +85,14 @@ async function run({owner=false,ep="fixture/read",ids=["S"],state="installed",ru
   for(const ids of [null,["S"]])for(const owner of [false,true])await run({ep:"remoteAccess/follow",ids,owner,state:"failed"});
   for(const variant of [{state:"failed"},{rules:[1,3]},{ex:"failed"}])
     assert.equal(await run({...variant,fault:"private A"}),await run({...variant,fault:"private B"}));
+  assert.equal(await run({state:"failed"}),await run({ex:"policy-failed"}));
+  for (const ep of ["fixture/read","remoteAccess/follow"]) {
+    const absent={ep,state:"absent"};
+    const valid=await run({...absent,ids:["S"]});
+    assert.equal(valid,await run({...absent,ids:["T","S","T"]}));
+    assert.equal(valid,await run({...absent,ids:"global"}));
+    assert.notEqual(valid,await run({...absent,ids:null}));
+  }
+  console.log("Policy warning and suppression observations:",warningChecks.write());
   console.log("Policy decision and serialized HTTP refusal observations:",checks.write());
 })().catch(e=>{console.error(e);process.exitCode=1;});

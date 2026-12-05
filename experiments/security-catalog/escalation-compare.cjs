@@ -1,11 +1,12 @@
-// No process or filesystem operation runs. Shell probes return the completed
-// ShellExecRequest.sandboxPolicy immediately after the source constructs it.
+// Run stock tool methods with a recording shell service, then replay captured
+// requests through the stock executor and sandbox with a recording subprocess.
 const assert = require("node:assert/strict");
 const [compiler,dsh,out] = process.argv.slice(2);
 const {ts,decl,only} = require("../lemmascript-catalog/source.cjs")(compiler);
 const {file,methods,declarations,load} = require("./source-fixture.cjs")(compiler,dsh);
 const {literal,oracle} = require("./oracle.cjs");
 const defs=["open Escalation"];
+const launch=require("./shell-launch-compare.cjs")(compiler,dsh,out);
 const check=oracle(out,"EscalationObservations","Escalation",defs);
 const {Approval,File,Refusal,approveEscalation,validateEscalationArgs}=require("./escalation-service-fixture.cjs")(compiler,dsh);
 const policy=file("sandbox/sandbox-policy/src/index.ts");
@@ -15,15 +16,39 @@ const Policy=methods(policy,["resolve","overrideOf","sessionWorkspaceRoot"],{
 const caches=require("./policy-cache-fixture.cjs")(compiler,dsh);
 function shellProbe(tool,label){
   const tree=file("shell/tool-"+tool+"/src/index.ts");
-  const body=only(tree,n=>ts.isMethodDeclaration(n)&&n.name.getText()==="execute"&&n.body.getText().includes("const approvedMode")).body.statements;
-  const stop=body.findIndex(s=>ts.isVariableStatement(s)&&s.declarationList.declarations[0].name.getText()==="request");
-  assert.ok(stop>0);
+  const execute=only(tree,n=>ts.isMethodDeclaration(n)&&n.name.getText()==="execute"&&n.body.getText().includes("const approvedMode"));
   const wrapper="approve"+label+"Escalation";
-  return load(declarations(tree,["validate"+label+"Args","rejectUnadvertisedArgs","resolveWorkdir"])+
-    "\nasync function probe(ctx,sandboxPolicy,args,exec){const escalationModes=['workspace-write','danger-full-access'],backgroundEnabled=true;"+
+  const run=load(declarations(tree,["validate"+label+"Args","rejectUnadvertisedArgs","resolveWorkdir"])+
+    "\nasync function probe(ctx,sandboxPolicy,args,exec,jobs,promote){const escalationModes=['workspace-write','danger-full-access'],backgroundEnabled=true;"+
     "const resolveSandboxPolicy="+decl(tree,"resolveSandboxPolicy").initializer.getText()+"; const "+wrapper+"="+decl(tree,wrapper).initializer.getText()+";\n"+
-    body.slice(0,stop+1).map(s=>s.getText()).join("\n")+"\nreturn request.sandboxPolicy;}", "probe",
-    {approveEscalation,validateEscalationArgs,ToolArgsError:Refusal});
+    "const startJob="+decl(tree,"startJob").initializer.getText()+"; return ({"+execute.getText()+"}).execute(args,exec);}", "probe",
+    {approveEscalation,validateEscalationArgs,ToolArgsError:Refusal,launchFailure:e=>e,toolAborted:()=>new Refusal("cancelled"),
+      ["canonical"+label+"Result"]:()=>({}),processSources:()=>({}),processOutcome:()=>({}),
+      waitOnJob:async()=>({}),processJob:start=>({done:start(new AbortController().signal),cancel(){}})});
+  return async (ctx,policy,args,exec,route)=>{
+    let captured;
+    const queued=[];
+    const token={};
+    ctx.shell={
+      resolve(request){return {...request, fixtureToken:token};},
+      async execute(spec){
+        assert.equal(spec.fixtureToken,token);
+        assert.equal(captured,undefined);
+        captured=spec;
+        return {result:async()=>({aborted:false})};
+      }
+    };
+    ctx.logger={warn(){}};
+    const jobs=route==="direct"?undefined:{start(task){
+      if(route==="fallback")throw new Refusal("fixture registry refused admission");
+      queued.push(task.run().done);return "fixture-job";
+    }};
+    await run(ctx,policy,{...args,run_in_background:route==="background"},exec,jobs,true);
+    await Promise.all(queued);
+    assert.ok(captured);
+    assert.equal(captured.onExpiry,route==="background"||route==="promote"?"none":undefined);
+    return captured;
+  };
 }
 const shell={bash:shellProbe("bash","Bash"),pwsh:shellProbe("pwsh","Pwsh")};
 const ptc=file("core/tool-executor-ptc/src/ptc.ts");
@@ -79,7 +104,7 @@ async function run(f,src={}){
   ctx.workingDirectory={ensure:async()=>"/fixture"};
   ctx.shellEnv={collect:()=>({})};
   const args={command:"fixture",description:"fixture",sandbox_permissions:desired,justification};
-  let result;
+  let result,request;
   const managementArgs={action:"list_version_exemptions"};
   try{
     if(f==="file"){
@@ -87,7 +112,7 @@ async function run(f,src={}){
       result=await fs.resolvePolicy(toolName,args,exec);
     } else if(f==="ptc")result=await program(ctx,exec,args,{sandboxMode:mode},toolName,exec.signal);
     else if(f==="manager")result=await manage(ctx,exec,managementArgs);
-    else result=await shell[f](ctx,policyService,args,exec);
+    else { request=await shell[f](ctx,policyService,args,exec,src.route??"direct"); result=request.sandboxPolicy; }
   }catch(err){if(err!==abort.signal.reason&&!(err instanceof Refusal)&&!String(err).includes("outside an open turn"))throw err;}
   const resultName="sample"+count++;
   const policyTerm='⟨'+literal(mode)+',"/fixture",some ["/shared"],'+opt(agent?"chosen":undefined)+'⟩';
@@ -95,6 +120,7 @@ async function run(f,src={}){
   const arg="⟨"+opt(desired)+","+opt(justification)+","+(justification?.trim()==="")+"⟩";
   const decision='⟨'+[service,'"ask"',early,race,throws,literal(reply),turn&&fail===""].join(",")+'⟩';
   const es="["+history.map(e=>"⟨"+[e.type,e.data.mode??"",e.data.policy??""].map(literal).join(",")+"⟩").join(",")+"]";
+  if(f==="bash" || f==="pwsh") await launch.bound(f,request,[policyTerm,call,arg,decision,es].join(" "));
   if(f==="manager"){
     const standing=agent?historyMode??mode:mode;
     const base=policyTerm.replace(literal(mode),literal(standing));
@@ -124,6 +150,8 @@ async function run(f,src={}){
 (async()=>{
   for(const f of ["bash","pwsh","file","ptc"]){
     for(const mode of modes)for(const target of [...modes,null])await run(f,{mode,target});
+    if(f==="bash"||f==="pwsh")for(const route of ["promote","background","fallback"])
+      await run(f,{route,mode:"read-only",target:"workspace-write"});
     for(const opts of [{reply:"rejected"},{reply:"unavailable"},{reply:"cancelled"},{reply:"unexpected"},
       {early:true},{race:true},{throws:true},{service:false},{agent:false},{turn:false},
       {fail:"approval/asked"},{fail:"approval/decided"},{historyMode:"workspace-write"},
@@ -134,5 +162,6 @@ async function run(f,src={}){
   for(const opts of [{},{mode:"danger-full-access"},{mode:"danger-full-access",early:true},{agent:false},
     {service:false},{reply:"rejected"},{historyPolicy:"never"},{early:true},{race:true},{fail:"approval/decided"},
     {historyMode:"danger-full-access",historyPolicy:"never"}]) await run("manager",opts);
+  await launch.finish();
   console.log("Recorded "+check.write()+" escalation and policy observations from "+count+" offline calls.");
 })().catch(e=>{console.error(e);process.exitCode=1;});

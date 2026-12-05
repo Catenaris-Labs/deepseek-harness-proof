@@ -1,3 +1,4 @@
+import SurfaceRewrite
 import SeedEvent
 import RestoreHeader
 import «RestoreCutProgram.types»
@@ -237,6 +238,7 @@ structure Source where
   inherited : Nat
   negativeZeroHeaderRefs : List Nat
   eventSigns : SeedEvent.Signs
+  surface : SurfaceRewrite.Context
   remainingPrepareOK : Bool
 
 structure Stage where
@@ -270,7 +272,7 @@ theorem cutAccepted_iff (seeded : Bool) (cut : Nat) (base : List Json) :
     simp [Pure.cutRejectUnseeded, Pure.cutRejectLength, Pure.cutRejectLater]
 
 /-- A successful write-open and complete read of the selected handle;
-remainingPrepareOK includes remaining surface transitions, projection and store failures.
+remainingPrepareOK includes other constructor and store failures; surface projection callback outcomes are explicit.
 The sampled clock is used only for the constructor's ordinary resume marker. -/
 def cold (sid : String) (s : Source) (clock : Json) : Stage :=
   if refused sid s then {} else
@@ -280,7 +282,7 @@ def cold (sid : String) (s : Source) (clock : Json) : Stage :=
     | some closers =>
       let written := {opened with repairAppend := closers}
       let base := s.persisted ++ closers
-      if RestoreHeader.issue sid s.diskHeader != 0 || !(s.remainingPrepareOK && ToolRecord.accepted base s.negativeZeroHeaderRefs && SeedEvent.accepted base s.eventSigns) || !cutAccepted s.diskHeader.seeded s.inherited base then written else
+      if RestoreHeader.issue sid s.diskHeader != 0 || !(s.remainingPrepareOK && ToolRecord.accepted base s.negativeZeroHeaderRefs && SeedEvent.accepted base s.eventSigns && (SurfaceRewrite.runFrom s.surface 0 [] base).isSome) || !cutAccepted s.diskHeader.seeded s.inherited base then written else
         let mark := if (base.getLast?.map kind) = some "session/end-seed" then [] else
           [row "session/end-seed" base.length clock (obj [])]
         {written with prepared := some (base ++ mark),suffixAppend := mark,inherited := some s.inherited}
@@ -312,7 +314,8 @@ private theorem prepared_facts (sid : String) (s : Source) (clock : Json) (event
     (ok : (cold sid s clock).prepared = some events) :
     RestoreHeader.issue sid s.diskHeader = 0 ∧
     (ToolRecord.accepted (s.persisted ++ (cold sid s clock).repairAppend) s.negativeZeroHeaderRefs = true ∧
-     SeedEvent.accepted (s.persisted ++ (cold sid s clock).repairAppend) s.eventSigns = true) ∧
+     SeedEvent.accepted (s.persisted ++ (cold sid s clock).repairAppend) s.eventSigns = true ∧
+     (SurfaceRewrite.runFrom s.surface 0 [] (s.persisted ++ (cold sid s clock).repairAppend)).isSome = true) ∧
     cutAccepted s.diskHeader.seeded s.inherited (s.persisted ++ (cold sid s clock).repairAppend) = true ∧
     (cold sid s clock).inherited = some s.inherited ∧
     events = s.persisted ++ (cold sid s clock).repairAppend ++ (cold sid s clock).suffixAppend := by
@@ -324,7 +327,28 @@ private theorem prepared_facts (sid : String) (s : Source) (clock : Json) (event
       by_cases accepted : RestoreHeader.issue sid s.diskHeader = 0 <;> cases hp : s.remainingPrepareOK <;>
         cases records : ToolRecord.accepted (s.persisted ++ cs) s.negativeZeroHeaderRefs <;>
         cases seed : SeedEvent.accepted (s.persisted ++ cs) s.eventSigns <;>
+        cases sr : (SurfaceRewrite.runFrom s.surface 0 [] (s.persisted ++ cs)).isSome <;>
         cases hc : cutAccepted s.diskHeader.seeded s.inherited (s.persisted ++ cs) <;> simp_all [cold]
+
+theorem restored_surface (sid : String) (s : Source) (clock : Json) (events : List Json)
+    (ok : (cold sid s clock).prepared = some events) :
+    ∃ nodes, SurfaceRewrite.runFrom s.surface 0 [] (s.persisted ++ (cold sid s clock).repairAppend) = some nodes :=
+  Option.isSome_iff_exists.mp (prepared_facts _ _ _ _ ok).2.1.2.2
+
+/-- At any replay cut where a system row is already first, the successful cold
+    restore finishes with a system row first (possibly a newer system row). -/
+theorem restored_system_head (sid : String) (s : Source) (clock : Json) (events xs ys : List Json)
+    (nodes : List SurfaceRewrite.Node) (ok : (cold sid s clock).prepared = some events)
+    (cut : s.persisted ++ (cold sid s clock).repairAppend = xs ++ ys)
+    (seen : SurfaceRewrite.runFrom s.surface 0 [] xs = some nodes)
+    (system : SurfaceRewrite.headTag nodes = "system/message") :
+    ∃ out, SurfaceRewrite.runFrom s.surface 0 [] (xs ++ ys) = some out ∧
+      SurfaceRewrite.headTag out = "system/message" := by
+  obtain ⟨out,complete⟩ := restored_surface _ _ _ _ ok
+  rw [cut] at complete
+  refine ⟨out,complete,?_⟩
+  rw [SurfaceRewrite.run_append,seen] at complete
+  exact SurfaceRewrite.history_preserves_system _ _ _ _ _ system complete
 
 theorem restored_disk_header (sid : String) (s : Source) (clock : Json) (events : List Json)
     (ok : (cold sid s clock).prepared = some events) : RestoreHeader.Valid sid s.diskHeader :=
@@ -358,7 +382,7 @@ theorem restored_seed_event (sid : String) (s : Source) (clock : Json) (events :
     (kind e = "request/header" → SeedEvent.request (data e) = true) ∧
     (kind e = "assistant/attempt" ∨ kind e = "assistant/message" →
       SeedEvent.settlement (data e) (s.eventSigns.turn.contains i) (s.eventSigns.step.contains i) = true) := by
-  have chk := SeedEvent.checked_at _ _ _ _ (prepared_facts _ _ _ _ ok).2.1.2 atPos
+  have chk := SeedEvent.checked_at _ _ _ _ (prepared_facts _ _ _ _ ok).2.1.2.1 atPos
   have common := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp chk).1).1
   refine ⟨SeedEvent.common_ordered _ _ _ common, ?_, ?_⟩
   · intro tag

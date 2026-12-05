@@ -41,7 +41,7 @@ class LlmError extends Error {
   static fromFailure(f){return new LlmError(f.message,f.code);}
 }
 const util=native("util/values/src/index.ts","deepFreeze,snapshotJsonValue,assertNever");
-const checkpointFixture=require("./sdk-journal-fixture.cjs")({file,methods,load,declarations,fixture,Disk,reader,installCheckpoint,util,out});
+const checkpointFixture=require("./sdk-journal-fixture.cjs")({file,methods,load,declarations,fixture,Disk,reader,installCheckpoint,util,out,compiler,dsh});
 const brandString=s=>s;
 const {createAssistantMessage,createToolResultMessage}=native("llm/llm/src/message.ts","createAssistantMessage,createToolResultMessage",{...util,brandString,randomUUID});
 const {BlockAssembler}=native("llm/llm/src/assembler.ts","BlockAssembler",{...util,brandString,createAssistantMessage});
@@ -69,7 +69,7 @@ const think={type:"thinking",thinking:"thought",thinkingSignature:"think.sig",re
 const tool={type:"toolCall",id:"id-1",name:"lookup",arguments:{},namespace:"scope",thoughtSignature:"call.sig"};
 const base=[text,tool,think];
 const defs=["open DshSdkDispatch DshReplayWriter DshWriterSource DshReplayEnvelope DshThinkingPrefix PiBody"];
-const check=oracle(out,"DshWriterObservations","SdkJournal",defs);
+const check=oracle(out,"DshWriterObservations","WriterPublication",defs);
 const q=JSON.stringify;
 function lean(v){
   if(v===null)return "Value.null";
@@ -118,10 +118,11 @@ async function observe(options={}){
   const abort=new AbortController(), id="writer-"+histories;
   const h={id,cwd:"/fixture",createdAt:0,isSeeded:false,version:session.SESSION_FORMAT_VERSION};
   const open=seed=>Session.fromRestore(id,seed,h,0,"detached",stockProjections);
-  const current=options.replies ? Session.create(id,undefined,h,0,stockProjections) : open([]);
+  const detached=options.replies ? Session.create(id,undefined,h,0,stockProjections) : open([]);
   const records=[],chunks=[],executions=[],prepared=[],bodies=[];
   const web=options.replies && await approvalFor(options.replies,options.reuseID,options.guardID);
-  const checkpoint=web && await checkpointFixture(h,current,web,options.failListener,histories%2?"zstd":"none",options.noWriter);
+  const checkpoint=web && await checkpointFixture(h,detached,web,options.failListener,histories%2?"zstd":"none",options.noWriter);
+  const current=checkpoint?.current??detached;
   current.append("turn/start",{turn:1});
   current.append("step/start",{turn:1,step:1});
   const append=current.append.bind(current);
@@ -137,7 +138,7 @@ async function observe(options={}){
     if(terminal==="error")yield {type:"error",error:m};
   }
   async function* events(){for await(const e of sourceEvents()){observedEvents.push(e);yield e;}}
-  const agent=Object.assign(new Agent(),{phase:{kind:"running",turn:1,step:1,abort},assistantAttemptCounter:0,assistantStreamRevision:0,
+  const agent=Object.assign(checkpoint?.agent??new Agent(),{step:Agent.prototype.step,phase:{kind:"running",turn:1,step:1,abort},assistantAttemptCounter:0,assistantStreamRevision:0,
     session:current,
     prepareRequest:()=>({config:{},preparedCall:{toolUpdate:"native",stream:()=>toStreamChunks(events(),undefined,abort.signal,requested,sent.digest)}}),
     loopCtx:{systemPrompt:{refreshContext:()=>({})},agentLoop:{config:{maxParallelToolCalls:{get:()=>{if(options.limitFails)throw Error("limit fixture");return 1;}}}},
@@ -289,8 +290,9 @@ async function observe(options={}){
         defs.push("private def "+store+" : SessionRegistry.Registry := "+
           "(SessionRegistry.enter ⟨fun _ => none,fun _ => none⟩ ⟨0,"+sid+",[]⟩ 0).getD ⟨fun _ => none,fun _ => none⟩",
           "private def "+routing+" : SdkJournal.Routing := "+
-          "{ sessions := "+store+", session := ⟨0,"+sid+",[]⟩, backend := fun _ => .free, prior := [.registry "+sid+
-          (options.noWriter?" .claim":' .create,.registry '+sid+' (.adopt "write" 0)')+"], states := fun _ => "+window+
+          "{ sessions := "+store+", session := ⟨0,"+sid+",[]⟩, backend := fun _ => .free, prior := "+
+          (options.noWriter?"[.registry "+sid+" .claim]":"WriterPublication.changes .factory "+sid+
+            " 0 (WriterPublication.completed .factory .free 9)")+", states := fun _ => "+window+
           ".writer, other := "+(options.failListener?"[.failed]":"[]")+", drain := .ok, handleFlush := .ok }");
         check.observe("SdkJournal.live "+store+" ⟨1,"+sid+",[]⟩",false);
         check.observe("((SdkJournal.handle "+routing+").toList.toArray : Array Nat)",options.noWriter?[]:[0]);

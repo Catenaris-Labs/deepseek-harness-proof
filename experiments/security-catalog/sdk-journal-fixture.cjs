@@ -3,7 +3,7 @@
 const assert=require("node:assert/strict");
 const fs=require("node:fs/promises"),path=require("node:path");
 module.exports=function makeCheckpoint({file,load,declarations,methods,fixture,Disk,reader,
-  installCheckpoint,util,out}) {
+  installCheckpoint,util,out,compiler,dsh}) {
   const {SessionStore,session,format,errors}=fixture;
   const spec=file("session/session-persistence/src/storage-contract.ts");
   const helpers=load(declarations(spec,["assertContiguous","materializeAppendBatch","materializeCreateHeader"]),
@@ -15,18 +15,22 @@ module.exports=function makeCheckpoint({file,load,declarations,methods,fixture,D
   const Service=methods(file("session/session-persistence-jsonl/src/index.ts"),["create","open","releaseHandle"],{
     ...format,...session,...errors,...helpers,JsonlSessionHandle
   });
-  return async function checkpoint(header,current,web,failListener,compression,absent) {
+  const makeLoop=require("./writer-publication-runtime.cjs")(compiler,dsh,fixture);
+  return async function checkpoint(header,detached,web,failListener,compression,absent) {
     const root=await fs.mkdtemp(path.join(out,"sdk-journal-"));
     const tracker=new JsonlBackendTracker("jsonl"), callbacks=new Map(),checks=[];
     const disk=Object.assign(new Disk(),{root,compression,coldLogMemo:new Map(),tracker,
       ensureRootEncoding:async()=>{},rejectExistingLog:async()=>{},rejectOppositeArtifact:async()=>{},
       acquireWriteLease:async()=>({release:async()=>{}}),findLog:async()=>undefined,
-      releaseHandle:Service.prototype.releaseHandle});
-    const ctx={inject(){},logger:{warn(message){throw Error(message);}},
+      create:Service.prototype.create,releaseHandle:Service.prototype.releaseHandle});
+    const agents=new Map();
+    const ctx={inject(){},fiber:{state:"active",assertActive(){}},get:k=>k==="sessionPersistence"?disk:undefined,
+      agents:{turnBoundaryOf:()=>({lastTurn:0}),async announce(){},get:k=>agents.get(k),
+        enter(agent){assert.ok(!agents.has(agent.id));agents.set(agent.id,agent);return ()=>agents.delete(agent.id);}},logger:{warn(message){throw Error(message);}},
       effect(setup){
         const operation=setup();
         const disposers=typeof operation==="function"?[operation]:Array.from(operation);
-        return async()=>{for(const dispose of disposers.reverse())await dispose();};
+        let done=false;return async()=>{if(done)return;done=true;for(const dispose of disposers.reverse())await dispose();};
       },
       on(name,fn){
         const listeners=callbacks.get(name)??[];
@@ -37,7 +41,11 @@ module.exports=function makeCheckpoint({file,load,declarations,methods,fixture,D
       events:{dispatch:(_mode,[,name])=>callbacks.get(name)||[]}};
     const store=ctx.sessions=new SessionStore(ctx);
     const uninstall=tracker.install(ctx);
-    const handle=absent?undefined:await Service.prototype.create.call(disk,header);
+    for(const projection of fixture.stockProjections)store.registerMessageProjection(projection);
+    const published=absent?undefined:await makeLoop(ctx).createAgent(ctx,{sessionId:header.id,meta:header});
+    const current=published?.agent.session??detached;
+    const handle=published && tracker.writers.get(header.id);
+    if(published){assert.ok(handle);assert.equal(store.get(header.id),current);assert.equal(agents.get(header.id),published.agent);}
     let releaseLookup,unwind;
     if(absent){
       let started;
@@ -47,8 +55,8 @@ module.exports=function makeCheckpoint({file,load,declarations,methods,fixture,D
       unwind=assert.rejects(Service.prototype.open.call(disk,header.id,"write"),errors.SessionPersistenceNotFoundError);
       await Promise.race([lookup,unwind.then(()=>{throw Error("missing pending lookup");})]);
     }
-    const detach=store.enter(current);
-    store.announce(current);
+    const detach=absent?store.enter(current):undefined;
+    if(absent)store.announce(current);
     installCheckpoint(ctx);
     if(failListener)ctx.on("session/flush",()=>{throw Error("fixture secondary listener");});
     const filename=format.logPath(root,header.cwd,header.id,compression);
@@ -82,12 +90,11 @@ module.exports=function makeCheckpoint({file,load,declarations,methods,fixture,D
         await inspect(visit);throw e;
       }
     };
-    return {checks,get reads(){return readCount;},async close(){
+    return {checks,current,agent:published?.agent,get reads(){return readCount;},async close(){
       // Quiesce the writer before removing the temporary directory.
       try{
         if(releaseLookup){releaseLookup();await unwind;assert.ok(!tracker.writers.has(header.id));}
-        await handle?.close();
-        detach();
+        if(published)await published.dispose();else detach();
         const detachReplacement=store.enter(emptyPeer);
         try{
           store.announce(emptyPeer);

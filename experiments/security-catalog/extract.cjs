@@ -1066,6 +1066,9 @@ require("./extract-dynamic-tools.cjs")({ts,dsh,decl,only,call,field,lower,write:
 require("./extract-host-approval.cjs")({ts,dsh,decl,only,call,field,lower,write:s=>fs.writeFileSync(path.join(out,"HostApprovalProgram.ts"),s)});
 require("./extract-host-settlement.cjs")({ts,dsh,decl,only,call,field,lower,write:s=>fs.writeFileSync(path.join(out,"HostSettlementProgram.ts"),s)});
 require("./extract-cordis-invoke.cjs")({ts,dsh,decl,only,call,field,lower,write:s=>fs.writeFileSync(path.join(out,"CordisInvokeProgram.ts"),s)});
+require("./extract-writer-publication.cjs")({ts,dsh,only,decl,call,lower,base,
+  program:s=>fs.writeFileSync(path.join(out,"WriterPublicationProgram.ts"),s),
+  layout:s=>fs.writeFileSync(path.join(out,"WriterPublicationLayout.lean"),s)});
 require("./extract-journal-route.cjs")({ts,dsh,decl,only,call,lower,
   program:s=>fs.writeFileSync(path.join(out,"JournalRouteProgram.ts"),s),
   updates:s=>fs.writeFileSync(path.join(out,"JournalRouteUpdates.lean"),s)});

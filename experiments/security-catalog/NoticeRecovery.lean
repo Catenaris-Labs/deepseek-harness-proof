@@ -63,6 +63,37 @@ private theorem batch_plaintext (line : α → Bytes) (encode : List α → Byte
     obtain ⟨chunks,ok,flat⟩ := ih _ _ opened (fun xs member => codec xs (by simp [member]))
     exact ⟨chunks,ok,by simpa [joined,wire,List.flatMap_append,List.append_assoc] using flat⟩
 
+/-- Reopen any complete sequence of acknowledged batches, including mixed
+    event types. The codec premise is per append; path and header identity
+    are checked by the cold reader. -/
+theorem readback_batches (compressed : Bool) (wanted header path canonical : String) (resolved : Option (String × String))
+    (same : identityOK wanted header path canonical resolved = true)
+    (line : α → Bytes) (tag : α → String) (encode : List α → Bytes)
+    (unpack : Bytes → Option (List Bytes)) (disk : Bytes) (cs : List Bytes)
+    (prior : unpack disk = some cs) (older : List α) (oldBytes : cs.flatten = wire (older.map line))
+    (batches : List (List α)) (hb inherited : Nat) (decode : Prefix α → Bytes → LogScan.Row α)
+    (finishOK : List α → Bool) :
+    let rows := older ++ batches.flatten
+    let rs := records line tag rows
+    (∀ batch ∈ batches, ∀ f chunks, unpack f = some chunks →
+      ∃ next, unpack (f ++ encode batch) = some next ∧ next.flatten = chunks.flatten ++ wire (batch.map line)) →
+    (∀ b ∈ bytesOf rs, lf ∉ b) → AcceptedRows decode (start hb) rs → finishOK rows = true →
+    cold compressed wanted header path canonical resolved unpack (appendBatches encode disk batches)
+      hb inherited decode finishOK = some rows := by
+  intro rows rs codec clean valid finish
+  obtain ⟨chunks,physical,flat⟩ := batch_plaintext line encode unpack disk cs prior batches codec
+  have body : chunks.flatten = wire (bytesOf rs) := by
+    simpa [rs,records,bytesOf,List.map_map,Function.comp_def,rows,oldBytes,wire,List.flatMap_append] using flat
+  have vs : valuesOf rs = rows := values_records ..
+  have finished : finishOK (valuesOf rs) = true := vs ▸ finish
+  cases compressed
+  · have read := read_body_exact decode hb inherited false chunks rs [] finishOK (by simpa using body)
+        clean (by simp) valid finished
+    simp [cold,physical,read,same,vs]
+  · have read := default_reopen decode hb inherited chunks none rs [] [] finishOK body rfl
+        (by simpa using clean) (by simp) valid (by simpa using valid) (by simpa using finished)
+    simp [cold,physical,read,same,valuesOf,rs,records,Function.comp_def]
+
 /-- Compose the successful writer flush with the cold reader. The codec
     contract applies to one batch at a time. It does not assume a final file
     layout or the offset of the notice returned by the reader. -/
@@ -98,25 +129,13 @@ theorem flushed_notice_readback (i : ChildSettlement.Identity) (accepted : Bool)
   have adopted : writers e.owner = some handle := by rw [header]; exact owner
   simp only [placed,NoticeJournal.recordAt,adopted,ite_true] at ok
   refine ⟨congrArg NoticeJournal.Row.sender fields,congrArg NoticeJournal.Row.messageId fields,?_⟩
-  obtain ⟨chunks,physical,flat⟩ := batch_plaintext line encode unpack disk cs prior batches codec
-  have body : chunks.flatten = wire (bytesOf rs) := by
-    simpa [rs,records,bytesOf,List.map_map,Function.comp_def,rows,oldBytes,wire,List.flatMap_append] using flat
-  have vs : valuesOf rs = rows := values_records ..
-  have finished : finishOK (valuesOf rs) = true := vs ▸ finish
   cases same : identityOK i.parentId headerId path canonical resolved with
   | false =>
     simp [cold,same,bind,Option.bind]
     grind
   | true =>
-    have restored : cold compressed i.parentId headerId path canonical resolved unpack (appendBatches encode disk batches)
-        hb inherited decode finishOK = some rows := by
-      cases compressed
-      · have read := read_body_exact decode hb inherited false chunks rs [] finishOK (by simpa using body)
-          clean (by simp) valid finished
-        simp [cold,physical,read,same,vs]
-      · have read := default_reopen decode hb inherited chunks none rs [] [] finishOK body (by rfl)
-          (by simpa using clean) (by simp) valid (by simpa using valid) (by simpa using finished)
-        simp [cold,physical,read,same,valuesOf,rs,records,Function.comp_def]
+    have restored := readback_batches compressed i.parentId headerId path canonical resolved same line
+      NoticeJournal.Row.tag encode unpack disk cs prior s.ack oldBytes batches hb inherited decode finishOK codec clean valid finish
     rw [restored]
     simpa [rows,batches,List.getElem?_append_right,List.flatMap_def] using (NoticeJournal.synced_position s e ops ls d h owned ok).1
 

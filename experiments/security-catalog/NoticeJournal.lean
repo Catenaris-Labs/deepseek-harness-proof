@@ -116,7 +116,7 @@ theorem foreign_writer_unchanged (writers : String → Option Nat) (handle : Nat
 
 /-- Index into the concatenation of batches acknowledged AFTER this publication.
     This identifies the new occurrence even if older rows have equal values. -/
-theorem synced_position (s : State Row) (e : Row) (ops : List (DiskAction Row)) (ls : List Listener)
+theorem synced_position (s : State α) (e : α) (ops : List (DiskAction α)) (ls : List Listener)
     (d h : Status) (owned : Listener.jsonl true d h ∈ ls)
     (ok : flush true ((ops.flatMap lowerDisk).foldl step (step s (.publish e))) ls = .ok) :
     let rs := receipts (step s (.publish e)) ops

@@ -1,4 +1,5 @@
 import ApprovalLog
+import «RelayReplayProgram.types»
 
 namespace HarnessSecurity.ColdRestore
 open Lean Fork
@@ -20,14 +21,31 @@ private def claim (c : Claim) : List Claim → List Claim
 
 private def unclaim (cs : List Claim) (m : Json) := cs.filter (fun c => !sameId c.message m)
 
-def inboxEvent (s : Inbox) (e : Json) : Option Inbox := do
+/-- Ordered operations on the recovery Map. Replacing an existing claim
+    retains its position; deleting then reclaiming puts it at the end. -/
+inductive ClaimEdit
+  | take (claim : Claim)
+  | drop (message : Json)
+  | clear
+
+def applyEdit (cs : List Claim) : ClaimEdit → List Claim
+  | .take c => claim c cs
+  | .drop m => unclaim cs m
+  | .clear => []
+
+structure QueueStep where
+  nextStep : List Json
+  nextTurn : List Json
+  edits : List ClaimEdit
+
+def queueStep (s : Inbox) (e : Json) : Option QueueStep := do
   let d := data e
   match kind e with
   | "agent/inbox/moved" =>
     let i ← (val d "from").getNat?.toOption
     let m ← s.nextTurn[i]?
     if !sameId m (val d "message") || (val d "to").getNat?.toOption != some s.nextStep.length then none
-    else pure {s with nextTurn := s.nextTurn.eraseIdx i, nextStep := s.nextStep ++ [m]}
+    else pure ⟨s.nextStep ++ [m],s.nextTurn.eraseIdx i,[]⟩
   | "agent/inbox/spliced" =>
     let target := txt d "target"
     if target ≠ "next-step" ∧ target ≠ "next-turn" then none else
@@ -37,14 +55,84 @@ def inboxEvent (s : Inbox) (e : Json) : Option Inbox := do
       let inserted := arr (val d "inserted")
       let removed := (q.drop start).take count
       let updated := q.take start ++ inserted ++ q.drop (start+count)
-      let claimed := if (d.getObjVal? "outcome").isOk || !inserted.isEmpty then s.claims else
-        removed.foldl (fun cs m => claim ⟨m,target⟩ cs) s.claims
-      let cs := inserted.foldl unclaim claimed
-      pure (if target = "next-step" then {s with nextStep := updated,claims := cs}
-        else {s with nextTurn := updated,claims := cs})
-  | "user/message" => pure {s with claims := unclaim s.claims d}
-  | "turn/start" | "step/end" | "turn/end" => pure {s with claims := []}
-  | _ => pure s
+      let takes := if Pure.rcTake (!(d.getObjVal? "outcome").isOk) inserted.length then
+        removed.map (fun m => ClaimEdit.take ⟨m,target⟩) else []
+      let edits := takes ++ inserted.map ClaimEdit.drop
+      pure (if target = "next-step" then ⟨updated,s.nextTurn,edits⟩ else ⟨s.nextStep,updated,edits⟩)
+  | "user/message" => pure ⟨s.nextStep,s.nextTurn,[.drop d]⟩
+  | "turn/start" | "step/end" | "turn/end" => pure ⟨s.nextStep,s.nextTurn,[.clear]⟩
+  | _ => pure ⟨s.nextStep,s.nextTurn,[]⟩
+
+def QueueStep.finish (s : Inbox) (q : QueueStep) : Inbox :=
+  ⟨q.nextStep,q.nextTurn,q.edits.foldl applyEdit s.claims⟩
+
+def inboxEvent (s : Inbox) (e : Json) := (queueStep s e).map (QueueStep.finish s)
+
+def lookupClaim (key : String) (cs : List Claim) := cs.find? (fun c => txt c.message "id" == key)
+
+def ClaimEdit.write (key : String) : ClaimEdit → Option (Option Claim)
+  | .take c => if txt c.message "id" = key then some (some c) else none
+  | .drop m => if txt m "id" = key then some none else none
+  | .clear => some none
+
+theorem lookup_edit (key : String) (cs : List Claim) (op : ClaimEdit) :
+    lookupClaim key (applyEdit cs op) = (op.write key).getD (lookupClaim key cs) := by
+  cases op with
+  | clear => rfl
+  | take c =>
+    induction cs with
+    | nil => by_cases same : txt c.message "id" = key <;> simp [lookupClaim,applyEdit,claim,ClaimEdit.write,same]
+    | cons h rest ih =>
+      by_cases same : txt c.message "id" = txt h.message "id" <;>
+        by_cases wanted : txt c.message "id" = key <;> by_cases old : txt h.message "id" = key <;>
+        simp_all [lookupClaim,applyEdit,claim,ClaimEdit.write,sameId]
+  | drop m =>
+    induction cs with
+    | nil => by_cases same : txt m "id" = key <;> simp [lookupClaim,applyEdit,unclaim,ClaimEdit.write,same]
+    | cons h rest ih =>
+      by_cases same : txt h.message "id" = txt m "id" <;>
+        by_cases wanted : txt m "id" = key <;> by_cases old : txt h.message "id" = key <;>
+        simp_all [lookupClaim,applyEdit,unclaim,ClaimEdit.write,sameId]
+
+private theorem claim_keys (c : Claim) (cs : List Claim) :
+    (claim c cs).map (fun x => txt x.message "id") =
+      if txt c.message "id" ∈ cs.map (fun x => txt x.message "id") then cs.map (fun x => txt x.message "id")
+      else cs.map (fun x => txt x.message "id") ++ [txt c.message "id"] := by
+  induction cs with
+  | nil => simp [claim]
+  | cons h rest ih =>
+    by_cases same : txt c.message "id" = txt h.message "id" <;>
+      by_cases later : txt c.message "id" ∈ rest.map (fun x => txt x.message "id") <;>
+      simp_all [claim,sameId]
+
+def distinctClaims (cs : List Claim) := (cs.map (fun c => txt c.message "id")).Nodup
+
+theorem distinct_edit (cs : List Claim) (op : ClaimEdit) (old : distinctClaims cs) :
+    distinctClaims (applyEdit cs op) := by
+  cases op with
+  | clear => simp [applyEdit,distinctClaims]
+  | take c =>
+    simp only [distinctClaims,applyEdit,claim_keys]
+    split <;> simp_all [distinctClaims,List.nodup_append]
+  | drop m => exact old.sublist (List.filter_sublist.map _)
+
+theorem lookup_present (cs : List Claim) (key : String) (c : Claim) (unique : distinctClaims cs) :
+    lookupClaim key cs = some c ↔ c ∈ cs ∧ txt c.message "id" = key := by
+  induction cs with
+  | nil => simp [lookupClaim]
+  | cons h rest ih =>
+    have facts := List.nodup_cons.mp (show (txt h.message "id" :: rest.map (fun x => txt x.message "id")).Nodup from unique)
+    by_cases matchKey : txt h.message "id" = key
+    · simp [lookupClaim,matchKey]
+      constructor
+      · rintro rfl; exact ⟨Or.inl rfl,matchKey⟩
+      · rintro ⟨rfl | mem,eq⟩
+        · rfl
+        · exact (facts.1 (List.mem_map.mpr ⟨c,mem,eq.trans matchKey.symm⟩)).elim
+    · have no : (txt h.message "id" == key) = false := by simpa using matchKey
+      simp only [lookupClaim,List.find?_cons,no,List.mem_cons]
+      change (lookupClaim key rest = some c) ↔ _
+      rw [ih facts.2]; grind
 
 private def restores (s : Inbox) : List (String × Json) :=
   ["next-step","next-turn"].filterMap fun target =>
@@ -68,6 +156,26 @@ def repair (events : List Json) : Option (List Json) := do
     let finish := row "turn/end" lastSeq time (obj [("turn",toJson turn),("reason",obj [("kind","interrupted")])])
     pure (((results ++ cancelled) ++ tail.zipIdx.map (fun ((tag,d),i) => row tag (next+i) time d)) ++ [finish])
   | _,_ => pure []
+
+/-- Exact interval before synthetic step/turn ends, preserving Map order. -/
+def restorePayloads (s : Inbox) := restores s
+
+theorem restore_groups (s : Inbox) :
+    restorePayloads s = ["next-step","next-turn"].filterMap (fun lane =>
+      let ms := (s.claims.filter (·.target == lane)).map Claim.message
+      if ms.isEmpty then none else some ("agent/inbox/spliced",obj [("target",toJson lane),("start",toJson 0),("inserted",toJson ms)])) := rfl
+
+theorem repair_inbox_interval (events suffix : List Json) (turn : Nat) (last : Json) (s : Inbox)
+    (opened : (events.foldl observe {}).turn = some turn) (ending : events.getLast? = some last)
+    (seen : events.foldlM inboxEvent {} = some s) (ok : repair events = some suffix) :
+    let first := (events.foldl observe {}).calls.length + (ApprovalLog.pending events).ids.length
+    (suffix.drop first).take (restorePayloads s).length =
+      (restorePayloads s).zipIdx.map (fun ((tag,d),i) => row tag (seq last+1+first+i) (val last "time") d) := by
+  simp [repair,opened,ending,seen,-List.append_assoc] at ok
+  subst suffix
+  dsimp only
+  rw [← List.drop_drop]
+  simp [restorePayloads,ApprovalLog.cancelRows,List.append_assoc,List.zipIdx_append,Nat.add_assoc]
 
 theorem balanced_repair_empty (events : List Json) (closed : (events.foldl observe {}).turn = none) :
     repair events = some [] := by simp [repair,closed]

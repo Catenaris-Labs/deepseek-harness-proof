@@ -24,6 +24,7 @@ const defs=[`open Interrupt Relay
 private def relayView (s : Option Relay.Receipt) := (s.map (fun r =>
   #[r.target.id,toString r.target.epoch,r.id,r.message.kind,r.message.form,r.message.senderId,r.message.prefixText,r.message.body])).getD #[]`];
 const obs=oracle(out,"RelayObservations","Relay",defs);
+const replay=require("./relay-replay-compare.cjs")(compiler,root,out,defs);
 let serial=0;
 const define=(ty,term)=>{const id="relayFixture"+(++serial);defs.push("private def "+id+" : "+ty+" := "+term);return id;};
 async function run(variant,name){
@@ -39,11 +40,12 @@ async function run(variant,name){
   mgr.closingRoots=new Set();mgr.draining=false;mgr.wake=()=>{};
   const active=f.resident.get("B");active.path="branch";active.omitClosingText=false;
   const children=f.resident.get("C");
-  const received=[],rows=[],nextSequence=new Set();
+  const received=[],rows=[],nextSequence=new Set(),sessions=new Map();
   const aborted=variant==="target-aborted",phase=aborted?"running":"idle";
   for(const a of [f.rootAgent,f.caller,f.child]){
     const lanes={"next-turn":[],"next-step":[]};
     const session=Session.fromRestore(a.id,[],{id:a.id,version:4,createdAt:1700000000000,cwd:"/fixture",isSeeded:false},0,"detached");
+    sessions.set(a,session);
     const inbox=Object.assign(new Inbox(),{readState:()=>lanes,dispatch:{emit(){}},session:{append(tag,data){
       const ev=session.append(tag,data), stored=ev.data.inserted[0];
       if(stored.id!=="earlier")rows.push([ev.type,String(ev.seq),ev.data.target,String(ev.data.start),stored.id,stored.source.kind,session.id]);
@@ -121,6 +123,7 @@ async function run(variant,name){
   const [seqBefore]=nextSequence;
   const placed="acknowledgedRow "+call+" [\"earlier\"] [] "+L(phase)+" "+aborted+" "+seqBefore;
   obs.observe("(("+placed+").map (fun p => #[p.2.event.tag,toString p.2.event.seq,p.2.target,toString p.2.start,p.1.id,p.1.message.kind,p.1.target.id])).toList.toArray",rows);
+  if(received.length){const [[dest,msg]]=received;await replay.exercise(call,sessions.get(dest),msg,variant,name,seqBefore);}
   const changes=handlers(active,()=>{}),history=[];
   const sequence=name==="lead"&&variant==="normal"?["submit","unrelated","claim","tool/call"]:["submit","unrelated","tool/call","claim"];
   for(const event of sequence){
@@ -137,6 +140,7 @@ async function run(variant,name){
 }
 async function main(){
   for(const [v,n] of [["normal","lead"],["normal","child"],["normal","branch"],["normal","remote"],["normal","bad/path"],["unknown","child"],["cold","child"],["bad-chain","child"],["cold-final-error","child"],["target-aborted","child"],["sibling","child"],["stale","child"],["stale-root","child"],["rebind","lead"],["early-stale","lead"],["drain","lead"],["root-drain","child"],["caller-closes","child"],["structured","child"],["wrong-root","child"],["retry","child"],["throw","lead"]])await run(v,n);
+  replay.finish();
   console.log("Relay: "+obs.write()+" source observations");
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

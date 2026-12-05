@@ -774,3 +774,11 @@ V4 行解码器从最后一个带 inherited 标志的 session/end-seed 事件取
 对任一凭据引用，`resolved_origin` 证明每次成功读取都有可追溯的同名条目及相同的原值。受管文件优先；其次为非空进程值；再取项目与用户文件中优先级最高的已定义条目，并要求其值非空。因此项目层显式设置空串会遮住非空的用户层。对只有环境来源的凭据，保持选中的来源不变，改变秘密内容不会改变整个 `describe` 结果。受管文件返回的脱敏预览使用原有预览定理。[凭据读取与公开描述](LaunchCredentials.lean)
 
 266 组对照实际运行固定源码的 CLI 加载、Node 的 `parseEnv`、快照查找、凭据 `resolve/describe` 以及搜索和账号服务的地址选择。检查覆盖源表中的全部受保护名字和前缀、拒绝后的环境、三层空值或缺失组合、相同目录、修改输入后的快照、重复层和名字大小写。测试替身承接文件读取、进程环境和宿主上下文；Windows 分支在模拟大小写行为的环境对象上运行。三项布尔判断由 LemmaScript 生成，名称表和来源次序直接来自 TypeScript AST，循环、Map 复制与各分支在 Lean 中翻译。[源码提取](extract-launch-credentials.cjs) · [差分检查](launch-credentials-compare.cjs)
+
+### 从原始密钥到搜索请求头（D1、D2）
+
+对于原装 Web 搜索的具名 API key 路径，`search_dispatch` 从一次发给 Fetch 的请求反推到本次配置指定的凭据引用和提供原值的条目。去掉原值两端的 ECMAScript 空白后，必须还剩至少一个字符，且每个字符都在 ASCII 33 至 126 之间。`x-api-key` 收到该值，`authorization` 收到同一个值加上 `Bearer ` 前缀。目标与本次搜索配置同源，无 URL 用户名和密码，方法为 POST，重定向策略为 error。此定理的前提是路由未选择账号，且没有配置字面密钥覆盖。[端到端定理](KeyAuthorization.lean) · [搜索发送点](../../upstream/packages/web/web-search-deepseek/src/provider.ts)
+
+`configured_iff` 给出固定快照下配置标志与来源条目存在性的关系，已配置的空白字符串仍然会在授权时被拒绝。`candidate_exact` 说明候选在读取之前检查取消，并使用绑定时捕获的引用。请求头名称来自读取返回后的请求字段。对格式错误，固定调用方、引用名和拒绝类别，替换秘密内容会得到完全相同的错误码和消息。提供者自行抛出的异常会原样传播，另属一种可见结果。[授权与错误定理](KeyAuthorization.lean) · [凭据读取](../../upstream/packages/credentials/credentials/src/index.ts) · [认证候选](../../upstream/packages/account/deepseek-auth/src/index.ts)
+
+字符区间和判定分支经 LemmaScript 翻译；诊断模板及缺省值取自 TypeScript AST；字符串裁剪、异步读取和服务分支在 Lean 中建模。数值列表表示 JavaScript 字符串迭代产生的码点，能保留孤立代理项。离线差分覆盖全部 ASCII 字符、空白边界、来源遮蔽、失败、读取前和读取期间的取消，以及读取期间变更引用和请求头。组合检查执行原装搜索、授权和凭据提供者代码，在 Fetch 入口比对地址、方法、重定向、完整请求头及请求体。URL 解析使用宿主观察值。[源码提取](extract-key-authorization.cjs) · [差分检查](key-authorization-compare.cjs)

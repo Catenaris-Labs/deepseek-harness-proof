@@ -288,6 +288,19 @@ theorem reads_require_destination (parse : String → Option Url) (connect : Str
             subst b
             exact ⟨k,c,base,u,by simpa using allowed.2,hc,hb,rfl,mismatch.1,mismatch.2.1,mismatch.2.2,rd⟩
 
+/-- Observable result of the api-key branch. The abort flag is sampled
+    before the asynchronous read of the selected reference. -/
+theorem key_attempt (parse : String → Option Url) (r : Request) (s : Stores) (b : Bound)
+    (kind : b.kind = "api-key") :
+    resolve parse r s (.bound b) =
+      if s.cancelled b.kind then ⟨[],.failed "ABORTED"⟩ else
+      ⟨[("api-key",b.reference)],match s.key b.reference with
+        | .absent => .absent
+        | .failed e => .failed e
+        | .grant k => if validKey k then .grant ⟨b,r.headers.eraseDups.map fun n => (n,Pure.authKeyHeader n k)⟩
+                      else .failed "INVALID_CREDENTIAL"⟩ := by
+  simp [resolve,kind,keyRead]
+
 theorem key_header_scope (parse : String → Option Url) (r : Request) (s : Stores) (b : Bound)
     (kind : b.kind = "api-key") (g : Issued) (ok : (resolve parse r s (.bound b)).outcome = .grant g) :
     ∃ key, s.key b.reference = .grant key ∧ validKey key = true ∧

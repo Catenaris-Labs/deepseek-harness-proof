@@ -63,6 +63,8 @@
   "dsh:packages/core/agent/src/index.ts": "cee8959a3ce1334dc21c25641a899a2d8d8fd658b8f5b8f8ec2a77fda970501e",
   "dsh:packages/core/agent/src/projection.ts": "608fa622679b815efc97e6826f5e274e3306b46b494c1b6e7a036a7f4505773e",
   "dsh:packages/core/agent/src/types.ts": "9e22994bf543c51fcf452d4eaf008791bcb6b380bd8ca01dc4174c213dbad66b",
+  "dsh:packages/extensions/cordis-client-runner/src/client/runtime.ts": "6c12cbcb6aac2ee9d56828b88651738fbc164fc4c2fbbdd989de713520264fd7",
+  "dsh:packages/extensions/cordis-client-runner/src/client/evaluator.ts": "e8824e27f3467e2d454a02ea8b44fd3da2613eb39964d4f8ba2759c5ed98e960",
   "dsh:packages/extensions/cordis-client-runner/src/client/index.ts": "6833d43e34779cf8f92d48c2130c15cb8fc42bdd70b85be84bd564cc487229df",
   "dsh:packages/extensions/cordis-client-runner/src/client/orchestrator.ts": "4c402e8c9256a1d052b6e71495eacc01caf24b217deec20139f0f419f11786df",
   "dsh:packages/extensions/ui-cordis/src/client/status.ts": "4d76a0f2ce7c265d7b9fc080087d5cade350ec882b1355361dcfcfd17c45abe3",

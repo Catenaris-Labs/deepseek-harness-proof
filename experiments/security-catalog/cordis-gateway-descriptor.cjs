@@ -5,7 +5,7 @@ const fs=require("node:fs");
 const path=require("node:path");
 const generatedHost=require("./generated-package-host.cjs");
 const {literal:q}=require("./oracle.cjs");
-module.exports=function emit(root,out,verifyWhole=false) {
+module.exports=function emit(root,out,verifyWhole=false,onClientInvoke) {
   const deps = require("node:module").createRequire(path.resolve(
     process.env.DSH_TYPERT_PROJECT || path.join(root,"packages/typert/generator"), "package.json"));
   const zodRoot = path.dirname(deps.resolve((process.env.DSH_ZOD_ROOT || "zod")+"/package.json"));
@@ -19,9 +19,20 @@ module.exports=function emit(root,out,verifyWhole=false) {
   }
   const base="packages/extensions/cordis-host-runner/";
   const name="@deepseek-ai/dsh-cordis-host-runner";
+  let clientInvoke;
   const host=generatedHost(root,name,["package.json","tsconfig.json","src/index.ts","src/types.ts"].map(p=>base+p),
-    "070be5cfac1928c351d2a98c903c988d332e531be983448b7d9178b0596ea327",verifyWhole);
+    "070be5cfac1928c351d2a98c903c988d332e531be983448b7d9178b0596ea327",verifyWhole,remote=>{
+      const matching=remote.descriptors.filter(d=>d.namespace==="dynamicCordisRunner" && d.method==="invoke");
+      assert.equal(matching.length,1);
+      clientInvoke=matching[0];
+    });
   const descriptors=host.invocations;
+  assert.deepEqual(clientInvoke.invocation,{kind:"direct"});
+  assert.equal(clientInvoke.mode,undefined);
+  assert.equal(clientInvoke.cancellation,undefined);
+  const clientKeys=clientInvoke.parameters.map(p=>{assert.equal(p.source,"json");return p.wire;});
+  assert.deepEqual(clientKeys,descriptors.find(d=>d.method==="invoke").parameters.map(p=>p.wire));
+  if(onClientInvoke)onClientInvoke(clientInvoke);
   const ops=descriptors.map(d=>d.method);
   assert.equal(new Set(ops).size,12);
   function codec(s) {
@@ -95,6 +106,7 @@ module.exports=function emit(root,out,verifyWhole=false) {
     '  ⟨params recursiveJson op,"dynamicCordisRunner","dynamicCordisRunner",member op,none,false,false,none,',
     '    fun p => if hasAgent op && p.wire == "agentId" then some (agentLookup typeId) else none⟩',
     "def stockDefinition := definition CordisJson.decode",
+    "def clientInvokeWires : List String := ["+clientKeys.map(q).join(",")+"]",
     "end HarnessSecurity.GeneratedCordisGateway","");
   fs.writeFileSync(path.join(out,"GeneratedCordisGateway.lean"),rows.join("\n"));
   return descriptors;

@@ -6,7 +6,7 @@ const {createHash} = require("node:crypto");
 const pins = require("./sources.json");
 const { createRequire } = require("node:module");
 
-module.exports = function generatedHost(root, name, sources, wholeHostDigest, verifyWholeHost = false) {
+module.exports = function generatedHost(root, name, sources, wholeHostDigest, verifyWholeHost = false, readClientRemote) {
   const folder = path.resolve(root, "packages/typert/generator");
   const deps = createRequire(path.resolve(process.env.DSH_TYPERT_PROJECT || folder, "package.json"));
   const ts = deps("typescript");
@@ -54,10 +54,14 @@ module.exports = function generatedHost(root, name, sources, wholeHostDigest, ve
   }
   const protocol = pinned("packages/typert/protocol/src/remote-info.ts");
   const remote = evaluate(protocol, deps, "remote-info.ts");
-  const host = evaluate(artifact.js, specifier => {
+  const imports = specifier => {
     if (specifier === "zod") return deps(zod);
     assert.equal(specifier, "@deepseek-ai/dsh-typert-protocol/remote-info");
     return remote;
-  }, "host.ts").TYPERT;
-  return host;
+  };
+  if (readClientRemote) {
+    assert.ok(artifact.remote);
+    readClientRemote(evaluate(artifact.remote.js, imports, "remote.ts").TYPERT_REMOTE);
+  }
+  return evaluate(artifact.js, imports, "host.ts").TYPERT;
 };

@@ -34,6 +34,10 @@
 
 严格 `dynamicCordisRunner/invoke` 的证明继续追到插件处理函数入口。Lean 从同一条 HTTP 请求取回插件 ID、运行 ID、方法名及递归解码后的正文。进入回调要求调用连接具有 owner 权限、该插件当前运行的 ID 相符、此运行的方法表在该名称下保存了实际调用的函数。新运行的方法表从空表开始；按注册和注销顺序重建该表后，还能追溯到本次运行中使用同名、非空字符串和可调用函数的注册。重复注册会替换包装函数，旧注销回调仅在槽位仍指向原包装函数时删除它。[分发与注册定理](CordisInvoke.lean)
 
+浏览器插件通过 `host.call(method, args)` 选择方法和正文。回调从加载对象读取此刻的插件 ID 和运行 ID。缺省正文和显式传入的 `undefined` 均发送为 JSON `null`。在默认严格描述符和普通 JSON 请求下，成功进入处理函数意味着连接具有 owner 权限，而且这两个 ID 与 Host 此刻登记的运行一致。即使页面仍保留旧回调，只要 Host 已移除或换掉该运行，调用就无法进入处理函数。页面单独卸载插件不等于 Host 已撤销运行。[浏览器调用定理](CordisClientCall.lean)
+
+`approved_handler` 将这条调用接到先前审批、启动和读取插件源码的定理。它要求调用时读到的两个 ID 与加载时一致。页面加载与卸载的定理描述单个插件队列中正常完成的一次操作。差分运行实际求值器、页面运行时、RPC 请求编码和 Host 分发。测试提供浏览器加载器、已选定的描述符和进程内 HTTP 连接。[源码提取](extract-cordis-client-call.cjs) · [浏览器调用对照](cordis-client-call-compare.cjs)
+
 源码对照执行 Host 的注册闭包、包装函数、请求分发和注销代码，测试宿主提供代码求值及插件启动回调。HTTP 对照使用进程内 RPC 处理器和已选定的连接。阻塞一个已进入的回调，随后替换注册并撤下该运行，再释放回调，仍可收到原调用的结果。定理在进入回调时判断权限。参数按 JSON 可观察值比较，JavaScript 对象身份、负零符号以及插件内部执行的副作用各有独立语义。[注册与调用对照](cordis-invoke-compare.cjs) · [HTTP 对照](cordis-gateway-compare.cjs)
 
 对通过 guardedPlugin 交给 Host 半部的原始 tools 接口，两种标准读取方式均得到同一个工具视图。其自有方法为 register、schemas 和 get。注册时先检查普通记录和动态工具标记，再使用这次 apply 的上下文交给实际工具服务；额外的注册选项不会转交。`live_registration_origin` 给出任意有限调用和释放历史中仍存活的注册所对应的调用位置、上下文和释放令牌。`other_scopes_preserve_slot` 证明其他作用域的直接工具调用保留这个槽位。`lookup_scoped` 将查询成功返回的元数据追溯到该上下文可见的定义。工具实现的身份可以独立更换。这里的作用域是运行插件的 Host 上下文；用户请求的会话归属另由 run 检查。[工具注册与查询](DynamicTools.lean)

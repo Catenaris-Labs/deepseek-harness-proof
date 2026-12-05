@@ -1159,3 +1159,6 @@ require("./extract-pi-checkpoint-event.cjs")({ts,agent,sessions,only,lower,
 require("./extract-pi-compaction-failure.cjs")({ts,agent,only,lower,
   program:s=>fs.writeFileSync(path.join(out,"PiCompactionFailureProgram.ts"),s),
   layout:s=>fs.writeFileSync(path.join(out,"PiFailureData.lean"),s)});
+
+fs.writeFileSync(path.join(out,"DispatchReportProgram.ts"),
+  require("./extract-dispatch-report.cjs")({ts,gate,contract:dsh("core/tools/src/contracts.ts"),decl,only,lower}));

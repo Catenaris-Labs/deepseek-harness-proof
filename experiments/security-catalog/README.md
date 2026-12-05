@@ -1229,3 +1229,9 @@ Pi 按转换前的消息条数决定要不要分别请求历史摘要和本轮�
 `DispatchSignals.lean` 对固定版本的 `fuseToolSignals` 与 `dispatchToolBody` 作手工控制流建模。`native_entry_iff` 把原有审批定理的 `abortedAtBody` 展开为原始信号与包装层信号的状态。两个独立信号都已取消时，源码先取包装层的原因；执行中收到取消时，则保留先送达的原因。`before_dispatch_iff`、`pending_has_no_result`、`normal_return_cancelled_iff` 分别描述已解析工具在调用前取消、执行中尚未返回、正常返回时的结果。模型以 JavaScript 标准取消信号的状态和事件顺序为输入。
 
 差分检查实际执行固定源码的准备、审批、分派、信号合并和工具体调用方法，以内存工具和可控 Promise 观测。58 次调用包含直接允许、拒绝、询问后允许或拒绝、包装层短路、复用或替换信号及取消顺序，共生成 168 项 Lean 对照。覆盖范围止于一次原生委托，工具抛错、外部取消源实现以及结束后包装层改写结果需另行分析。
+
+### DSH 工具异常从分派到最终观测（P1、O3）
+
+`DispatchReport.lean` 连接原生和外层两处异常归类、包装层返回值的取消处理与 `ToolCompletion.complete`。`extract-dispatch-report.cjs` 从固定 TypeScript AST 提取识别条件、两处捕获条件、取消码选择及成功结果替换条件，经 LemmaScript 生成 Lean。模型手写组合分派与完成步骤；JavaScript 对象身份、属性读取、消息渲染、输出规范化和原生事件顺序作为相应边界的输入。外层可以丢弃原生结果。完成阶段仍可能遇到后置策略拒绝或最终内容处理失败。
+
+`outer_cancel_from_admission` 将一次原生工具准入的审批条件接到外层取消错误的最终身份；它以到达外层捕获、识别为调用方取消及最终内容处理成功为前提。`neutral_failure_hides_entry` 证明同一无法识别为取消的外层错误，即使工具启动情况不同，也可以产生同一份最终记录。差分检查运行固定源码的 `dispatch`、`complete`、`finish` 和 `notifyResult`，观测实际工具入口、是否经过后置策略、分派结果、返回对象及观察者收到的对象。56 次内存调用共检查 168 项 Lean 观测，覆盖取消先后、独立包装层信号、原生或外层抛错、包装层主动返回、后置拒绝及最终内容处理抛错。

@@ -37,9 +37,9 @@ const errors=Object.fromEntries(["ToolOutputError","ToolNotFoundError"].map(name
 }));
 const helpers=get(pipeline,["snapshotProjection","snapshotToolValue","materializePresentation","toolErrorMessage","errorInfo",
   "projectionError","failureMessageFromContent","toolErrorResult","toolAbortedResult","toolAbortedBeforeDispatchResult","isUnclassifiedCancellation","fuseToolSignals","isAborted"],{...values,...errors,...cancelCodes,HarnessError:harness});
-const Slot=methods(pipeline,["dispatchToolBody","createSuccessResult","materializeFinalResult","markCanonical",
+const Slot=methods(pipeline,["dispatch","normalizeDispatchResult","wrapperFailureResult","dispatchToolBody","createSuccessResult","materializeFinalResult","markCanonical",
   "complete","finish","applyFinalContent","notifyResult","postExecute","callerCancelled","cancellationResult"],
-  {...helpers,...values,...schema,...errors,scopeTarget:base=>base});
+  {...helpers,...values,...schema,...errors,...cancelCodes,scopeTarget:base=>base});
 const searchTool = (Controller=AbortController) => get(tool,["applyWebSearchTool","presentSearchCall","presentSearchResult","parseSearchArgs",
   "runSearchQueries","mergeSearchResults","formatSearchOutput","sourceLabel","modelSource","projectSource","searchMetaFromValue"],
   {...trust,defineTool,ToolArgsError,AbortController:Controller}).applyWebSearchTool;
@@ -137,6 +137,7 @@ async function run(c,mode,secret) {
   n++;
 }
 async function main(){
+  await require("./dispatch-report-compare.cjs")({out,Slot,defineTool,HarnessError:harness});
   await require("./search-credential-result-compare.cjs")({compiler,dsh,out,Runtime,Slot,provider,deps,WebError,harness,
     resolveOptions,applyWebSearchTool,block,ACCOUNT_TOKEN_HEADER});
   for(const mode of ["literal","reference","account"])for(const secret of ["fixture-one","fixture-two"])

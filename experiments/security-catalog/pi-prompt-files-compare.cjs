@@ -78,11 +78,18 @@ async function run() {
       const options = fixture(trusted, project, globalFiles);
       const actual = build(options);
       const capture = await requests.observe(options, trusted + " " + pair(...project) + " " + pair(...globalFiles), index);
+      if (p === 0 && g === 0) {
+        await requests.compareEvidence(options, trusted + " " + pair(...project) + " " + pair(...globalFiles));
+      }
+      const mixed = await requests.observeMixed(options, trusted + " " + pair(...project) + " " + pair(...globalFiles), index);
       if (!trusted) {
         const other = files(path.join(cwd, ".pi"), (p + 3) % states.length, 2);
         const replay = await requests.observe(fixture(false, other, globalFiles),
           "false " + pair(...other) + " " + pair(...globalFiles), index, capture.history);
         assert.deepEqual(replay.bodies, capture.bodies);
+        const mixedOther = await requests.observeMixed(fixture(false, other, globalFiles),
+          "false " + pair(...other) + " " + pair(...globalFiles), index);
+        assert.deepEqual(mixedOther.bodies, mixed.bodies);
       }
       index++;
       const term = "(PiPromptFiles.sections " + trusted + " " + pair(...project) + " " +
@@ -104,6 +111,6 @@ async function run() {
     assert.equal(Object.hasOwn(actual,"tools"),body === "\uFEFF");
     await requests.observe(options, "true " + pair(...project) + " " + pair(...globalFiles), index++);
   }
-  console.log(checks.write() + " Pi structured prompt and " + requests.finish() + " SDK request observations");
+  console.log(checks.write() + " Pi structured prompt and " + requests.finish() + " SDK request observations, " + requests.finishMixed() + " mixed history observations");
 }
 run().catch(error => {console.error(error); process.exitCode = 1;});

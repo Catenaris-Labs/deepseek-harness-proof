@@ -277,5 +277,8 @@
   "proper-lockfile:4.1.2": "087369abd08152b651b595027b7a4e81375717fa55639d6780eee1021768e674",
   "graceful-fs:4.2.11": "a2238cf70b19a67ae0ecd4d786733daf1e758a0984c42c41eb11d602ee84f804",
   "retry:0.12.0": "ee84dc565b898117fd306b32f5211d1031fc06849546b7f0a9254e84d4cef03b",
-  "signal-exit:3.0.7": "46378f80b5bbe1d8049399d2ebebbd28c153d6dd24c56b38f81111d1bea79a08"
+  "signal-exit:3.0.7": "46378f80b5bbe1d8049399d2ebebbd28c153d6dd24c56b38f81111d1bea79a08",
+  "pi:packages/coding-agent/src/core/session-export.ts": "8ec53e13bd4bc9097e4f7640e2fd2e58ffbbdcadce6df5efdf5cb5622f98d285",
+  "pi:packages/coding-agent/src/core/export-html/index.ts": "2d64006e5adb58412fc074193199ce31526f960c42d6b3addb3f0650472caefd",
+  "pi:packages/coding-agent/src/core/export-html/template.html": "47d208235b066c856dae69c60281a3b99d164b99be9b81153d880375c9327105"
 }

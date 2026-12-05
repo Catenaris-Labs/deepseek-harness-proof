@@ -66,6 +66,17 @@ Pi 的 SessionManager.createBranchedSession 从叶子沿 parentId 读到根，�
 
 差分检查调用固定版本的 resumeObserved、resumeWith、Session.fromRestore 及 appendUnstoredSuffix，与模型逐项对照写句柄、追加批次、初始化前的完整事件和继承边界。输入采用符合记录格式的事件；收件箱拼接下标为非负整数。存储使用内存句柄，时钟固定，信封及工具表面校验作为准备条件。定理覆盖到交给初始化器的快照。写入中途再次崩溃、文件系统持久性与初始化后的发布可见性仍是独立问题。[源码差分](cold-compare.cjs)
 
+## Pi 的本地会话导出
+
+交互命令 `/export` 默认写 HTML。参数解析后，只有区分大小写的 `.jsonl` 后缀选择 JSONL。两种格式对同一棵会话树有不同的可见范围。
+
+- **JSONL** 写一个新头，包含当前会话 ID、cwd、版本及本次导出时间。其余行从当前叶子沿父指针回溯，以从根到叶的顺序写出，保留每行字段并重设 parentId。对任意终止的回溯，固定这个头及路径上每次查到的行，路径外的记录可以任意变化，导出的 JSON 行序列保持一致。重复 ID 以当前索引选中的记录为准。
+- **HTML** 读取首个会话头，把所有非头记录完整放进页面的 session-data，保留文件顺序、重复记录和兄弟分支。改变非头记录序列一定会改变解码后的数据，即使当前叶子及全部祖先均相同。页面还可包含当前系统提示、工具声明的 name、description、parameters，以及渲染器已生成的内容。上述字段若已含敏感文本，会随该字段导出。
+
+[Lean 定理](PiExport.lean)中的 `export_scope_by_format` 连接交互命令与两种输出，`jsonl_content_iff` 给出 JSONL 行序列，`html_entries` 和 `html_prompt` 给出页面内相应字段的完整值。文件须写出成功，JSONL 会话行须是带字符串 ID 的可序列化对象，祖先遍历须结束。比较的是解析后的 JSON；成员顺序、HTML 样式字节、文件权限、写入后持久性分别属于其他观察。宿主文件系统和可选渲染器在这里以本次响应为输入。
+
+[源码投影](extract-pi-export.cjs)从固定 AST 提取头字段、工具声明字段、后缀以及识别头与普通记录的谓词，两个谓词由 LemmaScript 翻译。[112 个差分断言](pi-export-compare.cjs)运行 Pi 的命令处理器、会话管理器方法、序列化和 HTML 生成代码，回读临时文件中每条 JSONL 记录或解码页面内嵌数据。覆盖引号、Unicode 空白、同 ID 多条记录、缺失父记录、分支外内容变化和无磁盘会话；额外渲染输出使用受控回调。
+
 ## DSH 的 ZIP 会话导出
 
 浏览器 ZIP 导出在 URL 参数省略 `includeDescendants` 或取值为 `false` 时，只选取请求中的根会话。即使其他会话的存在性、父子关系、全部日志或未引用附件发生变化，固定根日志和它引用的对象，各逻辑归档条目仍相同。这个默认部署结论由 `root_only_archive_private` 给出。[组合定理](ZipAttachments.lean)

@@ -301,5 +301,8 @@
   "pi:packages/coding-agent/src/extensions/index.ts": "ab46255cb0a7b0427ed838aa168295f594e7a50d92f4babcc6abb8796f3211cb",
   "pi:packages/coding-agent/src/extensions/llama/index.ts": "748974470600b6a59d8076c4dde266e2abb7e2c54e63dcb6c7e3649bb8946a58",
   "pi:packages/coding-agent/src/extensions/mcp/index.ts": "6254e1d8df435b4a57e9c59202a396c960c2c763f016fe2f602a4b35a5f5f054",
-  "pi:packages/coding-agent/src/extensions/tool-search/index.ts": "212528d795f06a7b935670534efa35371277e31b074a6ecd7ff144bce09ee7b6"
+  "pi:packages/coding-agent/src/extensions/tool-search/index.ts": "212528d795f06a7b935670534efa35371277e31b074a6ecd7ff144bce09ee7b6",
+  "pi:packages/coding-agent/src/extensions/tool-search/tool.ts": "283245f46b7374d39e7b83852372653212a31531693d074e2f35a575dfa75269",
+  "pi:packages/coding-agent/src/extensions/codemode/tool.ts": "c620518cbcd75b4f1d6a0bbb3602da30e8add5243f47eff70d9e6c5b385316c5",
+  "pi:packages/coding-agent/src/extensions/llama/provider.ts": "e085d5eaebb70e4064baf5744588d02781cf6d2e7f703f0b5b59023a565347bd"
 }

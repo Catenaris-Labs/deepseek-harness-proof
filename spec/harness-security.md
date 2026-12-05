@@ -52,4 +52,6 @@ DSH 选择原装 `dsh web`（base + web-app），Pi 选择原装本地 coding ag
 
 固定版本的 OpenAI Responses 路径在构造请求正文后调用 `before_provider_request`。没有监听器时，SDK 收到原来的正文，之前证明的工具字段及其取值仍然成立。有监听器时，Pi 在创建上下文后复制当时的处理器列表，按列表顺序传递正文。返回 `undefined` 会保留当前引用，返回 `null` 会替换该引用。处理器抛错前对正文的原地修改仍然有效。要把某个字段的安全性质传到 SDK，需要证明快照内每一步都保持它，包括错误处理对正文的影响。[回调定理](../experiments/security-catalog/PiPayloadHook.lean)
 
-原装 CLI 的四个内置工厂入口中没有直接订阅这个事件的 `pi.on` 调用。这个源码清单覆盖直接注册，运行时还取决于间接注册和实际加载的扩展。离线差分检查执行固定源码里的 runner、SDK 回调和 Responses 调用点，用记录参数的 SDK 替身观察两次发送时选中的对象。外部扩展的实现以及请求交付后异步改写同一对象仍属证明边界。[原生对照](../experiments/security-catalog/pi-payload-hook-compare.cjs)
+在全新本地 CLI 配置中，全局和项目没有额外安装或自动发现的扩展，也没有额外的内联工厂。加载器从源码列出的四个内置工厂中构造注册表。源码检查跟踪了工厂拿到的扩展 API，包括传给 `tool_search` 的整个 API 对象和传给 `codemode` 辅助函数的引用。四个工厂都不订阅发送正文前的事件。由此，Lean 可直接推出该配置下 SDK 收到的工具字段与构造时一致。只替换 API 密钥和请求头、保持凭据分类不变时，交给 SDK 的正文在模型中序列化为相同字节。鉴权请求头本身可以不同。对于另行安装的扩展，仍需检查其监听器。结论的观察点为 SDK 接收正文时。[加载器与凭据定理](../experiments/security-catalog/PiBuiltinHooks.lean)
+
+离线对照运行固定版本的四个工厂、加载器 API、最终扩展选择和 runner 查询，覆盖工厂顺序、禁用子集、未知名称和初始化失败。请求测试把实际得到的注册表交给 SDK 选项构造函数，使用固定版 SDK 和离线 HTTP dispatcher 比较正文。渲染器、schema 内容以及 llama 的传输实现只提供工厂初始化所需的数据。[工厂对照](../experiments/security-catalog/pi-builtin-hook-compare.cjs) · [请求字节对照](../experiments/security-catalog/pi-responses-compare.cjs)

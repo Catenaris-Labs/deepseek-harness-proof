@@ -1076,3 +1076,5 @@ fs.writeFileSync(path.join(out, "PiPayloadHookProgram.ts"),
   require("./extract-pi-payload-hook.cjs")({ts, pi, decl, only}));
 fs.writeFileSync(path.join(out, "PiHookRegistrations.lean"),
   require("./extract-pi-hook-registrations.cjs")({ts, pi, decl}));
+fs.writeFileSync(path.join(out, "PiBuiltinResourceProgram.ts"),
+  require("./extract-pi-builtin-resource.cjs")({ts, pi, decl, only}));

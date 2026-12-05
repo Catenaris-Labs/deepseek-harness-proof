@@ -22,8 +22,9 @@ const prep=["getAuth","prepareRequest","streamSimple"].map(name=>only(runtime,n=
 const Runtime=load("class Actual {"+prep.join("\n")+"}","Actual",{...identity,...helpers,...get(runtime,["mergeHeaders"]),
   ModelsError:Error,normalizeContext:c=>bodyFixture.publicBindings.normalizeContext(c),isVirtualModel:()=>false,assertChatModel:m=>assert.equal(m.api,"openai-responses"),
   lazyStream:(_m,run)=>run()});
+const extensionRunnerRef={};
 const {buildRequestOptions,transformProviderPayload}=get(core("sdk"),["buildRequestOptions","transformProviderPayload"],{
-  extensionRunnerRef:{},getClientIdentity:()=>undefined,settingsManager:{getProviderRetrySettings:()=>({}),getHttpIdleTimeoutMs:()=>30000,getWebSocketConnectTimeoutMs:()=>30000}});
+  extensionRunnerRef,getClientIdentity:()=>undefined,settingsManager:{getProviderRetrySettings:()=>({}),getHttpIdleTimeoutMs:()=>30000,getWebSocketConnectTimeoutMs:()=>30000}});
 const {createProvider}=get(models,["createProvider"],operations);
 const {openaiProvider}=get(ai("providers/openai"),["openaiProvider"],{createProvider,
   ...get(ai("auth/helpers"),["envApiKeyAuth","lazyOAuth"]),OPENAI_MODELS:{},OPENAI_CLASSIFIER_MODELS:{},
@@ -112,6 +113,8 @@ async function sample({key,stale=false,profile={},routes=[],budget=0,reject=fals
     const script=[...routes,200];let i=0;observation={};
     mock.get("https://api.openai.com").intercept({path:/.*/,method:/.*/}).reply(o=>{
       const url=new URL(o.path,o.origin), hdr=new Headers(o.headers);
+      const marker=profile.options?.headers?.["x-fixture-private"];
+      if(marker!==undefined) assert.equal(hdr.get("x-fixture-private"),marker);
       const status=script[i++];assert.ok(status);
       if(url.pathname==="/v1/responses"){current=[];packets.push(current);assert.equal(hdr.get("x-stainless-retry-count"),"0");}
       current.push([url.protocol,url.hostname,url.port,url.pathname+url.search,o.method,hdr.get("authorization")??"<absent>",o.body??"<absent>"]);
@@ -158,12 +161,19 @@ async function sample({key,stale=false,profile={},routes=[],budget=0,reject=fals
   });
 }
 (async()=>{
+  const stock=await require("./pi-builtin-hook-fixture.cjs")(compiler,root).initialize([],[],true);
+  extensionRunnerRef.current=stock.runner;
   for(const stale of [false,true])for(const cfg of [{},{routes:[503,307],budget:1},{routes:[302]},
     {routes:[503],budget:0},{profile:{options:{samplingParams:{temperature:0.75,store:true}}}}]){
     for(const [a,b] of [["fixture-OAuth-A","fixture-OAuth-B"],["sk-fixture-A","sk-fixture-B"]]){
       const left=await sample({stale,key:a,...cfg}),right=await sample({stale,key:b,...cfg});
       assert.deepEqual(left,right);
     }
+  }
+  for(const prefix of ["sk-","fixture-"]){
+    const trial = label => sample({key:prefix+label,routes:[503,307],budget:1,
+      profile:{options:{headers:{"x-fixture-private":label}}}});
+    assert.deepEqual(await trial("value-a"),await trial("value-b"));
   }
   const declaration=(name,description)=>({name,description,parameters:{type:"object",properties:{}}});
   const old=declaration("read","first"), revised=declaration("read","revised"), extra=declaration("edit","extra");

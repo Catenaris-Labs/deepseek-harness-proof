@@ -20,6 +20,26 @@ module.exports=async function compare({compiler,dsh,out,Slot,defineTool,HarnessE
     "private def j (s : String) := (Json.parse s).toOption.getD .null",
     "private def layout (callSeq callTime resultTime : Nat) (uuid : String) : Layout := "+
     '⟨fun _ => ⟨1,1,uuid,"shared"⟩,fun n => if n=callSeq then callTime else resultTime,fun _ => .null⟩'];
+  const recovery=["import RecoveryClaim","open HarnessSecurity RecoveryClaim Lean",
+    "private def j (s : String) := (Json.parse s).toOption.getD .null",
+    "private def report (events : List Json) : Option (List Json) := do",
+    "  let output ← ColdRestore.repair events",
+    '  return (claims "shared" events output).map (fun c => toJson [toJson c.id,toJson c.code,c.content,c.references])'];
+  const classifications={TOOL_NOT_STARTED:0,TOOL_OUTCOME_UNKNOWN:0,settled:0};
+  function compareRecovery(rows,expectedCode) {
+    const actual=fixture.interruptedTurnClosers(rows).filter(e=>e.type==="tool/result");
+    assert.equal(actual.length,expectedCode?1:0);
+    if(expectedCode) {
+      assert.equal(actual[0].data.error.code,expectedCode);
+      if(expectedCode==="TOOL_OUTCOME_UNKNOWN") {
+        const start=rows.findLast(e=>e.type==="tool/call" && e.data.callId==="shared");
+        assert.deepEqual(actual[0].sourceEventSeqs,[start.seq]);
+      } else assert.ok(!Object.hasOwn(actual[0],"sourceEventSeqs"));
+    }
+    classifications[expectedCode??"settled"]++;
+    const fields=actual.map(e=>[e.data.message.toolCallId,e.data.error.code,e.data.message.content,e.sourceEventSeqs??null]);
+    recovery.push("#guard (report ["+rows.map(json).join(",")+"]).map toJson == some "+json(fields));
+  }
   let reopens=0, pairs=0, coldChecks=0, physicalRuns=0, preBodyReads=0;
   const coldGuard=term=>{cold.push("#guard "+term);coldChecks++;};
   const tick=()=>new Promise(resolve=>setImmediate(resolve));
@@ -37,10 +57,11 @@ module.exports=async function compare({compiler,dsh,out,Slot,defineTool,HarnessE
   }
   async function runLive(modes,order,live,physical,web) {
     const session=live.current,cuts=[];
-    async function checkpoint() {
+    async function checkpoint(expectedCode) {
       const rows=await live.flushRead();
       assert.deepEqual(rows,session.snapshotEvents());
       cuts.push(rows);reopens++;
+      compareRecovery(rows,expectedCode);
     }
     const pending=new Map(), minted=new Map(), notifications=new Map(), refs=new Map(), warnings=[];
     const starts=new Map();
@@ -106,14 +127,14 @@ module.exports=async function compare({compiler,dsh,out,Slot,defineTool,HarnessE
       return event;
     }
     if(physical)session.append=(tag,data,options)=>record(active,tag,data,options);
+    function advertise(n) {
+      const call={type:"tool-call",id:"shared",name:"tool",arguments:q({n})};
+      session.append("assistant/message",{turn:1,step:1,stream:[],message:{id:"assistant-"+n,
+          role:"assistant",source:{kind:"model",provider:"fixture",model:"fixture"},content:[call]}},{surfaceOp:"append"});
+    }
     function launch(n) {
       active=n;
       const mode=modes[n];
-      if(physical && mode!=="unlogged") {
-        const call={type:"tool-call",id:"shared",name:"tool",arguments:q({n})};
-        session.append("assistant/message",{turn:1,step:1,stream:[],message:{id:"assistant-"+n,
-          role:"assistant",source:{kind:"model",provider:"fixture",model:"fixture"},content:[call]}},{surfaceOp:"append"});
-      }
       const controller=new AbortController();
       if(mode==="skip")controller.abort();
       const agent=physical?live.agent:{session:{append:(tag,data,opts)=>record(n,tag,data,opts)}};
@@ -126,18 +147,22 @@ module.exports=async function compare({compiler,dsh,out,Slot,defineTool,HarnessE
     await tick();
     for(const n of order) {
       if(physical) {
+        if(modes[n]!=="unlogged") {
+          advertise(n);
+          compareRecovery(await live.flushRead(),"TOOL_NOT_STARTED");
+        }
         jobs[n]=launch(n);
         if(modes[n]!=="skip") {
           // The real pre-body flush performs asynchronous filesystem IO.
           // Wait for body entry or an early rejected batch.
           await Promise.race([bodyReady[n],jobs[n].then(()=>{if(!pending.has(n))throw Error("expected body entry");})]);
         }
-        if(n===order[0])await checkpoint();
+        if(n===order[0])await checkpoint("TOOL_OUTCOME_UNKNOWN");
       }
       session.append("session/title",{title:"unrelated",messageSeqs:[],source:{kind:"user"}});
       if(modes[n]!=="skip") {assert.ok(pending.has(n));pending.get(n)();}
       await tick();
-      if(physical){await jobs[n];await checkpoint();}
+      if(physical){await jobs[n];await checkpoint(modes[n]==="appendFailure"?"TOOL_OUTCOME_UNKNOWN":undefined);}
     }
     const outcomes=await Promise.all(jobs);
     assert.equal(warnings.length,2*notifications.size);
@@ -211,6 +236,8 @@ module.exports=async function compare({compiler,dsh,out,Slot,defineTool,HarnessE
     for(const modes of [["ok","error"],["block","ok"],["ok","skip"],["ok","unlogged"],["ok","appendFailure"]])
       await run(modes,[0,1],compression);
   fs.writeFileSync(path.join(out,"ResultJournalObservations.lean"),lines.join("\n")+"\n");
+  fs.writeFileSync(path.join(out,"RecoveryClaimObservations.lean"),recovery.join("\n")+"\n");
+  console.log("DSH cold recovery claims",classifications);
   fs.writeFileSync(path.join(out,"ResultReadbackObservations.lean"),cold.join("\n")+"\n");
   console.log("DSH physical journal:",physicalRuns,"batches,",preBodyReads,"logged pre-body reads,",reopens,"flush/reopens,",pairs,"linked pairs,",coldChecks,"Lean observations");
   console.log("DSH result journal:",batches,"batches,",deliveriesSeen,"observer deliveries,",published,"result rows,",checks,"Lean observations");

@@ -1,7 +1,7 @@
 // Run the stock request binder, event translator, assistant stream, step settlement,
 // Session.append, stock restore and replay importer on synthetic SDK events.
 const assert = require("node:assert/strict");
-const {createHash,randomUUID,randomBytes} = require("node:crypto");
+const {createHash,randomBytes} = require("node:crypto");
 const [compiler,dsh,out] = process.argv.slice(2);
 const {file,methods,load,declarations} = require("./source-fixture.cjs")(compiler,dsh);
 const native = require("./pinned-image-module.cjs")(compiler,dsh);
@@ -9,7 +9,10 @@ const {oracle} = require("./oracle.cjs");
 const {chunkTerm}=require("./dsh-block-assembly-compare.cjs");
 const {eventTerm}=require("./dsh-sdk-compare.cjs");
 
-const fixture=require("./session-format-fixture.cjs")(compiler,dsh);
+let tick=0,messageId=0;
+class FixtureDate extends Date { static now(){return ++tick;} }
+const randomUUID=()=>"00000000-0000-4000-8000-"+String(++messageId).padStart(12,"0");
+const fixture=require("./session-format-fixture.cjs")(compiler,dsh,FixtureDate);
 const {Session,session,stockProjections,format,zstd}=fixture;
 const fs=require("node:fs/promises"),path=require("node:path");
 const reader=require("./cold-reader-fixture.cjs")(compiler,dsh,fixture);
@@ -17,6 +20,41 @@ const Disk=methods(file("session/session-persistence-jsonl/src/index.ts"),
   ["persistBatch","materialize","materializePosix","syncDirPosix","writeSyncedTempFile",
    "encodeMaterialization","encodeEventBatch","appendLines","rollbackAppend"],
   {...format,...zstd,...fs,dirname:path.dirname,randomBytes});
+const {installCheckpoint}=require("./waterfall-fixture.cjs")(compiler,dsh);
+
+// Run the installed policy before reaching the recording tool. The flush adapter
+// persists this one fixture-owned session through the stock POSIX JSONL backend.
+async function checkpointFixture(header,current,agentSession,web,failListener,compression){
+  const root=await fs.mkdtemp(path.join(out,"sdk-checkpoint-"));
+  const disk=Object.assign(new Disk(),{root,compression,coldLogMemo:new Map(),tracker:{materialized(){}},
+    ensureRootEncoding:async()=>{},rejectExistingLog:async()=>{},rejectOppositeArtifact:async()=>{}});
+  const hooks=new Map(),checks=[];
+  let cursor=0;
+  installCheckpoint({on:(name,fn)=>hooks.set(name,fn),sessions:{flush:async session=>{
+    assert.equal(session,agentSession);
+    const rows=current.snapshotEvents();
+    const before=cursor;
+    assert.ok(before<rows.length);
+    await disk.persistBatch(header,rows.slice(before),before>0,0);
+    const cold=await reader(root,compression).readStoredLog(format.logPath(root,header.cwd,header.id,compression),header.id);
+    assert.deepEqual(cold.events,rows);
+    checkpointReads++;
+    checks.at(-1).synced=cold.events;
+    checks.at(-1).before=before;
+    cursor=rows.length;
+    if(failListener)throw Error("fixture flush listener failed after JSONL sync");
+  }}});
+  web.checkpoint=(exec,next)=>{
+    const visit={id:exec.callId,name:exec.name,args:exec.arguments};
+    checks.push(visit);
+    return hooks.get("tools/execute")(exec,()=>{
+      assert.ok(visit.synced);
+      visit.passed=true;
+      return next();
+    });
+  };
+  return {checks,close:()=>fs.rm(root,{recursive:true,force:true})};
+}
 async function reopen(header,rows){
   const root=await fs.mkdtemp(path.join(out,"writer-journal-"));
   const compression=histories%2===0?"none":"zstd";
@@ -40,7 +78,7 @@ const brandString=s=>s;
 const {createAssistantMessage,createToolResultMessage}=native("llm/llm/src/message.ts","createAssistantMessage,createToolResultMessage",{...util,brandString,randomUUID});
 const {BlockAssembler}=native("llm/llm/src/assembler.ts","BlockAssembler",{...util,brandString,createAssistantMessage});
 const {AssistantStreamAccumulator}=native("llm/llm/src/assistant-stream.ts","AssistantStreamAccumulator",{...util,BlockAssembler});
-const {AssistantStreamAttempt}=native("core/agent-loop/src/assistant-stream.ts","AssistantStreamAttempt",{brandString,BlockAssembler,AssistantStreamAccumulator});
+const {AssistantStreamAttempt}=native("core/agent-loop/src/assistant-stream.ts","AssistantStreamAttempt",{Date:FixtureDate,brandString,BlockAssembler,AssistantStreamAccumulator});
 const {toPiReplayState,toPiAssistant}=native(dir+"replay.ts","toPiReplayState,toPiAssistant",{LlmError});
 const {toStreamChunks}=native(dir+"stream.ts","toStreamChunks",{toPiReplayState,LlmError,brandString,
   isContextOverflow:()=>false,isContextWindowExceededError:()=>false,isQuotaExceededError:()=>false,EMPTY_RESPONSE_CODE:"EMPTY_RESPONSE"});
@@ -98,7 +136,7 @@ function* streamBlocks(bs,bad,openRaw,extraClose){
     }
   }
 }
-let histories=0,messages=0,attempts=0,restored=0;
+let histories=0,messages=0,attempts=0,restored=0,checkpointReads=0;
 async function observe(options={}){
   const {bs=base,final=bs,stop="toolUse",route="anthropic-messages",terminal="done",bad=false,
     cancel,sourceModel="alias",sourceProvider="local",system="writer fixture"}=options;
@@ -133,9 +171,9 @@ async function observe(options={}){
       if(frame.type==="end" && options.endFails)throw Error("end fixture");
       if(frame.type==="chunk"){chunks.push(frame.chunk);if(cancel==="after"&&frame.chunk.type==="finish")abort.abort();}
     }}});
+  const checkpoint=web && await checkpointFixture(h,current,agent.session,web,options.failListener,histories%2?"zstd":"none");
   let error;
-  try{await agent.step({messages:[],assembly:{tools:[]},selection:{}},new Map());}catch(e){error=e;}
-  if(web)await web.close();
+  try{await agent.step({messages:[],assembly:{tools:[]},selection:{}},new Map());}catch(e){error=e;}finally{if(checkpoint)await checkpoint.close();if(web)await web.close();}
   if(options.appendFails)assert.equal(error?.message,"append fixture");
   if(options.endFails)assert.equal(error?.message,"end fixture");
   if(options.limitFails)assert.equal(error?.message,"limit fixture");
@@ -251,7 +289,33 @@ async function observe(options={}){
         check.observe("("+ticket+".map (fun x => ("+view+") x.2)) == ((sdkWebAsk "+setup+replies+slot+").map (fun x => ("+view+") x.2))",true);
       }
       const cid=prepared[i][0];
-      check.observe("("+ticket+".map (fun x => ("+view+") x.2)).toArray",bodies.filter(([id])=>id===cid).map(([id,n,v])=>[id,n,q(v)]));
+      check.observe("("+ticket+".map (fun x => ("+view+") x.2)).toArray",checkpoint.checks.filter(v=>v.id===cid).map(v=>[v.id,v.name,q(v.args)]));
+      const visit=checkpoint.checks.find(v=>v.id===cid);
+      if(visit){
+        const rows=visit.synced;
+        const auditId=audits[i].data.id;
+        const ask=rows.findIndex(e=>e.type==="approval/asked" && e.data.id===auditId);
+        const decision=rows.findIndex(e=>e.type==="approval/decided" && e.data.id===auditId);
+        assert.ok(visit.before<=ask && ask<decision);
+        assert.equal(rows[ask].data.callId,cid);
+        assert.equal(rows[ask].data.toolName,prepared[i][1]);
+        const json=v=>"((Lean.Json.parse "+q(JSON.stringify(v))+").toOption.getD .null)";
+        const array=rows=>"["+rows.map(json).join(",")+"]";
+        const publications=rows=>rows.map(v=>".publish "+json(v));
+        const actions=[...publications(rows.slice(decision+1)),".beginWrite",".finishWrite "+(visit.before>0)+" (fun _ => .ok)"];
+        const window=head+"Window"+i;
+        defs.push("private def "+window+" : DshLiveApproval.AuditWindow := { writer := { buffered := "+array(rows.slice(visit.before,ask))+
+          " }, log := "+array(rows.slice(0,ask))+", between := ["+publications(rows.slice(ask+1,decision)).join(",")+
+          "], afterDecision := ["+actions.join(",")+"], auditId := "+q(auditId)+', reason := some "fixture", askedTime := '+
+          json(rows[ask].time)+", decidedTime := "+json(rows[decision].time)+", openTurn := true, askedOK := true, decidedOK := true, "+
+          "listeners := [.jsonl true .ok .ok"+(options.failListener?", .other .failed":"")+"], live := true, abortedAtCheckpoint := false }");
+        const qst=' ⟨true,true,"ask",false,false,false,""⟩ ⟨true,false,false,false,false,false,true,false,true⟩';
+        check.observe("((DshLiveApproval.checkpointEntries "+window+qst+" "+ticket+").map (fun x => ("+view+") x.2)).toArray",
+          bodies.filter(([id])=>id===cid).map(([id,n,v])=>[id,n,q(v)]));
+        check.observe("("+ticket+".map (fun x => (Checkpoint.receipts "+window+".writer (DshLiveApproval.writerScript "+window+
+          " x.2"+qst+")).flatMap Checkpoint.Receipt.rows)) == ["+array(rows.slice(visit.before))+"]",true);
+        assert.equal(Boolean(visit.passed),bodies.some(([id])=>id===cid));
+      }
       assert.equal(audits[i].data.id,"audit-"+(i+1));
       assert.equal(audits[i].data.outcome,options.outcomes[i]);
     }
@@ -309,6 +373,8 @@ async function main(){
   const afterLastNext=[close(1),[0,"self","next"],open(3,"client-1"),[3,"self","allowed-once"]];
   const afterCancel=[close(0),{tag:"cancel"},open(3,"client-0"),[3,"self","allowed-once"]];
   for(const options of [{bs:[tool],replies:[reconnect],outcomes:["allowed-once"]},
+    {bs:[tool],replies:[reconnect],failListener:true,outcomes:["allowed-once"]},
+    {bs:pair,reuseID:true,replies:[first,first],outcomes:["allowed-once","allowed-once"]},
     {bs:[tool],replies:[afterNext],outcomes:["allowed-once"]},
     {bs:[tool],replies:[afterLastNext],outcomes:["unavailable"]},{bs:[tool],replies:[afterCancel],outcomes:["unavailable"]},
     {bs:pair,reuseID:true,guardID:"id-2",replies:[ownerOnly,first],outcomes:["allowed-once","allowed-once"]},
@@ -324,6 +390,6 @@ async function main(){
     {bs:[text,tool,think],cancel:"after",stop:"length"},
     {bs:[{...text,text:" "},think],cancel:"after",stop:"stop"},
     {bs:[text,{...text,text:"second"}],final:[{...text,textSignature:"first"},text],stop:"stop"}])await observe(options);
-  console.log(histories+" real step runs, "+messages+" message events, "+attempts+" attempt events, "+restored+" restored messages, "+(messages+attempts)+" disk reopens, "+check.write()+" observations");
+  console.log(histories+" real step runs, "+messages+" message events, "+attempts+" attempt events, "+restored+" restored messages, "+(messages+attempts)+" post-step disk reopens, "+checkpointReads+" pre-body checkpoint disk reads, "+check.write()+" observations");
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,4 +1,5 @@
 import DshSdkDispatch
+import ApprovalCheckpoint
 
 namespace HarnessSecurity.DshLiveApproval
 open PiBody DshSdkDispatch DshSdkEvents DshBlockAssembly
@@ -334,5 +335,92 @@ theorem deliveries_current (key : String) (clients : Clients) (xs : List Change)
   | nil => exact fun _ h => h
   | cons op xs ih => exact fun s h => ih _ (supported_step key s op h)
 
+
+/-- The JSONL writer covering this top-level tool. Web event keys route replies;
+    the approval service draws its own audit UUID when the request starts. -/
+structure AuditWindow where
+  writer : AuditQueue.State Lean.Json
+  log : List Lean.Json
+  between : ApprovalCheckpoint.Script
+  afterDecision : ApprovalCheckpoint.Script
+  auditId : String
+  reason : Option String
+  askedTime : Lean.Json
+  decidedTime : Lean.Json
+  openTurn : Bool
+  askedOK : Bool
+  decidedOK : Bool
+  listeners : List Checkpoint.Listener
+  live : Bool
+  abortedAtCheckpoint : Bool
+
+def invocation (w : AuditWindow) (x : BatchAdmission.PreparedInput α) : ApprovalLog.Invocation :=
+  ⟨x.name,x.callId,w.reason⟩
+
+def writerScript (w : AuditWindow) (x : BatchAdmission.PreparedInput α) (q : Approval.Question)
+    (st : Approval.Stages) :=
+  ApprovalCheckpoint.script w.log w.between w.afterDecision w.auditId (invocation w x)
+    {q with raw := "allowed-once"} st w.askedTime w.decidedTime w.openTurn w.askedOK w.decidedOK
+
+/-- Filter the Web-approved native slot candidates at the session commit and
+    top-level checkpoint boundaries. A failed pre-commit append stops the slot. -/
+def checkpointEntries (w : AuditWindow) (q : Approval.Question) (st : Approval.Stages)
+    (candidates : List (ExecutorEntry.Instance × BatchAdmission.PreparedInput α)) :=
+  candidates.filter fun (_,x) => w.openTurn && w.askedOK && w.decidedOK &&
+    Checkpoint.toolNext true false w.abortedAtCheckpoint
+      (Checkpoint.flush w.live (((writerScript w x q st).flatMap Checkpoint.lowerDisk).foldl AuditQueue.step w.writer) w.listeners)
+
+/-- Both audit rows of this specific SDK slot occur, in order, in the newly
+    acknowledged suffix at body entry. The event key, audit UUID and public
+    call ID are independent. Initial buffered rows and concurrent writes count. -/
+theorem sdk_checkpoint_rows (cfg : Config) (events : List Event) (aborted settled lim : Bool) (key : String)
+    (clients : Clients) (xs : List Change) (r : ExecutorEntry.Registry) (path : List Nat) (i : Nat)
+    (parse : String → Option α) (empty : α) (text : String → α) (agent tools : Option Nat) (signal : Nat)
+    (q : Approval.Question) (st : Approval.Stages) (p : ExecutorEntry.Instance) (x : BatchAdmission.PreparedInput α)
+    (w : AuditWindow) (d h : Checkpoint.Status) (route : Checkpoint.Listener.jsonl true d h ∈ w.listeners)
+    (entered : (p,x) ∈ checkpointEntries w q st (sdkEntries cfg events aborted settled lim key clients xs r path i
+      (BatchAdmission.inputOf parse empty text agent tools signal) q st)) :
+    let rs := Checkpoint.receipts w.writer (writerScript w x q st)
+    let middle := ApprovalCheckpoint.published w.between
+    rs.flatMap Checkpoint.Receipt.rows = AuditQueue.pending w.writer ++
+        [ApprovalLog.askedRow (ApprovalLog.nativeAsk w.auditId (invocation w x)) w.log.length w.askedTime] ++ middle ++
+        [ApprovalLog.decidedRow w.auditId "allowed-once" (w.log.length+1+middle.length) w.decidedTime] ++
+        ApprovalCheckpoint.published w.afterDecision ∧
+      ∀ receipt ∈ rs, receipt.syscall "write" = .ok ∧ receipt.syscall "file-sync" = .ok ∧
+        (receipt.materialized = false → receipt.syscall "link" = .ok ∧ receipt.syscall "session-dir-sync" = .ok) := by
+  obtain ⟨slot,gate⟩ := List.mem_filter.mp entered
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,
+    _,_,_,_,_,_,_,_,_,_,_,_,_,_,_,accepted,ready,_,_⟩ :=
+    (sdk_reconnect_iff ..).mp slot
+  simp only [Bool.and_eq_true] at gate
+  obtain ⟨⟨⟨turn,ask⟩,decision⟩,passed⟩ := gate
+  let question := {q with raw := "allowed-once"}
+  have body : Approval.admitsBody "ask" question st = true :=
+    (Approval.tool_body_iff ..).mpr ⟨Or.inr ⟨rfl,accepted⟩,ready⟩
+  obtain ⟨service,agentOK,early,policy,race,threw,_⟩ := accepted
+  dsimp only at service agentOK early policy race threw
+  obtain ⟨started,cancelled,_,_,_,prepared,_⟩ := ready
+  have reaches : ApprovalLog.reachesService question st = true := by
+    simp [ApprovalLog.reachesService,question,started,cancelled,prepared,service,agentOK]
+  have normalized : ApprovalLog.outcome question = "allowed-once" := by
+    simp [ApprovalLog.outcome,Approval.answer,question,early,policy,race,threw,Pure.dshNormalAnswer]
+  apply ApprovalCheckpoint.approvals_synced_before_entry w.writer w.log w.between w.afterDecision w.auditId
+    (invocation w x) question st w.askedTime w.decidedTime w.openTurn w.askedOK w.decidedOK w.listeners d h route
+  apply Bool.and_eq_true_iff.mpr
+  exact ⟨by simp [ApprovalLog.native,reaches,ApprovalLog.run,turn,ask,decision,normalized,body],passed⟩
+
+/-- Even a synced approval pair cannot authorize the body after a different
+    flush listener fails. This also covers additional listeners still pending. -/
+theorem failed_listener_stops_entries (w : AuditWindow) (q : Approval.Question) (st : Approval.Stages)
+    (candidates : List (ExecutorEntry.Instance × BatchAdmission.PreparedInput α))
+    (failed : Checkpoint.Listener.other .failed ∈ w.listeners) :
+    checkpointEntries w q st candidates = [] := by
+  apply List.eq_nil_iff_forall_not_mem.mpr
+  rintro ⟨p,x⟩ entered
+  have gate := (Bool.and_eq_true_iff.mp (List.mem_filter.mp entered).2).2
+  have ok := (Checkpoint.top_level_gate ..).mp gate
+  have listeners := ((Checkpoint.flush_succeeds ..).mp ok.1).2
+  have impossible := listeners _ failed
+  cases impossible
 
 end HarnessSecurity.DshLiveApproval

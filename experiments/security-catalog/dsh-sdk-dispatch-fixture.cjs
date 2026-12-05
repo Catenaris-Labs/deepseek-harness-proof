@@ -17,7 +17,7 @@ module.exports = function dispatchFixture(compiler, root, util, duplicateToolCal
       deferredContexts:new WeakMap(),cancellationStates:new WeakMap(),
       tools:{checkGuards:exec=>exec.callId===web?.guardID?{reason:"fixture guard"}:undefined},
       ctx:{get:()=>web?.service,waterfall:async(_carrier,event,exec,next)=>{
-        if(event==="tools/execute")return next();
+        if(event==="tools/execute")return web ? web.checkpoint(exec,next) : next();
         assert.equal(event,"tools/pre-execute");
         prepared.push([exec.callId,exec.name,exec.arguments]);
         return {kind:web?"ask":exec.arguments?.permit===false?"deny":"allow",reason:"fixture"};

@@ -17,15 +17,16 @@ function moduleFrom(src,names,env={}) {
   const code = file(src).statements.filter(n=>!ts.isImportDeclaration(n) && !ts.isExportDeclaration(n)).map(n=>n.getText()).join("\n");
   return load(code,"({"+names.join(",")+"})",env);
 }
-const values = moduleFrom("util/values/src/index.ts",["assertNever","isJsonValue"]);
-const schema = moduleFrom("core/tools/src/json-schema.ts",["assertSupportedJsonSchema"],{
+const values = moduleFrom("util/values/src/index.ts",["assertNever","isJsonValue","snapshotJsonValue"]);
+const schema = moduleFrom("core/tools/src/json-schema.ts",["assertSupportedJsonSchema","isJsonSchemaRecord","isPlainJsonArray","JsonSchemaError","validateJsonSchemaValue"],{
   ...values,HarnessError:classFrom(file("util/error/src/index.ts"),"HarnessError")});
 const {kScope} = from(scopes,["kScope"]);
 const scoped = from(scopes,["scopeOf","scopeChainOf","scopeParentOf","linkScopeParent","bindScopeParent"],{kScope,scopeParents:new WeakMap()});
 const Presets = methods(file("preset/agent-preset-registry/src/index.ts"),["retain","mount","bind","composeFrom","generationFor","collect","join"],{...scoped,RemoteError:Error});
 const Layers = classFrom(store,"ScopedLayers",scoped);
 const Layer = classFrom(tool,"ToolLayer",{NamedEntries:classFrom(store,"NamedEntries"),AnonymousEntries:classFrom(store,"AnonymousEntries")});
-const Tools = methods(tool,["register","view","executable","resolve"],{
+const toolSchema=moduleFrom("core/tools/src/schema.ts",["defineTool","projectToolSchema"],{...values,...schema,HarnessError:Error});
+const Tools = methods(tool,["register","view","executable","resolve","schemas","definitions"],{...toolSchema,
   ...from(file("core/tools/src/contracts.ts"),["RUN_CODE_NAME"]),...schema,ToolActivationError:Error});
 const fiber = vendor("fiber"), util = vendor("utils");
 const DisposableList = classFrom(util,"DisposableList");
@@ -116,6 +117,7 @@ async function compare(events, number) {
   const raw=Reflect.construct(Service,[contexts[0],"tools"],Tools);
   raw.layers=layers;
   const services=contexts.map(ctx=>trace.getTraceable(ctx,raw));
+  if(number===0)await require("./dynamic-tools-compare.cjs")({out,moduleFrom,from,file,methods,trace,rawService:raw,contexts,services,keys,layers,scoped,Context,toolSchema:{...toolSchema,...schema}});
   const handles=new Map(), registrations=new WeakMap(), definitions=new Map(), steps=[];
   const child=keys.get(11), key="alpha", terms=[];
   // Reuse the original definition object on deliberately repeated registrations.

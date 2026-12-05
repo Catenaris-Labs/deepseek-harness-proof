@@ -34,11 +34,14 @@ function graph(root) {
   }
   const start = term(root);
   const entries = nodes.map((node,i) => "| "+i+" => "+node).join(" ");
-  return {start,term,size:Math.max(1,nodes.length),heap:nodes.length ?
+  return {start,term:value=>{
+    if(value!==null && typeof value==="object") assert.ok(ids.has(value),"object outside the encoded input graph");
+    return term(value);
+  },objects:[...ids.keys()],indexOf:value=>ids.get(value),size:Math.max(1,nodes.length),heap:nodes.length ?
     "fun i => match i.val with "+entries+" | _ => ⟨.plain,[]⟩" : "fun _ => ⟨.plain,[]⟩"};
 }
 
-module.exports = async function compare({yaml,Local,helpers,filename,out,controller,model,id,reply}) {
+module.exports = async function compare({yaml,Local,helpers,filename,out,controller,model,id,reply,setContentionObserver}) {
   const defs = ["open CredentialRecordFile",
     "private def errors (o : Except CredentialRefresh.Diagnostic α) := match o with | .error e => #[e.name,e.message] | .ok _ => #[]",
     "private def rows (o : Except CredentialRefresh.Diagnostic (Store n)) : Store n := match o with | .ok s => s | _ => []"];
@@ -129,5 +132,6 @@ module.exports = async function compare({yaml,Local,helpers,filename,out,control
     try { helpers.assertJsonValue(place,v,new Set()); } catch (e) { fault = [e.name,e.message]; }
     checks.observe("(match checkPayload "+g.name+" "+q(place)+" "+g.start+" with | some e => #[e.name,e.message] | none => #[])",fault);
   }
+  await require("./record-mutation-compare.cjs")({yaml,Local,filename,out,graph,setContentionObserver});
   console.log(checks.write()+" local credential record file observations");
 };

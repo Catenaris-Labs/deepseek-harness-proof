@@ -955,6 +955,9 @@ require("./extract-pi-extensions.cjs")({ts,pi,decl,only,call,lower,write:s=>fs.w
 require("./extract-pi-trust-store.cjs")({ts,pi,decl,only,call,field,
   write:s=>fs.writeFileSync(path.join(out,"PiTrustStoreProgram.ts"),s)});
 
+require("./extract-record-mutation.cjs")({ts,dsh,decl,only,
+  write:s=>fs.writeFileSync(path.join(out,"RecordMutationProgram.ts"),s)});
+
 require("./extract-credential-record-file.cjs")({ts,dsh,decl,only,
   write:s=>fs.writeFileSync(path.join(out,"CredentialRecordFileProgram.ts"),s)});
 

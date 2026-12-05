@@ -159,14 +159,17 @@ def checkFields (file key : String) (fields : List (String × Val n)) (allowed :
   if let some field := fields.find? (fun f => !allowed.contains f.1) then
     throw ⟨recUnknownFieldClass,recUnknownField key file field.1⟩
 
+def envEntry (file key : String) (row : String × Val n) : Except Diagnostic (String × String) := do
+  let (name,value) := row
+  unless CredentialRpc.validRef name do throw ⟨rfNameClass,rfNameMessage name⟩
+  let .text s := value | throw ⟨recBadEnvValueClass,recBadEnvValue key name file⟩
+  if s.isEmpty then throw ⟨recBadEnvValueClass,recBadEnvValue key name file⟩
+  pure (name,s)
+
 def environment (heap : Heap n) (file key : String) (v : Val n) : Except Diagnostic (Option (List (String × String))) := do
   if v = .undef then return none
   let some fields := mapping heap v | throw ⟨recBadEnvClass,recBadEnv key file⟩
-  let values ← fields.mapM (fun (name,value) => do
-    unless CredentialRpc.validRef name do throw ⟨rfNameClass,rfNameMessage name⟩
-    let .text s := value | throw ⟨recBadEnvValueClass,recBadEnvValue key name file⟩
-    if s.isEmpty then throw ⟨recBadEnvValueClass,recBadEnvValue key name file⟩
-    pure (name,s))
+  let values ← fields.mapM (envEntry file key)
   -- Assignment of a string to the inherited __proto__ setter of {} creates no own field.
   return some (values.filter (fun f => f.1 != "__proto__"))
 

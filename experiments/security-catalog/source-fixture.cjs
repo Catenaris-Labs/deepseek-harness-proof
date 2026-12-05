@@ -16,7 +16,7 @@ module.exports = function fixtures(compiler,dsh) {
   }
   function declarations(tree,names) {
     return names.map(n=>{
-      const node = decl(tree,n);
+      const node = tree.statements.find(s => ts.isClassDeclaration(s) && s.name?.text === n) ?? decl(tree,n);
       return (ts.isVariableDeclaration(node) ? "const " : "")+node.getText()+";";
     }).join("\n");
   }

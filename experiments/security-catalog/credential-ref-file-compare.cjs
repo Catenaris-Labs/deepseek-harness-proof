@@ -15,12 +15,17 @@ module.exports = async function compare({root,out,file,methods,read,controller,m
     "isCredentialRefName","credentialKey","parseCredentialKey"],{brandString:v=>v});
   const helpers = read(local,["DOCUMENT_VERSION","parseCredentialsDocument","parseRefs","parseRecords","asSection",
     "parseRecord","assertFields","parseRecordEnv","assertJsonValue","describeYamlError","sameJsonValue",
-    "GROUP_OTHER_BITS","assertOwnerOnly","isENOENT","renderRef","mutableDocument","deleteSectionEntry"],
+    "GROUP_OTHER_BITS","assertOwnerOnly","isENOENT","renderRecord","assertStorableApiKey","renderRef","mutableDocument","deleteSectionEntry"],
     {...brands,...yaml,process,stat:fs.stat,canonicalizeWatchPath:fs.realpath});
+  let onContention;
+  const setContentionObserver = fn => {onContention=fn;};
   const atomic = read(file("util/atomic-write/src/index.ts"),["WINDOWS_TRANSIENT_RENAME_ERRORS",
     "WINDOWS_RENAME_RETRY_INITIAL_MS","WINDOWS_RENAME_RETRY_MAX_MS",
-    "WINDOWS_RENAME_RETRY_LIMIT","DEFAULT_LOCK_WAIT_MS","LOCK_RETRY_INITIAL_MS","renameAtomicTemp",
-    "isTransientWindowsRenameError","writeFileAtomic","withFileLock"],{...fs,dirname:path.dirname,process,
+    "WINDOWS_RENAME_RETRY_LIMIT","DEFAULT_LOCK_WAIT_MS","LOCK_RETRY_INITIAL_MS","LOCK_RETRY_MAX_MS","renameAtomicTemp",
+    "isTransientWindowsRenameError","writeFileAtomic","isLockContention","holderExited","readLockRecord","takeOverExitedLock",
+    "FileLockError","withFileLock"],{...fs,dirname:path.dirname,process,
+    ...read(file("util/error/src/index.ts"),["HarnessError"]),createHash:require("node:crypto").createHash,
+    wait:(...args)=>{onContention?.();return require("node:timers/promises").setTimeout(...args);},
     randomBytes:require("node:crypto").randomBytes});
   const launch = read(file("util/launch-environment/src/index.ts"),["DSH_LAUNCH_ENVIRONMENT_KEY","SOURCE_ORDER",
     "lookupKey","createLaunchEnvironmentSnapshot","launchEnvironmentOf"]);
@@ -28,7 +33,7 @@ module.exports = async function compare({root,out,file,methods,read,controller,m
     {source:"process",values:{GHOST:"ambient"}},{source:"user-env",values:{FALLBACK:"fallback"}}
   ]);
   const Local = methods(local,["set","unset","write","enqueue","isClosed","refresh","reconcileFromDisk",
-    "warnIgnoredKeys","changedRefs","changedRecords","readRecord","listRecords","describeRecord","describe","inherited","dotenvFallback"],{...helpers,...brands,...atomic,...launch,
+    "warnIgnoredKeys","changedRefs","changedRecords","modifyRecord","readRecord","listRecords","describeRecord","describe","inherited","dotenvFallback"],{...helpers,...brands,...atomic,...launch,
     ...read(local,["maskCredential"]),
     DOCUMENT_LOCK_WAIT_MS:30000,mkdir:fs.mkdir,dirname:path.dirname,readFile:fs.readFile});
   const checks = oracle(out,"CredentialRefFileObservations","CredentialRefFile",["open CredentialRefFile",
@@ -144,7 +149,7 @@ module.exports = async function compare({root,out,file,methods,read,controller,m
     assert.deepEqual(masks[0].badges,masks[1].badges);
     assert.deepEqual(masks[0].events,masks[1].events);
     assert.notEqual(masks[0].badges.A.masked,masks[2].badges.A.masked);
-    await require("./credential-record-file-compare.cjs")({yaml,Local,helpers,filename,out,controller,model,id,reply});
+    await require("./credential-record-file-compare.cjs")({yaml,Local,helpers,filename,out,controller,model,id,reply,setContentionObserver});
     console.log(checks.write()+" local credential reference file observations");
   } finally {
     await fs.rm(dir,{recursive:true,force:true});

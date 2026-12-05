@@ -6,7 +6,7 @@ const path = require("node:path");
 const {oracle} = require("./oracle.cjs");
 const {leanString} = require("./pi-body-compare.cjs");
 
-module.exports = async function compare({out,folder,get,ai,api,file,load,ts,adapter,lazy,Handler,Manager,streamAssistantResponse}) {
+module.exports = async function compare({out,root,folder,get,ai,api,file,load,ts,adapter,lazy,Handler,Manager,streamAssistantResponse}) {
   const shared = ai("api/openai-responses-shared");
   // Compile the stock incremental argument parser with its stock final parser.
   // Type-only imports disappear; parseToolCallArguments never calls partialParse.
@@ -17,11 +17,12 @@ module.exports = async function compare({out,folder,get,ai,api,file,load,ts,adap
   class ObservedSet extends Set {
     constructor(...args) { super(...args); nativeOpen=this; }
   }
-  const {processResponsesStream} = get(shared,["processResponsesStream","mapStopReason","appendReasoningRemovals",
+  const processor = Parser => get(shared,["processResponsesStream","mapStopReason","appendReasoningRemovals",
     "customInput","appendCustomInput","closeCustomInput","sendCustomInput","encodeTextSignatureV1"],{
     ...get(ai("api/constrained-sampling"),["grammarToolInputJsonStart","appendGrammarToolInputJsonDelta","closeGrammarToolInputJson"]),
-    ToolCallArgumentsStream,Set:ObservedSet,...get(ai("models"),["calculateCost"])
+    ToolCallArgumentsStream:Parser,Set:ObservedSet,...get(ai("models"),["calculateCost"])
   });
+  const {processResponsesStream}=processor(ToolCallArgumentsStream);
   const support = {...get(ai("utils/headers"),["headersToRecord"]),...get(api,["applyServiceTierPricing","getServiceTierCostMultiplier"])};
   const checks = oracle(out,"PiStreamFailureObservations","PiStreamFailure",["open PiStreamFailure PiErrorDisplay"]);
   const model = {id:"fixture",provider:"openai",api:"openai-responses",baseUrl:"https://api.openai.com/v1",
@@ -136,4 +137,5 @@ module.exports = async function compare({out,folder,get,ai,api,file,load,ts,adap
     checks.observe("(PiSessionAudit.atBatch {} 1 true true "+result+".result.reason true).isSome",entered>0);
   }
   console.log("Pi streamed failure: "+checks.write()+" differential observations in "+serial+" SDK requests");
+  await require("./pi-final-arguments-compare.cjs")({out,root,adapter,model,support,processor,ToolCallArgumentsStream,ai,file,load,ts});
 };

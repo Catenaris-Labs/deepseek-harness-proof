@@ -81,3 +81,11 @@ Lean 证明，两个请求均能构造请求头、异常被正常交付且消息
 对走到流末尾、处理器给出 `toolUse` 的路径，Lean 给出了进入工具批次的充要条件：收到了终局响应事件、适配器检查时未取消、消息监听器正常返回、最终消息包含调用，且每个已开始的工具内容块都收到匹配的结束。跟踪对象是每次创建的块；判断结束时使用输出位置和内容类型，所以重复的公开调用 ID 仍可区分。若有多个块未收尾，错误信息引用最早一个。没有终局事件便结束时，适配器优先报告流提前结束。[事件历史与批次定理](../experiments/security-catalog/PiStreamFailure.lean)
 
 LemmaScript 翻译了从 TypeScript 语法树提取的错误模板与退出条件。可变 Map 和 Set 手工建模，对照程序用固定版本 SDK 读取内存中的 HTTP 200 事件流，运行 Pi 的流解析、主循环及消息写入器，读回 JSONL 并比较内容块、停止原因和错误文本。原生 Set 的遍历顺序与 Lean 结果逐例比较；分派边界使用计数器，正常收尾的对照必须确实进入批次。证明从当时已累积的内容出发，未逐字段验证 JSON 增量解析器，也未覆盖任意自定义回调、SDK 异常对象的特殊字段、宿主文件系统或其他 provider。[源码对照程序](../experiments/security-catalog/pi-stream-failure-compare.cjs)
+
+### Pi 工具参数从流式预览到执行（P1、D2）
+
+对于固定版本 OpenAI Responses 的 JSON 函数调用，Pi 用输出位置定位正在解析的调用块。开始时保留该块的名称和调用 ID，后续参数增量只向匹配位置的 JSON 调用追加文本。`function_call_arguments.done` 会替换该位置的完整参数文本，包括空串。到 `output_item.done` 时，非空的 `item.arguments` 优先；缺失或空串则保留已累积的文本。Lean 在任意长度的事件历史上证明，其他位置的事件不改变本位置已经完成的调用。预览解析器可以有不同的内部状态；只要相关步骤正常返回，它们留下的最终待解析文本相同。调用结束时 Pi 用这段文本重新解析参数。[原始文本与位置定理](../experiments/security-catalog/PiFinalArguments.lean)
+
+串行或并行的工具分派仍须通过整批调用的收尾检查。对于选中的已完成调用，空白参数产生空对象；其他文本先交给 JavaScript 的 `JSON.parse`。首次解析失败时，Pi 扫描 UTF-16 码元，修复字符串内的控制字符或不合法转义；文本确有变化才重试解析。最终解析报错或值不是对象时，诊断保留完整收到的参数文本。`prepareArguments` 可以先运行并返回一个新对象，但解析诊断仍随该调用进入校验，原工具体无法开始执行。成功时工具体收到准备和 schema 校验后的值；schema 类型转换或执行前回调可能进一步改变内容。上述拒绝结论仅约束工具体入口。[解析诊断与执行定理](../experiments/security-catalog/PiFinalArguments.lean)
+
+对照检查使用实际 SDK 的 SSE 解码、Pi 参数流、schema 实现及三种调用入口，工具体只记录内存中的入口参数。检查了分片和完整替换、两个交错输出位置、缺少开始事件时的收尾、UTF-16 代理对跨增量、修复后成功的文本和被拒绝的最终参数。Lean 的修复扫描采用从源码提取并由 LemmaScript 翻译的分支和字符表；宿主 `JSON.parse` 的结果、工具准备函数和 schema 校验仍是显式边界。这里证明了执行参数与预览算法的独立性，实时预览每一帧的具体字段另需证明。[差分检查](../experiments/security-catalog/pi-final-arguments-compare.cjs)

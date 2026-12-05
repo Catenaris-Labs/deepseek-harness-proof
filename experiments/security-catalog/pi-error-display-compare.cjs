@@ -104,5 +104,5 @@ async function trial(raw,status,provider,abort,key,flushed,failFetch){
   checks.observe("("+predicted+".extract 3995 4080)",units(observed.message).slice(3995,4080));
   console.log("Pi terminal HTTP error display: "+checks.write()+" differential observations in "+serial+" requests");
   await require("./pi-connection-observations.cjs")(out,trial);
-  await require("./pi-stream-failure-compare.cjs")({out,folder,get,ai,api,file,load,ts,adapter,lazy,Handler,Manager,streamAssistantResponse});
+  await require("./pi-stream-failure-compare.cjs")({out,root,folder,get,ai,api,file,load,ts,adapter,lazy,Handler,Manager,streamAssistantResponse});
 })().catch(e=>{console.error(e);process.exitCode=1;});

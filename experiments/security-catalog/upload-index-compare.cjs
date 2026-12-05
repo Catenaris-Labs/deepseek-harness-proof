@@ -14,11 +14,12 @@ module.exports = async function compare({out,tree,file,load,moduleBody,shared,St
     ...atomic,...fs,createHash:crypto.createHash,dirname:path.dirname,join:path.join,brandString:s=>s
   });
   const serialize=load(moduleBody(tree("serialize")),"serialize",{LlmError,requestImageHandleText:()=>"image"});
-  const oracleFile=oracle(out,"UploadIndexObservations","UploadIndex",[`open UploadIndex
+  const definitions=[`open UploadIndex
 private def files (rs : List Row) := (rs.map Row.file).toArray
 private def selectedFile (r : Option Row) := (r.map Row.file).getD ""
 private def chosen (d : Decision) := match d with
-  | .hit _ => "hit" | .skipped => "skipped" | .join _ => "join" | .start _ => "start"`]);
+  | .hit _ => "hit" | .skipped => "skipped" | .join _ => "join" | .start _ => "start"`];
+  const oracleFile=oracle(out,"UploadIndexObservations","UploadIndex",definitions);
   const hash=s=>crypto.createHash("sha256").update(s).digest("hex");
   const dir=await fs.mkdtemp(path.join(path.resolve(out),"upload-index-"));
   const fileName=path.join(dir,"index.json");
@@ -201,5 +202,145 @@ private def chosen (d : Decision) := match d with
     const expr="wireFile "+grantFor(headers[1])+" "+digestFor(headers[1])+" "+variantMap+" "+workers+" "+literal(v.attachment.attachmentId);
     oracleFile.observe("("+expr+').getD ""',imageIds[i]);
   }
-  console.log("DSH Files upload index: "+oracleFile.write()+" observations; "+issued.length+" offline uploads and "+removed.length+" deletions");
+  // Record a sequence of stock uploads and cached requests against a fresh index.
+  // Build Lean inputs from Fetch's form and raw reply, and compare the computed
+  // rows to the index reader and the serialized id returned by RequestFiles.
+  const historyPath=path.join(dir,"receipts.json");
+  const accepted=[];
+  class RecordingIndex extends DeepSeekUploadIndex {
+    async commit(c,n,m){
+      const outcome=await super.commit(c,n,m);
+      accepted.push({candidate:c,outcome});return outcome;
+    }
+  }
+  const historyIndex=new RecordingIndex(historyPath);
+  function optionString(x){return typeof x==="string"?"(some "+literal(x)+")":"none";}
+  function optionInt(x){return Number.isSafeInteger(x)?"(some ("+x+"))":"none";}
+  const headerTerms=h=>"["+Object.entries(h).map(([n,v])=>"("+literal(n)+","+literal(v)+")").join(",")+"]";
+  function replyTerm(raw,ok) {
+    if(!ok||raw===null||typeof raw!=="object"||Array.isArray(raw))return "none";
+    const created=typeof raw.created_at==="string"?Math.floor(Date.parse(raw.created_at)/1000):NaN;
+    return "(some ⟨"+[optionString(raw.id),raw.type==="file",typeof raw.mime_type==="string",
+      optionInt(raw.size_bytes),optionInt(created),optionString(raw.filename)].join(",")+"⟩)";
+  }
+  definitions.push("private def traceDigest (s : String) : String := "+
+    headers.map((h,i)=>"if s = "+strUnits(root+"\0"+JSON.stringify(Object.entries(h)))+" then "+literal(scopes[i])+" else ").join("")+'""');
+  let timeline="([] : List IndexEvent)",sequence=0;
+  async function exercise(h,v,body,status=200) {
+    const stamp=++sequence, prior=timeline;
+    const base={id:"receipt-"+stamp,type:"file",mime_type:"image/png",size_bytes:3,
+      filename:"response.png",created_at:"2026-01-01T00:00:00.987Z"};
+    const raw=typeof body==="function"?body(base):{...base,...body};
+    let event;
+    const fetch=async(url,opts)=>{
+      assert.equal(url,root+"/files");assert.equal(opts.method,"POST");
+      const hdr=Object.fromEntries(new Headers(opts.headers));
+      for(const [n,val] of Object.entries(h))assert.equal(hdr[n],val);
+      const part=opts.body.get("file");
+      assert.equal(part.type,"image/png");
+      const data=Array.from(new Uint8Array(await part.arrayBuffer()));
+      const seconds=Number(opts.body.get("expires_after[seconds]"));
+      event="exchange"+stamp;
+      definitions.push("private def "+event+" : Post := ⟨"+headerTerms(h)+","+literal(v.variantId)+",⟨"+
+        literal(data)+",.png,"+literal(part.name)+","+optionInt(seconds)+"⟩,"+replyTerm(raw,status>=200&&status<300)+"⟩");
+      return Response.json(raw,{status});
+    };
+    const connection={baseURL,headers:h,models:[],defaults:{thinking:"disabled"},maxTokens:10};
+    const req=new RequestFiles(new Store({index:historyIndex,now:()=>100,fetch}),connection,policy,new AbortController().signal,()=>{});
+    const attachments=new Map([[v.attachment.attachmentId,v]]),beforeCount=accepted.length;
+    let ids;
+    try {ids=await req.resolveAll(attachments);}
+    catch(err){
+      assert.equal(err.name,"FileResolutionFailure");
+      assert.equal(err.cause?.code,status===503?"SERVER":"INVALID_RESPONSE");
+      assert.ok(event);
+    }
+    let returned="";
+    if(ids){
+      const msg=serialize({model:"fixture",reasoningEffort:"off"},connection,
+        [{role:"user",content:[{type:"image",attachment:v.attachment}]}],attachments,()=>({}),undefined,ids);
+      returned=msg.messages[0].content.find(b=>b.type==="image").source.file_id;
+    }
+    const current="history"+stamp;
+    if(event){
+      // The commit is invoked only if the Files client and store decode the reply.
+      const storedCandidate=accepted.slice(beforeCount);
+      assert.ok(storedCandidate.length<=1);
+      const observed=storedCandidate[0]?.candidate;
+      oracleFile.observe("selectedFile (candidate traceDigest "+event+")",observed?.fileId??"");
+      oracleFile.observe("((candidate traceDigest "+event+").map Row.expiry).getD 0",observed?.expiresAt??0);
+      definitions.push("private def "+current+" : List IndexEvent := .post "+event+" 100 0 :: "+prior);
+      timeline=current;
+    }else{assert.equal(accepted.length,beforeCount);assert.ok(returned);}
+    const worker="⟨"+literal(v.attachment.attachmentId)+","+prior+",[],(fun _ => none),false,0,100,100,0,"+
+      (event?"some "+event:"none")+"⟩";
+    const resolve="recordedResult "+grantFor(h)+" traceDigest (fun _ => some "+literal(v.variantId)+")";
+    oracleFile.observe("(pickFile ("+resolve+") ["+worker+"] "+literal(v.attachment.attachmentId)+').getD ""',returned);
+    const data=await fs.readFile(historyPath,"utf8").catch(e=>{if(e.code==="ENOENT")return '{"records":[]}';throw e;});
+    oracleFile.observe("files (replay traceDigest "+timeline+")",JSON.parse(data).records.map(r=>r.fileId));
+    return {sent:!!event,returned};
+  }
+  for(const invalid of [{id:""},{id:1},{type:"other"},{size_bytes:-1},{size_bytes:2},{size_bytes:1.5},
+    {size_bytes:"3"},{size_bytes:2**53},{created_at:"invalid"},{created_at:"1960-01-01T00:00:00Z"},
+    {mime_type:undefined},{filename:""},()=>[],()=>null]){
+    assert.deepEqual(await exercise(headers[0],version,invalid),{sent:true,returned:""});
+  }
+  assert.deepEqual(await exercise(headers[0],version,{},503),{sent:true,returned:""});
+  const uploaded=await exercise(headers[0],version,{});
+  assert.ok(uploaded.sent&&uploaded.returned);
+  assert.deepEqual(await exercise(headers[0],version,{}),{sent:false,returned:uploaded.returned});
+  const independent=await exercise(headers[1],version,{});
+  assert.ok(independent.sent&&independent.returned!==uploaded.returned);
+  await historyIndex.clear(scopes[0]);
+  definitions.push("private def cleared : List IndexEvent := .clear "+literal(scopes[0])+" :: "+timeline);
+  timeline="cleared";
+  assert.deepEqual(await exercise(headers[1],version,{}),{sent:false,returned:independent.returned});
+  const replacement=await exercise(headers[0],version,{});
+  assert.ok(replacement.sent&&replacement.returned!==uploaded.returned);
+  // Both stores miss before either POST completes. Let the real index lock
+  // decide the order; both workers must serialize the accepted reply's id.
+  const racePrior=timeline, tickets=[];
+  const contenders=await Promise.all([0,1].map(async i=>{
+    const id="contender-"+i, h=headers[0], v=newer, label="contender"+i;
+    const connection={baseURL,headers:h,models:[],defaults:{thinking:"disabled"},maxTokens:10};
+    const fetch=async(url,opts)=>{
+      if(opts.method==="DELETE"){
+        assert.equal(decodeURIComponent(new URL(url).pathname.split("/").at(-1)),id);
+        return Response.json({type:"file_deleted",id});
+      }
+      assert.equal(opts.method,"POST");assert.equal(url,root+"/files");
+      const part=opts.body.get("file"), raw={id,type:"file",mime_type:"image/png",size_bytes:3,
+        filename:"receipt.png",created_at:"2026-01-02T00:00:00.901Z"};
+      assert.equal(new Headers(opts.headers).get("x-api-key"),h["x-api-key"]);
+      const bytes=Array.from(new Uint8Array(await part.arrayBuffer()));
+      definitions.push("private def "+label+" : Post := ⟨"+headerTerms(h)+","+literal(v.variantId)+",⟨"+
+        literal(bytes)+",.png,"+literal(part.name)+","+optionInt(Number(opts.body.get("expires_after[seconds]")))+
+        "⟩,"+replyTerm(raw,true)+"⟩");
+      tickets.push(id);
+      await until(()=>tickets.length===2);
+      return Response.json(raw);
+    };
+    const req=new RequestFiles(new Store({index:new RecordingIndex(historyPath),now:()=>100,fetch}),
+      connection,policy,new AbortController().signal,()=>{});
+    const images=new Map([[v.attachment.attachmentId,v]]);
+    const ids=await req.resolveAll(images);
+    const output=serialize({model:"fixture",reasoningEffort:"off"},connection,
+      [{role:"user",content:[{type:"image",attachment:v.attachment}]}],images,()=>({}),undefined,ids);
+    const result=accepted.find(e=>e.candidate.fileId===id).outcome;
+    return {label,id,accepted:result.accepted,file:output.messages[0].content.find(b=>b.type==="image").source.file_id};
+  }));
+  assert.equal(contenders.filter(x=>x.accepted).length,1);
+  const won=contenders.find(x=>x.accepted),lost=contenders.find(x=>!x.accepted);
+  for(const item of contenders){
+    assert.equal(item.file,won.id);
+    const during=item.accepted?"[]":"[.post "+won.label+" 100 0]";
+    const worker="⟨"+literal(newer.attachment.attachmentId)+","+racePrior+","+during+
+      ",(fun _ => none),false,0,100,100,0,some "+item.label+"⟩";
+    const run="recordedResult "+grantFor(headers[0])+" traceDigest (fun _ => some "+literal(newer.variantId)+")";
+    oracleFile.observe("(pickFile ("+run+") ["+worker+"] "+literal(newer.attachment.attachmentId)+').getD ""',item.file);
+  }
+  const afterRace="(.post "+lost.label+" 100 0 :: .post "+won.label+" 100 0 :: "+racePrior+")";
+  oracleFile.observe("files (replay traceDigest "+afterRace+")",
+    JSON.parse(await fs.readFile(historyPath,"utf8")).records.map(r=>r.fileId));
+  console.log("DSH Files upload index: "+oracleFile.write()+" observations; "+issued.length+" uploads and "+removed.length+" deletions in the concurrent fixture, "+(sequence+contenders.length)+" receipt-history requests");
 };

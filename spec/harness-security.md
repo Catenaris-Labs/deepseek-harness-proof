@@ -97,3 +97,7 @@ LemmaScript 翻译了从 TypeScript 语法树提取的错误模板与退出条�
 Lean 定理 `stock_wire_origin` 从 Messages 请求中某个附件的文件 ID 反查到对应图片版本、本次实际选用的凭据和文件记录。记录可以来自第一次读到的索引、并发提交时锁内重新读到的索引，或本次上传结果。锁内已有可复用记录时，两个竞争者采用已提交的文件 ID。显式释放附件时，`release_recipient` 把删除请求的地址绑定到本凭据下查到的文件 ID。成功提交会清理索引内各凭据下的过期记录，其他凭据下仍可复用的记录会保留。[Lean 定理](../experiments/security-catalog/UploadIndex.lean)
 
 匹配、过期判断、提交时的保留条件以及组合键分隔符从固定 TypeScript 提取后交给 LemmaScript，其余索引状态、锁内提交顺序和附件到请求字段的传递由 Lean 显式描述。离线差分使用真实磁盘索引、文件锁、上传存储和 Messages 序列化器，网络响应由本地测试提供。结论以散列结果、磁盘读到的记录和锁内串行提交为前提。外部程序预先写入的文件 ID 的来源、操作系统锁实现及断电持久性均属于可信边界。[源码提取](../experiments/security-catalog/extract-upload-index.cjs) · [差分检查](../experiments/security-catalog/upload-index-compare.cjs)
+
+对于从空索引开始、只由 DSH 更新的历史，`wire_accepted_post` 进一步证明，Messages 中每个已解析的图片文件 ID 都来自一次成功响应，且这次上传的记录确实在文件锁内赢得了提交。响应中的 ID 与发送到 Messages 的 ID 相等，响应报告的字节数与当时发送的图片字节数相等。模型允许两次读取之间插入任意次其他提交、清理和失效操作。并发上传输掉提交时，沿用先前赢家的记录。已记录的成功执行在去掉历史信息后会得到原模型中同一个 Messages 文件 ID（`recorded_refines_wire`）。
+
+若本次执行涉及的不同凭据头具有不同的作用域摘要，`wire_post_credentials` 将那次上传定位到同一图片版本、由本次授权选出的同一凭据头、默认 Files 地址以及禁止重定向的 POST。此处的来源是客户端收到的回包；服务端究竟保存了哪些字节仍由服务端负责。元数据判断、大小比较和过期时间算式从 TypeScript 提取并经 LemmaScript 翻译。HTTP 成功状态、宿主 JSON 字段和日期解析结果、文件锁内已经生效的提交顺序是模型输入。磁盘写入失败或进程中断时，哪些操作最终可见，需要由存储层另行确定。差分检查使用真实 Files 客户端、两个独立存储实例和真实磁盘索引，对照无效响应、缓存复用、切换凭据、清空重传和竞争提交后的最终请求。[从响应追溯到请求的定理](../experiments/security-catalog/UploadIndex.lean) · [差分检查](../experiments/security-catalog/upload-index-compare.cjs)

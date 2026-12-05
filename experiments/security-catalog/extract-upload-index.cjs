@@ -34,7 +34,35 @@ module.exports = function uploadIndex({dsh,ts,decl,only}) {
   const block=tree("serialize");has(block,"fileIds?.get(block.attachment.attachmentId)","source:{type:'file',file_id:fileId}");
   has(decl(index,"load"),"absent(error)||errorinstanceofInvalidUploadIndexError","return{formatVersion:3,records:[]}");
   const parse=decl(index,"parseIndex");has(parse,"index.formatVersion!==3","index.records.map(parseRecord)","keys.has(key)","keys.add(key)");
+  const api=tree("files-api"), decode=decl(api,"parseFileObject"), upload=decl(api,"upload");
+  has(decode,"Math.floor(Date.parse(wire.created_at)/1_000)","id:brandString<DeepSeekFileIdType>(wire.id)","bytes:wire.size_bytes");
+  const invalid=only(decode,n=>ts.isIfStatement(n)&&n.expression.getText().includes("wire.mime_type")).expression;
+  // Presence and safe-integer flags describe the host JSON, Number and Date observations.
+  // Leave the original disjunction and its ordering intact for LemmaScript.
+  const atoms=[
+    ["typeof wire.id !== 'string'","!idString"],["wire.id.length === 0","emptyId"],
+    ["wire.type !== 'file'","!fileType"],["typeof wire.mime_type !== 'string'","!mimeString"],
+    ["typeof wire.size_bytes !== 'number'","!sizeNumber"],["!Number.isSafeInteger(wire.size_bytes)","!sizeSafe"],
+    ["wire.size_bytes < 0","size < 0"],["!Number.isSafeInteger(createdAt)","!createdSafe"],
+    ["createdAt < 0","created < 0"],["typeof wire.filename !== 'string'","!nameString"],
+    ["wire.filename.length === 0","emptyName"]
+  ];
+  let rejected=invalid.getText();
+  for(const [source,target] of atoms){assert.ok(rejected.includes(source),source);rejected=rejected.replace(source,target);}
+  const expiry=only(upload,n=>ts.isPropertyAssignment(n)&&n.name.getText()==="expiresAt").initializer.getText()
+    .replace("file.createdAt","created").replace("input.expiresAfterSeconds","seconds");
+  const once=decl(store,"uploadOnce");
+  const mismatch=only(once,n=>ts.isIfStatement(n)&&n.expression.getText().includes("remote.bytes")).expression.getText()
+    .replace("remote.bytes","size").replace("version.data.byteLength","submitted");
+  const millis=only(once,n=>ts.isPropertyAssignment(n)&&n.name.getText()==="expiresAt").initializer.getText()
+    .replace("remote.expiresAt","expiry");
+  has(upload,"parseFileObject(awaitresponseJson(response,'upload'),'upload')");
+  has(decl(api,"request"),"if(response.ok)returnresponse");
   return [
+    "function uploadMetaRejected(idString: boolean,emptyId: boolean,fileType: boolean,mimeString: boolean,sizeNumber: boolean,sizeSafe: boolean,size: number,createdSafe: boolean,created: number,nameString: boolean,emptyName: boolean): boolean { return "+rejected+"; }",
+    "function uploadSizeMismatch(size: number,submitted: number): boolean { return "+mismatch+"; }",
+    "function uploadExpiry(created: number,seconds: number): number { return "+expiry+"; }",
+    "function uploadMillis(expiry: number): number { return "+millis+"; }",
     "function uploadIndexMatch(storedScope: string,storedVariant: string,scope: string,variant: string): boolean { return "+match+"; }",
     "function uploadIndexFresh(expiry: number,now: number,refreshMarginMs: number): boolean { return "+fresh+"; }",
     "function uploadIndexRetain(fresh: boolean,storedScope: string,storedVariant: string,scope: string,variant: string): boolean { return "+retain+"; }",

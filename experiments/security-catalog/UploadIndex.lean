@@ -385,36 +385,34 @@ def resolved (grant : Authorization.Reply Authorization.Issued) (digest : String
   let r ← image grant digest v w.first w.last w.now w.committedAt w.margin w.table w.backoff w.id w.remote
   return (w.attachment,r)
 
-def wireFile (grant : Authorization.Reply Authorization.Issued) (digest : String → String)
-    (versions : String → Option String) (completed : List Worker) (attachment : String) : Option String := do
-  let results ← completed.mapM (resolved grant digest versions)
+/-- RequestFiles collects successful attachment lookups before serialization.
+    Last completion wins if a key appears more than once. -/
+def pickFile {α : Type} (run : α → Option (String × Reference)) (workers : List α)
+    (attachment : String) : Option String := do
+  let results ← workers.mapM run
   let pair ← results.reverse.find? (fun pair => pair.1 == attachment)
   return pair.2.row.file
 
-theorem wire_file_origin (grant : Authorization.Reply Authorization.Issued) (digest : String → String)
-    (versions : String → Option String) (workers : List Worker) (attachment file : String)
-    (bound : ∀ w ∈ workers, Bound w.table)
-    (wire : wireFile grant digest versions workers attachment = some file) :
-    ∃ w ∈ workers, ∃ v g row, versions attachment = some v ∧ grant = .grant g ∧
-      w.attachment = attachment ∧ row.key = stockKey digest g.headers v ∧ row.file = file ∧
-      (row ∈ w.first ∨ row ∈ w.last ∨ row = ⟨row.key,w.remote.file,w.remote.expiry⟩) := by
-  unfold wireFile at wire
+private theorem picked_worker {α : Type} (run : α → Option (String × Reference)) (workers : List α)
+    (attachment file : String) (wire : pickFile run workers attachment = some file) :
+    ∃ w ∈ workers, ∃ r, run w = some (attachment,r) ∧ r.row.file = file := by
+  unfold pickFile at wire
   obtain ⟨results,allOK,tail⟩ := Option.bind_eq_some_iff.mp wire
   obtain ⟨⟨keyName,ref⟩,found,eq⟩ := Option.bind_eq_some_iff.mp tail
   have name : keyName = attachment := by
     simpa using List.find?_some (p := fun p : String × Reference => p.1 == attachment) found
   subst keyName
   have member := List.mem_reverse.mp (List.mem_of_find?_eq_some found)
-  have origin (ws : List Worker) (rs : List (String × Reference))
-      (ok : ws.mapM (resolved grant digest versions) = some rs) (mem : (attachment,ref) ∈ rs) :
-      ∃ w ∈ ws, resolved grant digest versions w = some (attachment,ref) := by
+  have origin (ws : List α) (rs : List (String × Reference))
+      (ok : ws.mapM run = some rs) (mem : (attachment,ref) ∈ rs) :
+      ∃ w ∈ ws, run w = some (attachment,ref) := by
     induction ws generalizing rs with
     | nil => simp_all
     | cons w rest ih =>
-      cases h : resolved grant digest versions w with
+      cases h : run w with
       | none => simp [List.mapM_cons,h] at ok
       | some pair =>
-        cases done : rest.mapM (resolved grant digest versions) with
+        cases done : rest.mapM run with
         | none => simp [List.mapM_cons,h,done] at ok
         | some ts =>
           simp [List.mapM_cons,h,done] at ok
@@ -424,6 +422,20 @@ theorem wire_file_origin (grant : Authorization.Reply Authorization.Issued) (dig
           · obtain ⟨a,m,hit⟩ := ih ts done later
             exact ⟨a,List.mem_cons_of_mem _ m,hit⟩
   obtain ⟨w,m,res⟩ := origin workers results allOK member
+  exact ⟨w,m,ref,res,by simpa using eq⟩
+
+def wireFile (grant : Authorization.Reply Authorization.Issued) (digest : String → String)
+    (versions : String → Option String) (completed : List Worker) (attachment : String) : Option String :=
+  pickFile (resolved grant digest versions) completed attachment
+
+theorem wire_file_origin (grant : Authorization.Reply Authorization.Issued) (digest : String → String)
+    (versions : String → Option String) (workers : List Worker) (attachment file : String)
+    (bound : ∀ w ∈ workers, Bound w.table)
+    (wire : wireFile grant digest versions workers attachment = some file) :
+    ∃ w ∈ workers, ∃ v g row, versions attachment = some v ∧ grant = .grant g ∧
+      w.attachment = attachment ∧ row.key = stockKey digest g.headers v ∧ row.file = file ∧
+      (row ∈ w.first ∨ row ∈ w.last ∨ row = ⟨row.key,w.remote.file,w.remote.expiry⟩) := by
+  obtain ⟨w,m,ref,res,eq⟩ := picked_worker _ _ _ _ wire
   unfold resolved at res
   obtain ⟨v,version,rest⟩ := Option.bind_eq_some_iff.mp res
   obtain ⟨rr,im,ident⟩ := Option.bind_eq_some_iff.mp rest
@@ -463,5 +475,318 @@ theorem stock_wire_origin (route : ModelListing.Route) (parse : String → Optio
     obtain ⟨t,_,read,_,_,_,_,_,issuer,headers⟩ :=
       ModelListing.account_header_from_storeAt parse inferenceBase ⟨inferenceBase,ref⟩ s g issued
     exact ⟨t,read,issuer,headers⟩
+
+/-- Fields observed after a successful HTTP reply with a JSON object body.
+    For size and creation time, none covers a nonnumeric or unsafe value.
+    created is floor(Date.parse(created_at)/1000) in seconds. -/
+structure Metadata where
+  id : Option String
+  fileType : Bool
+  mimeString : Bool
+  size : Option Int
+  created : Option Int
+  name : Option String
+
+structure Post where
+  headers : Authorization.Headers
+  variant : String
+  upload : FilesTransport.Upload
+  reply : Option Metadata
+
+def candidate (digest : String → String) (x : Post) : Option Row := do
+  let _ ← FilesTransport.prepare x.headers (.upload x.upload)
+  let m ← x.reply
+  let size := m.size.getD 0
+  let created := m.created.getD 0
+  if uploadMetaRejected m.id.isSome (m.id.getD "").isEmpty m.fileType m.mimeString
+      m.size.isSome m.size.isSome size m.created.isSome created m.name.isSome (m.name.getD "").isEmpty ||
+      uploadSizeMismatch size x.upload.bytes.size then none
+  else
+    let seconds ← x.upload.expiry
+    return ⟨stockKey digest x.headers x.variant,m.id.getD "",uploadMillis (uploadExpiry created seconds)⟩
+
+theorem candidate_receipt (digest : String → String) (x : Post) (r : Row)
+    (ok : candidate digest x = some r) :
+    ∃ p m seconds, FilesTransport.prepare x.headers (.upload x.upload) = some p ∧
+      x.reply = some m ∧ x.upload.expiry = some seconds ∧ m.id = some r.file ∧ r.file ≠ "" ∧
+      m.size = some (x.upload.bytes.size : Int) ∧ m.fileType = true ∧ m.mimeString = true ∧
+      r.key = stockKey digest x.headers x.variant ∧
+      r.expiry = ((m.created.getD 0) + seconds) * 1000 := by
+  unfold candidate at ok
+  obtain ⟨p,sent,rest⟩ := Option.bind_eq_some_iff.mp ok
+  obtain ⟨m,reply,rest⟩ := Option.bind_eq_some_iff.mp rest
+  dsimp only at rest
+  split at rest
+  · contradiction
+  · rename_i valid
+    obtain ⟨seconds,expires,recordEq⟩ := Option.bind_eq_some_iff.mp rest
+    simp at recordEq
+    subst r
+    simp [uploadMetaRejected,uploadSizeMismatch] at valid
+    obtain ⟨⟨idPresent,idValue,fileType,mime,sizePresent,_⟩,sameSize⟩ := valid
+    refine ⟨p,m,seconds,sent,reply,expires,?_,idValue,?_,fileType,mime,rfl,rfl⟩
+    · cases hi : m.id <;> simp_all
+    · cases hs : m.size <;> simp_all
+
+/-- Newest first, so an event's tail is precisely the already-committed
+    state observed under the lock. A failed request or decode cannot publish. -/
+inductive IndexEvent
+  | post (exchange : Post) (now margin : Int)
+  | invalidate (scope : String) (generations : List (String × String))
+  | clear (scope : String)
+  | emptyIndex
+
+def replay (digest : String → String) : List IndexEvent → List Row
+  | [] => []
+  | .post x n m :: past =>
+    let rows := replay digest past
+    match candidate digest x with
+    | none => rows
+    | some c => (commit rows c n m).rows
+  | .invalidate s gs :: past => remove (replay digest past) s gs
+  | .clear s :: past => clearScope (replay digest past) s
+  | .emptyIndex :: _ => []
+
+/-- The exact earlier POST won its lock-protected commit. A later losing
+    attempt with the same provider id does not explain a stored row. -/
+def Published (digest : String → String) (history : List IndexEvent) (x : Post) (r : Row) : Prop :=
+  ∃ later earlier now margin, history = later ++ .post x now margin :: earlier ∧
+    candidate digest x = some r ∧ (commit (replay digest earlier) r now margin).accepted = true
+
+private theorem published_later (digest : String → String) (later h : List IndexEvent) (x : Post) (r : Row)
+    (found : Published digest h x r) : Published digest (later ++ h) x r := by
+  obtain ⟨between,earlier,n,m,rfl,cand,won⟩ := found
+  exact ⟨later ++ between,earlier,n,m,by simp,cand,won⟩
+
+theorem clean_index_origin (digest : String → String) (history : List IndexEvent) (r : Row)
+    (present : r ∈ replay digest history) : ∃ x, Published digest history x r := by
+  induction history with
+  | nil => simp [replay] at present
+  | cons event past ih =>
+    have old (mem : r ∈ replay digest past) : ∃ x, Published digest (event :: past) x r := by
+      obtain ⟨x,h⟩ := ih mem
+      exact ⟨x,published_later digest [event] past x r h⟩
+    cases event with
+    | invalidate s gs => exact old (List.mem_filter.mp present).1
+    | clear s => exact old (List.mem_filter.mp present).1
+    | emptyIndex => simp [replay] at present
+    | post x n m =>
+      cases c : candidate digest x with
+      | none => exact old (by simpa [replay,c] using present)
+      | some row =>
+        simp only [replay,c,commit] at present
+        split at present
+        · exact old present
+        · rename_i miss
+          simp at present
+          rcases present with h | eq
+          · exact old h.1
+          · subst r
+            exact ⟨x,[],past,n,m,rfl,c,by simp [commit,miss]⟩
+
+/-- A worker observes two prefixes of one serialized disk history. On a
+    joined operation, post is the shared uploader's HTTP exchange. -/
+structure RecordedWorker where
+  attachment : String
+  before : List IndexEvent
+  during : List IndexEvent
+  table : Table
+  backoff : Bool
+  id : Nat
+  now : Int
+  committedAt : Int
+  margin : Int
+  post : Option Post
+
+def RecordedWorker.history (w : RecordedWorker) : List IndexEvent :=
+  w.post.toList.map (fun x => .post x w.committedAt w.margin) ++ (w.during ++ w.before)
+
+def sharedReply (digest : String → String) (w : RecordedWorker) (active : Shared) : Option Reference := do
+  let post ← w.post
+  let c ← candidate digest post
+  -- A recorded exchange describes the operation that was actually joined or started.
+  guard (c.key = active.key)
+  return finishShared active ⟨c.file,c.expiry⟩ (replay digest (w.during ++ w.before)) w.committedAt w.margin
+
+def recordedImage (digest : String → String) (k : Key) (w : RecordedWorker) : Option Reference :=
+  match (choose (replay digest w.before) w.now w.margin w.table k w.backoff w.id).2 with
+  | .skipped => none
+  | .hit r => some ⟨r,false,none⟩
+  | .start a | .join a => sharedReply digest w a
+
+private theorem shared_history_row (digest : String → String) (w : RecordedWorker) (a : Shared) (r : Reference)
+    (ok : sharedReply digest w a = some r) : r.row.key = a.key ∧ r.row ∈ replay digest w.history := by
+  unfold sharedReply at ok
+  obtain ⟨x,px,rest⟩ := Option.bind_eq_some_iff.mp ok
+  obtain ⟨c,cx,rest⟩ := Option.bind_eq_some_iff.mp rest
+  by_cases matchKey : c.key = a.key
+  · simp [matchKey] at rest
+    subst r
+    have same : (⟨a.key,c.file,c.expiry⟩ : Row) = c := by cases c; simp_all
+    have winner := commit_winner (replay digest (w.during ++ w.before)) c w.committedAt w.margin
+    simpa [finishShared,same,RecordedWorker.history,px,replay,cx,matchKey] using And.intro winner.1 winner.2.1
+  · simp [matchKey] at rest
+
+theorem recorded_image_origin (digest : String → String) (k : Key) (w : RecordedWorker)
+    (r : Reference) (bound : Bound w.table) (ok : recordedImage digest k w = some r) :
+    r.row.key = k ∧ ∃ x, Published digest w.history x r.row := by
+  have binding := (choose_preserves (replay digest w.before) w.now w.margin w.table k w.backoff w.id bound).2
+  unfold recordedImage at ok
+  split at ok
+  · contradiction
+  · rename_i row choice
+    simp at ok
+    subst r
+    have looked : row ∈ replay digest w.before := by
+      unfold choose at choice
+      split at choice
+      · rename_i stored hit
+        simp at choice
+        subst row
+        exact (lookup_bound _ _ _ _ _ hit).1
+      · split at choice <;> simp_all
+        split at choice <;> contradiction
+    obtain ⟨x,p⟩ := clean_index_origin _ _ _ looked
+    refine ⟨by simpa [choice] using binding,x,?_⟩
+    exact published_later _ _ _ _ _ (published_later _ w.during _ _ _ p)
+  · rename_i a choice
+    have h := shared_history_row _ _ _ _ ok
+    exact ⟨h.1.trans (by simpa [choice] using binding),clean_index_origin _ _ _ h.2⟩
+  · rename_i a choice
+    have h := shared_history_row _ _ _ _ ok
+    exact ⟨h.1.trans (by simpa [choice] using binding),clean_index_origin _ _ _ h.2⟩
+
+def recordedResult (grant : Authorization.Reply Authorization.Issued) (digest : String → String)
+    (versions : String → Option String) (w : RecordedWorker) : Option (String × Reference) := do
+  let .grant g := grant | none
+  let v ← versions w.attachment
+  let r ← recordedImage digest (stockKey digest g.headers v) w
+  return (w.attachment,r)
+
+/-- Forget response and publication evidence to recover the earlier two-snapshot
+    worker. The fallback remote is unreachable on a successful uncached path. -/
+def RecordedWorker.forget (digest : String → String) (w : RecordedWorker) : Worker :=
+  let remote := ((w.post.bind (candidate digest)).map (fun c => Remote.mk c.file c.expiry)).getD ⟨"",0⟩
+  ⟨w.attachment,replay digest w.before,replay digest (w.during ++ w.before),
+    w.table,w.backoff,w.id,w.now,w.committedAt,w.margin,remote⟩
+
+private theorem forget_shared (digest : String → String) (w : RecordedWorker) (a : Shared) (r : Reference)
+    (ok : sharedReply digest w a = some r) :
+    finishShared a (w.forget digest).remote (replay digest (w.during ++ w.before)) w.committedAt w.margin = r := by
+  unfold sharedReply at ok
+  obtain ⟨x,receipt,rest⟩ := Option.bind_eq_some_iff.mp ok
+  obtain ⟨c,hasRow,rest⟩ := Option.bind_eq_some_iff.mp rest
+  by_cases eq : c.key = a.key <;> simp [eq] at rest
+  simpa [RecordedWorker.forget,receipt,hasRow] using rest
+
+theorem forget_recorded_result (grant : Authorization.Reply Authorization.Issued) (digest : String → String)
+    (versions : String → Option String) (w : RecordedWorker) (pair : String × Reference)
+    (ok : recordedResult grant digest versions w = some pair) :
+    resolved grant digest versions (w.forget digest) = some pair := by
+  cases grant with
+  | absent | failed _ => simp [recordedResult] at ok
+  | grant g =>
+    obtain ⟨v,version,rest⟩ := Option.bind_eq_some_iff.mp ok
+    obtain ⟨r,seen,assigned⟩ := Option.bind_eq_some_iff.mp rest
+    simp at assigned
+    subst pair
+    have im : resolve (choose (replay digest w.before) w.now w.margin w.table
+        (stockKey digest g.headers v) w.backoff w.id).2 (w.forget digest).remote
+        (replay digest (w.during ++ w.before)) w.committedAt w.margin = some r := by
+      unfold recordedImage at seen
+      split at seen <;> rename_i choice
+      · contradiction
+      · simpa [choice,resolve] using seen
+      · simp [choice,resolve,forget_shared _ _ _ _ seen]
+      · simp [choice,resolve,forget_shared _ _ _ _ seen]
+    apply Option.bind_eq_some_iff.mpr
+    refine ⟨v,version,?_⟩
+    exact Option.bind_eq_some_iff.mpr ⟨r,im,rfl⟩
+
+theorem recorded_refines_wire (grant : Authorization.Reply Authorization.Issued) (digest : String → String)
+    (versions : String → Option String) (workers : List RecordedWorker) (attachment file : String)
+    (wire : pickFile (recordedResult grant digest versions) workers attachment = some file) :
+    wireFile grant digest versions (workers.map (RecordedWorker.forget digest)) attachment = some file := by
+  obtain ⟨pairs,complete,selected⟩ := Option.bind_eq_some_iff.mp wire
+  have lift (ws : List RecordedWorker) (rs : List (String × Reference))
+      (ok : ws.mapM (recordedResult grant digest versions) = some rs) :
+      (ws.map (RecordedWorker.forget digest)).mapM (resolved grant digest versions) = some rs := by
+    induction ws generalizing rs with
+    | nil => simpa using ok
+    | cons w rest ih =>
+      cases h : recordedResult grant digest versions w with
+      | none => simp [List.mapM_cons,h] at ok
+      | some p =>
+        cases done : rest.mapM (recordedResult grant digest versions) with
+        | none => simp [List.mapM_cons,h,done] at ok
+        | some more =>
+          simp [List.mapM_cons,h,done] at ok
+          simp [List.mapM_cons,forget_recorded_result _ _ _ _ _ h,ih _ done,ok]
+  exact Option.bind_eq_some_iff.mpr ⟨pairs,lift workers pairs complete,selected⟩
+
+theorem wire_accepted_post (route : ModelListing.Route) (parse : String → Option Authorization.Url)
+    (ref : String) (stores : Authorization.Stores) (digest : String → String) (versions : String → Option String)
+    (workers : List RecordedWorker) (attachment file : String) (bound : ∀ w ∈ workers, Bound w.table)
+    (wire : pickFile (recordedResult (Inference.stockGrant route parse ref stores).outcome digest versions)
+      workers attachment = some file) :
+    ∃ w ∈ workers, ∃ x row h v m p, w.attachment = attachment ∧ versions attachment = some v ∧
+      selectedHeaders route stores ref h ∧ Published digest w.history x row ∧
+      stockKey digest x.headers x.variant = stockKey digest h v ∧ row.file = file ∧
+      FilesTransport.prepare x.headers (.upload x.upload) = some p ∧
+      x.reply = some m ∧ m.id = some file ∧ m.size = some (x.upload.bytes.size : Int) := by
+  obtain ⟨w,mem,r,res,fileEq⟩ := picked_worker _ _ _ _ wire
+  cases granted : (Inference.stockGrant route parse ref stores).outcome with
+  | absent | failed _ => simp [recordedResult,granted] at res
+  | grant g =>
+    simp only [recordedResult,granted] at res
+    obtain ⟨v,version,rest⟩ := Option.bind_eq_some_iff.mp res
+    obtain ⟨out,img,pair⟩ := Option.bind_eq_some_iff.mp rest
+    simp at pair
+    obtain ⟨name,rfl⟩ := pair
+    obtain ⟨key,x,won⟩ := recorded_image_origin _ _ _ _ (bound w mem) img
+    have publication := won
+    obtain ⟨_,_,_,_,_,cand,_⟩ := publication
+    obtain ⟨p,m,_,sent,reply,_,id,_,size,_,_,xkey,_⟩ := candidate_receipt _ _ _ cand
+    refine ⟨w,mem,x,out.row,g.headers,v,m,p,name,name ▸ version,?_,won,xkey.symm.trans key,
+      fileEq,sent,reply,fileEq ▸ id,size⟩
+    cases route with
+    | key => exact ModelListing.key_header_from_storeAt parse inferenceBase ⟨inferenceBase,ref⟩ stores g granted
+    | account =>
+      obtain ⟨t,_,read,_,_,_,_,_,issuer,headers⟩ :=
+        ModelListing.account_header_from_storeAt parse inferenceBase ⟨inferenceBase,ref⟩ stores g granted
+      exact ⟨t,read,issuer,headers⟩
+
+/-- Only credential scopes encountered in this deployment need to be distinct
+    for distinct headers. No global injectivity of SHA-256 is asserted. -/
+theorem wire_post_credentials (route : ModelListing.Route) (parse : String → Option Authorization.Url)
+    (ref : String) (s : Authorization.Stores) (digest : String → String) (versions : String → Option String)
+    (workers : List RecordedWorker) (attachment file : String) (bound : ∀ w ∈ workers, Bound w.table)
+    (separated : ∀ w ∈ workers, ∀ x row, Published digest w.history x row →
+      ∀ h, selectedHeaders route s ref h →
+        (stockKey digest x.headers "").scope = (stockKey digest h "").scope → x.headers = h)
+    (wire : pickFile (recordedResult (Inference.stockGrant route parse ref s).outcome digest versions)
+      workers attachment = some file) :
+    ∃ w ∈ workers, ∃ x row p m normalized, Published digest w.history x row ∧ row.file = file ∧
+      versions attachment = some x.variant ∧ selectedHeaders route s ref x.headers ∧
+      FilesTransport.prepare x.headers (.upload x.upload) = some p ∧
+      FilesTransport.normalized x.headers = some normalized ∧ p.headers = FilesTransport.headerObject normalized ∧
+      p.url = "https://api.deepseek.com/anthropic/v1/files" ∧ p.httpMethod = "POST" ∧ p.redirect = "error" ∧
+      x.reply = some m ∧ m.id = some file ∧ m.size = some (x.upload.bytes.size : Int) := by
+  obtain ⟨w,wm,x,row,h,v,m,p,_,version,auth,won,key,fileEq,sent,reply,id,size⟩ :=
+    wire_accepted_post _ _ _ _ _ _ _ _ _ bound wire
+  have scope := congrArg Key.scope key
+  have headers := separated w wm x row won h auth scope
+  have variant : x.variant = v := congrArg Key.variant key
+  obtain ⟨rs,resource,rest⟩ := Option.bind_eq_some_iff.mp sent
+  obtain ⟨path,body⟩ := rs
+  obtain ⟨normalized,nh,packet⟩ := Option.bind_eq_some_iff.mp rest
+  simp at packet
+  subst p
+  obtain ⟨seconds,_,form⟩ := Option.bind_eq_some_iff.mp resource
+  by_cases eligible : fileEligible x.upload.bytes.size seconds true = true
+  · simp [eligible] at form
+    obtain ⟨rfl,_⟩ := form
+    exact ⟨w,wm,x,row,_,m,normalized,won,fileEq,variant ▸ version,headers ▸ auth,sent,nh,rfl,rfl,rfl,rfl,reply,id,size⟩
+  · simp [eligible] at form
 
 end HarnessSecurity.UploadIndex

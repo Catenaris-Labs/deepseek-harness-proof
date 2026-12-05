@@ -53,6 +53,7 @@ function recordHash(algorithm){
 }
 const {bindThinkingToPrefix}=native(dir+"prefix-binding.ts","bindThinkingToPrefix",{createHash:recordHash});
 const duplicateToolCallError=load(declarations(file("core/tools/src/executor.ts"),["duplicateToolCallError"]),"duplicateToolCallError",{LlmError});
+const approvalFor=require("./dsh-sdk-approval-fixture.cjs")(compiler,dsh);
 const capture=require("./dsh-sdk-dispatch-fixture.cjs")(compiler,dsh,util,duplicateToolCallError,createToolResultMessage);
 const Agent=methods(file("core/agent-loop/src/agent.ts"),["step"],{ToolBatchExecutionError:class extends Error{},AssistantStreamAttempt,duplicateToolCallError,createAssistantMessage,
   renderPrompt:()=>"",assembleContextFor:()=>({}),renderContextSections:()=>[],LlmError});
@@ -114,6 +115,7 @@ async function observe(options={}){
   const current=open([]),records=[],chunks=[],executions=[],prepared=[],bodies=[];
   current.append("turn/start",{turn:1});
   current.append("step/start",{turn:1,step:1});
+  const web=options.replies && await approvalFor(options.replies,options.reuseID,options.guardID);
   const observedEvents=[];
   async function* sourceEvents(){
     yield* streamBlocks(bs,bad,options.openRaw,options.extraClose);
@@ -126,13 +128,14 @@ async function observe(options={}){
     session:{id,surface:current.surface,append(...args){if(options.appendFails && args[0]==="assistant/message")throw Error("append fixture");const event=current.append(...args);records.push(event);return event;}},
     prepareRequest:()=>({config:{},preparedCall:{toolUpdate:"native",stream:()=>toStreamChunks(events(),undefined,abort.signal,requested,sent.digest)}}),
     loopCtx:{systemPrompt:{refreshContext:()=>({})},agentLoop:{config:{maxParallelToolCalls:{get:()=>{if(options.limitFails)throw Error("limit fixture");return 1;}}}},
-      tools:capture(executions,prepared,bodies)},runtimeContext:{project:()=>undefined},systemPrompt:{project:()=>[]},
+      tools:capture(executions,prepared,bodies,web)},runtimeContext:{project:()=>undefined},systemPrompt:{project:()=>[]},
     buildRequest:()=>({provider:sourceProvider,model:sourceModel}),dispatch:{waterfall:()=>undefined,emit(_name,{frame}){
       if(frame.type==="end" && options.endFails)throw Error("end fixture");
       if(frame.type==="chunk"){chunks.push(frame.chunk);if(cancel==="after"&&frame.chunk.type==="finish")abort.abort();}
     }}});
   let error;
   try{await agent.step({messages:[],assembly:{tools:[]},selection:{}},new Map());}catch(e){error=e;}
+  if(web)await web.close();
   if(options.appendFails)assert.equal(error?.message,"append fixture");
   if(options.endFails)assert.equal(error?.message,"end fixture");
   if(options.limitFails)assert.equal(error?.message,"limit fixture");
@@ -170,8 +173,10 @@ async function observe(options={}){
   defs.push("private def "+observedChunks+" : List DshBlockAssembly.Chunk := ["+chunks.map(c=>chunkTerm(c,lean)).join(",")+"]");
   // These adapter fixtures have no capacity limit or classifier match. The SDK
   // oracle exercises the regex tables, numeric capacity leaves, and abort timing.
-  defs.push("private def "+sdk+" := DshSdkEvents.drive ⟨⟨none,fun _ _ => false⟩,"+
-    opt(requested)+","+request+".digest,false⟩ DshSdkEvents.eof {} ["+observedEvents.map(e=>eventTerm(e,lean)).join(",")+"]");
+  const config=sdk+"Config",inputs=sdk+"Events";
+  defs.push("private def "+config+" : DshSdkEvents.Config := ⟨⟨none,fun _ _ => false⟩,"+opt(requested)+","+request+".digest,false⟩");
+  defs.push("private def "+inputs+" : List DshSdkEvents.Event := ["+observedEvents.map(e=>eventTerm(e,lean)).join(",")+"]");
+  defs.push("private def "+sdk+" := DshSdkEvents.drive "+config+" DshSdkEvents.eof {} "+inputs);
   defs.push("private def "+folded+" := DshBlockAssembly.consume "+sdk+".chunks");
   check.observe("("+sdk+".chunks.length == "+observedChunks+".length)",true);
   check.observe("(DshThinkingPrefix.jsText "+folded+".replay == DshThinkingPrefix.jsText (DshBlockAssembly.consume "+observedChunks+").replay)",true);
@@ -194,8 +199,41 @@ async function observe(options={}){
     "(if (input.args.get \"permit\").scalarEq (.bool false) then \"deny\" else \"allow\"),"+
     "⟨true,true,\"ask\",false,false,false,\"\"⟩,⟨true,false,false,false,false,false,true,false,true⟩⟩");
   const admitted="fun i => (atBody (ExecutorEntry.stock \"native\" 2 3 4) [1,2] cs i "+prep+" "+policy+").map Prod.snd";
-  check.observe("(let cs := "+sentBatch+".getD []; (((List.range cs.length).filterMap ("+admitted+")).map ("+view+")).toArray)",
+  if(!web)check.observe("(let cs := "+sentBatch+".getD []; (((List.range cs.length).filterMap ("+admitted+")).map ("+view+")).toArray)",
     bodies.map(([id,n,v])=>[id,n,q(v)]));
+  if(web){
+    const subscribers=head+"Subs",pending=head+"Pending";
+    const entries=[];
+    for(const [i,role] of ["owner","owner","member"].entries()){
+      const clientId="client-"+i,owner=role==="owner"?0:2;
+      const used=entries.map((_,j)=>q("client-"+j)).join(",");
+      const opened='EventFeed.subscribe (some '+owner+') (fun _ => true) (fun _ => "answer") (fun _ => '+q(role)+
+        ') (Lean.Json.mkObj [("args",Lean.Json.mkObj [])]) true ['+used+'] ['+q(clientId)+']';
+      entries.push("("+opened+").map (fun c => ("+i+",c))");
+    }
+    defs.push("private def "+subscribers+" : List (Nat × EventFeed.Client) := ["+entries.join(",")+"].reduceOption");
+    check.observe("("+subscribers+'.map (fun (_,c) => #[c.id,toString c.peer,toString c.answers])).toArray',
+      web.clients.map(c=>[c.id,c.peer.principal.kind==="owner"?"0":"2",String(c.answers)]));
+    defs.push("private def "+pending+" := initialDeliveries "+subscribers);
+    assert.equal(web.receipts.length,options.replies.length);
+    assert.equal(records.filter(e=>e.type==="approval/asked").length,options.replies.length);
+    const audits=records.filter(e=>e.type==="approval/decided");
+    assert.equal(audits.length,options.replies.length);
+    for(const [i,{key,xs,delivered}] of web.receipts.entries()){
+      assert.equal(xs.length,options.replies[i].length);
+      check.observe("("+pending+".getD []).toArray",delivered);
+      const replies="["+xs.map(s=>"⟨"+[q(s.clientId),q(s.key),s.peer,q(s.kind),q(s.interactions),s.aborted,
+        s.answer==="next"?".next":".result "+q(s.answer)].join(",")+"⟩").join(",")+"]";
+      const ticket=head+"Ticket"+i,guarded=prepared[i][0]===options.guardID;
+      defs.push("private def "+ticket+" := sdkWebAsk "+config+" "+inputs+" "+Boolean(cancel)+" "+!(options.appendFails||options.endFails)+
+        " "+!options.limitFails+" "+q(key)+" "+subscribers+" "+replies+' (ExecutorEntry.stock "native" 2 3 4) [1,2] '+i+" "+prep+
+        ' ⟨true,true,"ask",false,false,false,""⟩ ⟨true,false,'+guarded+',false,false,false,true,false,true⟩');
+      const cid=prepared[i][0];
+      check.observe("("+ticket+".map (fun x => ("+view+") x.2)).toArray",bodies.filter(([id])=>id===cid).map(([id,n,v])=>[id,n,q(v)]));
+      assert.equal(audits[i].data.id,"audit-"+(i+1));
+      assert.equal(audits[i].data.outcome,options.outcomes[i]);
+    }
+  }
   if(!event)return;
   check.observe(ev+".isSome",actualMessage);
   check.observe("(("+ev+".map (fun p => (p.1.map jsText,jsText p.2))) == ("+head+"Event.map (fun p => (p.1.map jsText,jsText p.2))))",true);
@@ -238,7 +276,14 @@ async function observe(options={}){
 async function main(){
   const pair=[{...tool,name:"same",arguments:{permit:false,n:1}},text,
     {...tool,id:"id-2",name:"same",arguments:{permit:true,n:2,nested:[null,"ok"]}}];
-  for(const options of [{bs:pair,extraClose:true},{bs:pair,endFails:true},{bs:[tool],openRaw:""},{bs:[tool],openRaw:"unfinished"},{bs:[tool],openRaw:' {"permit": false} '},{bs:pair},{bs:[...pair].reverse()},{bs:pair,limitFails:true},{bs:pair,appendFails:true},{},{stop:"length"},{bs:[tool],stop:"length"},{bs:[text],final:[]},{bs:[text],final:[think]},
+  const first=[[0,"self","next"],[1,"self","allowed-once"],[1,"self","allowed-once"]];
+  const second=[[1,"event-1","allowed-once"],[1,"self","rejected"],[0,"self","allowed-once"]];
+  const fallthrough=[[0,"self","next"],[0,"self","allowed-once"],[1,"self","next"]];
+  const ownerOnly=[[0,"self","allowed-once","expired"],[2,"self","allowed-once"],[0,"self","allowed-once","closed"],[0,"self","allowed-once","observe"],[1,"self","allowed-once","another"],[0,"self","allowed-once"]];
+  for(const options of [{bs:pair,reuseID:true,guardID:"id-2",replies:[ownerOnly,first],outcomes:["allowed-once","allowed-once"]},
+    {bs:pair,replies:[first,second],outcomes:["allowed-once","rejected"]},
+    {bs:pair,replies:[fallthrough,[[0,"self","allowed-once"]]],outcomes:["unavailable","allowed-once"]},
+    {bs:pair,extraClose:true},{bs:pair,endFails:true},{bs:[tool],openRaw:""},{bs:[tool],openRaw:"unfinished"},{bs:[tool],openRaw:' {"permit": false} '},{bs:pair},{bs:[...pair].reverse()},{bs:pair,limitFails:true},{bs:pair,appendFails:true},{},{stop:"length"},{bs:[tool],stop:"length"},{bs:[text],final:[]},{bs:[text],final:[think]},
     {bs:[text],stop:"stop",sourceModel:"other"},{route:"openai-responses"},{system:"changed"},
     {bad:true},{bad:true,stop:"length"},{bs:[tool,tool]},{bs:[tool,tool],stop:"length"},
     {terminal:"error",stop:"aborted"},{terminal:"eof"},{stop:"pending"},{cancel:"before"},

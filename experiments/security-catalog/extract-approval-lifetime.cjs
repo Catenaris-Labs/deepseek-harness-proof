@@ -2,6 +2,17 @@ const assert = require("node:assert/strict");
 module.exports = function extract({ts,gateway,decl,only,call,lower,write}) {
   const code = [];
   const start = decl(gateway,"startRemoteEvent");
+  const currentClients=only(start,n=>ts.isForOfStatement(n)&&n.expression.getText()==="this.remoteEventClients.values()");
+  assert.equal(currentClients.statement.statements.length,1);
+  const send=currentClients.statement.statements[0];
+  assert.ok(ts.isIfStatement(send)&&!send.elseStatement);
+  assert.equal(send.expression.getText(),"client.answers");
+  assert.equal(send.thenStatement.getText(),"this.deliverRemoteEvent(pending, client)");
+  const rpc=decl(gateway,"dispatchRpc");
+  const client=decl(rpc,"client").initializer;
+  assert.equal(client.getText(),"this.remoteEventClients.get(result.clientId)");
+  assert.equal(only(rpc,n=>ts.isIfStatement(n)&&n.expression.getText()==="client.peer !== peer").thenStatement.statements[0].kind,
+    ts.SyntaxKind.ThrowStatement);
   const occupied = only(start,ts.isWhileStatement).expression;
   code.push("function lifetimeOccupied(present: boolean): boolean { return "+
     lower(occupied,{"this.pendingRemoteEvents.has(id)":"present"})+"; }");

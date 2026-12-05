@@ -1,5 +1,6 @@
 import DshSdkEvents
 import BatchAdmission
+import EventFeed
 import «DshDispatchProgram.types»
 
 namespace HarnessSecurity.DshSdkDispatch
@@ -184,5 +185,234 @@ theorem sdk_body_authorized (cfg : Config) (events : List Event) (a settled lim 
   cases h
   obtain ⟨_,chosen,_,allowed,ready⟩ := (ExecutorEntry.public_body_iff ..).mp entered
   exact ⟨body,metadata,block,j,pos,rfl,chosen,allowed,ready⟩
+
+/-- Consume already-decoded Web answers for one registered gateway event.
+    Only the value resolved by that instance supplies the native ask decision. -/
+def onReply (r : ExecutorEntry.Registry) (path : List Nat) (calls : List Value) (i : Nat)
+    (prepare : BatchAdmission.Block → BatchAdmission.PreparedInput α)
+    (q : Approval.Question) (st : Approval.Stages) : Option Replies.Answer →
+    Option (ExecutorEntry.Instance × BatchAdmission.PreparedInput α)
+  | some (.result raw) => atBody r path calls i prepare (fun _ => ⟨"ask",{q with raw},st⟩)
+  | _ => none
+
+private theorem ask_at_iff (r : ExecutorEntry.Registry) (path : List Nat) (calls : List Value) (i : Nat)
+    (prepare : BatchAdmission.Block → BatchAdmission.PreparedInput α) (q : Approval.Question)
+    (st : Approval.Stages) (p : ExecutorEntry.Instance) (out : BatchAdmission.PreparedInput α)
+    (ans : Option Replies.Answer) :
+    onReply r path calls i prepare q st ans = some (p,out) ↔
+    ans = some (.result "allowed-once") ∧ Approval.accepted {q with raw := "allowed-once"} ∧
+    Approval.runnable st ∧ ExecutorEntry.entry r path (calls.map entryCall) = some p ∧
+    ∃ b, calls[i]? = some b ∧ (p.kind ≠ .ptc ∨ (entryCall b).name = "run_code") ∧
+      prepare (inputBlock b) = out := by
+  cases ans with
+  | none => simp [onReply]
+  | some a =>
+    cases a with
+    | next | rejected => simp [onReply]
+    | result raw =>
+      cases pos : calls[i]? with
+      | none => simp [onReply,atBody,pos]
+      | some b =>
+        have slot : (calls.map entryCall)[i]? = some (entryCall b) := by simp [pos]
+        have paired (m : Option ExecutorEntry.Instance) :
+            (m.bind fun v => some (v,prepare (inputBlock b))) = some (p,out) ↔
+            m = some p ∧ prepare (inputBlock b) = out := by cases m <;> simp
+        simp [onReply,atBody,pos,paired,ExecutorEntry.public_body_iff,ExecutorEntry.entry_iff,slot,Approval.accepted]
+        grind
+
+def remaining (key : String) (p : Replies.Pending) (xs : List (Replies.Wire × Replies.Answer)) :=
+  xs.foldl (fun live (w,a) => (Replies.step key live w a).1) p
+
+/-- The asynchronous continuation retains the originally scheduled call while
+    the gateway removes answered deliveries from its pending object. -/
+def webEntries (key : String) (f : Option Replies.Answer → Option β) :
+    Replies.Pending → List (Replies.Wire × Replies.Answer) → List β
+  | _,[] => []
+  | p,(w,a)::xs =>
+    let (live,ans) := Replies.step key p w a
+    (f ans).toList ++ webEntries key f live xs
+
+private theorem entry_position (key : String) (f : Option Replies.Answer → Option β)
+    (p : Replies.Pending) (xs : List (Replies.Wire × Replies.Answer)) (v : β) :
+    v ∈ webEntries key f p xs ↔ ∃ pre w a post, xs = pre ++ (w,a)::post ∧
+      f (Replies.step key (remaining key p pre) w a).2 = some v := by
+  induction xs generalizing p with
+  | nil => simp [webEntries]
+  | cons hd xs ih =>
+    rcases hd with ⟨w,a⟩
+    simp only [webEntries,List.mem_append,Option.mem_toList,ih]
+    constructor
+    · rintro (now|⟨pre,u,b,post,eq,later⟩)
+      · exact ⟨[],w,a,xs,rfl,now⟩
+      · exact ⟨(w,a)::pre,u,b,post,by simp [eq],later⟩
+    · rintro ⟨pre,u,b,post,eq,hit⟩
+      cases pre with
+      | nil => cases eq; exact Or.inl hit
+      | cons h hs =>
+        cases eq
+        exact Or.inr ⟨hs,u,b,post,rfl,hit⟩
+
+private theorem entry_budget (key : String) (f : Option Replies.Answer → Option β) (absent : f none = none)
+    (p : Replies.Pending) (xs : List (Replies.Wire × Replies.Answer)) :
+    (webEntries key f p xs).length ≤ Replies.completions key xs p := by
+  induction xs generalizing p with
+  | nil => simp [webEntries,Replies.completions]
+  | cons hd xs ih =>
+    rcases hd with ⟨w,a⟩
+    simp only [webEntries,Replies.completions,List.length_append]
+    apply Nat.add_le_add _ (ih _)
+    cases h : (Replies.step key p w a).2 with
+    | none => simp [absent]
+    | some v => cases f (some v) <;> simp
+
+def sdkAsk (cfg : Config) (events : List Event) (aborted settled lim : Bool) (key : String)
+    (pending : Replies.Pending) (xs : List (Replies.Wire × Replies.Answer))
+    (r : ExecutorEntry.Registry) (path : List Nat) (i : Nat)
+    (prepare : BatchAdmission.Block → BatchAdmission.PreparedInput α)
+    (q : Approval.Question) (st : Approval.Stages) :=
+  ((batch (drive cfg eof {} events) aborted settled lim).toList).flatMap fun calls =>
+    webEntries key (onReply r path calls i prepare q st) pending xs
+
+/-- Necessary and sufficient conditions for the scheduled ask, including the
+    position of the consumed reply, the exact surviving delivery and the
+    committed SDK-derived input. The initial pending set is for this one registration. -/
+theorem sdk_ask_iff (cfg : Config) (events : List Event) (aborted settled lim : Bool) (key : String)
+    (pending : Replies.Pending) (xs : List (Replies.Wire × Replies.Answer))
+    (r : ExecutorEntry.Registry) (path : List Nat) (i : Nat)
+    (parse : String → Option α) (empty : α) (text : String → α) (agent tools : Option Nat) (signal : Nat)
+    (q : Approval.Question) (st : Approval.Stages) (p : ExecutorEntry.Instance) (out : BatchAdmission.PreparedInput α) :
+    let prepare := BatchAdmission.inputOf parse empty text agent tools signal
+    let t := drive cfg eof {} events
+    (p,out) ∈ sdkAsk cfg events aborted settled lim key pending xs r path i prepare q st ↔
+      ∃ calls body metadata b pre w a post clients,
+        batch t aborted settled lim = some calls ∧ chunkJournal (consume t.chunks) .complete = some (body,metadata) ∧
+        toolBlocks body = calls ∧ calls[i]? = some b ∧ prepare (inputBlock b) = out ∧
+        xs = pre ++ (w,a)::post ∧ remaining key pending pre = some clients ∧ w.client ∈ clients ∧
+        w.aborted = false ∧ w.interactions = "answer" ∧ w.kind = "owner" ∧ w.streamOwner = some w.peer ∧
+        key = w.eventId ∧ a = .result "allowed-once" ∧ Approval.accepted {q with raw := "allowed-once"} ∧
+        Approval.runnable st ∧ ExecutorEntry.selected r path = some p ∧
+        (p.kind ≠ .ptc ∨ (entryCall b).name = "run_code") := by
+  dsimp only
+  simp only [sdkAsk,List.mem_flatMap,Option.mem_toList,entry_position,ask_at_iff,Replies.accepted_value_iff]
+  constructor
+  · rintro ⟨calls,sent,pre,w,a,post,split,⟨live,mode,owner,stream,id,⟨cs,pendingAt,delivered⟩,yes⟩,accepted,ready,chosen,b,pos,ptc,args⟩
+    obtain ⟨_,_,_,_,_,_,body,metadata,j,filtered⟩ := (batch_iff ..).mp sent
+    exact ⟨calls,body,metadata,b,pre,w,a,post,cs,sent,j,filtered,pos,args,split,pendingAt,delivered,
+      live,mode,owner,stream,id,yes,accepted,ready,(selected_batch_iff _ _ _ _ calls sent ..).mp chosen,ptc⟩
+  · rintro ⟨calls,_,_,b,pre,w,a,post,cs,sent,_,_,pos,args,split,pendingAt,delivered,
+      live,mode,owner,stream,id,yes,accepted,ready,chosen,ptc⟩
+    exact ⟨calls,sent,pre,w,a,post,split,⟨live,mode,owner,stream,id,⟨cs,pendingAt,delivered⟩,yes⟩,
+      accepted,ready,(selected_batch_iff _ _ _ _ calls sent ..).mpr chosen,b,pos,ptc,args⟩
+
+theorem sdk_ask_once (cfg : Config) (events : List Event) (aborted settled lim : Bool) (key : String)
+    (pending : Replies.Pending) (xs : List (Replies.Wire × Replies.Answer))
+    (r : ExecutorEntry.Registry) (path : List Nat) (i : Nat)
+    (prepare : BatchAdmission.Block → BatchAdmission.PreparedInput α) (q : Approval.Question) (st : Approval.Stages) :
+    (sdkAsk cfg events aborted settled lim key pending xs r path i prepare q st).length ≤ 1 := by
+  unfold sdkAsk
+  cases h : batch (drive cfg eof {} events) aborted settled lim with
+  | none => simp
+  | some calls =>
+    simp only [Option.toList_some,List.flatMap_cons,List.flatMap_nil,List.append_nil]
+    exact (entry_budget _ _ rfl _ _).trans
+      ((Replies.one_completion_per_registration key xs pending).trans (by split <;> decide))
+
+/-- Initial delivery on successful registration to the current subscriptions;
+    the Nat labels name stream objects, independently of their public client IDs. -/
+def initialDeliveries (clients : List (Nat × EventFeed.Client)) : Replies.Pending :=
+  some ((clients.filter fun c => c.2.answers).map Prod.fst)
+
+private theorem remaining_subset (key : String) (p : Replies.Pending) (xs : List (Replies.Wire × Replies.Answer)) :
+    ∀ cs, remaining key p xs = some cs → ∃ init, p = some init ∧ cs ⊆ init := by
+  induction xs generalizing p with
+  | nil => intro cs eq; exact ⟨cs,eq,by rfl⟩
+  | cons pair xs ih =>
+    obtain ⟨w,a⟩ := pair
+    intro cs endState
+    obtain ⟨mid,changed,sub⟩ := ih _ cs endState
+    cases p with
+    | none => simp [Replies.step] at changed
+    | some init =>
+      suffices rest : mid ⊆ init from ⟨init,rfl,fun _ mem => rest (sub mem)⟩
+      simp only [Replies.step] at changed
+      split at changed
+      · cases a <;> simp_all
+        split at changed <;> simp_all
+        intro x hx
+        grind
+      · simp_all
+
+theorem sdk_ask_delivered (cfg : Config) (events : List Event) (aborted settled lim : Bool) (key : String)
+    (clients : List (Nat × EventFeed.Client)) (xs : List (Replies.Wire × Replies.Answer))
+    (r : ExecutorEntry.Registry) (path : List Nat) (i : Nat)
+    (parse : String → Option α) (empty : α) (text : String → α) (agent tools : Option Nat) (signal : Nat)
+    (q : Approval.Question) (st : Approval.Stages) (p : ExecutorEntry.Instance) (out : BatchAdmission.PreparedInput α)
+    (entered : (p,out) ∈ sdkAsk cfg events aborted settled lim key (initialDeliveries clients) xs r path i
+      (BatchAdmission.inputOf parse empty text agent tools signal) q st) :
+    ∃ w c, (w,Replies.Answer.result "allowed-once") ∈ xs ∧ (w.client,c) ∈ clients ∧ c.answers = true ∧
+      w.eventId = key ∧ w.streamOwner = some w.peer ∧ w.kind = "owner" ∧ w.interactions = "answer" ∧ w.aborted = false ∧
+      ∃ body metadata b, chunkJournal (consume (drive cfg eof {} events).chunks) .complete = some (body,metadata) ∧
+        (toolBlocks body)[i]? = some b ∧ BatchAdmission.inputOf parse empty text agent tools signal (inputBlock b) = out := by
+  obtain ⟨calls,body,metadata,b,pre,w,a,post,cs,_,placed,filtered,pos,args,split,pendingAt,delivered,live,mode,owner,stream,id,yes,_⟩ :=
+    (sdk_ask_iff ..).mp entered
+  obtain ⟨init,eq,sub⟩ := remaining_subset _ _ _ _ pendingAt
+  have eligible := sub delivered
+  simp only [initialDeliveries,Option.some.injEq] at eq
+  rw [←eq] at eligible
+  obtain ⟨⟨k,c⟩,member,rfl⟩ := List.mem_map.mp eligible
+  obtain ⟨member,answers⟩ := List.mem_filter.mp member
+  exact ⟨w,c,by simp [split,yes],member,answers,id.symm,stream,owner,mode,live,body,metadata,b,placed,filtered.symm ▸ pos,args⟩
+
+/-- The result RPC supplies a public stream ID. Peer identity and authority
+    come from the authenticated caller context passed separately to dispatchRpc. -/
+structure Submission where
+  clientId : String
+  eventId : String
+  caller : Nat
+  kind : String
+  interactions : String
+  aborted : Bool
+  answer : Replies.Answer
+
+def resolveReply (clients : List (Nat × EventFeed.Client)) (s : Submission) := do
+  let (object,c) ← clients.find? (fun (p : Nat × EventFeed.Client) => p.2.id == s.clientId)
+  return ((⟨s.kind,s.interactions,s.aborted,some c.peer,s.caller,object,s.eventId⟩ : Replies.Wire),s.answer)
+
+def sdkWebAsk (cfg : Config) (events : List Event) (aborted settled lim : Bool) (key : String)
+    (clients : List (Nat × EventFeed.Client)) (submissions : List Submission)
+    (r : ExecutorEntry.Registry) (path : List Nat) (i : Nat)
+    (prepare : BatchAdmission.Block → BatchAdmission.PreparedInput α)
+    (q : Approval.Question) (st : Approval.Stages) :=
+  sdkAsk cfg events aborted settled lim key (initialDeliveries clients) (submissions.filterMap (resolveReply clients))
+    r path i prepare q st
+
+/-- During an unchanged client registry, a successful reply came from the
+    very peer owning the answering subscription found by the supplied public
+    stream ID. The initially delivered stream is identified by object identity. -/
+theorem sdk_web_stream_owner (cfg : Config) (events : List Event) (aborted settled lim : Bool) (key : String)
+    (clients : List (Nat × EventFeed.Client)) (submissions : List Submission)
+    (distinct : ∀ k c d, (k,c) ∈ clients → (k,d) ∈ clients → c = d)
+    (r : ExecutorEntry.Registry) (path : List Nat) (i : Nat)
+    (parse : String → Option α) (empty : α) (text : String → α) (agent tools : Option Nat) (signal : Nat)
+    (q : Approval.Question) (st : Approval.Stages) (p : ExecutorEntry.Instance) (out : BatchAdmission.PreparedInput α)
+    (entered : (p,out) ∈ sdkWebAsk cfg events aborted settled lim key clients submissions r path i
+      (BatchAdmission.inputOf parse empty text agent tools signal) q st) :
+    ∃ s ∈ submissions, ∃ k c, (k,c) ∈ clients ∧ c.answers = true ∧
+      clients.find? (fun pair => pair.2.id == s.clientId) = some (k,c) ∧
+      s.clientId = c.id ∧ s.caller = c.peer ∧ s.kind = "owner" ∧ s.eventId = key ∧ s.answer = .result "allowed-once" ∧ s.interactions = "answer" ∧ s.aborted = false ∧
+      ∃ body metadata b, chunkJournal (consume (drive cfg eof {} events).chunks) .complete = some (body,metadata) ∧
+        (toolBlocks body)[i]? = some b ∧ BatchAdmission.inputOf parse empty text agent tools signal (inputBlock b) = out := by
+  obtain ⟨w,c,mem,eligible,answers,keyEq,peerEq,owner,mode,live,origin⟩ :=
+    sdk_ask_delivered cfg events aborted settled lim key clients _ r path i parse empty text agent tools signal q st p out entered
+  obtain ⟨s,hs,resolved⟩ := List.mem_filterMap.mp mem
+  unfold resolveReply at resolved
+  obtain ⟨⟨k,d⟩,found,eq⟩ := Option.bind_eq_some_iff.mp resolved
+  obtain ⟨wireEq,ansEq⟩ := Prod.mk.inj (Option.some.inj eq)
+  subst w
+  have actual := List.mem_of_find?_eq_some found
+  have agrees := distinct k c d eligible actual
+  subst d
+  have name : c.id = s.clientId := by simpa using List.find?_some found
+  exact ⟨s,hs,k,c,eligible,answers,found,name.symm,(Option.some.inj peerEq).symm,owner,keyEq,ansEq,mode,live,origin⟩
 
 end HarnessSecurity.DshSdkDispatch

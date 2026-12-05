@@ -10,17 +10,17 @@ module.exports = function dispatchFixture(compiler, root, util, duplicateToolCal
   const Creator = methods(file("core/tools/src/pipeline.ts"),["createExecution"],{
     ...util,createExecutionToken:()=>({}),toolErrorResult:error=>({content:[],isError:true,error})
   });
-  return function capture(executions,prepared,bodies) {
+  return function capture(executions,prepared,bodies,web) {
     const slot = Object.assign(new Slot(),{
       createExecution:Creator.prototype.createExecution,executionMode:()=>({kind:"parallel"}),
       source:{},get:()=>({}),contentFinalizers:new WeakMap(),contentProjectors:new WeakMap(),
       deferredContexts:new WeakMap(),cancellationStates:new WeakMap(),
-      tools:{checkGuards:()=>undefined},
-      ctx:{waterfall:async(_carrier,event,exec,next)=>{
+      tools:{checkGuards:exec=>exec.callId===web?.guardID?{reason:"fixture guard"}:undefined},
+      ctx:{get:()=>web?.service,waterfall:async(_carrier,event,exec,next)=>{
         if(event==="tools/execute")return next();
         assert.equal(event,"tools/pre-execute");
         prepared.push([exec.callId,exec.name,exec.arguments]);
-        return {kind:exec.arguments?.permit===false?"deny":"allow",reason:"fixture"};
+        return {kind:web?"ask":exec.arguments?.permit===false?"deny":"allow",reason:"fixture"};
       }},
       resolveExecution:()=>({execute(args,exec){
         assert.equal(args,exec.arguments);

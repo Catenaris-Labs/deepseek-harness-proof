@@ -16,13 +16,7 @@ const lifetime=oracle(out,"ApprovalLifetimeObservations","ApprovalLifetime",life
 const val=file("util/values/src/index.ts");
 const copy=names(val,["snapshotJsonValue","walkJsonValue","hasIntrinsicConstructor","isIntrinsicObjectPrototype",
   "hasPlainArrayPrototype","hasPlainObjectPrototype","enumerableStringKeys","deepFreeze"]);
-const protocol=file("api/gateway/src/stream-protocol.ts"), gwFile=file("api/gateway/src/index.ts");
-const lossless=names(file("typert/protocol/src/json-value.ts"),["isRemoteJsonValue","visitJsonValue"]);
-const codecs=names(protocol,["projectRemoteEventRequest","isPlainRecord","isRecord","parseRemoteEventResult","exactKeys",
-  "isRemoteEventAgentId","isRemoteEventId","isRemoteEventClientId","validId","parseRemoteEventRejection","hasOnlyKeys"],lossless);
-const err={TypertGatewayError:Error};
-const gwHelpers=names(gwFile,["assertRemoteEventName","assertPeerLive","requireInteractions",
-  "parseRemoteEventResultPayload","isObject","isPlainObject"],{...codecs,...err});
+const gateway=require("./approval-gateway-fixture.cjs")(compiler,dsh);
 const serviceFile=file("interaction/user-approval/src/index.ts"),pipe=file("core/tools/src/pipeline.ts");
 const opts=x=>x===undefined?"none":"(some "+literal(x)+")";
 const flat=(obj,label)=>Object.entries(obj).flatMap(([k,v])=>[k,label(k,v)]);
@@ -33,11 +27,7 @@ let run=0;
 async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=false,viaBatch=false,multi=false}={}) {
   const scope="sched"+run++,draws=multi?["evt1","evt2","evt3"]:["evt1","evt1","evt2",reuse?"evt1":"evt3"];
   let ticket=0;
-  const Gateway=methods(gwFile,["startRemoteEvent","deliverRemoteEvent","dispatchRpc","receiveRemoteEventResult",
-    "removeRemoteEventDelivery","removeRemoteEventClient","settleRemoteEvent","cancelRemoteEvent","finishRemoteEvent"],{
-    ...gwHelpers,...codecs,...err,randomUUID:()=>{assert.ok(draws.length);return draws.shift();},
-    REMOTE_EVENT_RESULT_ENDPOINT:"answer",rpcFailure:e=>({ok:false,error:e}),restoreRemoteEventRejection:()=>Error("fixture")
-  });
+  const Gateway=gateway(()=>{assert.ok(draws.length);return draws.shift();});
   const gw=new Gateway(),frames=[],entered=[],tokens=[],asks=[],audits=[],prepared=[];
   const observed=delay?prepared:entered;
   let release;

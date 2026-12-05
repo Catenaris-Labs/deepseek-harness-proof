@@ -42,6 +42,10 @@ const defs=[
   'private def packetView (p : GatewayApply.Prepared) := Json.arr ((p.args.map seenArg).toArray)'
 ];
 const audit=oracle(out,"CordisGatewayObservations","CordisGateway",defs);
+const handlers=oracle(out,"CordisInvokeHttpObservations","CordisInvoke",[
+  ...defs,
+  'private def registry : CordisInvoke.Registry := fun key => if key == "plugin" then some (some ⟨"run",fun name => if name == "fixture" then some 1 else none⟩) else none'
+]);
 const samples={
   agentId:"session",pluginId:"plugin",packageId:"pkg",pluginRunId:"run",mode:"update",requestId:"ticket",
   approveFutureVersions:true,method:"fixture",args:{values:["one",true,null]},providers:[{id:"p",description:"desc",methods:[
@@ -63,6 +67,10 @@ async function scenario(d,strict,owner,flag,args,wireText) {
   runner.registry=new Registry();
   const plugin={pluginId:"plugin",run:{packageId:"pkg",pluginRunId:"run",startedForRequest:"ticket",handlerDisposers:[]},
     currentPackageId:"old",latestRun:{pluginRunId:"run",host:{status:"running"}}};
+  const invoked=[];
+  if(flag==="handler") {
+    plugin.run.handlers=new Map([["fixture",async payload=>{invoked.push(payload);return null;}]]);
+  }
   runner.registry.add(plugin);
   runner.registry.armRequest("ticket",{pluginId:"plugin",packageId:"pkg",mode:"run",pluginRunId:"run",requiresApproval:true});
   runner.ctx={emit:()=>{}};runner.rootCtx={get:()=>undefined};
@@ -82,6 +90,7 @@ async function scenario(d,strict,owner,flag,args,wireText) {
   const views={};
   views[d.method]=async function(...xs){
     selected.push(xs.map(v=>v===agent?"agent-object":v===undefined?"undefined":v));
+    if(flag==="handler")return runner.invoke(...xs);
     if(isSettle && flag==="commit")return runner.resolveRequestRun(...xs);
     return undefined;
   };
@@ -101,12 +110,14 @@ async function scenario(d,strict,owner,flag,args,wireText) {
     assert.ok(fallback.parameters.every(p => p.codec.mode === "src-json"));
   }
   const req={namespace,method:d.method,args,peer:p,signal:new AbortController().signal};
-  if(flag==="commit") {
+  if(flag==="commit" || flag==="handler") {
     const handler=fetchHandler("/api",g.dispatchRpc.bind(g));
     const response=await handler.fetch(new Request("http://fixture.invalid/api/"+endpoint,{method:"POST",headers:{"content-type":"application/json"},
       body:JSON.stringify({type:"client-request",rpcId:"fixture",method:endpoint,payload:{args}})}),p);
     const body=await response.json();
-    assert.equal(body.result.ok,owner);if(owner)assert.equal(body.result.value.accepted,true);
+    assert.equal(body.result.ok,owner);
+    if(owner && flag==="commit")assert.equal(body.result.value.accepted,true);
+    if(owner && flag==="handler")assert.equal(body.result.value.ok,invoked.length===1);
   }else{
     try {
       const ready=await g.prepareInvocation(req,new AbortController());
@@ -116,6 +127,11 @@ async function scenario(d,strict,owner,flag,args,wireText) {
   if(!owner || withdrawn)assert.equal(lookups,0);
   const term="run ."+d.method+" "+[strict,owner,flag!=="closed",provider,withdrawn].join(" ")+" (readJson "+q(wireText ?? JSON.stringify(args))+")";
   audit.observe("("+term+").map packetView == "+(selected.length?"some (readJson "+q(JSON.stringify(selected[0]))+")":"none"),true);
+  if(flag==="handler"){
+    assert.ok(invoked.length<=1);
+    const expected=invoked.length?"some (readJson "+q(JSON.stringify(invoked[0]))+")":"none";
+    handlers.observe("(("+term+").bind (CordisInvoke.fromPacket registry)).map (fun c => c.payload) == "+expected,true);
+  }
   if(flag==="commit"){
     const inputs='(fun k => if k = "ticket" then some ⟨"plugin","pkg","run","run",true⟩ else none) (fun k => if k = "plugin" then some ⟨⟨"run","pkg"⟩,some "ticket"⟩ else none)';
     audit.observe("(("+term+").bind (settle "+inputs+")).isSome",!runner.registry.peekRequest("ticket"));
@@ -133,6 +149,12 @@ async function scenario(d,strict,owner,flag,args,wireText) {
       const partial={...args};delete partial[p.wire];
       await scenario(d,strict,true,"missing",partial);
       await scenario(d,strict,true,"wrong",{...args,[p.wire]:99});
+    }
+    if(d.method==="invoke"){
+      const payload=JSON.parse('{"nested":[{"__proto__":0,"visible":1}]}');
+      for(const owner of [true,false])for(const changes of [{},{pluginId:"other"},{pluginRunId:"old"},{method:"absent"}]){
+        await scenario(d,strict,owner,"handler",{...args,args:payload,...changes});
+      }
     }
     if(d.method==="resolveRequestRun"){
       for(const owner of [true,false])await scenario(d,strict,owner,"commit",args);
@@ -181,5 +203,6 @@ async function scenario(d,strict,owner,flag,args,wireText) {
     const actual = parsed.success ? "some (readJson "+q(JSON.stringify(parsed.data))+")" : "none";
     audit.observe("CordisJson.decode (readJson "+q(wire)+") == "+actual,true);
   }
+  console.log("Cordis HTTP to Host handler:",handlers.write(),"source comparisons");
   console.log("Cordis gateway:",audit.write(),"source comparisons for",descriptors.length,"methods");
 })().catch(e=>{console.error(e);process.exitCode=1;});

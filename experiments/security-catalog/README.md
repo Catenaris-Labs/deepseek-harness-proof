@@ -32,6 +32,10 @@
 
 差分使用进程内连接、测试提供的 Agent 查询结果和服务上下文，并实际调用请求结算方法。[描述符提取](cordis-gateway-descriptor.cjs) · [源码对照](cordis-gateway-compare.cjs)
 
+严格 `dynamicCordisRunner/invoke` 的证明继续追到插件处理函数入口。Lean 从同一条 HTTP 请求取回插件 ID、运行 ID、方法名及递归解码后的正文。进入回调要求调用连接具有 owner 权限、该插件当前运行的 ID 相符、此运行的方法表在该名称下保存了实际调用的函数。新运行的方法表从空表开始；按注册和注销顺序重建该表后，还能追溯到本次运行中使用同名、非空字符串和可调用函数的注册。重复注册会替换包装函数，旧注销回调仅在槽位仍指向原包装函数时删除它。[分发与注册定理](CordisInvoke.lean)
+
+源码对照执行 Host 的注册闭包、包装函数、请求分发和注销代码，测试宿主提供代码求值及插件启动回调。HTTP 对照使用进程内 RPC 处理器和已选定的连接。阻塞一个已进入的回调，随后替换注册并撤下该运行，再释放回调，仍可收到原调用的结果。定理在进入回调时判断权限。参数按 JSON 可观察值比较，JavaScript 对象身份、负零符号以及插件内部执行的副作用各有独立语义。[注册与调用对照](cordis-invoke-compare.cjs) · [HTTP 对照](cordis-gateway-compare.cjs)
+
 对通过 guardedPlugin 交给 Host 半部的原始 tools 接口，两种标准读取方式均得到同一个工具视图。其自有方法为 register、schemas 和 get。注册时先检查普通记录和动态工具标记，再使用这次 apply 的上下文交给实际工具服务；额外的注册选项不会转交。`live_registration_origin` 给出任意有限调用和释放历史中仍存活的注册所对应的调用位置、上下文和释放令牌。`other_scopes_preserve_slot` 证明其他作用域的直接工具调用保留这个槽位。`lookup_scoped` 将查询成功返回的元数据追溯到该上下文可见的定义。工具实现的身份可以独立更换。这里的作用域是运行插件的 Host 上下文；用户请求的会话归属另由 run 检查。[工具注册与查询](DynamicTools.lean)
 
 LemmaScript 翻译了源码中的标记、方法名、版本模式、审批标志和名称比较。Lean 手工组合了注册表更新、释放和元数据读取。差分执行固定源码的 run、requireGroup、startHostHalf、guardedPlugin 和工具注册表。测试宿主提供插件调度、Agent 和激活回调，并用 Cordis 的 Context.extend 创建子上下文。定理以字符串工具名和描述、正常返回的属性读取为前提。检查器读取工具对象上的标记；它能证明注册时的标记值。参数快照取自 snapshotJsonValue。定理仅覆盖这些直接接口；Node 虚拟机的隔离性及任意注入服务的行为另计。[源码差分](dynamic-tools-compare.cjs) · [运行请求差分](dynamic-run-compare.cjs)

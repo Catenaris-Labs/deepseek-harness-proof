@@ -91,14 +91,14 @@ theorem strict_entry (s : Setup) (op : Op) (decodeJson : CordisWire.Decode) (typ
   obtain ⟨_,_,_,_,_,arr,v,m,am,_,_,rfl⟩ := (GatewayApply.prepare_iff ..).mp hp
   exact ⟨role,alive,rfl,rfl,rfl,vs,hv,by simpa [GatewayApply.packet,definition,GatewayApply.Definition.schema] using am⟩
 
-/-- The fourth argument observed by the stock invoke body originates in the
-    input's args field and satisfies the recursive wire property. -/
-theorem invoke_payload_origin (s : Setup) (typeId : Nat) (peer : HttpRouting.Peer)
-    (raw : Json) (p : GatewayApply.Prepared) (out : Json)
+private theorem invoke_field_origin (s : Setup) (typeId : Nat) (peer : HttpRouting.Peer)
+    (raw : Json) (p : GatewayApply.Prepared) (out : Json) (i : Nat) (name : String) (decoder : CordisWire.Decode)
+    (atIndex : (stockDefinition typeId .invoke).params[i]? = some (CordisWire.parameter name "json" false decoder))
+    (unique : ∀ q ∈ (stockDefinition typeId .invoke).params, q.wire = name →
+      q = CordisWire.parameter name "json" false decoder)
     (selected : mounted s .invoke CordisJson.decode typeId)
-    (entered : enter s .invoke peer raw = some p) (observed : p.args[3]? = some (.json out)) :
-    s.tables.role peer = "owner" ∧ CordisJson.Safe out ∧
-      ∃ input, (raw.getObjVal? "args").toOption = some input ∧ CordisJson.decode input = some out := by
+    (entered : enter s .invoke peer raw = some p) (observed : p.args[i]? = some (.json out)) :
+    s.tables.role peer = "owner" ∧ ∃ input, (raw.getObjVal? name).toOption = some input ∧ decoder input = some out := by
   let op := Op.invoke
   let r : GatewayApply.Request := ⟨peer,action op,raw⟩
   obtain ⟨role,_,_,d,values,desc,valid,prepared⟩ := body_owner op s.reg s.source s.tables s.access r
@@ -107,24 +107,59 @@ theorem invoke_payload_origin (s : Setup) (typeId : Nat) (peer : HttpRouting.Pee
   unfold mounted at selected
   rw [selected] at desc
   cases desc
-  let field := CordisWire.parameter "args" "json" false CordisJson.decode
-  obtain ⟨arg,got,slot⟩ := (GatewayApply.applied_arguments _ _ _ prepared).2.2.2.2.1 3 field rfl
+  let field := CordisWire.parameter name "json" false decoder
+  obtain ⟨arg,got,slot⟩ := (GatewayApply.applied_arguments _ _ _ prepared).2.2.2.2.1 i field atIndex
   rw [observed] at slot
   cases slot
-  have value : HttpRouting.valueAt values "args" = some (some out) := by
-    cases h : HttpRouting.valueAt values "args" with
+  have value : HttpRouting.valueAt values name = some (some out) := by
+    cases h : HttpRouting.valueAt values name with
     | none => simp [GatewayApply.parameter,field,CordisWire.parameter,h] at got
     | some v =>
       cases v <;> simp [GatewayApply.parameter,field,CordisWire.parameter,h] at got
       simp [got]
-  have kinds : ∀ q ∈ (stockDefinition typeId .invoke).params, q.wire = "args" →
-      q.source = "json" ∧ q.mode = "strict" ∧ ∀ j, q.decode j = (CordisJson.decode j).map some := by
-    intro q mem named
-    simp only [stockDefinition,definition,params,List.mem_cons,List.not_mem_nil,or_false] at mem
-    rcases mem with rfl | rfl | rfl | rfl <;> simp_all [CordisWire.parameter]
-  obtain ⟨input,source,decoded⟩ := HttpRouting.strict_value_origin _ raw values "args" out
-    CordisJson.decode rfl kinds valid value
+  refine ⟨role,HttpRouting.strict_value_origin _ raw values name out decoder rfl ?_ valid value⟩
+  intro q mem named
+  rw [unique q mem named]
+  exact ⟨rfl,rfl,fun _ => rfl⟩
+
+/-- The fourth argument observed by the stock invoke body originates in the
+    input's args field and satisfies the recursive wire property. -/
+theorem invoke_payload_origin (s : Setup) (typeId : Nat) (peer : HttpRouting.Peer)
+    (raw : Json) (p : GatewayApply.Prepared) (out : Json)
+    (selected : mounted s .invoke CordisJson.decode typeId)
+    (entered : enter s .invoke peer raw = some p) (observed : p.args[3]? = some (.json out)) :
+    s.tables.role peer = "owner" ∧ CordisJson.Safe out ∧
+      ∃ input, (raw.getObjVal? "args").toOption = some input ∧ CordisJson.decode input = some out := by
+  obtain ⟨role,input,source,decoded⟩ := invoke_field_origin s typeId peer raw p out 3 "args"
+    CordisJson.decode rfl (by
+      intro q mem named
+      simp only [stockDefinition,definition,params,List.mem_cons,List.not_mem_nil,or_false] at mem
+      rcases mem with rfl | rfl | rfl | rfl <;> simp_all [CordisWire.parameter]) selected entered observed
   exact ⟨role,CordisJson.output_safe _ _ decoded,input,source,decoded⟩
+
+/-- The three strings used for registry selection are unchanged from the three
+    corresponding fields of this same RPC request. -/
+theorem invoke_selector_origin (s : Setup) (typeId : Nat) (peer : HttpRouting.Peer)
+    (raw : Json) (p : GatewayApply.Prepared) (name text : String) (i : Nat)
+    (slot : (i = 0 ∧ name = "pluginId") ∨ (i = 1 ∧ name = "pluginRunId") ∨ (i = 2 ∧ name = "method"))
+    (selected : mounted s .invoke CordisJson.decode typeId)
+    (entered : enter s .invoke peer raw = some p) (observed : p.args[i]? = some (.json (.str text))) :
+    (raw.getObjVal? name).toOption = some (.str text) := by
+  obtain ⟨_,input,source,decoded⟩ := invoke_field_origin s typeId peer raw p (.str text) i name
+    CordisWire.textValue (by rcases slot with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩ <;> rfl)
+    (by
+      intro q mem named
+      simp only [stockDefinition,definition,params,List.mem_cons,List.not_mem_nil,or_false] at mem
+      rcases slot with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩ <;>
+        rcases mem with rfl | rfl | rfl | rfl <;> simp_all [CordisWire.parameter])
+    selected entered observed
+  cases input with
+  | str value =>
+    have eq : value = text := by
+      change some (.str value : Json) = some (.str text) at decoded
+      simpa using decoded
+    simpa [eq] using source
+  | null | bool | num | arr | obj => contradiction
 
 structure Login where
   existsRoute : Bool

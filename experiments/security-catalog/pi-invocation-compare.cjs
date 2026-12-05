@@ -225,6 +225,7 @@ async function main(){
     {convert:true},{invalid:true},{initialAbort:true},{afterAbort:true},{block:true},{throwHook:true},{prepFail:true},{active:false},
     {exposure:"deferred",active:false},{exposure:"codemode",active:false},{exposure:"model-only"},{exposure:"hidden"}])
     await execute(r,opt);
+  await require("./pi-stock-write-compare.cjs")({compiler,pi,out,file,load,declarations,loop,env});
   await require("./pi-batch-compare.cjs")({file,load,declarations,observeBatch,out});
   console.log("Pi registry and definition-entry observations:",check.write());
 }

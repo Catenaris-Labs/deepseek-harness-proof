@@ -27,6 +27,7 @@ const Loop=methods(loops,["resumeWith","appendUnstoredSuffix"],{SessionLogOffset
     create:s=>({session:s,[Symbol.dispose](){}})}});
 const {Session,SessionStore,session:sessionTypes}=require("./session-format-fixture.cjs")(compiler,dsh,{now:()=>999});
 const version=sessionTypes.SESSION_FORMAT_VERSION;
+const {jsonTerm:json,signsTerm,seedCases,compareSeed}=require("./seed-event-compare.cjs");
 const {negativeRefs,toolCases,compareToolRows}=require("./tool-record-compare.cjs");
 const record=(...xs)=>xs.map(([type,data,op],seq)=>({type,data,seq,time:100+seq,...(op?{surfaceOp:op}:{})}));
 const sp=(target,start,inserted,removedCount=0,outcome)=>["agent/inbox/spliced",{target,start,inserted,removedCount,...(outcome?{outcome}:{})}];
@@ -43,7 +44,6 @@ const logs=[
   record(["session/title",{title:"inherited"}],["session/end-seed",{inherited:true}],["turn/start",{turn:2}]),
   record(["session/end-seed",{inherited:true}],["session/end-seed",{inherited:true}]),
 ];
-const json=x=>"json "+literal(JSON.stringify(x));
 logs.forEach((events,i)=>defs.push("private def log"+i+" : List Json := ["+events.map(json)+"]"));
 let counter=0;
 async function compare(i,{disk="source",observed="source",cwd=true,origin="",published="",projections=true,reject=false,probeEarlyAppend=false,cutOverride,seededOverride,cutError,headerPatch,headerError,headerPrototype=Object.prototype,eventError}={}){
@@ -86,7 +86,7 @@ async function compare(i,{disk="source",observed="source",cwd=true,origin="",pub
   if(opens.length)assert.deepEqual(readArgs,[0,undefined]);
   assert.deepEqual(opens,opens.length?[["source","write"]]:[]);
   const source="⟨⟨"+[literal(observed),cwd,literal(origin)].join(",")+"⟩,"+projections+","+
-    (published?"some "+literal(published):"none")+","+encodedHeader(structuredClone(header))+",log"+i+","+inherited+",["+negativeRefs(persisted).join(",")+"],"+!reject+"⟩";
+    (published?"some "+literal(published):"none")+","+encodedHeader(structuredClone(header))+",log"+i+","+inherited+",["+negativeRefs(persisted).join(",")+"],"+signsTerm(persisted)+","+!reject+"⟩";
   const idx=counter++,name="coldCase"+idx;
   defs.push("private def "+name+' := cold "source" '+source+" (toJson 999)");
   const delivered='(SessionRegistry.resumeArg emptyRegistry "source" '+source+' (toJson 999) 0 1 [] true true true)';
@@ -129,11 +129,12 @@ async function compare(i,{disk="source",observed="source",cwd=true,origin="",pub
   await compare(9,{cutOverride:0,cutError:/final inherited marker/});
   await compare(9,{cutOverride:1});
   await compare(8,{cutOverride:0,seededOverride:true});
-  for(const {events,expectedError} of toolCases()){
+  for(const {events,expectedError} of [...toolCases(),...seedCases()]){
     const i=logs.push(events)-1;
     defs.push("private def log"+i+" : List Json := ["+events.map(json)+"]");
     await compare(i,{eventError:expectedError});
   }
+  compareSeed(check,Session,version,json);
   compareToolRows(check,Session,version,json);
   compareHeaders(check,Session,version);
   for(const [headerPatch,headerError] of [[{version:version-1},/version/],[{cwd:"relative"},/absolute/],

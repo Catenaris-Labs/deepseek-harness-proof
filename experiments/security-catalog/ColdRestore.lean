@@ -1,4 +1,4 @@
-import ToolRecord
+import SeedEvent
 import RestoreHeader
 import «RestoreCutProgram.types»
 import ApprovalLog
@@ -236,6 +236,7 @@ structure Source where
   persisted : List Json
   inherited : Nat
   negativeZeroHeaderRefs : List Nat
+  eventSigns : SeedEvent.Signs
   remainingPrepareOK : Bool
 
 structure Stage where
@@ -269,7 +270,7 @@ theorem cutAccepted_iff (seeded : Bool) (cut : Nat) (base : List Json) :
     simp [Pure.cutRejectUnseeded, Pure.cutRejectLength, Pure.cutRejectLater]
 
 /-- A successful write-open and complete read of the selected handle;
-remainingPrepareOK covers other preparation failures, including event and surface validation.
+remainingPrepareOK includes remaining surface transitions, projection and store failures.
 The sampled clock is used only for the constructor's ordinary resume marker. -/
 def cold (sid : String) (s : Source) (clock : Json) : Stage :=
   if refused sid s then {} else
@@ -279,7 +280,7 @@ def cold (sid : String) (s : Source) (clock : Json) : Stage :=
     | some closers =>
       let written := {opened with repairAppend := closers}
       let base := s.persisted ++ closers
-      if RestoreHeader.issue sid s.diskHeader != 0 || !(s.remainingPrepareOK && ToolRecord.accepted base s.negativeZeroHeaderRefs) || !cutAccepted s.diskHeader.seeded s.inherited base then written else
+      if RestoreHeader.issue sid s.diskHeader != 0 || !(s.remainingPrepareOK && ToolRecord.accepted base s.negativeZeroHeaderRefs && SeedEvent.accepted base s.eventSigns) || !cutAccepted s.diskHeader.seeded s.inherited base then written else
         let mark := if (base.getLast?.map kind) = some "session/end-seed" then [] else
           [row "session/end-seed" base.length clock (obj [])]
         {written with prepared := some (base ++ mark),suffixAppend := mark,inherited := some s.inherited}
@@ -310,7 +311,8 @@ theorem open_requires_ordinary_target (sid : String) (s : Source) (clock : Json)
 private theorem prepared_facts (sid : String) (s : Source) (clock : Json) (events : List Json)
     (ok : (cold sid s clock).prepared = some events) :
     RestoreHeader.issue sid s.diskHeader = 0 ∧
-    ToolRecord.accepted (s.persisted ++ (cold sid s clock).repairAppend) s.negativeZeroHeaderRefs = true ∧
+    (ToolRecord.accepted (s.persisted ++ (cold sid s clock).repairAppend) s.negativeZeroHeaderRefs = true ∧
+     SeedEvent.accepted (s.persisted ++ (cold sid s clock).repairAppend) s.eventSigns = true) ∧
     cutAccepted s.diskHeader.seeded s.inherited (s.persisted ++ (cold sid s clock).repairAppend) = true ∧
     (cold sid s clock).inherited = some s.inherited ∧
     events = s.persisted ++ (cold sid s clock).repairAppend ++ (cold sid s clock).suffixAppend := by
@@ -321,6 +323,7 @@ private theorem prepared_facts (sid : String) (s : Source) (clock : Json) (event
     | some cs =>
       by_cases accepted : RestoreHeader.issue sid s.diskHeader = 0 <;> cases hp : s.remainingPrepareOK <;>
         cases records : ToolRecord.accepted (s.persisted ++ cs) s.negativeZeroHeaderRefs <;>
+        cases seed : SeedEvent.accepted (s.persisted ++ cs) s.eventSigns <;>
         cases hc : cutAccepted s.diskHeader.seeded s.inherited (s.persisted ++ cs) <;> simp_all [cold]
 
 theorem restored_disk_header (sid : String) (s : Source) (clock : Json) (events : List Json)
@@ -341,6 +344,28 @@ theorem bad_tool_record_after_repair (sid : String) (s : Source) (clock : Json) 
     cold sid s clock = {writeHandle := some sid, repairAppend := cs} := by
   simp [cold,ordinary,repaired,bad]
 
+/-- Refusal at the replay boundary retains any completed repair write. -/
+theorem rejected_seed_after_repair (sid : String) (s : Source) (clock : Json) (cs : List Json)
+    (ordinary : refused sid s = false) (repaired : repair s.persisted = some cs)
+    (bad : SeedEvent.accepted (s.persisted ++ cs) s.eventSigns = false) :
+    cold sid s clock = {writeHandle := some sid, repairAppend := cs} := by
+  simp [cold,ordinary,repaired,bad]
+
+theorem restored_seed_event (sid : String) (s : Source) (clock : Json) (events : List Json)
+    (ok : (cold sid s clock).prepared = some events) (i : Nat) (e : Json)
+    (atPos : (s.persisted ++ (cold sid s clock).repairAppend)[i]? = some e) :
+    SeedEvent.Ordered e i (s.eventSigns.seq.contains i) ∧
+    (kind e = "request/header" → SeedEvent.request (data e) = true) ∧
+    (kind e = "assistant/attempt" ∨ kind e = "assistant/message" →
+      SeedEvent.settlement (data e) (s.eventSigns.turn.contains i) (s.eventSigns.step.contains i) = true) := by
+  have chk := SeedEvent.checked_at _ _ _ _ (prepared_facts _ _ _ _ ok).2.1.2 atPos
+  have common := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp chk).1).1
+  refine ⟨SeedEvent.common_ordered _ _ _ common, ?_, ?_⟩
+  · intro tag
+    simpa [tag] using (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp chk).1).2
+  · intro tag
+    rcases tag with tag | tag <;> simpa [tag] using (Bool.and_eq_true_iff.mp chk).2
+
 theorem restored_history (sid : String) (s : Source) (clock : Json) (events : List Json)
     (ok : (cold sid s clock).prepared = some events) :
     s.diskHeader.id = .text sid ∧ (cold sid s clock).inherited = some s.inherited ∧
@@ -356,22 +381,61 @@ theorem restored_cut (sid : String) (s : Source) (clock : Json) (events : List J
       (base.drop (s.inherited+1)).any inheritedMarker = false) :=
   (cutAccepted_iff ..).mp (prepared_facts _ _ _ _ ok).2.2.1
 
+private theorem suffix_shape (sid : String) (s : Source) (clock : Json) :
+    let st := cold sid s clock
+    st.suffixAppend = [] ∨ st.suffixAppend =
+      [row "session/end-seed" (s.persisted ++ st.repairAppend).length clock (obj [])] := by
+  unfold cold
+  split
+  · exact Or.inl rfl
+  · split
+    · exact Or.inl rfl
+    · dsimp only
+      split
+      · exact Or.inl rfl
+      · dsimp only
+        split
+        · exact Or.inl rfl
+        · exact Or.inr rfl
+
 private theorem suffix_role (sid : String) (s : Source) (clock e : Json)
     (member : e ∈ (cold sid s clock).suffixAppend) : Pure.trRole (kind e) = "" := by
-  unfold cold at member
-  split at member
-  · simp at member
-  · split at member
-    · simp at member
-    · dsimp only at member
-      split at member
-      · simp at member
-      · dsimp only at member
-        split at member
-        · simp at member
-        · simp at member
-          subst e
-          rfl
+  rcases suffix_shape sid s clock with none | mark
+  · simp [none] at member
+  · simp [mark] at member
+    subst e
+    rfl
+
+/-- Every position in the returned history, including the ordinary resume marker.
+    The supplied clock and length assumptions model Date.now and a JS Array. -/
+theorem returned_sequence_time (sid : String) (s : Source) (clock : Json) (events : List Json)
+    (ok : (cold sid s clock).prepared = some events)
+    (clockOK : ∃ t : Int, SeedEvent.integer clock = some t ∧ -9007199254740991 ≤ t ∧ t ≤ 9007199254740991)
+    (fits : (s.persisted ++ (cold sid s clock).repairAppend).length ≤ 9007199254740991)
+    (i : Nat) (e : Json) (hit : events[i]? = some e) : SeedEvent.Ordered e i false := by
+  let base := s.persisted ++ (cold sid s clock).repairAppend
+  have shape : events = base ++ (cold sid s clock).suffixAppend := (restored_history _ _ _ _ ok).2.2
+  rw [shape] at hit
+  by_cases early : i < base.length
+  · rw [List.getElem?_append_left early] at hit
+    have ordered := (restored_seed_event _ _ _ _ ok _ _ hit).1
+    exact ⟨ordered.1,ordered.2.1,rfl,ordered.2.2.2⟩
+  · rw [List.getElem?_append_right (Nat.le_of_not_gt early)] at hit
+    rcases suffix_shape sid s clock with none | mark
+    · simp [none] at hit
+    · rw [mark] at hit
+      cases diff : i - base.length with
+      | succ n => simp [diff] at hit
+      | zero =>
+        have eq : i = base.length := by omega
+        rw [diff] at hit
+        change some (row "session/end-seed" base.length clock (obj [])) = some e at hit
+        have same := Option.some.inj hit
+        subst e
+        subst i
+        refine ⟨?_,fits,rfl,?_⟩
+        · rfl
+        · exact clockOK
 
 /-- Every restored message carrying a tool addition refers to a unique definition
     in an earlier request header of that same returned history. -/
@@ -391,7 +455,7 @@ theorem restored_tool_declaration (sid : String) (s : Source) (clock : Json) (ev
   rw [shape] at atPos
   by_cases early : i < base.length
   · rw [List.getElem?_append_left early] at atPos
-    have checked := ToolRecord.checked_at _ _ _ _ (prepared_facts _ _ _ _ ok).2.1 atPos
+    have checked := ToolRecord.checked_at _ _ _ _ (prepared_facts _ _ _ _ ok).2.1.1 atPos
     obtain ⟨inside,add⟩ := List.mem_filter.mp member
     obtain ⟨dev,named,noInline⟩ := ToolRecord.change_requires_developer _ _ _ _ _ checked surface inside (.inl add)
     obtain ⟨ref,h,d,code,lt,sign,hist,tag,unique,rest⟩ :=

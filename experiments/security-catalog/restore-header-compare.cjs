@@ -63,4 +63,4 @@ function compareHeaders(check,Session,version){
     {parentSession:false},{isSeeded:0},{origin:"agent"},{delegationDepth:-1},{agentPreset:0}];
   for(let i=0;i<faults.length;i++)for(const f of faults.slice(i+1))compare({...make(),...f,...faults[i]});
 }
-module.exports={encodedHeader,compareHeaders};
+module.exports={encodedHeader,compareHeaders,wireText};

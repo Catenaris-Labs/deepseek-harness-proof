@@ -1,3 +1,4 @@
+import RestoreHeader
 import «RestoreCutProgram.types»
 import ApprovalLog
 import «RelayReplayProgram.types»
@@ -229,11 +230,11 @@ structure Source where
   observed : Header
   projectionReady : Bool
   publishedOrigin : Option String
-  diskHeader : Header
+  /-- Stable data record yielded by structuredClone(handle.header). -/
+  diskHeader : RestoreHeader.Input
   persisted : List Json
   inherited : Nat
-  isSeeded : Bool
-  prepareOK : Bool
+  remainingPrepareOK : Bool
 
 structure Stage where
   writeHandle : Option String := none
@@ -242,7 +243,7 @@ structure Stage where
   prepared : Option (List Json) := none
   inherited : Option Nat := none
 
-private def refused (sid : String) (s : Source) :=
+def refused (sid : String) (s : Source) :=
   Pure.resumeRefusedHeader s.observed.id sid s.observed.hasCwd ||
       Pure.resumeSubagentOwned s.observed.origin || !s.projectionReady ||
       (s.publishedOrigin.any Pure.resumeSubagentOwned)
@@ -266,7 +267,7 @@ theorem cutAccepted_iff (seeded : Bool) (cut : Nat) (base : List Json) :
     simp [Pure.cutRejectUnseeded, Pure.cutRejectLength, Pure.cutRejectLater]
 
 /-- A successful write-open and complete read of the selected handle;
-prepareOK summarizes the other header, envelope and transition validations.
+remainingPrepareOK covers other preparation failures, including event and surface validation.
 The sampled clock is used only for the constructor's ordinary resume marker. -/
 def cold (sid : String) (s : Source) (clock : Json) : Stage :=
   if refused sid s then {} else
@@ -276,7 +277,7 @@ def cold (sid : String) (s : Source) (clock : Json) : Stage :=
     | some closers =>
       let written := {opened with repairAppend := closers}
       let base := s.persisted ++ closers
-      if s.diskHeader.id != sid || !s.prepareOK || !cutAccepted s.isSeeded s.inherited base then written else
+      if RestoreHeader.issue sid s.diskHeader != 0 || !s.remainingPrepareOK || !cutAccepted s.diskHeader.seeded s.inherited base then written else
         let mark := if (base.getLast?.map kind) = some "session/end-seed" then [] else
           [row "session/end-seed" base.length clock (obj [])]
         {written with prepared := some (base ++ mark),suffixAppend := mark,inherited := some s.inherited}
@@ -304,34 +305,45 @@ theorem open_requires_ordinary_target (sid : String) (s : Source) (clock : Json)
     · dsimp only at opened
       split at opened <;> exact (Option.some.inj opened).symm
 
-theorem restored_history (sid : String) (s : Source) (clock : Json) (events : List Json)
+private theorem prepared_facts (sid : String) (s : Source) (clock : Json) (events : List Json)
     (ok : (cold sid s clock).prepared = some events) :
-    s.diskHeader.id = sid ∧ (cold sid s clock).inherited = some s.inherited ∧
+    RestoreHeader.issue sid s.diskHeader = 0 ∧
+    cutAccepted s.diskHeader.seeded s.inherited (s.persisted ++ (cold sid s clock).repairAppend) = true ∧
+    (cold sid s clock).inherited = some s.inherited ∧
     events = s.persisted ++ (cold sid s clock).repairAppend ++ (cold sid s clock).suffixAppend := by
   by_cases deny : refused sid s = true
   · simp [cold,deny] at ok
   · cases hr : repair s.persisted with
     | none => simp [cold,deny,hr] at ok
     | some cs =>
-      by_cases same : s.diskHeader.id = sid <;> cases hp : s.prepareOK <;>
-        cases hc : cutAccepted s.isSeeded s.inherited (s.persisted ++ cs) <;>
-        simp_all [cold]
+      by_cases accepted : RestoreHeader.issue sid s.diskHeader = 0 <;> cases hp : s.remainingPrepareOK <;>
+        cases hc : cutAccepted s.diskHeader.seeded s.inherited (s.persisted ++ cs) <;> simp_all [cold]
+
+theorem restored_disk_header (sid : String) (s : Source) (clock : Json) (events : List Json)
+    (ok : (cold sid s clock).prepared = some events) : RestoreHeader.Valid sid s.diskHeader :=
+  (RestoreHeader.issue_zero_iff ..).mp (prepared_facts _ _ _ _ ok).1
+
+/-- Header rejection can follow a successful repair append. It never emits a resume marker. -/
+theorem bad_header_after_repair (sid : String) (s : Source) (clock : Json) (cs : List Json)
+    (ordinary : refused sid s = false) (repaired : repair s.persisted = some cs)
+    (invalid : ¬ RestoreHeader.Valid sid s.diskHeader) :
+    cold sid s clock = {writeHandle := some sid, repairAppend := cs} := by
+  have bad : RestoreHeader.issue sid s.diskHeader ≠ 0 := fun h => invalid ((RestoreHeader.issue_zero_iff ..).mp h)
+  simp [cold, ordinary, repaired, bad]
+
+theorem restored_history (sid : String) (s : Source) (clock : Json) (events : List Json)
+    (ok : (cold sid s clock).prepared = some events) :
+    s.diskHeader.id = .text sid ∧ (cold sid s clock).inherited = some s.inherited ∧
+    events = s.persisted ++ (cold sid s clock).repairAppend ++ (cold sid s clock).suffixAppend :=
+  ⟨(restored_disk_header _ _ _ _ ok).2.2.2.1, (prepared_facts _ _ _ _ ok).2.2⟩
 
 /-- Publication can only use an inherited prefix admitted on the post-repair history. -/
 theorem restored_cut (sid : String) (s : Source) (clock : Json) (events : List Json)
     (ok : (cold sid s clock).prepared = some events) :
     let base := s.persisted ++ (cold sid s clock).repairAppend
-    (s.isSeeded = false → s.inherited = 0) ∧ s.inherited ≤ base.length ∧
+    (s.diskHeader.seeded = false → s.inherited = 0) ∧ s.inherited ≤ base.length ∧
     (base[s.inherited]?.any inheritedMarker = true →
-      (base.drop (s.inherited+1)).any inheritedMarker = false) := by
-  apply (cutAccepted_iff ..).mp
-  by_cases deny : refused sid s = true
-  · simp [cold,deny] at ok
-  · cases hr : repair s.persisted with
-    | none => simp [cold,deny,hr] at ok
-    | some cs =>
-      by_cases same : s.diskHeader.id = sid <;> cases hp : s.prepareOK <;>
-        cases hc : cutAccepted s.isSeeded s.inherited (s.persisted ++ cs) <;>
-        simp_all [cold]
+      (base.drop (s.inherited+1)).any inheritedMarker = false) :=
+  (cutAccepted_iff ..).mp (prepared_facts _ _ _ _ ok).2.1
 
 end HarnessSecurity.ColdRestore

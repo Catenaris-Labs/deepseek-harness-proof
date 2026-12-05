@@ -83,10 +83,19 @@ def resumeArg (r : Registry) (sid : String) (src : ColdRestore.Source) (clock : 
     let installed ← enter r s fresh
     creationArg installed s
 
+/-- An observer receiving a resumed session can rely on the validated disk metadata. -/
+theorem resume_delivered_valid_header (r : Registry) (sid : String) (src : ColdRestore.Source) (clock : Json)
+    (obj fresh : Nat) (sincePrepare : List Json) (flushed live invoked : Bool) (s : Session)
+    (delivered : resumeArg r sid src clock obj fresh sincePrepare flushed live invoked = some s) :
+    RestoreHeader.Valid sid src.diskHeader := by
+  cases h : (ColdRestore.cold sid src clock).prepared with
+  | none => simp [resumeArg,h] at delivered
+  | some es => exact ColdRestore.restored_disk_header _ _ _ _ h
+
 theorem resume_delivered_history (r : Registry) (sid : String) (src : ColdRestore.Source) (clock : Json)
     (obj fresh : Nat) (sincePrepare : List Json) (flushed live invoked : Bool) (s : Session)
     (delivered : resumeArg r sid src clock obj fresh sincePrepare flushed live invoked = some s) :
-    s.id = sid ∧ s.objId = obj ∧ src.diskHeader.id = sid ∧
+    s.id = sid ∧ s.objId = obj ∧ src.diskHeader.id = .text sid ∧
       s.events = src.persisted ++ (ColdRestore.cold sid src clock).repairAppend ++
         (ColdRestore.cold sid src clock).suffixAppend ++ sincePrepare := by
   unfold resumeArg at delivered

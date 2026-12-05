@@ -1,5 +1,6 @@
 // In-memory ordinary resume. Exercise resumeObserved, write-open/read/append,
 // interruptedTurnClosers and the Session constructor's resume marker decision.
+const {encodedHeader,compareHeaders}=require("./restore-header-compare.cjs");
 const assert=require("node:assert/strict");
 const [compiler,dsh,out]=process.argv.slice(2);
 const {literal,oracle}=require("./oracle.cjs");
@@ -24,7 +25,8 @@ const Api=methods(apiSource,["resumeObserved","presetForObservation"],{
 const Loop=methods(loops,["resumeWith","appendUnstoredSuffix"],{SessionLogOffset:int,
   raceAbortCall:fn=>fn(),interruptedTurnClosers:recovery,SessionPreparation:{
     create:s=>({session:s,[Symbol.dispose](){}})}});
-const {Session,version}=require("./journal-session.cjs")(compiler,dsh,()=>999);
+const {Session,SessionStore,session:sessionTypes}=require("./session-format-fixture.cjs")(compiler,dsh,{now:()=>999});
+const version=sessionTypes.SESSION_FORMAT_VERSION;
 const record=(...xs)=>xs.map(([type,data,op],seq)=>({type,data,seq,time:100+seq,...(op?{surfaceOp:op}:{})}));
 const sp=(target,start,inserted,removedCount=0,outcome)=>["agent/inbox/spliced",{target,start,inserted,removedCount,...(outcome?{outcome}:{})}];
 const m=(id)=>({id,role:"user",source:{kind:"user"},content:[{type:"text",text:id}]});
@@ -43,12 +45,16 @@ const logs=[
 const json=x=>"json "+literal(JSON.stringify(x));
 logs.forEach((events,i)=>defs.push("private def log"+i+" : List Json := ["+events.map(json)+"]"));
 let counter=0;
-async function compare(i,{disk="source",observed="source",cwd=true,origin="",published="",projections=true,reject=false,additional=false,cutOverride,seededOverride,cutError}={}){
+async function compare(i,{disk="source",observed="source",cwd=true,origin="",published="",projections=true,reject=false,probeEarlyAppend=false,cutOverride,seededOverride,cutError,headerPatch,headerError,headerPrototype=Object.prototype}={}){
   const api=new Api(),loop=new Loop(),opens=[],appends=[];
   let history, cut, readArgs, announced;
-  const additions=[];
+  const store=new SessionStore({inject(){},logger:{warn(message){throw Error(message);}},
+    events:{dispatch:(_mode,[,name])=>name==="session/created"?[session=>{
+      assert.equal(session.id,"source");announced=session.snapshotEvents();
+    }]:[]}});
   const persisted=logs[i], inherited=cutOverride??(i===8?1:0);
-  const header={id:disk,version,createdAt:0,cwd:"/fixture",isSeeded:seededOverride??(inherited>0)};
+  const header=Object.assign(Object.create(headerPrototype),
+    {id:disk,version,createdAt:0,cwd:"/fixture",isSeeded:seededOverride??(inherited>0),...headerPatch});
   const handle={header,inheritedEventCount:inherited,close:async()=>{},
     read:async(a,b)=>{readArgs=[a,b];return {events:persisted,eventState:"detached"};},
     append:async es=>{appends.push(es);}};
@@ -57,14 +63,13 @@ async function compare(i,{disk="source",observed="source",cwd=true,origin="",pub
   loop.ownership={signal:new AbortController().signal,isActive:()=>true,trackWrapper(){}};
   loop.runtime={ctx:{sessions:{prepare:(id,opts)=>{
     if(reject)throw Error("fixture prepare rejected");
-    return Session.fromRestore(id,opts.seed,opts.meta,opts.inheritedEventCount,opts.eventState);
+    return store.prepare(id,opts);
   }}}};
   loop.initializeAgent=async(_,init)=>{history=init.session.snapshotEvents();cut=init.session.inheritedEventCount;
-    if(additional) {
-      init.session.append("session/title",{title:"fixture"});
-      additions.push(init.session.snapshotEvents().at(-1));
+    if(probeEarlyAppend){
+      assert.throws(()=>init.session.append("session/title",{title:"unpublished"}),/outside a SessionStore/);
+      assert.deepEqual(init.session.snapshotEvents(),history);
     }
-    const store=registry.create(session=>{assert.equal(session,init.session);assert.equal(session.id,"source");announced=session.snapshotEvents();});
     await registry.publish(store,init.session,init.stored,loop);
     return {agent:{id:"source"}};};
   api.composeAgent=async()=>({setup:()=>{}});
@@ -72,22 +77,21 @@ async function compare(i,{disk="source",observed="source",cwd=true,origin="",pub
   api.ctx={sessions:{get:()=>published?{header:{origin:published}}:undefined},agents:{resume:opts=>loop.resumeWith(owner,backend,opts)}};
   const observation={header:{id:observed,...(cwd?{cwd:"/fixture"}:{}),origin},...(projections?{projections:{values:{}}}:{})};
   const result=await api.resumeObserved("source",observation).then(()=>true,error=>{
-    if(cutError) assert.match(error.message,cutError);
-    if(disk==="source" && !reject && observed==="source" && cwd && !origin && !published && projections && i!==6 && !(i===9 && inherited===0) && !cutError) throw error;
+    if(cutError || headerError) assert.match(error.message,cutError || headerError);
+    if(disk==="source" && !reject && observed==="source" && cwd && !origin && !published && projections && i!==6 && !(i===9 && inherited===0) && !cutError && !headerError) throw error;
     return false;
   });
-  if(cutError) assert.equal(result,false);
+  if(cutError || headerError) assert.equal(result,false);
   if(opens.length)assert.deepEqual(readArgs,[0,undefined]);
   assert.deepEqual(opens,opens.length?[["source","write"]]:[]);
   const source="⟨⟨"+[literal(observed),cwd,literal(origin)].join(",")+"⟩,"+projections+","+
-    (published?"some "+literal(published):"none")+",⟨"+literal(disk)+',true,""⟩,log'+i+","+inherited+","+header.isSeeded+","+!reject+"⟩";
+    (published?"some "+literal(published):"none")+","+encodedHeader(structuredClone(header))+",log"+i+","+inherited+","+!reject+"⟩";
   const idx=counter++,name="coldCase"+idx;
   defs.push("private def "+name+' := cold "source" '+source+" (toJson 999)");
-  const delivered='(SessionRegistry.resumeArg emptyRegistry "source" '+source+' (toJson 999) 0 1 ['+additions.map(json).join(',')+'] true true true)';
+  const delivered='(SessionRegistry.resumeArg emptyRegistry "source" '+source+' (toJson 999) 0 1 [] true true true)';
   const actual=announced===undefined?"none":"some (["+announced.map(json).join(",")+"] : List Json)";
   check.observe("("+delivered+".map SessionRegistry.Session.events == "+actual+")",true);
-  if(additions.length) assert.deepEqual(appends.at(-1),additions);
-  checks("writes",additions.length?appends.slice(0,-1):appends);
+  checks("writes",appends);
   check.observe('('+name+'.writeHandle.getD "")',opens[0]?.[0]??"");
   check.observe(name+".prepared.isSome",result);
   if(result) {
@@ -124,6 +128,13 @@ async function compare(i,{disk="source",observed="source",cwd=true,origin="",pub
   await compare(9,{cutOverride:0,cutError:/final inherited marker/});
   await compare(9,{cutOverride:1});
   await compare(8,{cutOverride:0,seededOverride:true});
-  await compare(0,{additional:true});
+  compareHeaders(check,Session,version);
+  for(const [headerPatch,headerError] of [[{version:version-1},/version/],[{cwd:"relative"},/absolute/],
+    [{isSeeded:1},/boolean/],[{seedLength:undefined},/seedLength/],[{delegationDepth:-1},/delegationDepth/]])
+    await compare(3,{headerPatch,headerError});
+  await compare(3,{headerPatch:{cwd:undefined,origin:"subagent",parentSession:"parent",agentPreset:"",delegationDepth:2}});
+  await compare(0,{headerPrototype:null});
+  await compare(0,{headerPrototype:{source:"custom"}});
+  await compare(0,{probeEarlyAppend:true});
   console.log("Recorded "+check.write()+" cold resume and recovery observations for Lean.");
 })().catch(e=>{console.error(e);process.exitCode=1;});

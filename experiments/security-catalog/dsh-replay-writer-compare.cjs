@@ -37,7 +37,7 @@ class LlmError extends Error {
 }
 const util=native("util/values/src/index.ts","deepFreeze,snapshotJsonValue,assertNever");
 const brandString=s=>s;
-const {createAssistantMessage}=native("llm/llm/src/message.ts","createAssistantMessage",{...util,brandString,randomUUID});
+const {createAssistantMessage,createToolResultMessage}=native("llm/llm/src/message.ts","createAssistantMessage,createToolResultMessage",{...util,brandString,randomUUID});
 const {BlockAssembler}=native("llm/llm/src/assembler.ts","BlockAssembler",{...util,brandString,createAssistantMessage});
 const {AssistantStreamAccumulator}=native("llm/llm/src/assistant-stream.ts","AssistantStreamAccumulator",{...util,BlockAssembler});
 const {AssistantStreamAttempt}=native("core/agent-loop/src/assistant-stream.ts","AssistantStreamAttempt",{brandString,BlockAssembler,AssistantStreamAccumulator});
@@ -53,15 +53,16 @@ function recordHash(algorithm){
 }
 const {bindThinkingToPrefix}=native(dir+"prefix-binding.ts","bindThinkingToPrefix",{createHash:recordHash});
 const duplicateToolCallError=load(declarations(file("core/tools/src/executor.ts"),["duplicateToolCallError"]),"duplicateToolCallError",{LlmError});
-const Agent=methods(file("core/agent-loop/src/agent.ts"),["step"],{AssistantStreamAttempt,duplicateToolCallError,createAssistantMessage,
+const capture=require("./dsh-sdk-dispatch-fixture.cjs")(compiler,dsh,util,duplicateToolCallError,createToolResultMessage);
+const Agent=methods(file("core/agent-loop/src/agent.ts"),["step"],{ToolBatchExecutionError:class extends Error{},AssistantStreamAttempt,duplicateToolCallError,createAssistantMessage,
   renderPrompt:()=>"",assembleContextFor:()=>({}),renderContextSections:()=>[],LlmError});
 const usage={input:1,output:2,totalTokens:3,cacheRead:0,cacheWrite:0};
 const text={type:"text",text:"visible",textSignature:"text.sig"};
 const think={type:"thinking",thinking:"thought",thinkingSignature:"think.sig",redacted:false};
 const tool={type:"toolCall",id:"id-1",name:"lookup",arguments:{},namespace:"scope",thoughtSignature:"call.sig"};
 const base=[text,tool,think];
-const defs=["open DshReplayWriter DshWriterSource DshReplayEnvelope DshThinkingPrefix PiBody"];
-const check=oracle(out,"DshWriterObservations","DshSdkEvents",defs);
+const defs=["open DshSdkDispatch DshReplayWriter DshWriterSource DshReplayEnvelope DshThinkingPrefix PiBody"];
+const check=oracle(out,"DshWriterObservations","DshSdkDispatch",defs);
 const q=JSON.stringify;
 function lean(v){
   if(v===null)return "Value.null";
@@ -83,12 +84,14 @@ function block(b,bad){
   if(b.type==="thinking")return {type:"reasoning",text:b.thinking};
   return {type:"tool-call",id:b.id,name:b.name,arguments:bad?"":JSON.stringify(b.arguments)};
 }
-function* streamBlocks(bs,bad){
+function* streamBlocks(bs,bad,openRaw,extraClose){
   for(const [i,b] of bs.entries()){
     if(b.type==="toolCall"){
       yield {type:"toolcall_start",contentIndex:i,partial:{content:bs}};
-      yield {type:"toolcall_delta",contentIndex:i,delta:bad?"":"{}"};
+      yield {type:"toolcall_delta",contentIndex:i,delta:openRaw??(bad?"":"{}")};
+      if(openRaw!==undefined)continue;
       yield {type:"toolcall_end",contentIndex:i,toolCall:{...b,...bad?{argumentsError:"invalid"}:{}}};
+      if(extraClose)yield {type:"toolcall_end",contentIndex:i,toolCall:{...b,id:"later",name:"later",arguments:{permit:false}}};
     }else{
       yield {type:b.type+"_end",contentIndex:i,content:b.text??b.thinking};
     }
@@ -108,33 +111,39 @@ async function observe(options={}){
   const abort=new AbortController(), id="writer-"+histories;
   const h={id,cwd:"/fixture",createdAt:0,isSeeded:false,version:session.SESSION_FORMAT_VERSION};
   const open=seed=>Session.fromRestore(id,seed,h,0,"detached",stockProjections);
-  const current=open([]),records=[],chunks=[],executions=[];
+  const current=open([]),records=[],chunks=[],executions=[],prepared=[],bodies=[];
   current.append("turn/start",{turn:1});
   current.append("step/start",{turn:1,step:1});
   const observedEvents=[];
   async function* sourceEvents(){
-    yield* streamBlocks(bs,bad);
+    yield* streamBlocks(bs,bad,options.openRaw,options.extraClose);
     if(cancel==="before"){abort.abort();throw abort.signal.reason;}
     if(terminal==="done")yield {type:"done",message:m};
     if(terminal==="error")yield {type:"error",error:m};
   }
   async function* events(){for await(const e of sourceEvents()){observedEvents.push(e);yield e;}}
   const agent=Object.assign(new Agent(),{phase:{kind:"running",turn:1,step:1,abort},assistantAttemptCounter:0,assistantStreamRevision:0,
-    session:{id,surface:current.surface,append(...args){const event=current.append(...args);records.push(event);return event;}},
+    session:{id,surface:current.surface,append(...args){if(options.appendFails && args[0]==="assistant/message")throw Error("append fixture");const event=current.append(...args);records.push(event);return event;}},
     prepareRequest:()=>({config:{},preparedCall:{toolUpdate:"native",stream:()=>toStreamChunks(events(),undefined,abort.signal,requested,sent.digest)}}),
-    loopCtx:{systemPrompt:{refreshContext:()=>({})},agentLoop:{config:{maxParallelToolCalls:{get:()=>1}}},
-      tools:{execute:({calls})=>{executions.push(calls);return {concluded:true,additionalContexts:[]};}}},runtimeContext:{project:()=>undefined},systemPrompt:{project:()=>[]},
+    loopCtx:{systemPrompt:{refreshContext:()=>({})},agentLoop:{config:{maxParallelToolCalls:{get:()=>{if(options.limitFails)throw Error("limit fixture");return 1;}}}},
+      tools:capture(executions,prepared,bodies)},runtimeContext:{project:()=>undefined},systemPrompt:{project:()=>[]},
     buildRequest:()=>({provider:sourceProvider,model:sourceModel}),dispatch:{waterfall:()=>undefined,emit(_name,{frame}){
+      if(frame.type==="end" && options.endFails)throw Error("end fixture");
       if(frame.type==="chunk"){chunks.push(frame.chunk);if(cancel==="after"&&frame.chunk.type==="finish")abort.abort();}
     }}});
   let error;
   try{await agent.step({messages:[],assembly:{tools:[]},selection:{}},new Map());}catch(e){error=e;}
-  assert.equal(records.length,1,error?.stack);
+  if(options.appendFails)assert.equal(error?.message,"append fixture");
+  if(options.endFails)assert.equal(error?.message,"end fixture");
+  if(options.limitFails)assert.equal(error?.message,"limit fixture");
+  const assistantRows=records.filter(r=>r.type.startsWith("assistant/"));
+  assert.equal(assistantRows.length,options.appendFails?0:1,error?.stack);
+  if(executions.length)assert.equal(error,undefined);
   if(bad)assert.equal(executions.length,0,"latched arguments error dispatched tools");
-  const event=records[0]; assert.ok(["assistant/message","assistant/attempt"].includes(event.type));
-  const actualMessage=event.type==="assistant/message";
-  if(actualMessage)messages++;else attempts++;
-  const head="dw"+histories++, asm=bs.map(b=>block(b,bad)), part=asm.filter(b=>["text","reasoning"].includes(b.type)&&b.text.trim());
+  const event=assistantRows[0];
+  const actualMessage=event?.type==="assistant/message";
+  if(actualMessage)messages++;else if(event)attempts++;
+  const head="dw"+histories++, asm=bs.map(b=>b.type==="toolCall"&&options.openRaw!==undefined?{...block(b,bad),arguments:options.openRaw}:block(b,bad)), part=asm.filter(b=>["text","reasoning"].includes(b.type)&&b.text.trim());
   const finish=chunks.find(c=>c.type==="finish"),kind=finish?.reason.kind??"stop";
   const delivered=terminal==="done"&&cancel!=="before", duplicate=kind!=="max-tokens"&&new Set(bs.filter(b=>b.type==="toolCall").map(b=>b.id)).size<bs.filter(b=>b.type==="toolCall").length;
   const exit=cancel?"interrupted":(!finish?"failed":"complete");
@@ -155,7 +164,7 @@ async function observe(options={}){
   const count=asm.length===final.length;
   const call="journal ."+exit+" "+q(kind)+" "+duplicate+" "+list(asm)+" "+list(part)+" "+head+"Msg "+opt(requested)+" "+request+".digest "+delivered+" "+bad;
   defs.push("private def "+head+"Event := "+call);
-  check.observe(head+"Event.isSome",actualMessage);
+  check.observe("("+head+"Event.isSome && "+!options.appendFails+")",actualMessage);
   const folded=head+"Fold",ev=head+"FromChunks";
   const observedChunks=head+"Observed",sdk=head+"Sdk";
   defs.push("private def "+observedChunks+" : List DshBlockAssembly.Chunk := ["+chunks.map(c=>chunkTerm(c,lean)).join(",")+"]");
@@ -167,6 +176,27 @@ async function observe(options={}){
   check.observe("("+sdk+".chunks.length == "+observedChunks+".length)",true);
   check.observe("(DshThinkingPrefix.jsText "+folded+".replay == DshThinkingPrefix.jsText (DshBlockAssembly.consume "+observedChunks+").replay)",true);
   defs.push("private def "+ev+" := DshBlockAssembly.chunkJournal "+folded+" ."+exit);
+  const sentBatch=head+"Batch";
+  defs.push("private def "+sentBatch+" := batch "+sdk+" "+Boolean(cancel)+" "+!(options.appendFails||options.endFails)+" "+!options.limitFails);
+  check.observe("("+sentBatch+".toList.map (fun calls => (calls.map jsText).toArray)).toArray",executions.map(cs=>cs.map(b=>q(b))));
+  const parsed=[];
+  for(const b of asm.filter(b=>b.type==="tool-call")){
+    try{parsed.push([b.arguments,JSON.parse(b.arguments)]);}catch(error){assert.ok(error instanceof SyntaxError);}
+  }
+  const prep=head+"Prep",parser=head+"Parse";
+  defs.push("private def "+parser+" (k : String) := (["+parsed.map(([k,v])=>"("+q(k)+","+lean(v)+")").join(",")+
+    "] : List (String × Value)).lookup k");
+  defs.push("private def "+prep+" := BatchAdmission.inputOf "+parser+" (Value.obj []) Value.str (some 1) none 0");
+  const view="fun (x : BatchAdmission.PreparedInput Value) => #[x.callId,x.name,jsText x.args]";
+  check.observe("(("+sentBatch+".getD []).map (fun b => ("+view+") ("+prep+" (inputBlock b)))).toArray",prepared.map(([id,n,v])=>[id,n,q(v)]));
+  const policy=head+"Policy";
+  defs.push("private def "+policy+" (input : BatchAdmission.PreparedInput Value) : Decision := ⟨"+
+    "(if (input.args.get \"permit\").scalarEq (.bool false) then \"deny\" else \"allow\"),"+
+    "⟨true,true,\"ask\",false,false,false,\"\"⟩,⟨true,false,false,false,false,false,true,false,true⟩⟩");
+  const admitted="fun i => (atBody (ExecutorEntry.stock \"native\" 2 3 4) [1,2] cs i "+prep+" "+policy+").map Prod.snd";
+  check.observe("(let cs := "+sentBatch+".getD []; (((List.range cs.length).filterMap ("+admitted+")).map ("+view+")).toArray)",
+    bodies.map(([id,n,v])=>[id,n,q(v)]));
+  if(!event)return;
   check.observe(ev+".isSome",actualMessage);
   check.observe("(("+ev+".map (fun p => (p.1.map jsText,jsText p.2))) == ("+head+"Event.map (fun p => (p.1.map jsText,jsText p.2))))",true);
   const cold=await reopen(h,current.snapshotEvents());
@@ -178,12 +208,12 @@ async function observe(options={}){
     const committed=event.data.message,meta=committed.source.replayState;
     check.observe(checkBody("("+head+"Event.map Prod.fst).getD []")+" == "+JSON.stringify(committed.content.map(x=>q(x))),true);
     check.observe("jsText "+raw,q(meta??null));
-    const recovered=cold.deriveMessages();
+    const recovered=cold.deriveMessages().filter(m=>m.role==="assistant");
     if(committed.content.length){
       assert.equal(recovered.length,1);
       const table=new Map(),notices=[],saved=recovered[0],sdk=toPiAssistant(saved,s=>notices.push(s),table);
       const d=table.get(sdk);
-      const parse='(fun _ => Value.obj [])', str='(fun v => stringVal v)';
+      const parse="(fun k => ("+parser+" k).getD Value.undef)", str='(fun v => stringVal v)';
       const row="("+ev+".getD ([],Value.undef))";
       const post="(run "+str+" "+parse+" "+lean({provider:sourceProvider,model:sourceModel})+" "+row+".1 "+row+".2)";
       check.observe("("+post+".digest == "+opt(d)+")",true);
@@ -206,7 +236,9 @@ async function observe(options={}){
   }
 }
 async function main(){
-  for(const options of [{},{stop:"length"},{bs:[tool],stop:"length"},{bs:[text],final:[]},{bs:[text],final:[think]},
+  const pair=[{...tool,name:"same",arguments:{permit:false,n:1}},text,
+    {...tool,id:"id-2",name:"same",arguments:{permit:true,n:2,nested:[null,"ok"]}}];
+  for(const options of [{bs:pair,extraClose:true},{bs:pair,endFails:true},{bs:[tool],openRaw:""},{bs:[tool],openRaw:"unfinished"},{bs:[tool],openRaw:' {"permit": false} '},{bs:pair},{bs:[...pair].reverse()},{bs:pair,limitFails:true},{bs:pair,appendFails:true},{},{stop:"length"},{bs:[tool],stop:"length"},{bs:[text],final:[]},{bs:[text],final:[think]},
     {bs:[text],stop:"stop",sourceModel:"other"},{route:"openai-responses"},{system:"changed"},
     {bad:true},{bad:true,stop:"length"},{bs:[tool,tool]},{bs:[tool,tool],stop:"length"},
     {terminal:"error",stop:"aborted"},{terminal:"eof"},{stop:"pending"},{cancel:"before"},
@@ -216,6 +248,6 @@ async function main(){
     {bs:[text,tool,think],cancel:"after",stop:"length"},
     {bs:[{...text,text:" "},think],cancel:"after",stop:"stop"},
     {bs:[text,{...text,text:"second"}],final:[{...text,textSignature:"first"},text],stop:"stop"}])await observe(options);
-  console.log(histories+" real step settlements, "+messages+" message events, "+attempts+" attempt events, "+restored+" restored messages, "+histories+" disk reopens, "+check.write()+" observations");
+  console.log(histories+" real step runs, "+messages+" message events, "+attempts+" attempt events, "+restored+" restored messages, "+(messages+attempts)+" disk reopens, "+check.write()+" observations");
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

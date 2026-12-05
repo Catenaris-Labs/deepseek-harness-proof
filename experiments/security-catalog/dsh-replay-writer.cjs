@@ -51,9 +51,21 @@ ordered(step,["if(signal.aborted)","constcontent=live.interruptedBlocks()","if(c
   "this.session.append('assistant/attempt'","this.session.append('assistant/attempt'",
   "constfinish=live.finish","if(finish.kind==='error'||finish.kind==='aborted')",
   "this.session.append('assistant/attempt'","constmessage=createAssistantMessage({content:live.blocks()",
-  "provider:request.provider","model:request.model","replayState:live.replayState","duplicateToolCallError(toolCalls)",
+  "provider:request.provider","model:request.model","replayState:live.replayState","consttoolCalls=message.content.filter(block=>block.type==='tool-call')","duplicateToolCallError(toolCalls)",
   "if(invalidBatch!==undefined)","this.session.append('assistant/attempt'","throwinvalidBatch",
-  "this.session.append('assistant/message'","step,message,"]);
+  "this.session.append('assistant/message'","step,message,","if(finish.kind==='max-tokens')return","if(toolCalls.length===0)return",
+  "constmaxParallelToolCalls=this.loopCtx.agentLoop.config.maxParallelToolCalls.get()",
+  "awaitthis.loopCtx.tools.execute({calls:toolCalls,signal,agent:this,log:{turn,step},maxParallelToolCalls,toolSet:decision.toolSet,})"]);
+const service=only(file("core/tools/src/index.ts"),n=>ts.isMethodDeclaration(n)&&n.name.getText()==="execute");
+ordered(service,["duplicateToolCallError(input.calls)","if(invalidBatch!==undefined)throwinvalidBatch",
+  "returnthis.selectExecutor(input.agent).execute(input)"]);
+const calls=decl(step,"toolCalls").initializer;
+const tag=checkExpr(calls.arguments[0].body,"block.type==='tool-call'",{"block.type":"tag"});
+const maxReturn=only(step,n=>ts.isIfStatement(n)&&compact(n.expression)==="finish.kind==='max-tokens'");
+const max=checkExpr(maxReturn.expression,"finish.kind==='max-tokens'",{"finish.kind":"kind"});
+fs.writeFileSync(path.join(out,"DshDispatchProgram.ts"),
+  "function dsdTool(tag: string): boolean { return "+tag+"; }\n"+
+  "function dsdTruncated(kind: string): boolean { return "+max+"; }\n");
 const q = JSON.stringify;
 function fields(object, owner){
   return object.properties.map(p=>{

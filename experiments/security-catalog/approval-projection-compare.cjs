@@ -8,6 +8,7 @@ module.exports = function fixture({compiler,dsh,out,sharedDefs,cache,approval,se
   const Service = methods(tree,["request","decide","effectivePolicy","overrideOf","approvalStateOf"],{
     brandString:x=>x,randomUUID:()=>"fixture",scopeTarget:()=>undefined,
     OUTCOMES:load(declarations(tree,["OUTCOMES"]),"OUTCOMES")});
+  const compareDispatch = require("./restored-dispatch-compare.cjs")(compiler,dsh,Service,approval);
   const definitions = [
     'open PresetHistory PolicyHistory PolicyCache PolicyPersistence ApprovalProjection',
     'private def h : Header := ⟨4,12,some "/fixture",false,0⟩',
@@ -18,7 +19,16 @@ module.exports = function fixture({compiler,dsh,out,sharedDefs,cache,approval,se
     'private def saved (s : ProjectionState Value) := ((s.slot.memory.bind (fun r => r.row.parsed)).map view).getD #[]',
     'private def askAt (s : ProjectionState Value) (between : List E) (cfg : Option String) (allowAsk allowDecision : Bool) := match readAt s with | .ok _ v => (requestAt s.events between v cfg ⟨true,true,"",false,false,false,"allowed-once"⟩ ⟨"fixture","read",none,none⟩ [] [] .null .null allowAsk allowDecision).getD "unreturned" | _ => "error"'
   ];
-  const audit = oracle(out,"ApprovalProjectionObservations","ApprovalProjection",definitions);
+  definitions.push(`private def restoredBodies (s : ProjectionState Value) (gate policy : String) (decisionOK : Bool)
+      (gs : List RestoredDispatch.Guard) (suppressed cancel found : Bool) :=
+    match readAt s with
+    | .ok _ v =>
+      let a : RestoredDispatch.Attempt := ⟨s.events,[⟨"approval/policy","",policy⟩],v,none,
+        ⟨true,true,"",false,false,false,"allowed-once"⟩,⟨"fixture","read",some "slot",none⟩,true,decisionOK⟩
+      RestoredDispatch.bodies gate a ⟨true,false,false,false,false,false,true,false,true⟩ gs
+        ⟨"",true,[⟨"execute",true,true⟩],if suppressed then [] else [0],cancel,found⟩
+    | _ => 0`);
+  const audit = oracle(out,"ApprovalProjectionObservations","RestoredDispatch",definitions);
   const ev = e => "⟨"+[e.type,"",e.data.policy??""].map(literal).join(",")+"⟩";
   const turn = kind => ({type:"turn/"+kind,data:{}});
   const flip = policy => ({type:"approval/policy",data:{policy}});
@@ -50,6 +60,7 @@ module.exports = function fixture({compiler,dsh,out,sharedDefs,cache,approval,se
     const openOps=['.append '+ev(turn("start")),'.live 100','.settle 100 (some .acknowledged)'];
     const openTerm="(stateAt "+sample+" ["+openOps.join(",")+"])";
     audit.observe("saved "+openTerm,array(table.get(source.id).rows.approvalState.val));
+    await compareDispatch(audit,openTerm,()=>reopen(source,onOpen.snapshotEvents(),local));
     for (const [closed,between,cfg,fail] of [
       [false,[],undefined],[false,[],"never"],[false,[flip("never")],"ask"],
       [false,[flip("ask"),turn("end")],"never"],[true,[],"ask"],

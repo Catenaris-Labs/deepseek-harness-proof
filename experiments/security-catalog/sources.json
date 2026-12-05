@@ -59,6 +59,7 @@
   "dsh:packages/core/agent/src/projection.ts": "608fa622679b815efc97e6826f5e274e3306b46b494c1b6e7a036a7f4505773e",
   "dsh:packages/core/agent/src/types.ts": "9e22994bf543c51fcf452d4eaf008791bcb6b380bd8ca01dc4174c213dbad66b",
   "dsh:packages/core/scope/src/index.ts": "074b8f0c3fa2e240effd0a7e65c54be7c14debc1e53bb712334ce20d15affe4a",
+  "dsh:packages/subagent/subagent/src/structured.ts": "df153540e14d75ffd9d169fdbabec78eeeaad33f7f2c5c910c86715be7e914ad",
   "dsh:packages/core/scope/src/store.ts": "e2f6c98e271cbae483393ccd1e5212a255def165a8a591d308efbd827af67278",
   "dsh:packages/core/session/src/fork.ts": "de80ecbf0e6a7961c096a2d7f0304bc6f6c83f897268304e28352357da06bfb0",
   "dsh:packages/core/session/src/index.ts": "8941b4c7a45debf2443b0f937830f806130167e3ef53426833f7225dd5a8bb8f",

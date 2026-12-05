@@ -106,17 +106,19 @@ def cleanup (ops : List Op) (temp : String) (cause : Finish) (ok : Bool) : Run :
 def renames (temp target : String) (last : Nat) : List Op :=
   (List.range last).flatMap (fun i => [.rename temp target,.wait (delay i)]) ++ [.rename temp target]
 
-def replace (site : Site) (parent target content : String) (h : Host) : Run := Id.run do
-  let dirs := [Op.mkdir parent (modes site).2]
+def replaceWithModes (fileMode dirMode : Nat) (parent target content : String) (h : Host) : Run := Id.run do
+  let dirs := [Op.mkdir parent dirMode]
   if !h.mkdirOK then return ⟨dirs,.mkdirFailed⟩
   let some entropy := h.entropy | return ⟨dirs,.entropyFailed⟩
   let temp := tempName target entropy
-  let start := dirs ++ [.create temp content (modes site).1 flag]
+  let start := dirs ++ [.create temp content fileMode flag]
   if !h.createOK then return cleanup start temp .createFailed h.cleanupOK
   let last := lastAttempt h.windows h.reply tries 0
   let ops := start ++ renames temp target last
   if (h.reply last).isNone then return ⟨ops,.published⟩
   return cleanup ops temp .renameFailed h.cleanupOK
+
+def replace (site : Site) := replaceWithModes (modes site).1 (modes site).2
 
 theorem publish_iff (site : Site) (parent target content : String) (h : Host) :
     (replace site parent target content h).finish = .published ↔
@@ -124,7 +126,7 @@ theorem publish_iff (site : Site) (parent target content : String) (h : Host) :
       h.reply (lastAttempt h.windows h.reply tries 0) = none := by
   cases a : h.mkdirOK <;> cases b : h.entropy <;> cases c : h.createOK <;>
     cases d : h.reply (lastAttempt h.windows h.reply tries 0) <;> cases e : h.cleanupOK <;>
-    simp [replace,cleanup,a,b,c,d,e]
+    simp [replace,replaceWithModes,cleanup,a,b,c,d,e]
 
 theorem publish_trace (site : Site) (parent target content : String) (h : Host)
     (published : (replace site parent target content h).finish = .published) :
@@ -140,7 +142,7 @@ theorem publish_trace (site : Site) (parent target content : String) (h : Host)
     let i := lastAttempt h.windows h.reply tries 0
     obtain ⟨_,bound,prior,_⟩ := first_terminal h.windows h.reply tries 0
     refine ⟨sample,i,rfl,by simpa [i,tries] using bound,done,fun j lt => prior j (Nat.zero_le j) lt,?_⟩
-    cases site <;> simp [replace,dir,ent,wrote,done,modes,flag,i]
+    cases site <;> simp [replace,replaceWithModes,dir,ent,wrote,done,modes,flag,i]
 
 private theorem renames_no_create (temp target file value : String) (m : Nat) (f : String) (n : Nat) :
     Op.create file value m f ∉ renames temp target n := by simp [renames]
@@ -154,7 +156,7 @@ theorem secret_create_iff (site : Site) (parent target content : String) (h : Ho
       value = content ∧ m = 384 ∧ f = "wx" := by
   cases a : h.mkdirOK <;> cases b : h.entropy <;> cases c : h.createOK <;>
     cases d : h.reply (lastAttempt h.windows h.reply tries 0) <;> cases site <;>
-    simp [replace,cleanup,a,b,c,d,renames_no_create,modes,flag]
+    simp [replace,replaceWithModes,cleanup,a,b,c,d,renames_no_create,modes,flag]
 
 /-- POSIX permission bits retained by the process umask at fresh creation.
 Windows ACLs and permissions of already-existing directories are external. -/
@@ -251,7 +253,7 @@ theorem replace_private (site : Site) (parent target left right : String) (h : H
     visibleRun (replace site parent target left h) = visibleRun (replace site parent target right h) := by
   cases dir : h.mkdirOK <;> cases sample : h.entropy <;> cases wrote : h.createOK <;>
     cases done : h.reply (lastAttempt h.windows h.reply tries 0) <;>
-    simp [replace,visibleRun,visibleOp,cleanup,dir,sample,wrote,done]
+    simp [replace,replaceWithModes,visibleRun,visibleOp,cleanup,dir,sample,wrote,done]
 
 def visibleMutation (r : Evidence) : Evidence := {r with file := r.file.map visibleRun}
 

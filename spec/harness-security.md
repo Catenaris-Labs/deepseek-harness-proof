@@ -100,4 +100,12 @@ Lean 定理 `stock_wire_origin` 从 Messages 请求中某个附件的文件 ID �
 
 对于从空索引开始、只由 DSH 更新的历史，`wire_accepted_post` 进一步证明，Messages 中每个已解析的图片文件 ID 都来自一次成功响应，且这次上传的记录确实在文件锁内赢得了提交。响应中的 ID 与发送到 Messages 的 ID 相等，响应报告的字节数与当时发送的图片字节数相等。模型允许两次读取之间插入任意次其他提交、清理和失效操作。并发上传输掉提交时，沿用先前赢家的记录。已记录的成功执行在去掉历史信息后会得到原模型中同一个 Messages 文件 ID（`recorded_refines_wire`）。
 
-若本次执行涉及的不同凭据头具有不同的作用域摘要，`wire_post_credentials` 将那次上传定位到同一图片版本、由本次授权选出的同一凭据头、默认 Files 地址以及禁止重定向的 POST。此处的来源是客户端收到的回包；服务端究竟保存了哪些字节仍由服务端负责。元数据判断、大小比较和过期时间算式从 TypeScript 提取并经 LemmaScript 翻译。HTTP 成功状态、宿主 JSON 字段和日期解析结果、文件锁内已经生效的提交顺序是模型输入。磁盘写入失败或进程中断时，哪些操作最终可见，需要由存储层另行确定。差分检查使用真实 Files 客户端、两个独立存储实例和真实磁盘索引，对照无效响应、缓存复用、切换凭据、清空重传和竞争提交后的最终请求。[从响应追溯到请求的定理](../experiments/security-catalog/UploadIndex.lean) · [差分检查](../experiments/security-catalog/upload-index-compare.cjs)
+若本次执行涉及的不同凭据头具有不同的作用域摘要，`wire_post_credentials` 将那次上传定位到同一图片版本、由本次授权选出的同一凭据头、默认 Files 地址以及禁止重定向的 POST。此处的来源是客户端收到的回包；服务端究竟保存了哪些字节仍由服务端负责。元数据判断、大小比较和过期时间算式从 TypeScript 提取并经 LemmaScript 翻译。HTTP 成功状态、宿主 JSON 字段和日期解析结果、文件锁内已经生效的提交顺序是模型输入。下节将提交是否可见接到实际写入顺序。差分检查使用真实 Files 客户端、两个独立存储实例和真实磁盘索引，对照无效响应、缓存复用、切换凭据、清空重传和竞争提交后的最终请求。[从响应追溯到请求的定理](../experiments/security-catalog/UploadIndex.lean) · [差分检查](../experiments/security-catalog/upload-index-compare.cjs)
+
+### DSH 上传索引写到哪一步，重启才能读到（D1、D3）
+
+DSH 在目标索引旁创建一个仅所有者可读写的临时文件，把完整 JSON 写进去，然后用同目录的 `rename` 替换目标。读索引只打开目标路径。进程在第一次写入的重命名前退出，另一个进程会读到空索引；替换已有索引时则保留旧记录。一次成功的重命名使新索引对随后打开目标的进程可见。外层函数还要释放文件锁才会成功返回，因此解锁报错或进程退出时，新记录可能已经可读。碰到已有可复用记录的重复提交，以及没有匹配记录的清理，都可以成功返回而无需替换目标文件。[DSH 原子写入](../upstream/packages/util/atomic-write/src/index.ts) · [索引的提交和清理](../upstream/packages/llm/llm-deepseek/src/upload-index.ts)
+
+Lean 沿用仓库已有的原子写入模型和从 TypeScript 提取的重命名重试条件，按进程退出前已经完成的文件操作计算可见结果。对任意长度、按文件锁执行顺序排列的历史，`recovery_refines` 证明，重新打开目标所见的记录等于只重放成功替换目标的那些操作。`reopened_file_origin` 把一个可复用文件 ID 追溯到这段历史中一次实际发布的上传及其 Files 响应。重启后的请求完全命中缓存时，`reopened_message_origin` 将 Messages 图片字段的 ID、附件版本、本次授权凭据的作用域与该上传回包连在一起；不同附件可以在不同时间读索引。前提是从空索引开始、只有 DSH 参与写入、编解码保留索引记录，且宿主提供同文件系统的原子重命名与锁内串行执行。机器持续运行；断电后的持久性另需宿主保证，固定源码没有对文件和父目录执行 fsync。[存储与来源定理](../experiments/security-catalog/UploadStorage.lean)
+
+差分检查在独立子进程中运行固定版本的索引和写盘代码，在指定文件操作前后退出，然后由父进程重新打开同一路径，使用真实的请求图片解析与 Messages 序列化代码检查文件 ID，再次提交并读取结果。覆盖首次写入、替换、临时文件只有半段 JSON、清空、精确失效和无需写盘的操作。文件锁获取、写入、重命名和解锁错误通过受控 I/O 注入检查；实际读回值来自磁盘。子进程退出对照覆盖进程中断，机器断电及 Windows 平台的实际文件系统行为仍在验证范围之外。[磁盘对照](../experiments/security-catalog/upload-storage-compare.cjs)

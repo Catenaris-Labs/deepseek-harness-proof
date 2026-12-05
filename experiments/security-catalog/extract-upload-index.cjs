@@ -58,8 +58,18 @@ module.exports = function uploadIndex({dsh,ts,decl,only}) {
     .replace("remote.expiresAt","expiry");
   has(upload,"parseFileObject(awaitresponseJson(response,'upload'),'upload')");
   has(decl(api,"request"),"if(response.ok)returnresponse");
+  const save=decl(index,"save");
+  const writer=only(save,n=>ts.isCallExpression(n)&&n.expression.getText()==="writeFileAtomic");
+  assert.equal(writer.arguments[0].getText(),"this.path");
+  has(writer,"JSON.stringify(index,undefined,2)");
+  const mode=key=>Number(writer.arguments[2].properties.find(p=>p.name.getText()===key).initializer.getText());
+  const changed=decl(index,"remove").body;
+  const guardText=only(changed,n=>ts.isIfStatement(n)&&n.expression.getText().includes("records.length")).expression.getText();
+  assert.equal(guardText,only(decl(index,"clear"),n=>ts.isIfStatement(n)&&n.expression.getText().includes("records.length")).expression.getText());
   return [
-    "function uploadMetaRejected(idString: boolean,emptyId: boolean,fileType: boolean,mimeString: boolean,sizeNumber: boolean,sizeSafe: boolean,size: number,createdSafe: boolean,created: number,nameString: boolean,emptyName: boolean): boolean { return "+rejected+"; }",
+    "function uploadFileMode(): number { return "+mode("mode")+"; }",
+    "function uploadDirectoryMode(): number { return "+mode("dirMode")+"; }",
+    "function uploadRowsChanged(remaining: number, original: number): boolean { return "+guardText.replace("index.records.length","original").replace("records.length","remaining")+"; }",    "function uploadMetaRejected(idString: boolean,emptyId: boolean,fileType: boolean,mimeString: boolean,sizeNumber: boolean,sizeSafe: boolean,size: number,createdSafe: boolean,created: number,nameString: boolean,emptyName: boolean): boolean { return "+rejected+"; }",
     "function uploadSizeMismatch(size: number,submitted: number): boolean { return "+mismatch+"; }",
     "function uploadExpiry(created: number,seconds: number): number { return "+expiry+"; }",
     "function uploadMillis(expiry: number): number { return "+millis+"; }",

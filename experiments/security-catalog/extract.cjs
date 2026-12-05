@@ -1162,3 +1162,5 @@ require("./extract-pi-compaction-failure.cjs")({ts,agent,only,lower,
 
 fs.writeFileSync(path.join(out,"DispatchReportProgram.ts"),
   require("./extract-dispatch-report.cjs")({ts,gate,contract:dsh("core/tools/src/contracts.ts"),decl,only,lower}));
+
+fs.writeFileSync(path.join(out,"ResultOwnerProgram.ts"),require("./extract-result-owner.cjs")({ts,gate,decl,only,lower}));

@@ -295,5 +295,11 @@
   "dsh:packages/client/ui-settings-models/src/client/operations.ts": "84f3eb709ebd05da4609f66590458c4e8dbb59466450cbb003cd04b0fba9d9f4",
   "pi:packages/coding-agent/src/core/tools/edit.ts": "8c40365f7c50b60ba27084f028ae7734b5ddba18a91b8aa29d939ed6d2aad7f2",
   "pi:packages/coding-agent/src/core/tools/edit-diff.ts": "0e12aa6ddbc5c18ae8d93499c695e812f76eac9b2d97cd9b91846d2a7837d6dc",
-  "diff:8.0.4": "4b6cbdc8dd8a88be79a183587c96c99cb372dd0f0e8d6749993b477bb702361e"
+  "diff:8.0.4": "4b6cbdc8dd8a88be79a183587c96c99cb372dd0f0e8d6749993b477bb702361e",
+  "pi:packages/coding-agent/src/core/extensions/runner.ts": "eac06219716969f0f5ffe43446b9791bec6493dd81c4ee6e793db113709bbe70",
+  "pi:packages/coding-agent/src/extensions/codemode/index.ts": "7684b16067a29ea1c83170afdce35437c54afdd679b250c7465a668624aff70f",
+  "pi:packages/coding-agent/src/extensions/index.ts": "ab46255cb0a7b0427ed838aa168295f594e7a50d92f4babcc6abb8796f3211cb",
+  "pi:packages/coding-agent/src/extensions/llama/index.ts": "748974470600b6a59d8076c4dde266e2abb7e2c54e63dcb6c7e3649bb8946a58",
+  "pi:packages/coding-agent/src/extensions/mcp/index.ts": "6254e1d8df435b4a57e9c59202a396c960c2c763f016fe2f602a4b35a5f5f054",
+  "pi:packages/coding-agent/src/extensions/tool-search/index.ts": "212528d795f06a7b935670534efa35371277e31b074a6ecd7ff144bce09ee7b6"
 }

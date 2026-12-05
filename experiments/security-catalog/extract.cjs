@@ -1071,3 +1071,8 @@ require("./extract-file-mutations.cjs")({ts,decl,only,call,dsh,pinnedText,dshRoo
 require("./extract-file-report.cjs")({ts,dsh,decl,only,call,write:s=>fs.writeFileSync(path.join(out,"FileReportProgram.ts"),s)});
 require("./extract-file-watch.cjs")({ts,dsh,decl,only,call,write:s=>fs.writeFileSync(path.join(out,"FileWatchProgram.ts"),s)});
 require("./extract-byte-preview.cjs")({ts,dsh,decl,only,call,write:s=>fs.writeFileSync(path.join(out,"BytePreviewProgram.ts"),s)});
+
+fs.writeFileSync(path.join(out, "PiPayloadHookProgram.ts"),
+  require("./extract-pi-payload-hook.cjs")({ts, pi, decl, only}));
+fs.writeFileSync(path.join(out, "PiHookRegistrations.lean"),
+  require("./extract-pi-hook-registrations.cjs")({ts, pi, decl}));

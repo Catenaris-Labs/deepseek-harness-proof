@@ -137,7 +137,7 @@ async function run(c,mode,secret) {
   n++;
 }
 async function main(){
-  await require("./result-journal-compare.cjs")({compiler,dsh,out,Slot,defineTool,HarnessError:harness});
+  await require("./result-journal-compare.cjs")({compiler,dsh,out,Slot,defineTool,HarnessError:harness,util:values});
   await require("./result-owner-compare.cjs")({out,Slot,defineTool,errors,validate:schema.validateJsonSchemaValue});
   await require("./dispatch-report-compare.cjs")({out,Slot,defineTool,HarnessError:harness});
   await require("./search-credential-result-compare.cjs")({compiler,dsh,out,Runtime,Slot,provider,deps,WebError,harness,

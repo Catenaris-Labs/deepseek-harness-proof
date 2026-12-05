@@ -1,7 +1,7 @@
 // Run the stock request binder, event translator, assistant stream, step settlement,
 // Session.append, stock restore and replay importer on synthetic SDK events.
 const assert = require("node:assert/strict");
-const {createHash,randomBytes} = require("node:crypto");
+const {createHash} = require("node:crypto");
 const [compiler,dsh,out] = process.argv.slice(2);
 const {file,methods,load,declarations} = require("./source-fixture.cjs")(compiler,dsh);
 const native = require("./pinned-image-module.cjs")(compiler,dsh);
@@ -13,13 +13,9 @@ let tick=0,messageId=0;
 class FixtureDate extends Date { static now(){return ++tick;} }
 const randomUUID=()=>"00000000-0000-4000-8000-"+String(++messageId).padStart(12,"0");
 const fixture=require("./session-format-fixture.cjs")(compiler,dsh,FixtureDate);
-const {Session,session,stockProjections,format,zstd}=fixture;
+const {Session,session,stockProjections,format}=fixture;
 const fs=require("node:fs/promises"),path=require("node:path");
-const reader=require("./cold-reader-fixture.cjs")(compiler,dsh,fixture);
-const Disk=methods(file("session/session-persistence-jsonl/src/index.ts"),
-  ["persistBatch","materialize","materializePosix","syncDirPosix","writeSyncedTempFile",
-   "encodeMaterialization","encodeEventBatch","appendLines","rollbackAppend"],
-  {...format,...zstd,...fs,dirname:path.dirname,randomBytes});
+const {Disk,reader}=require("./posix-journal-fixture.cjs")(compiler,dsh,fixture,{file,methods});
 const {installCheckpoint}=require("./waterfall-fixture.cjs")(compiler,dsh);
 
 async function reopen(header,rows){

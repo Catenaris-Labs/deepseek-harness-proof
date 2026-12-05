@@ -90,7 +90,15 @@ module.exports=function makeCheckpoint({file,load,declarations,methods,fixture,D
         await inspect(visit);throw e;
       }
     };
-    return {checks,current,agent:published?.agent,get reads(){return readCount;},async close(){
+    return {checks,current,agent:published?.agent,get reads(){return readCount;},async flushRead(){
+      assert.ok(handle);
+      await store.flush(current);
+      const stored=await reader(root,compression).readStoredLog(filename,header.id);
+      const reopened=fixture.Session.fromRestore(header.id,stored.events,stored.meta,stored.inheritedEventCount,
+        stored.eventState,fixture.stockProjections);
+      assert.deepEqual(reopened.snapshotEvents().slice(0,stored.events.length),stored.events);
+      return stored.events;
+    },async close(){
       // Quiesce the writer before removing the temporary directory.
       try{
         if(releaseLookup){releaseLookup();await unwind;assert.ok(!tracker.writers.has(header.id));}

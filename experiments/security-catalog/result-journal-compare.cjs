@@ -1,9 +1,13 @@
 // Two independent batches may reuse a public call ID. Delay just the tool
 // bodies to exercise both completion orders against one real in-memory Session.
-module.exports=async function compare({compiler,dsh,out,Slot,defineTool,HarnessError}) {
+module.exports=async function compare({compiler,dsh,out,Slot,defineTool,HarnessError,util}) {
   const assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
-  const {Session,version,createToolResultMessage}=require("./journal-session.cjs")(compiler,dsh);
-  const {execute}=require("./waterfall-fixture.cjs")(compiler,dsh,createToolResultMessage);
+  const fixture=require("./session-format-fixture.cjs")(compiler,dsh);
+  const {createToolResultMessage}=fixture;
+  const source=require("./source-fixture.cjs")(compiler,dsh);
+  const io=require("./posix-journal-fixture.cjs")(compiler,dsh,fixture,source);
+  const {execute,installCheckpoint}=require("./waterfall-fixture.cjs")(compiler,dsh,createToolResultMessage);
+  const open=require("./sdk-journal-fixture.cjs")({...source,...io,fixture,installCheckpoint,util,out,compiler,dsh});
   const q=JSON.stringify, json=v=>"(j "+q(q(v))+")", text=value=>[{type:"text",text:value}];
   const lines=["import ResultJournal","open HarnessSecurity ToolCompletion ResultJournal Lean",
     "private def j (s : String) := (Json.parse s).toOption.getD .null",
@@ -12,17 +16,50 @@ module.exports=async function compare({compiler,dsh,out,Slot,defineTool,HarnessE
     "((SlotReferences.run single true (SlotReferences.initial 0) events).log.zipIdx).filterMap fun (r,j) => match r with " +
     "| .result _ _ _ refs => some (j :: refs.filterMap id) | _ => none",
     "private def observers : List (Json → Reaction) := [fun _ => .ok,fun _ => .throws \"observer\",fun _ => .rejects \"observer\"]"];
+  const cold=["import ResultReadback","open HarnessSecurity ToolCompletion ResultJournal ResultReadback Lean",
+    "private def j (s : String) := (Json.parse s).toOption.getD .null",
+    "private def layout (callSeq callTime resultTime : Nat) (uuid : String) : Layout := "+
+    '⟨fun _ => ⟨1,1,uuid,"shared"⟩,fun n => if n=callSeq then callTime else resultTime,fun _ => .null⟩'];
+  let reopens=0, pairs=0, coldChecks=0, physicalRuns=0, preBodyReads=0;
+  const coldGuard=term=>{cold.push("#guard "+term);coldChecks++;};
   const tick=()=>new Promise(resolve=>setImmediate(resolve));
   let batches=0, deliveriesSeen=0, published=0, checks=0;
   const guard=term=>{lines.push("#guard "+term);checks++;};
-  async function run(modes,order) {
-    const session=Session.fromRestore("fixture",[],{id:"fixture",version,createdAt:0,cwd:"/fixture",isSeeded:false},0,"detached");
+  async function run(modes,order,compression) {
+    const header={id:"fixture",version:fixture.session.SESSION_FORMAT_VERSION,createdAt:0,cwd:"/fixture",isSeeded:false};
+    if(!compression) {
+      const detached=fixture.Session.fromRestore(header.id,[],header,0,"detached");
+      return runLive(modes,order,{current:detached},false);
+    }
+    const web={};
+    const live=await open(header,undefined,web,false,compression,false);
+    try { await runLive(modes,order,live,true,web); } finally { await live.close(); }
+  }
+  async function runLive(modes,order,live,physical,web) {
+    const session=live.current,cuts=[];
+    async function checkpoint() {
+      const rows=await live.flushRead();
+      assert.deepEqual(rows,session.snapshotEvents());
+      cuts.push(rows);reopens++;
+    }
     const pending=new Map(), minted=new Map(), notifications=new Map(), refs=new Map(), warnings=[];
     const starts=new Map();
+    const entered=[];
+    const bodyReady=modes.map((_mode,n)=>new Promise(resolve=>{entered[n]=resolve;}));
     const spec=defineTool({name:"tool",description:"fixture",parameters:{},output:{schema:{type:"string"},
       render:()=>text("public"), presentationMeta:()=>null},
       execute:async(args,exec)=>{
-        await new Promise(resolve=>pending.set(args.n,resolve));
+        if(physical && modes[args.n]!=="unlogged") {
+          const visit=live.checks.at(-1);
+          assert.equal(visit.args.n,args.n); assert.equal(visit.passed,true);
+          const i=starts.get(args.n), row=visit.synced[i];
+          assert.equal(row.type,"tool/call"); assert.equal(row.data.arguments,q({n:args.n}));
+          assert.ok(!visit.synced.some(e=>e.type==="tool/result" && e.sourceEventSeqs.includes(i)));
+          const b='(⟨"shared","tool",'+q(q({n:args.n}))+"⟩ : SlotReferences.Block)";
+          coldGuard("callEvent (layout "+i+" "+row.time+' 0 "") '+i+" "+b+" == "+json(row));
+          preBodyReads++;
+        }
+        await new Promise(resolve=>{pending.set(args.n,resolve);entered[args.n]();});
         exec.deferContext({role:"user",content:text("context "+args.n)});
         if (modes[args.n]==="error") throw new HarnessError("tool failed","LOCAL");
         exec.concludeTurn();
@@ -51,30 +88,56 @@ module.exports=async function compare({compiler,dsh,out,Slot,defineTool,HarnessE
       });
     }},waterfall:async(_scope,event,e,next)=>{
       if(event==="tools/pre-execute")return {kind:"allow"};
-      if(event==="tools/execute")return next();
+      if(event==="tools/execute")return physical?web.checkpoint(e,next):next();
       assert.equal(event,"tools/post-execute");
       return modes[e.arguments.n]==="block"?{kind:"block",feedback:text("policy")}:{kind:"accept"};
     }};
-    const jobs=modes.map((mode,n)=>{
+    if(physical) {
+      session.append("turn/start",{turn:1});
+      session.append("step/start",{turn:1,step:1});
+    }
+    const append=session.append.bind(session);
+    let active;
+    function record(n,tag,data,options) {
+      if(tag==="tool/result" && modes[n]==="appendFailure")throw Error("fixture before append");
+      const event=append(tag,data,options);
+      if(tag==="tool/call")starts.set(n,event.seq);
+      if(tag==="tool/result")refs.set(n,event);
+      return event;
+    }
+    if(physical)session.append=(tag,data,options)=>record(active,tag,data,options);
+    function launch(n) {
+      active=n;
+      const mode=modes[n];
+      if(physical && mode!=="unlogged") {
+        const call={type:"tool-call",id:"shared",name:"tool",arguments:q({n})};
+        session.append("assistant/message",{turn:1,step:1,stream:[],message:{id:"assistant-"+n,
+          role:"assistant",source:{kind:"model",provider:"fixture",model:"fixture"},content:[call]}},{surfaceOp:"append"});
+      }
       const controller=new AbortController();
       if(mode==="skip")controller.abort();
-      const agent={session:{append:(tag,data,options)=>{
-        if(tag==="tool/result" && mode==="appendFailure")throw Error("fixture before append");
-        const event=session.append(tag,data,options);
-        if(tag==="tool/call")starts.set(n,event.seq);
-        if(tag==="tool/result")refs.set(n,event);
-        return event;
-      }}};
+      const agent=physical?live.agent:{session:{append:(tag,data,opts)=>record(n,tag,data,opts)}};
       return execute({agent,signal:controller.signal,calls:[{name:"tool",id:"shared",arguments:q({n})}],
         ...(mode==="unlogged"?{}:{log:{turn:1,step:1}})},slot,()=>1).then(batch=>batch,e=>{
           assert.equal(mode,"appendFailure"); assert.match(String(e),/before append/);return undefined;
         });
-    });
+    }
+    const jobs=physical?[]:modes.map((_mode,n)=>launch(n));
     await tick();
     for(const n of order) {
-      session.append("session/title",{title:"unrelated"});
+      if(physical) {
+        jobs[n]=launch(n);
+        if(modes[n]!=="skip") {
+          // The real pre-body flush performs asynchronous filesystem IO.
+          // Wait for body entry or an early rejected batch.
+          await Promise.race([bodyReady[n],jobs[n].then(()=>{if(!pending.has(n))throw Error("expected body entry");})]);
+        }
+        if(n===order[0])await checkpoint();
+      }
+      session.append("session/title",{title:"unrelated",messageSeqs:[],source:{kind:"user"}});
       if(modes[n]!=="skip") {assert.ok(pending.has(n));pending.get(n)();}
       await tick();
+      if(physical){await jobs[n];await checkpoint();}
     }
     const outcomes=await Promise.all(jobs);
     assert.equal(warnings.length,2*notifications.size);
@@ -113,6 +176,23 @@ module.exports=async function compare({compiler,dsh,out,Slot,defineTool,HarnessE
       }
       if(mode==="appendFailure")actions.push(".settle (0,0) ()",".commit 0 (fun _ => none)");
       guard("toJson (sourceRows ["+actions.join(",")+"]) == "+json(ev?[[ev.seq,...ev.sourceEventSeqs]]:[]));
+      for(const rows of cuts) {
+        const sample=ev && rows[ev.seq];
+        if(!sample) {
+          if(ev)assert.ok(rows.length<=ev.seq);
+          continue;
+        }
+        assert.equal(sample.type,"tool/result");
+        const [i]=sample.sourceEventSeqs;
+        assert.equal(i,starts.get(n));
+        const start=rows[i];
+        assert.ok(i<sample.seq);assert.equal(start.seq,i);
+        const layout="(layout "+[i,start.time,sample.time,q(ev.data.message.id)].join(" ")+")";
+        const b='(⟨"shared","tool",'+q(q({n}))+"⟩ : SlotReferences.Block)";
+        coldGuard("callEvent "+layout+" "+i+" "+b+" == "+json(start));
+        coldGuard("resultEvent "+layout+" "+sample.seq+" "+b+" ⟨none,"+record+"⟩ ["+i+"] == "+json(sample));
+        pairs++;
+      }
       if(mode==="unlogged"||mode==="appendFailure") { assert.equal(ev,undefined);continue; }
       assert.ok(ev);published++;
       const source=starts.get(n);assert.deepEqual(ev.sourceEventSeqs,[source]);assert.ok(source<ev.seq);
@@ -120,10 +200,18 @@ module.exports=async function compare({compiler,dsh,out,Slot,defineTool,HarnessE
       const h="(⟨1,1,"+q(ev.data.message.id)+', "shared"⟩ : Header)';
       guard("row "+h+" "+record+" == "+json(ev.data));
     }
+    if(physical)physicalRuns+=modes.length;
     batches+=modes.length;
   }
   for(const pair of [["ok","ok"],["ok","error"],["block","ok"],["appendFailure","ok"],["unlogged","ok"],["ok","skip"]])
     for(const order of [[0,1],[1,0]])await run(pair,order);
+  // A v4 lifecycle can reuse the public ID after the first result has
+  // closed it. Keep the original overlapping in-memory cases above.
+  for(const compression of ["none","zstd"])
+    for(const modes of [["ok","error"],["block","ok"],["ok","skip"],["ok","unlogged"],["ok","appendFailure"]])
+      await run(modes,[0,1],compression);
   fs.writeFileSync(path.join(out,"ResultJournalObservations.lean"),lines.join("\n")+"\n");
+  fs.writeFileSync(path.join(out,"ResultReadbackObservations.lean"),cold.join("\n")+"\n");
+  console.log("DSH physical journal:",physicalRuns,"batches,",preBodyReads,"logged pre-body reads,",reopens,"flush/reopens,",pairs,"linked pairs,",coldChecks,"Lean observations");
   console.log("DSH result journal:",batches,"batches,",deliveriesSeen,"observer deliveries,",published,"result rows,",checks,"Lean observations");
 };

@@ -21,7 +21,7 @@ const declTree=file("coding-agent/src/core/agent-session.ts");
 const wrapper=source("coding-agent/src/core/tools/tool-definition-wrapper.ts","wrapToolDefinition");
 const wrapped=source("coding-agent/src/core/extensions/wrapper.ts","wrapRegisteredTools",{wrapToolDefinition:wrapper});
 const Runner=source("coding-agent/src/core/nested-tool-calls.ts","NestedToolCallRunner");
-const names=["_applyToolLoadout","getActiveToolNames","_getToolExposure","_isAllowedTool","_isActivatable",
+const names=["_restoreToolsFromTranscript","_applyToolLoadout","getActiveToolNames","_getToolExposure","_isAllowedTool","_isActivatable",
   "_setActiveTools","setActiveToolsByName","_refreshToolRegistry","_getCallableTools","_executeNestedToolCall",
   "_installAgentRequestProjection","_installAgentToolHooks","_beforeToolCall","_isActivatedOnRegistration","_isDeclarable","_normalizePromptSnippet","_normalizePromptGuidelines"];
 const mcp=file("coding-agent/src/core/mcp-servers.ts");
@@ -53,7 +53,10 @@ async function loadRuntime(){
     {PI_ATTRIBUTION:"",validateToolArguments,observeFinalized});
   const virtual=file("coding-agent/src/core/virtual-models.ts");
   const isVirtualModel=load(declarations(virtual,["VIRTUAL_MODEL_API","isVirtualModel"]),"isVirtualModel");
-  Session=methods(declTree,names,{isVirtualModel,NestedToolCallRunner:Runner,runToolCall:loop.runToolCall,wrapRegisteredTools:wrapped,isMcpToolName,
+  const transcript=file("ai/src/utils/transcript.ts"), settings=file("coding-agent/src/core/settings-manager.ts");
+  const getCurrentTools=load(declarations(transcript,["isSystemMessage","getCurrentTools"]),"getCurrentTools");
+  const applyToolModifiers=load(declarations(settings,["isToolModifier","applyToolModifiers"]),"applyToolModifiers");
+  Session=methods(declTree,names,{getCurrentTools,applyToolModifiers,isVirtualModel,NestedToolCallRunner:Runner,runToolCall:loop.runToolCall,wrapRegisteredTools:wrapped,isMcpToolName,
     BUILTIN_PATH_PREFIX:"fixture/",createSyntheticSourceInfo:(p,s)=>({...s,path:p})});
 }
 function env(base,extra,opt={}){
@@ -219,6 +222,7 @@ async function lateAbort(){
 }
 async function main(){
   await loadRuntime();registryCases();
+  await require("./pi-restore-tools-compare.cjs")({compiler,pi,out,loop,env,fixture});
   for(const change of ["keep","replace","deactivate"])await queuedNested(change);
   await lateAbort();
   for(const r of ["serial","parallel","direct","nested"])for(const opt of [{},{afterSnapshot:true},{swap:true},{describe:true,swap:true},{ctxFail:true},

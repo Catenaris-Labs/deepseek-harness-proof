@@ -13,5 +13,12 @@ module.exports = function sessionSource(compiler, pi) {
     return defs[0].getText();
   }).join("\n");
   const api = load(code, "({buildContextEntries,buildSessionProjection,sessionEntryToContextMessages})", helpersEnv);
-  return { methods, source, api, load, declarations };
+  function openRuntime(bindings) {
+    const decls = ["CURRENT_SESSION_VERSION","SESSION_READ_BUFFER_SIZE","SESSION_HEADER_READ_BUFFER_SIZE",
+      "MAX_SESSION_HEADER_SCAN_BYTES","SessionHeaderScanLimitError","parseSessionEntryLine","loadEntriesFromFile",
+      "parseSessionHeaderCandidate","readSessionHeader","getSessionHeaderCwd","getDefaultSessionDirPath",
+      "generateId","migrateV1ToV2","migrateV2ToV3","migrateToCurrentVersion","SessionManager"];
+    return load(declarations(source,decls),"({SessionManager,loadEntriesFromFile})",{...api,...bindings});
+  }
+  return { methods, source, api, load, declarations, openRuntime };
 };

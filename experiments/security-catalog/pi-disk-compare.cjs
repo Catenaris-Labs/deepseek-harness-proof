@@ -5,20 +5,15 @@ const os = require("node:os");
 const path = require("node:path");
 const { StringDecoder } = require("node:string_decoder");
 const [compiler, pi, out] = process.argv.slice(2);
-const { source, api, load, declarations } = require("./pi-session-source.cjs")(compiler, pi);
+const { openRuntime } = require("./pi-session-source.cjs")(compiler, pi);
 const { literal, oracle } = require("./oracle.cjs");
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pi-open-"));
 const file = path.join(dir, "session.jsonl");
 const stamp = "2025-01-01T00:00:00.000Z";
 const uuid = i => "ab"+String(i).padStart(6,"0")+"-0000-4000-8000-000000000000";
-const decls = ["CURRENT_SESSION_VERSION","SESSION_READ_BUFFER_SIZE","SESSION_HEADER_READ_BUFFER_SIZE",
-  "MAX_SESSION_HEADER_SCAN_BYTES","SessionHeaderScanLimitError","parseSessionEntryLine","loadEntriesFromFile",
-  "parseSessionHeaderCandidate","readSessionHeader","getSessionHeaderCwd","getDefaultSessionDirPath",
-  "generateId","migrateV1ToV2","migrateV2ToV3","migrateToCurrentVersion","SessionManager"];
 let cap, draws, writes, repairs;
-const { SessionManager, loadEntriesFromFile } = load(declarations(source,decls),
-  "({SessionManager,loadEntriesFromFile})",{
-    ...api, ...fs, StringDecoder, APP_NAME:"pi", normalizePath:path.normalize,resolvePath:path.resolve,
+const { SessionManager, loadEntriesFromFile } = openRuntime({
+    ...fs, StringDecoder, APP_NAME:"pi", normalizePath:path.normalize,resolvePath:path.resolve,
     getDefaultAgentDir:()=>dir, pathsEqual:(a,b)=>a===b, join:path.join,dirname:path.dirname,
     randomUUID:()=>uuid(draws++),createSessionId:()=>"fresh",
     Date:class extends Date {constructor(...args){super(...(args.length ? args : [stamp]));}},

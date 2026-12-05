@@ -58,6 +58,12 @@ DSH 默认 Web 的动态插件入口另有一条贯穿 P1 和 P2 的定理。对
 
 可分别查验 [DSH 网关到搜索响应](../experiments/security-catalog/ResourceResolution.lean)、[审批到工具体](../experiments/security-catalog/Approval.lean)和[两个系统的凭据视图](../experiments/security-catalog/Credentials.lean)。复现入口为 [P1 调度验证](../experiments/permission-entry/README.md) 和[安全目录验证](../experiments/security-catalog/README.md)。
 
+### Pi 恢复会话时，哪些记录可以改变模型可执行的工具（P1、P3、D3）
+
+Pi 按默认工具配置启动时会恢复工具声明。SDK 显式指定普通工具列表或禁用工具时，保留构建时的工具选择。恢复时，Pi 从打开文件的当前叶子向上追溯，只读取这条分支上 `type=message` 且 `message.role=system` 的工具变更。恢复时的助手消息、工具结果、压缩摘要即使带同名字段，也不能改变工具集合。没有系统消息时保留恢复前的活动工具；有系统消息时，即使它没有声明工具，也会重新计算集合。[恢复模型和非干扰定理](../experiments/security-catalog/PiRestoreTools.lean)
+
+重新计算后，模型经所选工具列表进入某个工具体，名称必须来自重放后仍有效的声明、从未被这条分支提及且按注册规则自动启用的非内置工具，或显式的 `+名称` 设置。实际执行的定义来自当前可用的注册表。一次系统消息移除某名称后，若没有后续同名变更或显式加回，该名称不能通过这条恢复后的模型入口执行。来源判断信任读入的系统记录和运行配置；拥有会话文件写权限的主体身份需要单独验证。[源码差分](../experiments/security-catalog/pi-restore-tools-compare.cjs)
+
 ### Pi 在发送前修改请求正文的扩展回调（P1、D2）
 
 固定版本的 OpenAI Responses 路径在构造请求正文后调用 `before_provider_request`。没有监听器时，SDK 收到原来的正文，之前证明的工具字段及其取值仍然成立。有监听器时，Pi 在创建上下文后复制当时的处理器列表，按列表顺序传递正文。返回 `undefined` 会保留当前引用，返回 `null` 会替换该引用。处理器抛错前对正文的原地修改仍然有效。要把某个字段的安全性质传到 SDK，需要证明快照内每一步都保持它，包括错误处理对正文的影响。[回调定理](../experiments/security-catalog/PiPayloadHook.lean)

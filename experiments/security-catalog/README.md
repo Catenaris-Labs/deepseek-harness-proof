@@ -18,6 +18,10 @@
 
 固定版本的 Web 组合装载 Cordis Host runner，standard 和 cordis 预设装载 tool-cordis。对已到达 runner 的模型侧 `run`，`run_routes` 刻画调用 Host 激活服务或发布 Client 运行请求的全部条件。插件归属用运行时的 Agent ID 和插件的 sessionId 比较。所选包必须存在，首次运行、重跑与切换版本各受当前包 ID 约束。Host 正在启动、请求已取消或已有待处理请求都会阻止这次转交。只有 Host 半部的包直接进入激活服务；含 Client 半部的包总是发布请求，是否标记为需要批准取决于该版本或未来版本是否已有授权。定理止于这次转交，后续激活仍可能失败。[运行路由](DynamicTools.lean)
 
+对含 Client 半部的包，`approval_binding` 把页面收到的审批 ID、保存的会话与插件选择、Web 转发的六个参数和 Host 的激活调用连在一起。页面已有相同插件的在途调用时会复用其 Promise。Host 按请求 ID 取回待处理记录，核对插件、包、模式以及最新运行 ID。人工审批路径在调用激活服务前写入该包授权，勾选未来版本时还会写入插件授权。自动路径在对应待处理记录已经获准时保留两项授权。固定源码的状态条件只在自动路径把状态限制为 starting-host 或 client-pending。Host 新建或复用运行时，成功回执中的运行 ID 等于获准尝试的 ID，包 ID 取自已选定义。浏览器随后凭回执读取源码。已证明 define 成功写入的任意有限历史中，按键查到的定义带有相同 ID。若读取时仍是这次运行，加载器收到的会话、插件、包和运行身份都能追溯到这次审批，名称和代码来自读取当时的包记录。[审批与源码读取定理](HostApproval.lean)
+
+差分从原版模型侧 run 创建请求，经过真实页面编排器、Web 转发函数、Host 方法和请求注册表，比较页面发出的调用、Host 交给激活服务的选择及授权写入，再比较真实 activate 和 startFresh 返回的身份以及 Client 加载器收到的字段。测试宿主提供 RPC 的 Agent 解析、Host 代码加载结果及 Client 加载回调。读取之后的最终结算、传输身份认证和面板直接运行各有独立的证明义务。[审批链差分](host-approval-compare.cjs)
+
 对通过 guardedPlugin 交给 Host 半部的原始 tools 接口，两种标准读取方式均得到同一个工具视图。其自有方法为 register、schemas 和 get。注册时先检查普通记录和动态工具标记，再使用这次 apply 的上下文交给实际工具服务；额外的注册选项不会转交。`live_registration_origin` 给出任意有限调用和释放历史中仍存活的注册所对应的调用位置、上下文和释放令牌。`other_scopes_preserve_slot` 证明其他作用域的直接工具调用保留这个槽位。`lookup_scoped` 将查询成功返回的元数据追溯到该上下文可见的定义。工具实现的身份可以独立更换。这里的作用域是运行插件的 Host 上下文；用户请求的会话归属另由 run 检查。[工具注册与查询](DynamicTools.lean)
 
 LemmaScript 翻译了源码中的标记、方法名、版本模式、审批标志和名称比较。Lean 手工组合了注册表更新、释放和元数据读取。差分执行固定源码的 run、requireGroup、startHostHalf、guardedPlugin 和工具注册表。测试宿主提供插件调度、Agent 和激活回调，并用 Cordis 的 Context.extend 创建子上下文。定理以字符串工具名和描述、正常返回的属性读取为前提。检查器读取工具对象上的标记；它能证明注册时的标记值。参数快照取自 snapshotJsonValue。定理仅覆盖这些直接接口；Node 虚拟机的隔离性及任意注入服务的行为另计。[源码差分](dynamic-tools-compare.cjs) · [运行请求差分](dynamic-run-compare.cjs)

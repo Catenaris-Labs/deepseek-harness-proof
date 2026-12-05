@@ -1063,6 +1063,7 @@ require("./extract-policy-persistence.cjs")({ts,dsh,decl,only,lower,write:s=>fs.
 require("./extract-child-start.cjs")({ts,dsh,decl,only,lower,write:s=>fs.writeFileSync(path.join(out,"ChildStartProgram.ts"),s)});
 require("./extract-preset-switch.cjs")({ts,dsh,decl,only,call,lower,write:s=>fs.writeFileSync(path.join(out,"PresetSwitchProgram.ts"),s)});
 require("./extract-dynamic-tools.cjs")({ts,dsh,decl,only,call,field,lower,write:s=>fs.writeFileSync(path.join(out,"DynamicToolsProgram.ts"),s)});
+require("./extract-host-approval.cjs")({ts,dsh,decl,only,call,field,lower,write:s=>fs.writeFileSync(path.join(out,"HostApprovalProgram.ts"),s)});
 require("./extract-scope-lineage.cjs")({ts,dsh,decl,only,lower,write:s=>fs.writeFileSync(path.join(out,"ScopeLineageProgram.ts"),s)});
 require("./extract-scoped-registration.cjs")({ts,source,dsh,decl,only,call,lower,write:s=>fs.writeFileSync(path.join(out,"ScopedRegistrationProgram.ts"),s)});
 require("./extract-delegation-preset.cjs")({ts,dsh,decl,only,call,lower,pinnedText,dshRoot,write:s=>fs.writeFileSync(path.join(out,"DelegationPresetProgram.ts"),s),fixture:s=>fs.writeFileSync(path.join(out,"delegation-tools.json"),s)});

@@ -6,6 +6,7 @@ const [compiler,dsh,out] = process.argv.slice(2);
 const {file,methods,load,declarations} = require("./source-fixture.cjs")(compiler,dsh);
 const native = require("./pinned-image-module.cjs")(compiler,dsh);
 const {oracle} = require("./oracle.cjs");
+const {chunkTerm}=require("./dsh-block-assembly-compare.cjs");
 
 const fixture=require("./session-format-fixture.cjs")(compiler,dsh);
 const {Session,session,stockProjections,format,zstd}=fixture;
@@ -59,7 +60,7 @@ const think={type:"thinking",thinking:"thought",thinkingSignature:"think.sig",re
 const tool={type:"toolCall",id:"id-1",name:"lookup",arguments:{},namespace:"scope",thoughtSignature:"call.sig"};
 const base=[text,tool,think];
 const defs=["open DshReplayWriter DshWriterSource DshReplayEnvelope DshThinkingPrefix PiBody"];
-const check=oracle(out,"DshWriterObservations","DshReplayWriter",defs);
+const check=oracle(out,"DshWriterObservations","DshBlockAssembly",defs);
 const q=JSON.stringify;
 function lean(v){
   if(v===null)return "Value.null";
@@ -151,6 +152,11 @@ async function observe(options={}){
   const call="journal ."+exit+" "+q(kind)+" "+duplicate+" "+list(asm)+" "+list(part)+" "+head+"Msg "+opt(requested)+" "+request+".digest "+delivered+" "+bad;
   defs.push("private def "+head+"Event := "+call);
   check.observe(head+"Event.isSome",actualMessage);
+  const folded=head+"Fold",ev=head+"FromChunks";
+  defs.push("private def "+folded+" := DshBlockAssembly.consume ["+chunks.map(c=>chunkTerm(c,lean)).join(",")+"]");
+  defs.push("private def "+ev+" := DshBlockAssembly.chunkJournal "+folded+" ."+exit);
+  check.observe(ev+".isSome",actualMessage);
+  check.observe("(("+ev+".map (fun p => (p.1.map jsText,jsText p.2))) == ("+head+"Event.map (fun p => (p.1.map jsText,jsText p.2))))",true);
   const cold=await reopen(h,current.snapshotEvents());
   const finishRow=cold.eventAt(event.seq).data.stream.find(r=>r.type==="chunk"&&r.chunk.type==="finish");
   const logged=finishRow?.chunk.replayState;
@@ -166,7 +172,8 @@ async function observe(options={}){
       const table=new Map(),notices=[],saved=recovered[0],sdk=toPiAssistant(saved,s=>notices.push(s),table);
       const d=table.get(sdk);
       const parse='(fun _ => Value.obj [])', str='(fun v => stringVal v)';
-      const post="(run "+str+" "+parse+" "+lean({provider:sourceProvider,model:sourceModel})+" "+list(saved.content)+" "+raw+")";
+      const row="("+ev+".getD ([],Value.undef))";
+      const post="(run "+str+" "+parse+" "+lean({provider:sourceProvider,model:sourceModel})+" "+row+".1 "+row+".2)";
       check.observe("("+post+".digest == "+opt(d)+")",true);
       check.observe(post+".diagnostic",notices.length>0);
       for(const [i,nextSystem,manual] of [[0,system,false],[1,system+" edited",false],[2,system+" edited",true]]){

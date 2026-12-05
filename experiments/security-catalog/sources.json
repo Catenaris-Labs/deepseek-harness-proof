@@ -69,6 +69,8 @@
   "dsh:packages/core/session/src/fork.ts": "de80ecbf0e6a7961c096a2d7f0304bc6f6c83f897268304e28352357da06bfb0",
   "dsh:packages/core/session/src/index.ts": "8941b4c7a45debf2443b0f937830f806130167e3ef53426833f7225dd5a8bb8f",
   "dsh:packages/core/session/src/repair.ts": "1fc296bd0b4ab1d6f6bc219d6bdbcbc451aaa5b9b6bda572ce88be5777ab2c71",
+  "dsh:packages/core/session/src/surface.ts": "b549e49ed9c0df3607b7e61391cc2d8eaba59ba2410930c83527b9091a8495e5",
+  "dsh:packages/core/session/src/tool-history.ts": "53ae6aebe5ebe9b1eb782f008315db33ff637611093e40fa3529ec3019b56683",
   "dsh:packages/core/session/src/types.ts": "9432683021977131420d05b3896516dd4816a4c63d82b9830bf58a1ed3e77354",
   "dsh:packages/core/tool-executor-native/src/index.ts": "a4a1094d63e6580b6255a05c466d1391ff17156fe3a9debc404e4b057c5a0881",
   "dsh:packages/core/tool-executor-ptc/src/index.ts": "fc9e4ebef9d49b21ee938db0537965f155f4bb7193d0fe253e65fdbdfafc9966",

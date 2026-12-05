@@ -1,3 +1,4 @@
+import ToolRecord
 import RestoreHeader
 import «RestoreCutProgram.types»
 import ApprovalLog
@@ -234,6 +235,7 @@ structure Source where
   diskHeader : RestoreHeader.Input
   persisted : List Json
   inherited : Nat
+  negativeZeroHeaderRefs : List Nat
   remainingPrepareOK : Bool
 
 structure Stage where
@@ -277,7 +279,7 @@ def cold (sid : String) (s : Source) (clock : Json) : Stage :=
     | some closers =>
       let written := {opened with repairAppend := closers}
       let base := s.persisted ++ closers
-      if RestoreHeader.issue sid s.diskHeader != 0 || !s.remainingPrepareOK || !cutAccepted s.diskHeader.seeded s.inherited base then written else
+      if RestoreHeader.issue sid s.diskHeader != 0 || !(s.remainingPrepareOK && ToolRecord.accepted base s.negativeZeroHeaderRefs) || !cutAccepted s.diskHeader.seeded s.inherited base then written else
         let mark := if (base.getLast?.map kind) = some "session/end-seed" then [] else
           [row "session/end-seed" base.length clock (obj [])]
         {written with prepared := some (base ++ mark),suffixAppend := mark,inherited := some s.inherited}
@@ -308,6 +310,7 @@ theorem open_requires_ordinary_target (sid : String) (s : Source) (clock : Json)
 private theorem prepared_facts (sid : String) (s : Source) (clock : Json) (events : List Json)
     (ok : (cold sid s clock).prepared = some events) :
     RestoreHeader.issue sid s.diskHeader = 0 ∧
+    ToolRecord.accepted (s.persisted ++ (cold sid s clock).repairAppend) s.negativeZeroHeaderRefs = true ∧
     cutAccepted s.diskHeader.seeded s.inherited (s.persisted ++ (cold sid s clock).repairAppend) = true ∧
     (cold sid s clock).inherited = some s.inherited ∧
     events = s.persisted ++ (cold sid s clock).repairAppend ++ (cold sid s clock).suffixAppend := by
@@ -317,6 +320,7 @@ private theorem prepared_facts (sid : String) (s : Source) (clock : Json) (event
     | none => simp [cold,deny,hr] at ok
     | some cs =>
       by_cases accepted : RestoreHeader.issue sid s.diskHeader = 0 <;> cases hp : s.remainingPrepareOK <;>
+        cases records : ToolRecord.accepted (s.persisted ++ cs) s.negativeZeroHeaderRefs <;>
         cases hc : cutAccepted s.diskHeader.seeded s.inherited (s.persisted ++ cs) <;> simp_all [cold]
 
 theorem restored_disk_header (sid : String) (s : Source) (clock : Json) (events : List Json)
@@ -331,11 +335,17 @@ theorem bad_header_after_repair (sid : String) (s : Source) (clock : Json) (cs :
   have bad : RestoreHeader.issue sid s.diskHeader ≠ 0 := fun h => invalid ((RestoreHeader.issue_zero_iff ..).mp h)
   simp [cold, ordinary, repaired, bad]
 
+theorem bad_tool_record_after_repair (sid : String) (s : Source) (clock : Json) (cs : List Json)
+    (ordinary : refused sid s = false) (repaired : repair s.persisted = some cs)
+    (bad : ToolRecord.accepted (s.persisted ++ cs) s.negativeZeroHeaderRefs = false) :
+    cold sid s clock = {writeHandle := some sid, repairAppend := cs} := by
+  simp [cold,ordinary,repaired,bad]
+
 theorem restored_history (sid : String) (s : Source) (clock : Json) (events : List Json)
     (ok : (cold sid s clock).prepared = some events) :
     s.diskHeader.id = .text sid ∧ (cold sid s clock).inherited = some s.inherited ∧
     events = s.persisted ++ (cold sid s clock).repairAppend ++ (cold sid s clock).suffixAppend :=
-  ⟨(restored_disk_header _ _ _ _ ok).2.2.2.1, (prepared_facts _ _ _ _ ok).2.2⟩
+  ⟨(restored_disk_header _ _ _ _ ok).2.2.2.1, (prepared_facts _ _ _ _ ok).2.2.2⟩
 
 /-- Publication can only use an inherited prefix admitted on the post-repair history. -/
 theorem restored_cut (sid : String) (s : Source) (clock : Json) (events : List Json)
@@ -344,6 +354,51 @@ theorem restored_cut (sid : String) (s : Source) (clock : Json) (events : List J
     (s.diskHeader.seeded = false → s.inherited = 0) ∧ s.inherited ≤ base.length ∧
     (base[s.inherited]?.any inheritedMarker = true →
       (base.drop (s.inherited+1)).any inheritedMarker = false) :=
-  (cutAccepted_iff ..).mp (prepared_facts _ _ _ _ ok).2.1
+  (cutAccepted_iff ..).mp (prepared_facts _ _ _ _ ok).2.2.1
+
+private theorem suffix_role (sid : String) (s : Source) (clock e : Json)
+    (member : e ∈ (cold sid s clock).suffixAppend) : Pure.trRole (kind e) = "" := by
+  unfold cold at member
+  split at member
+  · simp at member
+  · split at member
+    · simp at member
+    · dsimp only at member
+      split at member
+      · simp at member
+      · dsimp only at member
+        split at member
+        · simp at member
+        · simp at member
+          subst e
+          rfl
+
+/-- Every restored message carrying a tool addition refers to a unique definition
+    in an earlier request header of that same returned history. -/
+theorem restored_tool_declaration (sid : String) (s : Source) (clock : Json) (events : List Json)
+    (ok : (cold sid s clock).prepared = some events) (i : Nat) (e b : Json)
+    (atPos : events[i]? = some e) (surface : Pure.trRole (kind e) ≠ "")
+    (member : b ∈ ToolRecord.additions e) :
+    kind e = "developer/message" ∧ ToolRecord.nonempty b "toolName" = true ∧
+    ToolRecord.own b "tool" = false ∧
+    ∃ ref h d, ToolRecord.headerRef e = some ref ∧ ref < i ∧ s.negativeZeroHeaderRefs.contains i = false ∧
+      events[ref]? = some h ∧ kind h = "request/header" ∧
+      ToolRecord.matching h b = [d] ∧ ToolRecord.selectedDefinition h b = some d ∧ (val d "description").getStr?.isOk = true ∧
+      (val d "parameters").getObj?.isOk = true ∧
+      (ToolRecord.own d "deferLoading" = true → (val d "deferLoading").getBool?.toOption = some true) := by
+  let base := s.persisted ++ (cold sid s clock).repairAppend
+  have shape : events = base ++ (cold sid s clock).suffixAppend := (restored_history _ _ _ _ ok).2.2
+  rw [shape] at atPos
+  by_cases early : i < base.length
+  · rw [List.getElem?_append_left early] at atPos
+    have checked := ToolRecord.checked_at _ _ _ _ (prepared_facts _ _ _ _ ok).2.1 atPos
+    obtain ⟨inside,add⟩ := List.mem_filter.mp member
+    obtain ⟨dev,named,noInline⟩ := ToolRecord.change_requires_developer _ _ _ _ _ checked surface inside (.inl add)
+    obtain ⟨ref,h,d,code,lt,sign,hist,tag,unique,rest⟩ :=
+      ToolRecord.historical_definition _ _ _ _ _ checked dev member
+    refine ⟨dev,named,noInline add,ref,h,d,code,lt,sign,?_,tag,unique,ToolRecord.selected_unique _ _ _ unique,rest⟩
+    simpa only [shape,List.getElem?_append_left (lt_trans lt early)] using hist
+  · rw [List.getElem?_append_right (Nat.le_of_not_gt early)] at atPos
+    exact (surface (suffix_role _ _ _ _ (List.mem_of_getElem? atPos))).elim
 
 end HarnessSecurity.ColdRestore

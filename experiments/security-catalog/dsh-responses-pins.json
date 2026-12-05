@@ -1,0 +1,23 @@
+{
+  "pi": {
+    "utils/text": "95037d5b787075ffb951cdeaf3b93aeb89735d10b31b82e19d2921f505ac2b04",
+    "utils/transcript": "4c772c6691be0c5b4c308a09e3eeaa4d965b59e39652442b3aef0600ffb5fccb",
+    "utils/hash": "7dd6b602e479f30b32d1babeacb1fcb96bd234b13355991caa169013f7885d57",
+    "utils/sanitize-unicode": "77cb844b43f502cc24b25ef284ec5a6f6ac375ac994bcf688275848e1475bc80",
+    "utils/provider-env": "e1f64c60f0fde39a3a649e541d8248a85fdeefe414ff8b4dddf5f1be962d47e6",
+    "utils/provider-retry": "46da2f14c0f5d58164a44c1b2837d8ab7674ded3ae4c732d02ae62c87b39b939",
+    "utils/error-body": "3fbe4d7fdaa35ef2a65bd8d84f83317d774ad49db9403b00ef663a09ce1d454b",
+    "utils/event-stream": "fe0d774b75db25ff0149d4267884bc4fd34db82d53c26843758d0eda2467ce65",
+    "utils/headers": "69a355967b3e735a9b22d46f4cf41b901eb2ce29c2c438b20d46de67668533c7",
+    "utils/pi-user-agent": "03bea94c2f31a42729ab97a9c166655a3654f69dbdac3296ff0a789d76882611",
+    "api/constrained-sampling": "3364d03ce8f7ef17ac336e35a134bf3b3b7582430a3841ac78bbf5ca216010d0",
+    "api/transform-messages": "5654d81fdacdf3f3e9ca9eb89c4dfa71b742b852163ecd49ba38307f876db63e",
+    "api/openai-prompt-cache": "cdb4c30de4e8918994e18556529077ee5d952db0d6960bb299a76f6d8d139d2a",
+    "api/openai-responses-shared": "919b1dbf276ab8805f6ce26bfe389da189711dad8f79354534091d2225e6d25a",
+    "api/simple-options": "9b3cc0ae6daa86fdc050bc0cb0f3f986401e64ccddbde6757183c9f8ad411be2",
+    "models": "5624951d7fa7c436427b28ef6975051b91690e5e6341d84ab89ad3f1e1adc3d8",
+    "api/openai-responses": "abb110a531362658ce21c478a782bcac936ef41e922a80b067f444ccf3c39f7e",
+    "utils/estimate": "b5b606011ab0dce2a5db309dd812c9b8ddd0bbcbc9416de699fb9cd087cc84d6"
+  },
+  "openaiCommonJS": "3cae5570c2aadea2a275e9f98dd1fb9851d4a825c437452ca63ee765415fd3f6"
+}

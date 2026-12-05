@@ -20,6 +20,8 @@
 
 Pi 的推理与重定向对照使用其锁文件中的 OpenAI SDK 7.59.0 和 Undici 8.12.4。安装 Pi 工作区依赖后可直接复查；独立解包时，将 PI_OPENAI_ROOT 和 PI_UNDICI_ROOT 分别指向含 package.json 的包目录。凭据并发刷新对照还使用 proper-lockfile 4.1.2 及其锁定的依赖，可用 PI_LOCKFILE_ROOT 指向已安装的 proper-lockfile 目录。Pi 编辑对照还会读取锁定的 diff 8.0.4，可通过 PI_DIFF_ROOT 指向该包。检查器验证所用实现和建模源码的内容哈希。
 
+DSH 的 Responses 请求体对照使用 DSH 锁文件中的 `@earendil-works/pi-ai@1.3.0` 和 `openai@7.19.0`。安装 DSH 工作区依赖后，检查器从适配器包解析这两个依赖。单独解包时，把 DSH 的 `upstream/patches/@earendil-works__pi-ai@1.3.0.patch` 应用到 pi-ai 包根目录，再把 `DSH_PI_AI_ROOT` 和 `DSH_OPENAI_ROOT` 指向各自含 `package.json` 的目录。检查器校验被加载的 pi-ai 源文件和 OpenAI 包的 CommonJS 实现。对照在本地替换 Fetch 并记录 POST 正文。
+
 HTTP 路由对照还会加载 DSH 锁文件指定的 Zod 4.6.6。已安装 DSH 工作区依赖时脚本从 connection 包解析它。设置写入对照还会从 config-editor 包解析 YAML 2.9.0。单独准备依赖时，可用 DSH_ZOD_ROOT 和 DSH_YAML_ROOT 分别指定这两个包的目录。使用独立的 Typert 环境时，DSH_TYPERT_PROJECT 指向能解析 TypeScript 6.0.3 和生成器依赖（含 @jridgewell/gen-mapping）的项目目录。
 
 ```sh
@@ -71,6 +73,8 @@ Pi 的 SessionManager.createBranchedSession 从叶子沿 parentId 读到根，�
 原生对照从 `Session.fromRestore` 的消息出发，调用固定源码的 `prepareImages`、`prepareFileIds` 和 `serialize`，并在适配器的 Fetch 边界截获 POST 请求体。它覆盖同 ID 不同名称、非 ASCII 字符和孤立代理项、用户与工具结果合并、读取失败、预算超限、Files 回退和扩展处理。定理观察媒体来源和扩展合并前已存在的正文键；扩展字段定理以贡献者返回时的基准对象为输入。附件读取和远端文件 ID 是服务结果，预算规格针对通过配置校验的正整数步长及可精确表示的总量。[源码提取](extract-image-request.cjs) · [原生对照](image-request-compare.cjs)
 
 DSH 的 `llm-pi-ai` 适配器先检查模型是否支持图片、附件服务是否可用。即使所有图片都已标记为省略，这两个检查仍会执行。通过检查后，只读取保留的图片。每个 ID 的首次保留位置决定读取顺序，末次保留位置决定交给附件服务的引用。一次读取返回的 Promise 被拒绝时，后面的读取仍可能已经发起。成功交给 Pi SDK 的用户消息和工具结果中，每个图片块的媒体类型和 Base64 字节都可追溯到对应读取。对照使用实际的会话恢复与适配器，在 `streamSimple` 入口记录消息，附件服务使用测试替身。[Lean 定理](PiImageContext.lean) · [源码提取](extract-pi-image-context.cjs) · [原生对照](pi-image-context-compare.cjs)
+
+在 OpenAI Responses 路由，模型继续计算普通用户消息的 `content` 以及普通和自定义工具结果的 `output` 中的图片项。LemmaScript 翻译工具结果的角色判定、图片项标签、细节级别和数据 URL 构造。Lean 翻译列表遍历、工具结果的图片收集和字段来源。`restored_request_field` 把这些位置中的每次图片出现追溯到恢复后实际选用的附件和返回字节。`sampling_precedence` 描述采样配置中同名 `input` 键的覆盖顺序，`ordinary_input_preserved` 给出构造好的输入保持原值的条件。固定会话、配置、路径解析和本次选中引用的读取结果后，改变其他附件的读取结果，成功或失败、全部投影出的用户消息和工具结果以及常规图片字段均保持相同。参见 `unselected_replies_private` 和 `unselected_wire_private`。图片定理针对常规编码分支。助理回放携带的原始 JSON、外部回调改写正文和传输观察器改写 JSON 都在这条定理的范围之外。原生对照把 DSH 产生的上下文交给固定版 provider，并在 OpenAI 客户端的 Fetch 入口读取正文。[模型与定理](DshResponsesImages.lean) · [固定版本与 HTTP 对照](dsh-responses-wire.cjs)
 
 普通会话的冷恢复沿请求 ID 打开写句柄。模型先检查观察到的会话 ID、工作目录、投影是否就绪，以及观察或已发布的会话是否由子 agent 管理。准备成功时，磁盘头也必须匹配目标 ID。固定该会话的输入、服务结果和时钟，改变其他会话的内容不会改变打开的句柄、追加记录或准备出的历史。[冷恢复定理](ColdRestore.lean)
 

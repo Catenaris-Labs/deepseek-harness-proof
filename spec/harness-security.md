@@ -104,7 +104,9 @@ Lean 定理 `stock_wire_origin` 从 Messages 请求中某个附件的文件 ID �
 
 对于已恢复会话，`restored_file_credential` 进一步说明哪些图片能使用这条索引。成功构造的 DeepSeek Messages 请求中，每个 Files 图片块都对应一个保留的附件引用、一个请求版本，以及本次凭据范围内的文件记录。会话中已经省略的图片位置只产生文本；同 ID 的另一个保留位置仍可使用该文件。占位文本可以包含附件名和只读路径。原生对照在适配器 Fetch 入口读取序列化的请求体。[恢复、附件读取和序列化定理](../experiments/security-catalog/ImageRequest.lean)
 
-DSH 通过 `llm-pi-ai` 发送时，`restored_dispatch` 将 Pi SDK 收到的用户消息及工具结果里的每个图片块追溯到恢复后保留的附件引用。同一 ID 只读取一次，使用最后一个保留引用，块中的媒体类型和字节来自该次读取。若没有保留引用，成功转换的这些消息中图片块数为零。这一结论覆盖到 DSH 调用 `streamSimple`，SDK 随后的网络编码仍要单独验证。[模型与定理](../experiments/security-catalog/PiImageContext.lean)
+DSH 通过 `llm-pi-ai` 发送时，`restored_dispatch` 将 Pi SDK 收到的用户消息及工具结果里的每个图片块追溯到恢复后保留的附件引用。同一 ID 只读取一次，使用最后一个保留引用，块中的媒体类型和字节来自该次读取。若没有保留引用，成功转换的这些消息中图片块数为零。这一结论覆盖到 DSH 调用 `streamSimple`。[模型与定理](../experiments/security-catalog/PiImageContext.lean)
+
+对于 OpenAI Responses，`restored_request_field` 进一步把用户和工具结果编码器产生的每个 `input_image` 项追溯到附件读取，给出包含媒体类型和 Base64 字节的完整数据 URL。对于选中的用户和工具结果图片，编码保持顺序和重复次数。固定路径解析等其他输入，只改变未选中引用的附件服务响应，转换成败及投影出的用户消息、工具结果和图片字段都相同。常规请求还需满足采样配置保留构造好的 `input`，后续没有回调或编码观察器改写这些字段。固定版本对照已核对到本地 Fetch 收到的 POST 正文。该定理尚未覆盖助理的原始回放项及其他 provider 协议。[Responses 图片字段与采样定理](../experiments/security-catalog/DshResponsesImages.lean)
 
 ### DSH 上传索引写到哪一步，重启才能读到（D1、D3）
 

@@ -1112,3 +1112,17 @@ fs.writeFileSync(path.join(out,"SeedEventProgram.ts"),require("./extract-seed-ev
 fs.writeFileSync(path.join(out,"RestoreHeaderProgram.ts"),require("./extract-restore-header.cjs")({dsh,ts,decl}));
 fs.writeFileSync(path.join(out,"RestoreCutProgram.ts"),require("./extract-restore-cut.cjs")({dsh,ts,decl,only}));
 fs.writeFileSync(path.join(out,"RelayReplayProgram.ts"),require("./extract-relay-replay.cjs")({dsh,ts,decl,only}));
+
+const projectEdit = decl(sessions,"projectContextEntry");
+const keepOriginal = only(projectEdit,n => ts.isIfStatement(n) && n.expression.getText().includes('message.role !== "user"'));
+const contentShape = only(projectEdit,ts.isConditionalExpression);
+const keptMessage = only(only(sessions,n => ts.isFunctionDeclaration(n) && n.name?.text === "buildContextEntries"),n => ts.isIfStatement(n) && n.expression.getText().includes("foundFirstKept &&"));
+const projectionGuard = (name,params,condition,bindings) =>
+  "function "+name+"("+params+"): boolean { return "+lower(condition,bindings)+"; }";
+fs.writeFileSync(path.join(out,"PiContextProgram.ts"),[
+  projectionGuard("pcOriginal","role: string",keepOriginal.expression,{"message.role":"role"}),
+  projectionGuard("pcWrapText","role: string,text: boolean",contentShape.condition,{"message.role":"role",'typeof replacement.content === "string"':"text"}),
+  projectionGuard("pcKeep","found: boolean,tag: string,role: string",keptMessage.expression,
+    {"foundFirstKept":"found","entry.message.role":"role","entry.type":"tag"})
+].join("\n")+"\n");
+pinnedText("pi:packages/coding-agent/src/core/messages.ts");

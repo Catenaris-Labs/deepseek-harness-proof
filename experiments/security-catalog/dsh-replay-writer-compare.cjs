@@ -22,39 +22,6 @@ const Disk=methods(file("session/session-persistence-jsonl/src/index.ts"),
   {...format,...zstd,...fs,dirname:path.dirname,randomBytes});
 const {installCheckpoint}=require("./waterfall-fixture.cjs")(compiler,dsh);
 
-// Run the installed policy before reaching the recording tool. The flush adapter
-// persists this one fixture-owned session through the stock POSIX JSONL backend.
-async function checkpointFixture(header,current,agentSession,web,failListener,compression){
-  const root=await fs.mkdtemp(path.join(out,"sdk-checkpoint-"));
-  const disk=Object.assign(new Disk(),{root,compression,coldLogMemo:new Map(),tracker:{materialized(){}},
-    ensureRootEncoding:async()=>{},rejectExistingLog:async()=>{},rejectOppositeArtifact:async()=>{}});
-  const hooks=new Map(),checks=[];
-  let cursor=0;
-  installCheckpoint({on:(name,fn)=>hooks.set(name,fn),sessions:{flush:async session=>{
-    assert.equal(session,agentSession);
-    const rows=current.snapshotEvents();
-    const before=cursor;
-    assert.ok(before<rows.length);
-    await disk.persistBatch(header,rows.slice(before),before>0,0);
-    const cold=await reader(root,compression).readStoredLog(format.logPath(root,header.cwd,header.id,compression),header.id);
-    assert.deepEqual(cold.events,rows);
-    checkpointReads++;
-    checks.at(-1).synced=cold.events;
-    checks.at(-1).before=before;
-    cursor=rows.length;
-    if(failListener)throw Error("fixture flush listener failed after JSONL sync");
-  }}});
-  web.checkpoint=(exec,next)=>{
-    const visit={id:exec.callId,name:exec.name,args:exec.arguments};
-    checks.push(visit);
-    return hooks.get("tools/execute")(exec,()=>{
-      assert.ok(visit.synced);
-      visit.passed=true;
-      return next();
-    });
-  };
-  return {checks,close:()=>fs.rm(root,{recursive:true,force:true})};
-}
 async function reopen(header,rows){
   const root=await fs.mkdtemp(path.join(out,"writer-journal-"));
   const compression=histories%2===0?"none":"zstd";
@@ -74,6 +41,7 @@ class LlmError extends Error {
   static fromFailure(f){return new LlmError(f.message,f.code);}
 }
 const util=native("util/values/src/index.ts","deepFreeze,snapshotJsonValue,assertNever");
+const checkpointFixture=require("./sdk-journal-fixture.cjs")({file,methods,load,declarations,fixture,Disk,reader,installCheckpoint,util,out});
 const brandString=s=>s;
 const {createAssistantMessage,createToolResultMessage}=native("llm/llm/src/message.ts","createAssistantMessage,createToolResultMessage",{...util,brandString,randomUUID});
 const {BlockAssembler}=native("llm/llm/src/assembler.ts","BlockAssembler",{...util,brandString,createAssistantMessage});
@@ -101,7 +69,7 @@ const think={type:"thinking",thinking:"thought",thinkingSignature:"think.sig",re
 const tool={type:"toolCall",id:"id-1",name:"lookup",arguments:{},namespace:"scope",thoughtSignature:"call.sig"};
 const base=[text,tool,think];
 const defs=["open DshSdkDispatch DshReplayWriter DshWriterSource DshReplayEnvelope DshThinkingPrefix PiBody"];
-const check=oracle(out,"DshWriterObservations","DshLiveApproval",defs);
+const check=oracle(out,"DshWriterObservations","SdkJournal",defs);
 const q=JSON.stringify;
 function lean(v){
   if(v===null)return "Value.null";
@@ -150,10 +118,17 @@ async function observe(options={}){
   const abort=new AbortController(), id="writer-"+histories;
   const h={id,cwd:"/fixture",createdAt:0,isSeeded:false,version:session.SESSION_FORMAT_VERSION};
   const open=seed=>Session.fromRestore(id,seed,h,0,"detached",stockProjections);
-  const current=open([]),records=[],chunks=[],executions=[],prepared=[],bodies=[];
+  const current=options.replies ? Session.create(id,undefined,h,0,stockProjections) : open([]);
+  const records=[],chunks=[],executions=[],prepared=[],bodies=[];
+  const web=options.replies && await approvalFor(options.replies,options.reuseID,options.guardID);
+  const checkpoint=web && await checkpointFixture(h,current,web,options.failListener,histories%2?"zstd":"none",options.noWriter);
   current.append("turn/start",{turn:1});
   current.append("step/start",{turn:1,step:1});
-  const web=options.replies && await approvalFor(options.replies,options.reuseID,options.guardID);
+  const append=current.append.bind(current);
+  current.append=(...args)=>{
+    if(options.appendFails && args[0]==="assistant/message")throw Error("append fixture");
+    const e=append(...args);records.push(e);return e;
+  };
   const observedEvents=[];
   async function* sourceEvents(){
     yield* streamBlocks(bs,bad,options.openRaw,options.extraClose);
@@ -163,7 +138,7 @@ async function observe(options={}){
   }
   async function* events(){for await(const e of sourceEvents()){observedEvents.push(e);yield e;}}
   const agent=Object.assign(new Agent(),{phase:{kind:"running",turn:1,step:1,abort},assistantAttemptCounter:0,assistantStreamRevision:0,
-    session:{id,surface:current.surface,append(...args){if(options.appendFails && args[0]==="assistant/message")throw Error("append fixture");const event=current.append(...args);records.push(event);return event;}},
+    session:current,
     prepareRequest:()=>({config:{},preparedCall:{toolUpdate:"native",stream:()=>toStreamChunks(events(),undefined,abort.signal,requested,sent.digest)}}),
     loopCtx:{systemPrompt:{refreshContext:()=>({})},agentLoop:{config:{maxParallelToolCalls:{get:()=>{if(options.limitFails)throw Error("limit fixture");return 1;}}}},
       tools:capture(executions,prepared,bodies,web)},runtimeContext:{project:()=>undefined},systemPrompt:{project:()=>[]},
@@ -171,9 +146,8 @@ async function observe(options={}){
       if(frame.type==="end" && options.endFails)throw Error("end fixture");
       if(frame.type==="chunk"){chunks.push(frame.chunk);if(cancel==="after"&&frame.chunk.type==="finish")abort.abort();}
     }}});
-  const checkpoint=web && await checkpointFixture(h,current,agent.session,web,options.failListener,histories%2?"zstd":"none");
   let error;
-  try{await agent.step({messages:[],assembly:{tools:[]},selection:{}},new Map());}catch(e){error=e;}finally{if(checkpoint)await checkpoint.close();if(web)await web.close();}
+  try{await agent.step({messages:[],assembly:{tools:[]},selection:{}},new Map());}catch(e){error=e;}finally{if(checkpoint){checkpointReads+=checkpoint.reads;await checkpoint.close();}if(web)await web.close();}
   if(options.appendFails)assert.equal(error?.message,"append fixture");
   if(options.endFails)assert.equal(error?.message,"end fixture");
   if(options.limitFails)assert.equal(error?.message,"limit fixture");
@@ -292,7 +266,7 @@ async function observe(options={}){
       check.observe("("+ticket+".map (fun x => ("+view+") x.2)).toArray",checkpoint.checks.filter(v=>v.id===cid).map(v=>[v.id,v.name,q(v.args)]));
       const visit=checkpoint.checks.find(v=>v.id===cid);
       if(visit){
-        const rows=visit.synced;
+        const rows=visit.rows;
         const auditId=audits[i].data.id;
         const ask=rows.findIndex(e=>e.type==="approval/asked" && e.data.id===auditId);
         const decision=rows.findIndex(e=>e.type==="approval/decided" && e.data.id===auditId);
@@ -302,18 +276,35 @@ async function observe(options={}){
         const json=v=>"((Lean.Json.parse "+q(JSON.stringify(v))+").toOption.getD .null)";
         const array=rows=>"["+rows.map(json).join(",")+"]";
         const publications=rows=>rows.map(v=>".publish "+json(v));
-        const actions=[...publications(rows.slice(decision+1)),".beginWrite",".finishWrite "+(visit.before>0)+" (fun _ => .ok)"];
+        const actions=publications(rows.slice(decision+1));
+        if(!options.noWriter)actions.push(".beginWrite",".finishWrite "+(visit.before>0)+" (fun _ => .ok)");
         const window=head+"Window"+i;
-        defs.push("private def "+window+" : DshLiveApproval.AuditWindow := { writer := { buffered := "+array(rows.slice(visit.before,ask))+
+        defs.push("private def "+window+" : DshLiveApproval.AuditWindow := { writer := { ack := "+array(visit.synced.slice(0,visit.before))+", buffered := "+array(options.noWriter?[]:rows.slice(visit.before,ask))+
           " }, log := "+array(rows.slice(0,ask))+", between := ["+publications(rows.slice(ask+1,decision)).join(",")+
           "], afterDecision := ["+actions.join(",")+"], auditId := "+q(auditId)+', reason := some "fixture", askedTime := '+
           json(rows[ask].time)+", decidedTime := "+json(rows[decision].time)+", openTurn := true, askedOK := true, decidedOK := true, "+
           "listeners := [.jsonl true .ok .ok"+(options.failListener?", .other .failed":"")+"], live := true, abortedAtCheckpoint := false }");
         const qst=' ⟨true,true,"ask",false,false,false,""⟩ ⟨true,false,false,false,false,false,true,false,true⟩';
-        check.observe("((DshLiveApproval.checkpointEntries "+window+qst+" "+ticket+").map (fun x => ("+view+") x.2)).toArray",
+        const routing=head+"Route"+i,sid=q(id),store=head+"Store"+i;
+        defs.push("private def "+store+" : SessionRegistry.Registry := "+
+          "(SessionRegistry.enter ⟨fun _ => none,fun _ => none⟩ ⟨0,"+sid+",[]⟩ 0).getD ⟨fun _ => none,fun _ => none⟩",
+          "private def "+routing+" : SdkJournal.Routing := "+
+          "{ sessions := "+store+", session := ⟨0,"+sid+",[]⟩, backend := fun _ => .free, prior := [.registry "+sid+
+          (options.noWriter?" .claim":' .create,.registry '+sid+' (.adopt "write" 0)')+"], states := fun _ => "+window+
+          ".writer, other := "+(options.failListener?"[.failed]":"[]")+", drain := .ok, handleFlush := .ok }");
+        check.observe("SdkJournal.live "+store+" ⟨1,"+sid+",[]⟩",false);
+        check.observe("((SdkJournal.handle "+routing+").toList.toArray : Array Nat)",options.noWriter?[]:[0]);
+        check.observe("((DshLiveApproval.checkpointEntries (SdkJournal.window "+routing+" "+window+")"+qst+" "+ticket+
+          ").map (fun x => ("+view+") x.2)).toArray",
           bodies.filter(([id])=>id===cid).map(([id,n,v])=>[id,n,q(v)]));
-        check.observe("("+ticket+".map (fun x => (Checkpoint.receipts "+window+".writer (DshLiveApproval.writerScript "+window+
-          " x.2"+qst+")).flatMap Checkpoint.Receipt.rows)) == ["+array(rows.slice(visit.before))+"]",true);
+        check.observe("("+ticket+".map (fun x => SdkJournal.acknowledged "+routing+" "+window+" x.2"+qst+")) == ["+
+          array(visit.synced.slice(visit.before))+"]",true);
+        if(visit.synced.length){
+          const recovered="("+ticket+".map (fun x => "+window+".writer.ack ++ SdkJournal.acknowledged "+routing+" "+window+" x.2"+qst+"))";
+          for(const index of [ask,decision]){
+            check.observe("("+recovered+".map (fun rs => rs["+index+"]?)) == [some "+json(visit.synced[index])+"]",true);
+          }
+        }
         assert.equal(Boolean(visit.passed),bodies.some(([id])=>id===cid));
       }
       assert.equal(audits[i].data.id,"audit-"+(i+1));
@@ -374,6 +365,7 @@ async function main(){
   const afterCancel=[close(0),{tag:"cancel"},open(3,"client-0"),[3,"self","allowed-once"]];
   for(const options of [{bs:[tool],replies:[reconnect],outcomes:["allowed-once"]},
     {bs:[tool],replies:[reconnect],failListener:true,outcomes:["allowed-once"]},
+    {bs:[tool],replies:[reconnect],noWriter:true,outcomes:["allowed-once"]},
     {bs:pair,reuseID:true,replies:[first,first],outcomes:["allowed-once","allowed-once"]},
     {bs:[tool],replies:[afterNext],outcomes:["allowed-once"]},
     {bs:[tool],replies:[afterLastNext],outcomes:["unavailable"]},{bs:[tool],replies:[afterCancel],outcomes:["unavailable"]},

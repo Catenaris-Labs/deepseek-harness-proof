@@ -238,7 +238,7 @@ private theorem table_on_writer (t : Table) (sid : String) (h : Nat) (ops : List
   | nil => rfl
   | cons x xs ih => cases x <;> simpa [tableAfter,onWriter,advance] using ih
 
-private theorem projection_on_writer (t : Table) (sid : String) (h : Nat) (ops : List (DiskAction α))
+theorem projection_on_writer (t : Table) (sid : String) (h : Nat) (ops : List (DiskAction α))
     (bound : writer (t sid) = some h) : diskTrace h t (ops.map (onWriter sid h)) = ops := by
   induction ops with
   | nil => rfl

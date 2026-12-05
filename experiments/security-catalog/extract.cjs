@@ -1142,3 +1142,6 @@ fs.writeFileSync(path.join(out,"PiDiskProgram.ts"),[
 require("./extract-pi-context-secrecy.cjs")({ts,pi,decl,only,
   program:s=>fs.writeFileSync(path.join(out,"PiSecrecyProgram.ts"),s),
   layout:s=>fs.writeFileSync(path.join(out,"PiContextText.lean"),s)});
+
+require("./extract-pi-trigger.cjs")({ts,pi,decl,only,lower,
+  write:s=>fs.writeFileSync(path.join(out,"PiTriggerProgram.ts"),s)});

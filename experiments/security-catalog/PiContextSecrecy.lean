@@ -393,7 +393,7 @@ private theorem private_edit (m n : Json) (x : Hidden m) (y : Hidden n) (e : Opt
     cases eq : val edit "replacement" <;>
       simp [applyEdit,eq,hm,hn,Pure.pcOriginal] <;> exact Or.inr ⟨x,y⟩
 
-private theorem projected_rows (millis : String → Json) {a b : List Json} (h : Aligned a b) :
+theorem projected_rows (millis : String → Json) {a b : List Json} (h : List.Forall₂ StoredPair a b) :
     List.Forall₂ ProjectedPair (projectPath millis a).entries (projectPath millis b).entries := by
   have retained := retained_aligned h
   let one := fun (rows : List Json) (p : Json × Nat) =>

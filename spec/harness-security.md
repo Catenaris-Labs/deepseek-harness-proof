@@ -110,6 +110,10 @@ DSH 通过 `llm-pi-ai` 发送时，`restored_dispatch` 将 Pi SDK 收到的用�
 
 对固定 pi-ai 目录中原生使用 OpenAI Responses 的 132 个聊天模型，`stock_input_preserved` 消除了上一条里的两项配置前提。在默认解析路径上，DSH 及 provider 传给协议的选项不提供 `onPayload` 或请求级 `samplingParams`。7 个 provider 的这些模型在常规采样字段和各思考级别中也都没有 `input` 覆盖项。因此编码器构造的整个 `input` 在交给 OpenAI 客户端前保留原值。这不涉及安装外部编码观察器的部署。[默认路由输入保持定理](../experiments/security-catalog/DshResponsesOptions.lean)
 
+### DSH 在什么条件下重放已签思考（D2、D3）
+
+对 Anthropic Messages 请求，已签思考块能从同协议助理消息进入下一次 SDK 上下文，当且仅当该消息记录的摘要等于实际发送前缀的摘要，或该消息处在手动思考模式允许保留的位置。这个位置是历史末尾连续工具结果之前的助理消息。没有落入例外时，缺少摘要也会触发过滤。过滤只移除带签名或标记为 `redacted` 的思考块，其余块保留顺序。两份历史在某个需过滤的位置只改动被丢弃的字段，给定相同前缀、相同保留位置及后续输入，剩余请求的发送内容和最终摘要相同。这里检查的是 DSH 交给 Pi 的上下文；provider 对签名的验证及其他协议对回放数据的处理仍需单独核对。[精确保留条件和过滤后的隔离](../experiments/security-catalog/DshThinkingPrefix.lean)
+
 ### DSH 上传索引写到哪一步，重启才能读到（D1、D3）
 
 DSH 在目标索引旁创建一个仅所有者可读写的临时文件，把完整 JSON 写进去，然后用同目录的 `rename` 替换目标。读索引只打开目标路径。进程在第一次写入的重命名前退出，另一个进程会读到空索引；替换已有索引时则保留旧记录。一次成功的重命名使新索引对随后打开目标的进程可见。外层函数还要释放文件锁才会成功返回，因此解锁报错或进程退出时，新记录可能已经可读。碰到已有可复用记录的重复提交，以及没有匹配记录的清理，都可以成功返回而无需替换目标文件。[DSH 原子写入](../upstream/packages/util/atomic-write/src/index.ts) · [索引的提交和清理](../upstream/packages/llm/llm-deepseek/src/upload-index.ts)

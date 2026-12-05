@@ -44,6 +44,7 @@ module.exports=function extract(compiler,pi,out){
   const http=call(radius,"fetch"), init=http.arguments[1], obj=(n,k)=>n.properties.find(p=>(p.name.text??p.name.getText())===k);
   assert.equal(http.arguments[0].getText(),"url");
   assert.equal(obj(init,"body").getText(),"body");
+  assert.deepEqual(init.properties.map(p=>p.name.text),["method","headers","body","signal"]);
   const headers=obj(init,"headers").initializer;
   assert.equal(obj(headers,"Authorization").initializer.templateSpans[0].expression.getText(),"token");
   assert.deepEqual(args(call(headers,"String")),["body.byteLength"]);
@@ -56,6 +57,10 @@ module.exports=function extract(compiler,pi,out){
   const base=decl(tree("ai/src/providers/radius-config"),"DEFAULT_RADIUS_GATEWAY").initializer.text;
   const endpoint=new URL(decl(radius,"url").initializer.arguments[0].text,base);
   for(const [k,v] of query)endpoint.searchParams.set(k,v);
+  const target={scheme:endpoint.protocol,host:endpoint.hostname,port:endpoint.port,pathQuery:endpoint.pathname+endpoint.search};
+  fs.writeFileSync(path.join(out,"PiShareTransportData.lean"),["namespace HarnessSecurity.PiShareTransportData",
+    ...Object.entries(target).map(([name,value])=>"def "+name+" := "+quote(value)),
+    "end HarnessSecurity.PiShareTransportData"].join("\n")+"\n");
   const spawn=call(gist,"spawn"), cli=spawn.arguments[0].text, argv=spawn.arguments[1].elements;
   assert.equal(argv.at(-1).getText(),"tmpFile");
   assert.deepEqual(args(call(share,"spawnSync")).slice(0,2),['"gh"','["auth", "status"]']);

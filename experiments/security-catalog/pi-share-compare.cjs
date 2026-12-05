@@ -55,7 +55,7 @@ async function scenario(o,i){
   const sm=Object.assign(new Mgr(),{fileEntries:[...initial],byId:new Map(),labelsById:new Map(),
     labelTimestampsById:new Map(),cwd:"/cwd",sessionId:"live",sessionFile:filePath});
   sm._buildIndex();sm.leafId=leaf;
-  const a=o.key?{apiKey:o.alternate?"second-fixture-token":"fixture-token",headers:{Authorization:"Bearer secondary"}}:
+  const a=o.key?{apiKey:o.authValue??(o.alternate?"second-fixture-token":"fixture-token"),headers:{Authorization:"Bearer secondary"}}:
     o.header?{headers:{AUTHORIZATION:"BearER   header-value"}}:{};
   const settings=Object.assign(new Settings(),{settings:o.destination?{sessionShareDestination:o.destination}:{}});
   const tool={name:"read",description:"reader",parameters:{type:"object"},privateField:"omitted"};
@@ -76,10 +76,10 @@ async function scenario(o,i){
         readback=fs.readFileSync(p);return readback;},rmSync:(p,options)=>{assert.equal(p,dir);removed=true;fs.rmSync(p,options);}},
     exportSessionToJsonl:(s,p,tail)=>{if(o.exportFail)throw Error("fixture export");exportSessionToJsonl(s,p,tail);
       packet=fs.readFileSync(p,"utf8").trimEnd().split("\n").map(JSON.parse);
-      if(o.replace)fs.writeFileSync(p,"different bytes");
+      if(o.replace!==undefined)fs.writeFileSync(p,o.replace===true?"different bytes":o.replace);
       if(o.late)sm.fileEntries.push(msg("late","a","arrived after JSONL export"));},
     BorderedLoader:Loader,hyperlink:(label)=>label,getShareViewerUrl:id=>"viewer/"+id,
-    fetch:async(u,init)=>{assert.ok(!post);post={url:u.href,...init};if(o.postFail)throw Error("fixture fetch");
+    fetch:async(u,init)=>{assert.ok(!post);post={url:u.href,...init};if(o.fetch)return o.fetch(u,init);if(o.postFail)throw Error("fixture fetch");
       if(o.cancel)cancel();return {ok:!o.httpFail,status:400,statusText:"fixture status",json:async()=>{
         if(o.badJson)throw Error("fixture JSON");return o.httpFail?{error:"fixture failure"}:{artifact:{canonical_url:"fixture-url"}};}};},
     spawnSync:(cmd,argv)=>{ghChecks++;assert.deepEqual([cmd,argv],["gh",["auth","status"]]);
@@ -144,6 +144,8 @@ async function main(){
   assert.deepEqual(first.post,rotated.post);
   assert.notEqual(first.headers.Authorization,rotated.headers.Authorization);
   assert.deepEqual({...first.headers,Authorization:""}, {...rotated.headers,Authorization:""});
+  let next=opts.length;
+  await require("./pi-share-transport-compare.cjs")(compiler,pi,out,(authValue,fetch,replace)=>scenario({key:true,authValue,fetch,replace},next++));
   fs.writeFileSync(path.join(out,"PiShareObservations.lean"),defs.join("\n")+"\n");
   console.log("Pi /share credential and handoff observations:",count);
 }

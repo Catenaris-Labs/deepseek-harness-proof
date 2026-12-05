@@ -3,9 +3,12 @@
 const assert=require("node:assert/strict"),fs=require("node:fs/promises"),path=require("node:path");
 const {randomBytes}=require("node:crypto");
 module.exports=function fixture(compiler,dsh,out) {
+  const {execFileSync}=require("node:child_process");
   const {file,methods,load}=require("./source-fixture.cjs")(compiler,dsh);
   const {oracle,literal}=require("./oracle.cjs");
-  const {format,zstd}=require("./session-format-fixture.cjs")(compiler,dsh);
+  const fixture=require("./session-format-fixture.cjs")(compiler,dsh);
+  const {format,zstd,Session}=fixture;
+  const makeReader=require("./cold-reader-fixture.cjs")(compiler,dsh,fixture);
   const storage=file("session/session-persistence-jsonl/src/index.ts");
   const inboxSource=file("core/agent-loop/src/inbox.ts");
   const Inbox=methods(inboxSource,["splice","mutate"]);
@@ -24,6 +27,11 @@ module.exports=function fixture(compiler,dsh,out) {
     'private def view (e : Row) := #[e.owner,toString e.seq,e.tag,e.lane,toString e.start,e.messageId,e.kind,e.form,e.sender,e.reason,e.valueText.getD "absent"]',
     'private def afterIO (s : State Row) (ops : List (DiskAction Row)) := (ops.flatMap lowerDisk).foldl step s'];
   const check=oracle(out,"NoticeJournalObservations","NoticeJournal",defs);
+  const coldDefs=["open NoticeRecovery LogScan", "set_option maxRecDepth 16000", "set_option maxHeartbeats 2000000",
+    "private def bytes (s : String) : Bytes := s.toUTF8.data.toList",
+    `private def decode (lines : Array String) (p : Prefix Nat) (b : Bytes) : LogScan.Row Nat :=
+      if (lines[p.events.length]?).any (fun l => bytes l == b) then .good "agent/inbox/spliced" p.events.length else .badJson`];
+  const reads=oracle(out,"NoticeRecoveryObservations","NoticeRecovery",coldDefs);
   let serial=0;
   async function run(c,session,store,writer) {
     const root=await fs.mkdtemp(path.join(out,"notice-journal-"));
@@ -81,6 +89,37 @@ module.exports=function fixture(compiler,dsh,out) {
         const result=scanner.finish();
         assert.equal(result.meta.id,session.id);
         assert.equal(result.committedBytes,bytes.length);
+        const stored=await makeReader(output,c.compression).readStoredLog(dest,session.id);
+        assert.deepEqual(stored.events,result.events);
+        const restored=Session.fromRestore(session.id,stored.events,stored.meta,stored.inheritedEventCount,stored.eventState);
+        assert.deepEqual(restored.log.slice(0,stored.events.length),stored.events);
+        const lines=session.log.slice(0,writer.state.cursor).map(format.eventLine);
+        const name="snapshot"+serial++;
+        const body=bytes.subarray(cut).toString("utf8");
+        // Split across the first JSON record to exercise byte framing independently of lines.
+        const split=body.indexOf("{")+1;
+        const text=s=>JSON.stringify(s);
+        coldDefs.push("private def "+name+" := [bytes "+text(body.slice(0,split))+",bytes "+text(body.slice(split))+"]");
+        const model=(id,route,resolved)=>"(cold "+(c.compression==="zstd")+" "+literal(id)+' "parent" '+literal(route)+
+          ' "canonical" '+resolved+" (fun _ => some "+name+") [] "+cut+" 0 (decode "+literal(lines)+") (fun _ => true))";
+        reads.observe("("+model("parent","canonical","none")+".map List.toArray).toList.toArray",
+          [stored.events.map(e=>e.seq)]);
+        if (!failSync && stored.events.length>1) {
+          // Each lookup opens a fresh backend; no prior read can satisfy it from the memo.
+          const fresh=execFileSync(process.execPath,[require.resolve("./log-scan-compare.cjs"),compiler,dsh,out,
+            "--cold-read",output,dest,session.id,c.compression,"restored-prefix"],{encoding:"utf8"});
+          assert.deepEqual(JSON.parse(fresh),stored.events);
+          const alias=path.dirname(dest)+"/./"+path.basename(dest),copy=path.join(output,"copy");
+          await fs.copyFile(dest,copy);
+          for (const [id,p,route,resolve] of [["parent",alias,"alias",'(some ("same","same"))'],
+            ["parent",copy,"other",'(some ("copy","same"))'],["other",dest,"canonical","none"]]) {
+            let reopened;
+            try {reopened=await makeReader(output,c.compression).readStoredLog(p,id);}
+            catch (err) {assert.match(err.message,/does not match header id|and cwd identify/);}
+            reads.observe("("+model(id,route,resolve)+".map List.toArray).toList.toArray",
+              reopened ? [reopened.events.map(e=>e.seq)] : []);
+          }
+        }
         return result.events;
       }
       async function submit(cfg) {
@@ -111,6 +150,7 @@ module.exports=function fixture(compiler,dsh,out) {
         state=next;
         check.observe("("+state+".buffered.map view).toArray",writer.buffered.map(projected));
       }
+      let priorBytes=Buffer.alloc(0),priorCursor=0;
       async function flush(materialized,fail) {
         failSync=fail;
         if(fail) await assert.rejects(store.flush(session)); else await store.flush(session);
@@ -118,6 +158,18 @@ module.exports=function fixture(compiler,dsh,out) {
         defs.push("private def "+model+" := afterIO "+state+" [.beginWrite,.finishWrite "+materialized+
           (fail?' (fun op => if op = "file-sync" then .failed else .ok)':' (fun _ => .ok)')+"]");
         state=model;
+        const bytes=await fs.readFile(dest);
+        if(fail) {
+          assert.deepEqual(bytes,priorBytes);
+          assert.equal(writer.state.cursor,priorCursor);
+        } else {
+          const batch=session.log.slice(priorCursor,writer.state.cursor);
+          const header=materialized ? priorBytes : Buffer.from(await writer.storage.encodeMaterialization(writer.header,0,[]));
+          const suffix=Buffer.from(await writer.storage.encodeEventBatch(batch));
+          assert.deepEqual(bytes,Buffer.concat([header,suffix]));
+          priorBytes=bytes;
+          priorCursor=writer.state.cursor;
+        }
         const events=await cold();
         assert.deepEqual(events,session.log.slice(0,writer.state.cursor));
         check.observe("("+state+".ack.map view).toArray",events.map(projected));
@@ -141,5 +193,5 @@ module.exports=function fixture(compiler,dsh,out) {
       await flush(true,true);await flush(true,false);
     } finally {await fs.rm(root,{recursive:true,force:true});}
   }
-  return {run,write:()=>check.write()};
+  return {run,write:()=>check.write(),writeRecovery:()=>reads.write()};
 };

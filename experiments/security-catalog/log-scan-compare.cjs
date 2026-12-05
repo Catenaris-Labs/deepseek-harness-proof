@@ -1,8 +1,8 @@
 const fs=require("node:fs/promises"), path=require("node:path"), assert=require("node:assert/strict");
-const {scheduler}=require("node:timers/promises");
 const [compiler,dsh,out]=process.argv.slice(2);
-const {file,methods,load,declarations}=require("./source-fixture.cjs")(compiler,dsh);
-const {format,zstd,Session,session,adoptSessionEvent,errors}=require("./session-format-fixture.cjs")(compiler,dsh);
+const {file,methods}=require("./source-fixture.cjs")(compiler,dsh);
+const fixture=require("./session-format-fixture.cjs")(compiler,dsh);
+const {format,zstd,Session,session}=fixture;
 const {oracle,literal:L}=require("./oracle.cjs");
 const defs=["open LogScan PromptHistory","set_option maxRecDepth 10000","set_option maxHeartbeats 800000",
   'private def bs (s : String) : Bytes := s.toUTF8.data.toList',
@@ -10,17 +10,7 @@ const defs=["open LogScan PromptHistory","set_option maxRecDepth 10000","set_opt
   'private def bytesView (xs : Bytes) := (xs.map UInt8.toNat).toArray',
   'private def summary (r : Option (Restored Event)) (rid : String) : Array Nat := match r with | none => #[] | some v => #[v.events.length,v.inherited,v.committed,if (indexed v.inherited v.events).cache.known rid then 1 else 0]'];
 const audit=oracle(out,"LogScanObservations","LogScan",defs);
-const engine=file("session/session-persistence-jsonl/src/index.ts"),generation=file("session/session-persistence-jsonl/src/generation.ts");
-const core=file("core/session/src/index.ts"),contract=file("session/session-persistence/src/storage-contract.ts");
-const pick=(tree,ids,env={})=>load(declarations(tree,ids),"({"+ids.join(",")+"})",env);
-const validation=pick(contract,["assertStoredId","validateStoredEvents"],{...session,...errors,adoptSessionEvent});
-const {readStableSnapshot}=pick(generation,["identity","readStableSnapshot"]);
-const fileOps={stat:p=>fs.stat(p,{bigint:true}),readFile:(p,signal)=>fs.readFile(p,{signal})};
-const helpers=pick(engine,["assertZstdHeaderFrame","fileRevision","freezeStoredEvent","freezeStoredEvents","COLD_LOG_MEMO_MAX_ENTRIES",
-  "ZSTD_DECODE_YIELD_INTERVAL_MS"],{brandString:x=>x});
-const Disk=methods(engine,["encodeMaterialization","encodeEventBatch","readStoredLog","decodeStoredLog","readZstdPrefix",
-  "assertStoredIdentity","locate","memoizeStoredLog"],{...format,...zstd,...validation,...session,...helpers,scheduler,stat:fs.stat,
-  readStableJsonlFile:(p,s)=>readStableSnapshot(p,s,fileOps),...errors});
+const makeDisk=require("./cold-reader-fixture.cjs")(compiler,dsh,fixture);
 const controller=methods(file("api/session-controller/src/commands.ts"),["hasPromptRequest"],session);
 const leanList=xs=>"["+xs.join(",")+"]";
 const text=s=>JSON.stringify(s); // JSON escaping is also Lean-compatible for these printable fixture strings.
@@ -74,7 +64,7 @@ async function scenario(root,compression,seeded) {
   if(seeded){splice(msg("p","P"));append("session/end-seed",{inherited:true});}
   splice(msg("a","A"));append("user/message",msg("a","D"));splice(msg("b","B","retry"));
   const cut=seeded?1:0;
-  const device=()=>Object.assign(new Disk(),{root,compression,coldLogMemo:new Map()});
+  const device=()=>makeDisk(root,compression);
   const encoder=device();
   const header=Buffer.from(JSON.stringify(format.toHeaderLine(meta,seeded?cut:undefined))+"\n");
   const upto=events.length-(seeded ? 2 : 1);
@@ -167,9 +157,13 @@ async function scenario(root,compression,seeded) {
 (async()=>{
   if(process.argv[5]==="--cold-read"){
     const [root,dest,id,compression="zstd",detail]=process.argv.slice(6);
-    const disk=Object.assign(new Disk(),{root,compression,coldLogMemo:new Map()});
+    const disk=makeDisk(root,compression);
     const cold=await disk.readStoredLog(dest,id);
     const restored=Session.fromRestore(id,cold.events,cold.meta,cold.inheritedEventCount,cold.eventState);
+    if(detail==="restored-prefix"){
+      console.log(JSON.stringify(restored.log.slice(0,cold.events.length)));
+      return;
+    }
     const query=new controller();query.promptReceipts=new WeakMap();
     if(detail==="events"){
       console.log(JSON.stringify({events:cold.events, known:["fresh0","fresh1"].map(r=>query.hasPromptRequest(restored,r)),

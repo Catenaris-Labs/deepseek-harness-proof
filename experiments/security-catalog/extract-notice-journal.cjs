@@ -47,7 +47,22 @@ assert.equal(compact(enqueue.body.statements[0]),"this.buffered.push(structuredC
 const installed=decl(storage,"install");
 const listener=only(installed,n=>ts.isCallExpression(n) && n.arguments[0]?.getText()==="'session/event'");
 assert.equal(compact(call(listener,"writers.get(session.id)?.enqueueLive").arguments[0]),"event");
+const backend=pinned("session/session-persistence-jsonl/src/index.ts");
+const identity=decl(backend,"assertStoredIdentity");
+const guards=identity.body.statements.filter(ts.isIfStatement).map(n=>n.expression);
+assert.deepEqual(guards.map(compact),["expectedId!==undefined&&meta.id!==expectedId","path!==expectedPath&&!awaitthis.sameFile(path,expectedPath,signal)"]);
+const resolved=only(decl(backend,"sameFile"),n=>ts.isReturnStatement(n)&&compact(n.expression)==="actual===expected").expression;
+const decode=decl(backend,"decodeStoredLog");
+const identityCall=call(decode,"this.assertStoredIdentity"), checkId=call(decode,"assertStoredId");
+assert.deepEqual(identityCall.arguments.map(compact),["path","SESSION_FORMAT_VERSION","parsed.meta","expectedId","signal"]);
+assert.deepEqual(checkId.arguments.map(compact),["expectedId","parsed.meta"]);
+assert.ok(identityCall.pos < checkId.pos && checkId.pos < call(decode,"this.memoizeStoredLog").pos);
+const pathCall=call(identity,"generationLogPath");
+assert.deepEqual(pathCall.arguments.map(compact),["this.root","meta.cwd","meta.id","storedVersion","this.compression"]);
 fs.writeFileSync(path.join(out,"NoticeJournalProgram.ts"),[
+  "function njWrongId(header: string, wanted: string): boolean { return header "+guards[0].right.operatorToken.getText()+" wanted; }",
+  "function njOtherPath(path: string, canonical: string): boolean { return path "+guards[1].left.operatorToken.getText()+" canonical; }",
+  "function njSameResolved(actual: string, expected: string): boolean { return "+resolved.getText()+"; }",
   "function njLane(mode: string): string { return "+select(1)+"; }",
   "function njWakes(mode: string): boolean { return "+select(2)+"; }",
   "function njKind(): string { return "+prop("kind").expression.getText()+"; }",

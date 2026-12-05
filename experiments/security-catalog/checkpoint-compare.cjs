@@ -162,6 +162,7 @@ async function scenario(c) {
   for (const compression of ["none","zstd"]) await scenario({...base,notice:true,existing:false,compression});
   for (const route of [{owned:false},{backend:false}]) await scenario({...base,...route,notice:true,existing:false,compression:"none"});
   console.log("Parent notice journal observations:",notices.write());
+  console.log("Parent notice cold-read observations:",notices.writeRecovery());
   console.log("Prompt-to-disk observations:",prompts.write());
   console.log("Approval-to-disk observations:",joined.write());
   console.log("Recorded "+checks.write()+" checkpoint observations across "+visits+" offline dispatches.");

@@ -304,5 +304,8 @@
   "pi:packages/coding-agent/src/extensions/tool-search/index.ts": "212528d795f06a7b935670534efa35371277e31b074a6ecd7ff144bce09ee7b6",
   "pi:packages/coding-agent/src/extensions/tool-search/tool.ts": "283245f46b7374d39e7b83852372653212a31531693d074e2f35a575dfa75269",
   "pi:packages/coding-agent/src/extensions/codemode/tool.ts": "c620518cbcd75b4f1d6a0bbb3602da30e8add5243f47eff70d9e6c5b385316c5",
-  "pi:packages/coding-agent/src/extensions/llama/provider.ts": "e085d5eaebb70e4064baf5744588d02781cf6d2e7f703f0b5b59023a565347bd"
+  "pi:packages/coding-agent/src/extensions/llama/provider.ts": "e085d5eaebb70e4064baf5744588d02781cf6d2e7f703f0b5b59023a565347bd",
+  "pi:packages/ai/src/utils/error-body.ts": "aebab90c2e64630dc834ef5e65af4d56a5f9d24aeaff020891539497b160ba8a",
+  "pi:packages/ai/src/api/lazy.ts": "c96f02c439e513b3b855535578148c167c75008ea406f6da19e2d2671d0c8195",
+  "pi:packages/ai/src/utils/event-stream.ts": "9fd5e33a8e295d88b5911af71d7afbfd437c9620288808d18331f16811e24dac"
 }

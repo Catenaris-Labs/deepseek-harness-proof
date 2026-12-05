@@ -61,3 +61,9 @@ DSH 选择原装 `dsh web`（base + web-app），Pi 选择原装本地 coding ag
 在固定版本的默认本地部署中，选择物理 OpenAI 路由、仅加载内置扩展、不配置额外鉴权头时，任何带 `Authorization` 的重定向跳转都保持初始协议、主机和端口，头值来自本次凭据存储返回的密钥，经 Bearer 编码和 HTTP 值规范化得到。请求选项构造时捕获的内置 runner 不注册 `before_provider_headers`。正文中的工具字段和密钥分类另由上节覆盖。[默认鉴权头定理](../experiments/security-catalog/PiAuthHeaders.lean)
 
 有显式配置时，Pi 先按大小写不敏感的名称合并会话、已解析凭据和请求头，再按对象属性的原始拼写合并模型及请求选项。SDK 按最终属性顺序处理大小写别名；最后匹配的值决定 `Authorization`，显式 `null` 会清除该头。SDK 环境变量 `OPENAI_CUSTOM_HEADERS` 的优先级低于 Pi 交给客户端的默认头。差分检查使用固定源码和真实 SDK，以本地记录器捕获发送。模型覆盖普通字符串或 null 的头对象，鉴权字段投影以有效 HTTP 字段名、其他字段可正常构造为前提；外部扩展、代理以及其他鉴权协议仍需单独论证。[请求头对照](../experiments/security-catalog/pi-auth-header-compare.cjs)
+
+### Pi 的 OpenAI Responses 错误消息与会话文件（D2）
+
+在请求头能正常构造、服务端返回同一个最终 HTTP 错误、provider 和取消状态相同的条件下，替换请求密钥不会改变助手消息里的 `errorMessage` 和 `stopReason`。模型使用固定版本 SDK 的错误字段选择规则和 Pi 的格式化规则。非空、无法解析为 JSON 的响应正文会原样出现在消息内。4000 个 UTF-16 码元的截取规则只作用于格式化的对象正文，因此不能据此断言所有错误文本都已脱敏或限长。结论假定输入字符串由 Unicode 标量组成，已解析数据为普通 JSON 值且数值有限。网络连接异常、流中途失败和随密钥变化的服务端响应另需论证。[错误消息定理](../experiments/security-catalog/PiErrorDisplay.lean)
+
+正常交付且消息未被回调替换时，默认会话写入器首次写文件会依次写出原有记录和该消息，后续写文件只追加该消息。Lean 证明本次写入请求的最后一条消息引用原事件；对照程序让真实 SDK 接收内存中的 HTTP 响应，经过 Pi 的事件分发与会话写入器，从临时 JSONL 文件读回消息，逐字段与事件结果比较。请求正文构造使用固定夹具，文件观察点为正常写入返回之后。[源码对照程序](../experiments/security-catalog/pi-error-display-compare.cjs)

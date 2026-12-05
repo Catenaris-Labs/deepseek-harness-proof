@@ -1080,3 +1080,5 @@ fs.writeFileSync(path.join(out, "PiBuiltinResourceProgram.ts"),
   require("./extract-pi-builtin-resource.cjs")({ts, pi, decl, only}));
 fs.writeFileSync(path.join(out, "PiAuthHeaderProgram.ts"), require("./extract-pi-auth-headers.cjs")({pi,ts,decl,only,
   sdk:file=>parse(fs.readFileSync(path.join(openaiRoot,"src",file),"utf8"))}));
+fs.writeFileSync(path.join(out, "PiErrorDisplayProgram.ts"), require("./extract-pi-error-display.cjs")({pi,ts,decl,only,
+  sdk:file=>parse(fs.readFileSync(path.join(openaiRoot,"src",file),"utf8"))}));

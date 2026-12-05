@@ -13,12 +13,11 @@ module.exports=function makeCheckpoint({file,load,declarations,methods,fixture,D
     "({JsonlSessionHandle,JsonlBackendTracker})",{...helpers,...errors,brandString:x=>x,
       LIVE_WRITE_BATCH_MAX_DELAY_MS:200,setTimeout:()=>1,clearTimeout:()=>{}});
   const Service=methods(file("session/session-persistence-jsonl/src/index.ts"),["create","open","releaseHandle"],{
-    ...format,...session,...errors,...helpers,JsonlSessionHandle
+    ...format,...session,...errors,...helpers,JsonlSessionHandle,dirname:path.dirname
   });
   const makeLoop=require("./writer-publication-runtime.cjs")(compiler,dsh,fixture);
-  return async function checkpoint(header,detached,web,failListener,compression,absent) {
-    const root=await fs.mkdtemp(path.join(out,"sdk-journal-"));
-    const tracker=new JsonlBackendTracker("jsonl"), callbacks=new Map(),checks=[];
+  function environment(root,compression) {
+    const tracker=new JsonlBackendTracker("jsonl"), callbacks=new Map();
     const disk=Object.assign(new Disk(),{root,compression,coldLogMemo:new Map(),tracker,
       ensureRootEncoding:async()=>{},rejectExistingLog:async()=>{},rejectOppositeArtifact:async()=>{},
       acquireWriteLease:async()=>({release:async()=>{}}),findLog:async()=>undefined,
@@ -42,6 +41,59 @@ module.exports=function makeCheckpoint({file,load,declarations,methods,fixture,D
     const store=ctx.sessions=new SessionStore(ctx);
     const uninstall=tracker.install(ctx);
     for(const projection of fixture.stockProjections)store.registerMessageProjection(projection);
+    return {tracker,callbacks,disk,agents,ctx,store,uninstall};
+  }
+  // Fork the physical artifact so that recovery cannot affect the live tool.
+  // Both real write-open/resume cycles below operate on the same copy.
+  async function resumeCopy(header,compression,original) {
+    const root=await fs.mkdtemp(path.join(out,"resume-copy-"));
+    const filename=format.logPath(root,header.cwd,header.id,compression);
+    const {disk,ctx,store,tracker,uninstall}=environment(root,compression);
+    try {
+      await fs.mkdir(path.dirname(filename),{recursive:true});
+      await fs.copyFile(original,filename);
+      const read=()=>reader(root,compression).readStoredLog(filename,header.id);
+      Object.assign(disk,{open:Service.prototype.open,findLog:async id=>id===header.id?{currentPath:filename}:undefined,
+        acquireLease:async()=>({release:async()=>{}}),requireStoredLog:read});
+      const writes=[];
+      const persist=disk.persistBatch.bind(disk);
+      disk.persistBatch=async(meta,batch,...args)=>{
+        await persist(meta,batch,...args);
+        writes.push(batch);
+      };
+      const before=(await read()).events, announcements=[];
+      ctx.on("session/created",session=>{
+        assert.equal(store.get(header.id),session);
+        announcements.push({session,events:session.snapshotEvents()});
+      });
+      async function resume() {
+        const count=announcements.length;
+        const published=await makeLoop(ctx).resume(ctx,{resumeSessionId:header.id});
+        try {
+          assert.equal(store.get(header.id),published.agent.session);
+          const events=published.agent.session.snapshotEvents();
+          assert.equal(announcements.length,count+1);
+          assert.equal(announcements[count].session,published.agent.session);
+          assert.deepEqual(announcements[count].events,events);
+          assert.deepEqual((await read()).events,events);
+          return events;
+        } finally {await published.dispose();}
+      }
+      const first=await resume();
+      assert.deepEqual(before.concat(writes.flat()),first);
+      assert.equal(tracker.writers.has(header.id),false);
+      const count=writes.length, bytes=await fs.readFile(filename);
+      const second=await resume();
+      assert.equal(writes.length,count);
+      assert.deepEqual(second,first);
+      assert.deepEqual(await fs.readFile(filename),bytes);
+      return {before,first,second};
+    } finally {try {await uninstall();} finally {await fs.rm(root,{recursive:true,force:true});}}
+  }
+  return async function checkpoint(header,detached,web,failListener,compression,absent) {
+    const root=await fs.mkdtemp(path.join(out,"sdk-journal-"));
+    const {tracker,callbacks,disk,agents,ctx,store,uninstall}=environment(root,compression);
+    const checks=[];
     const published=absent?undefined:await makeLoop(ctx).createAgent(ctx,{sessionId:header.id,meta:header});
     const current=published?.agent.session??detached;
     const handle=published && tracker.writers.get(header.id);
@@ -90,7 +142,7 @@ module.exports=function makeCheckpoint({file,load,declarations,methods,fixture,D
         await inspect(visit);throw e;
       }
     };
-    return {checks,current,agent:published?.agent,get reads(){return readCount;},async flushRead(){
+    return {checks,current,resumeCopy:()=>resumeCopy(header,compression,filename),agent:published?.agent,get reads(){return readCount;},async flushRead(){
       assert.ok(handle);
       await store.flush(current);
       const stored=await reader(root,compression).readStoredLog(filename,header.id);

@@ -77,7 +77,12 @@ module.exports=function extract({ts,dsh,only,decl,call,lower,base,program,layout
   check(stmts[0],"if(stored===undefined)return");
   check(stmts[1],"constsuffix=session.snapshotEvents(SessionLogOffset(stored.storedCount))");
   check(stmts[2].thenStatement,"awaitstored.handle.append(suffix)");check(stmts[3],"stored.storedCount+=suffix.length");
-  program("function wpNeedsAppend(count:number):boolean { return "+lower(stmts[2].expression,{"suffix.length":"count"})+"; }\n");
+  const appendRepair=call(resume,"handle.append");
+  const guard=appendRepair.parent.parent.parent;
+  assert.ok(ts.isIfStatement(guard));check(guard.thenStatement,"awaithandle.append(closers)");
+  const needsAppend=lower(stmts[2].expression,{"suffix.length":"count"});
+  assert.equal(lower(guard.expression,{"closers.length":"count"}),needsAppend);
+  program("function wpNeedsAppend(count:number):boolean { return "+needsAppend+"; }\n");
   assert.match(base,/^    - id: session-persistence-jsonl\n      name: '@deepseek-ai\/dsh-session-persistence-jsonl'/m);
   const arr=xs=>"["+xs.map(x=>"."+x).join(",")+"]";
   layout(["namespace HarnessSecurity.WriterPublication",

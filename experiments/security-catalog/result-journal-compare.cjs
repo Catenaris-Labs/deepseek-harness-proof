@@ -26,8 +26,22 @@ module.exports=async function compare({compiler,dsh,out,Slot,defineTool,HarnessE
     "  let output ← ColdRestore.repair events",
     '  return (claims "shared" events output).map (fun c => toJson [toJson c.id,toJson c.code,c.content,c.references])'];
   const classifications={TOOL_NOT_STARTED:0,TOOL_OUTCOME_UNKNOWN:0,settled:0};
-  function compareRecovery(rows,expectedCode) {
-    const actual=fixture.interruptedTurnClosers(rows).filter(e=>e.type==="tool/result");
+  const resumed=["import ResumeStability","open HarnessSecurity ResumeStability Lean",
+    "private def j (s : String) := (Json.parse s).toOption.getD .null"];
+  let resumeCount=0;
+  async function compareRecovery(rows,expectedCode,live) {
+    const {before,first,second}=await live.resumeCopy();
+    assert.deepEqual(before,rows);
+    const input="h"+resumeCount, stored="r"+resumeCount;
+    resumed.push("private def "+input+" : List Json := ["+rows.map(json).join(",")+"]",
+      "private def "+stored+" : List Json := "+input+" ++ ["+first.slice(rows.length).map(json).join(",")+"]",
+      "#guard history "+input+" "+json(first.at(-1).time)+" == some "+stored,
+      "#guard history "+stored+" Json.null == some "+stored);
+    assert.deepEqual(first,second);
+    resumeCount++;
+    assert.deepEqual(first.slice(0,rows.length),rows);
+    const actual=first.slice(rows.length).filter(e=>e.type==="tool/result");
+    assert.deepEqual(actual,fixture.interruptedTurnClosers(rows).filter(e=>e.type==="tool/result"));
     assert.equal(actual.length,expectedCode?1:0);
     if(expectedCode) {
       assert.equal(actual[0].data.error.code,expectedCode);
@@ -61,7 +75,7 @@ module.exports=async function compare({compiler,dsh,out,Slot,defineTool,HarnessE
       const rows=await live.flushRead();
       assert.deepEqual(rows,session.snapshotEvents());
       cuts.push(rows);reopens++;
-      compareRecovery(rows,expectedCode);
+      await compareRecovery(rows,expectedCode,live);
     }
     const pending=new Map(), minted=new Map(), notifications=new Map(), refs=new Map(), warnings=[];
     const starts=new Map();
@@ -149,7 +163,7 @@ module.exports=async function compare({compiler,dsh,out,Slot,defineTool,HarnessE
       if(physical) {
         if(modes[n]!=="unlogged") {
           advertise(n);
-          compareRecovery(await live.flushRead(),"TOOL_NOT_STARTED");
+          await compareRecovery(await live.flushRead(),"TOOL_NOT_STARTED",live);
         }
         jobs[n]=launch(n);
         if(modes[n]!=="skip") {
@@ -236,6 +250,8 @@ module.exports=async function compare({compiler,dsh,out,Slot,defineTool,HarnessE
     for(const modes of [["ok","error"],["block","ok"],["ok","skip"],["ok","unlogged"],["ok","appendFailure"]])
       await run(modes,[0,1],compression);
   fs.writeFileSync(path.join(out,"ResultJournalObservations.lean"),lines.join("\n")+"\n");
+  fs.writeFileSync(path.join(out,"ResumeStabilityObservations.lean"),resumed.join("\n")+"\n");
+  console.log("DSH cold resume:",resumeCount,"copied files, two complete resumes each");
   fs.writeFileSync(path.join(out,"RecoveryClaimObservations.lean"),recovery.join("\n")+"\n");
   console.log("DSH cold recovery claims",classifications);
   fs.writeFileSync(path.join(out,"ResultReadbackObservations.lean"),cold.join("\n")+"\n");

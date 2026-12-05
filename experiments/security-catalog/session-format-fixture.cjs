@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const {execFileSync} = require("node:child_process");
 const {createHash} = require("node:crypto");
-module.exports = function(compiler,dsh) {
+module.exports = function(compiler,dsh,sessionClock=Date) {
   const {ts} = require("../lemmascript-catalog/source.cjs")(compiler);
   const files = new Map(), modules = new Map();
   const commit = "f8448f2581ced8b5ca48bb1ac9782e8ad7587057";
@@ -41,7 +41,8 @@ module.exports = function(compiler,dsh) {
       }
       throw Error("unexpected Session format import "+id+" in "+name);
     }
-    Function("require","module","exports",output)(dependency,mod,mod.exports);
+    Function("require","module","exports","Date",output)(dependency,mod,mod.exports,
+      name==="core/session/src/index.ts"?sessionClock:Date);
     modules.set(key,mod.exports); return mod.exports;
   }
   const session={...source("core/session/src/known-event-types.ts"),...source("core/session/src/types.ts")};

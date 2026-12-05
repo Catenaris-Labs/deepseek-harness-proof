@@ -28,12 +28,14 @@ module.exports = async function compare({compiler,dsh,out,Runtime,Slot,provider,
     'private def host (s : String) := if s = "https://doc.invalid/a" then "doc.invalid" else s',
     'private def parse (s : String) : Option Authorization.Url := if s ∈ ["'+url+'","'+base+'"] then some ⟨"'+base+'","","","fixture.invalid"⟩ else none',
     'private def policy : ToolCompletion.Environment := ⟨fun _ => .ok none,fun _ => .ok (.accept .keep []),fun _ => .error ⟨"unused",none⟩,fun _ => .ok none⟩'];
+  const journalFixture=require("./search-journal-compare.cjs")(compiler,dsh,out);
   let count=0,checks=0;
   function check(expr,expected){defs.push("#guard ("+expr+") == "+expected);checks++;}
   async function run(c,key,ambient){
     const id="scr"+count++, queries=c.queries??["one"], unique=[...new Set(queries)];
+    const capture=journalFixture.start();
     const agent={session:{requestContext:()=>({provider:c.account?"account":undefined}),append:(tag,data)=>{
-      assert.equal(tag,"web/deepseek-search-llm-request");journals.push(data);
+      assert.equal(tag,"web/deepseek-search-llm-request");capture.append(tag,data);journals.push(data);
     }}};
     const journals=[],settled=[],sent=[],seen=[],warnings=[],events=[];
     const caller=new AbortController(),stored=key===undefined||ambient?{}:{[ref]:key};
@@ -95,18 +97,22 @@ module.exports = async function compare({compiler,dsh,out,Runtime,Slot,provider,
     check(id+"B.journals",list(journals.map(json)));check(id+"B.returned","some "+json(prior));
     check("("+id+"B.rejections.filter (fun r => r.2)).length",String(invalidations));
     check(pub,"some ⟨"+q(events[0])+","+json(returned)+","+list([json(returned),json(returned)])+",[none,some "+q(warnings[0])+"]⟩");
-    return {id,prior,returned,journals,warnings,headers:sent};
+    const files=await journalFixture.observe({id,capture,record,unique,settled,
+      sources:defs.filter(d=>d.startsWith("private def "+id+"C ")||d.startsWith("private def "+id+"S ")),
+      headerOnly:Boolean(c.account)});
+    return {id,prior,returned,journals,warnings,files,headers:sent};
   }
-  const variants=[{}, {queries:["one","two","one"]},{status:401},{status:503},{noBlocks:true},
+  const variants=[{}, {queries:["one","two","one"]},{queries:["中文 🌲","line\nquote\" and tab\t"]},{status:401},{status:503},{noBlocks:true},
     {account:true},{account:true,accountToken:true,status:401},{invalid:true},{invalid:true,blank:true},
     {missing:true},{storeFault:true},{storeFault:true,dom:true},{storeFault:true,dom:true,during:true},{storeFault:true,raw:"Error: "},{storeFault:true,raw:"Error: Error: nested"},{pre:true},{badQuery:true,queries:[" "]}];
   for(const c of variants){
     const ks=c.missing?[undefined,undefined]:c.invalid?(c.blank?[" ","\t"]:["a b","c\nd"]):[" padded-left ","different-right"];
     const a=await run(c,ks[0],false), b=await run(c,ks[1],true);
-    for(const field of ["prior","returned","journals","warnings"])assert.deepEqual(a[field],b[field]);
+    for(const field of ["prior","returned","journals","warnings","files"])assert.deepEqual(a[field],b[field]);
     if(a.headers.length&&!c.accountToken)assert.notDeepEqual(a.headers,b.headers);
     check(a.id+"B",b.id+"B");
   }
+  await journalFixture.finish();
   fs.writeFileSync(path.join(out,"SearchCredentialResultObservations.lean"),defs.join("\n")+"\n");
   console.log("Raw credential to returned search result observations:",checks,"across",count,"stock tool runs");
 };

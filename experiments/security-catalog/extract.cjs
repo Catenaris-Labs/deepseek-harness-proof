@@ -1155,3 +1155,7 @@ fs.writeFileSync(path.join(out,"PiCheckpointRow.lean"),require("./extract-pi-wri
 require("./extract-pi-checkpoint-event.cjs")({ts,agent,sessions,only,lower,
   program:s=>fs.writeFileSync(path.join(out,"PiCheckpointEventProgram.ts"),s),
   layout:s=>fs.writeFileSync(path.join(out,"PiCheckpointEventData.lean"),s)});
+
+require("./extract-pi-compaction-failure.cjs")({ts,agent,only,lower,
+  program:s=>fs.writeFileSync(path.join(out,"PiCompactionFailureProgram.ts"),s),
+  layout:s=>fs.writeFileSync(path.join(out,"PiFailureData.lean"),s)});

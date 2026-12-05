@@ -74,6 +74,7 @@ async function trial(reason,retry,refresh,prior){
 async function main(){
   for(const [reason,retry] of [["manual",false],["threshold",false],["overflow",true],["overflow",false]])
     for(const refresh of ["keep","branch","reset"])for(const prior of [false,true])await trial(reason,retry,refresh,prior);
+  await require("./pi-compaction-failure-compare.cjs")({compiler,pi,out,dir,Manager,history,stamp,now});
   console.log(checks.write()+" checkpoint event comparisons over "+count+" successful stock calls, "+(2*count)+" complete payloads.");
 }
 main().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>fs.rmSync(dir,{recursive:true,force:true}));

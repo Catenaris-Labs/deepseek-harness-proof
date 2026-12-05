@@ -137,6 +137,7 @@ async function main(){
     for(const mode of ["live","before","disposed","stale","changed","read-refused"])await cardCase(result,view,mode);
   for(const layer of ["absent","file","process","project-env","user-env"])
     for(const refused of [false,true])await stockCase(layer,refused);
+  await require("./credential-ref-file-compare.cjs")({root,out,file,methods,read,controller,model,id,invoke,reply:()=>bytes});
   fs.writeFileSync(path.join(out,"CredentialRpcObservations.lean"),observations.join("\n")+"\n");
   console.log("Credential RPC and key-only settings form:",observations.length-2,"source observations");
 }

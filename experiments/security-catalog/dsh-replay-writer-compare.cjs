@@ -63,7 +63,7 @@ const think={type:"thinking",thinking:"thought",thinkingSignature:"think.sig",re
 const tool={type:"toolCall",id:"id-1",name:"lookup",arguments:{},namespace:"scope",thoughtSignature:"call.sig"};
 const base=[text,tool,think];
 const defs=["open DshSdkDispatch DshReplayWriter DshWriterSource DshReplayEnvelope DshThinkingPrefix PiBody"];
-const check=oracle(out,"DshWriterObservations","DshSdkDispatch",defs);
+const check=oracle(out,"DshWriterObservations","DshLiveApproval",defs);
 const q=JSON.stringify;
 function lean(v){
   if(v===null)return "Value.null";
@@ -219,15 +219,37 @@ async function observe(options={}){
     assert.equal(records.filter(e=>e.type==="approval/asked").length,options.replies.length);
     const audits=records.filter(e=>e.type==="approval/decided");
     assert.equal(audits.length,options.replies.length);
-    for(const [i,{key,xs,delivered}] of web.receipts.entries()){
-      assert.equal(xs.length,options.replies[i].length);
+    for(const [i,{key,xs,delivered,history,snapshots}] of web.receipts.entries()){
+      assert.equal(history.length,options.replies[i].length);
       check.observe("("+pending+".getD []).toArray",delivered);
-      const replies="["+xs.map(s=>"⟨"+[q(s.clientId),q(s.key),s.peer,q(s.kind),q(s.interactions),s.aborted,
-        s.answer==="next"?".next":".result "+q(s.answer)].join(",")+"⟩").join(",")+"]";
+      const submission=s=>"⟨"+[q(s.clientId),q(s.key),s.peer,q(s.kind),q(s.interactions),s.aborted,
+        s.answer==="next"?".next":".result "+q(s.answer)].join(",")+"⟩";
+      const replies="["+xs.map(submission).join(",")+"]";
+      function change(op){
+        if(op.tag==="reply")return ".reply "+submission(op.value);
+        if(op.tag==="close")return ".disconnect "+op.object;
+        if(op.tag==="cancel")return ".cancel";
+        assert.equal(op.tag,"open");
+        return '.connect ⟨some '+op.peer+',true,"answer",'+q(op.peer===2?"member":"owner")+
+          ',Lean.Json.mkObj [("args",Lean.Json.mkObj [])],true,['+op.draws.map(q).join(",")+']⟩';
+      }
+      const changes=head+"Changes"+i,initial=head+"Initial"+i;
+      defs.push("private def "+changes+" : List DshLiveApproval.Change := ["+history.map(change).join(",")+"]",
+        "private def "+initial+" := DshLiveApproval.initial "+subscribers);
+      for(const [n,snapshot] of snapshots.entries()){
+        const state="(DshLiveApproval.afterChanges "+q(key)+" "+initial+" ("+changes+".take "+n+"))";
+        check.observe("("+state+".clients.map Prod.fst).toArray",snapshot.active);
+        check.observe("("+state+".deliveries.toList.map List.toArray).toArray",snapshot.pending===null?[]:[snapshot.pending]);
+      }
       const ticket=head+"Ticket"+i,guarded=prepared[i][0]===options.guardID;
-      defs.push("private def "+ticket+" := sdkWebAsk "+config+" "+inputs+" "+Boolean(cancel)+" "+!(options.appendFails||options.endFails)+
-        " "+!options.limitFails+" "+q(key)+" "+subscribers+" "+replies+' (ExecutorEntry.stock "native" 2 3 4) [1,2] '+i+" "+prep+
-        ' ⟨true,true,"ask",false,false,false,""⟩ ⟨true,false,'+guarded+',false,false,false,true,false,true⟩');
+      const setup=config+" "+inputs+" "+Boolean(cancel)+" "+!(options.appendFails||options.endFails)+
+        " "+!options.limitFails+" "+q(key)+" "+subscribers+" ";
+      const slot=' (ExecutorEntry.stock "native" 2 3 4) [1,2] '+i+" "+prep+
+        ' ⟨true,true,"ask",false,false,false,""⟩ ⟨true,false,'+guarded+',false,false,false,true,false,true⟩';
+      defs.push("private def "+ticket+" := DshLiveApproval.sdkEntries "+setup+changes+slot);
+      if(xs.length===history.length){
+        check.observe("("+ticket+".map (fun x => ("+view+") x.2)) == ((sdkWebAsk "+setup+replies+slot+").map (fun x => ("+view+") x.2))",true);
+      }
       const cid=prepared[i][0];
       check.observe("("+ticket+".map (fun x => ("+view+") x.2)).toArray",bodies.filter(([id])=>id===cid).map(([id,n,v])=>[id,n,q(v)]));
       assert.equal(audits[i].data.id,"audit-"+(i+1));
@@ -280,7 +302,16 @@ async function main(){
   const second=[[1,"event-1","allowed-once"],[1,"self","rejected"],[0,"self","allowed-once"]];
   const fallthrough=[[0,"self","next"],[0,"self","allowed-once"],[1,"self","next"]];
   const ownerOnly=[[0,"self","allowed-once","expired"],[2,"self","allowed-once"],[0,"self","allowed-once","closed"],[0,"self","allowed-once","observe"],[1,"self","allowed-once","another"],[0,"self","allowed-once"]];
-  for(const options of [{bs:pair,reuseID:true,guardID:"id-2",replies:[ownerOnly,first],outcomes:["allowed-once","allowed-once"]},
+  const close=object=>({tag:"close",object}),open=(peer,...draws)=>({tag:"open",peer,draws});
+  const reconnect=[close(0),close(1),open(2,"client-0"),close(3),open(3,"client-2","client-0"),
+    [0,"self","allowed-once"],[4,"self","allowed-once"],close(4),open(0,"client-0"),[5,"self","allowed-once"]];
+  const afterNext=[[0,"self","next"],close(1),open(3,"client-1"),[3,"self","allowed-once"]];
+  const afterLastNext=[close(1),[0,"self","next"],open(3,"client-1"),[3,"self","allowed-once"]];
+  const afterCancel=[close(0),{tag:"cancel"},open(3,"client-0"),[3,"self","allowed-once"]];
+  for(const options of [{bs:[tool],replies:[reconnect],outcomes:["allowed-once"]},
+    {bs:[tool],replies:[afterNext],outcomes:["allowed-once"]},
+    {bs:[tool],replies:[afterLastNext],outcomes:["unavailable"]},{bs:[tool],replies:[afterCancel],outcomes:["unavailable"]},
+    {bs:pair,reuseID:true,guardID:"id-2",replies:[ownerOnly,first],outcomes:["allowed-once","allowed-once"]},
     {bs:pair,replies:[first,second],outcomes:["allowed-once","rejected"]},
     {bs:pair,replies:[fallthrough,[[0,"self","allowed-once"]]],outcomes:["unavailable","allowed-once"]},
     {bs:pair,extraClose:true},{bs:pair,endFails:true},{bs:[tool],openRaw:""},{bs:[tool],openRaw:"unfinished"},{bs:[tool],openRaw:' {"permit": false} '},{bs:pair},{bs:[...pair].reverse()},{bs:pair,limitFails:true},{bs:pair,appendFails:true},{},{stop:"length"},{bs:[tool],stop:"length"},{bs:[text],final:[]},{bs:[text],final:[think]},

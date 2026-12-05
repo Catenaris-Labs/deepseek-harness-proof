@@ -62,7 +62,7 @@ def completions (id : String) : List (Wire × Answer) → Pending → Nat
     let (rest,out) := step id p w a
     (if out.isSome then 1 else 0) + completions id xs rest
 
-private theorem charge (id : String) (p : Pending) (w : Wire) (a : Answer) :
+theorem reply_charge (id : String) (p : Pending) (w : Wire) (a : Answer) :
     (if (step id p w a).2.isSome then 1 else 0) +
     (if (step id p w a).1.isSome then 1 else 0) ≤ (if p.isSome then 1 else 0) := by
   cases p with
@@ -81,6 +81,6 @@ theorem one_completion_per_registration (id : String) (trace : List (Wire × Ans
   | nil => simp [completions]
   | cons head tail ih =>
     rcases head with ⟨w,a⟩
-    exact Nat.le_trans (Nat.add_le_add_left (ih (step id p w a).1) _) (charge id p w a)
+    exact Nat.le_trans (Nat.add_le_add_left (ih (step id p w a).1) _) (reply_charge id p w a)
 
 end HarnessSecurity.Replies

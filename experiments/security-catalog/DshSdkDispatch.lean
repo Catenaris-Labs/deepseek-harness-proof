@@ -195,7 +195,7 @@ def onReply (r : ExecutorEntry.Registry) (path : List Nat) (calls : List Value) 
   | some (.result raw) => atBody r path calls i prepare (fun _ => ⟨"ask",{q with raw},st⟩)
   | _ => none
 
-private theorem ask_at_iff (r : ExecutorEntry.Registry) (path : List Nat) (calls : List Value) (i : Nat)
+theorem ask_at_iff (r : ExecutorEntry.Registry) (path : List Nat) (calls : List Value) (i : Nat)
     (prepare : BatchAdmission.Block → BatchAdmission.PreparedInput α) (q : Approval.Question)
     (st : Approval.Stages) (p : ExecutorEntry.Instance) (out : BatchAdmission.PreparedInput α)
     (ans : Option Replies.Answer) :

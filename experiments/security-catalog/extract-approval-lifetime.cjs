@@ -8,6 +8,20 @@ module.exports = function extract({ts,gateway,decl,only,call,lower,write}) {
   assert.ok(ts.isIfStatement(send)&&!send.elseStatement);
   assert.equal(send.expression.getText(),"client.answers");
   assert.equal(send.thenStatement.getText(),"this.deliverRemoteEvent(pending, client)");
+  const open=decl(gateway,"openRemoteEvents");
+  const replay=only(open,n=>ts.isIfStatement(n)&&n.expression.getText()==="client.answers");
+  const pendingLoop=only(replay,ts.isForOfStatement);
+  assert.equal(pendingLoop.expression.getText(),"this.pendingRemoteEvents.values()");
+  assert.equal(pendingLoop.statement.getText(),"this.deliverRemoteEvent(pending, client)");
+  const close=only(open,n=>ts.isTryStatement(n)&&n.finallyBlock!==undefined);
+  assert.equal(close.finallyBlock.statements.length,1);
+  assert.equal(close.finallyBlock.statements[0].getText(),"this.removeRemoteEventClient(client)");
+  const cleanup=decl(gateway,"removeRemoteEventClient");
+  assert.deepEqual(cleanup.body.statements.map(n=>n.getText()),[
+    "this.remoteEventClients.delete(client.id)",
+    "for (const pending of [...client.deliveries.values()]) this.removeRemoteEventDelivery(pending, client)",
+    "client.queue.end()"
+  ]);
   const rpc=decl(gateway,"dispatchRpc");
   const client=decl(rpc,"client").initializer;
   assert.equal(client.getText(),"this.remoteEventClients.get(result.clientId)");

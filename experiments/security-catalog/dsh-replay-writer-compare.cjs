@@ -7,6 +7,7 @@ const {file,methods,load,declarations} = require("./source-fixture.cjs")(compile
 const native = require("./pinned-image-module.cjs")(compiler,dsh);
 const {oracle} = require("./oracle.cjs");
 const {chunkTerm}=require("./dsh-block-assembly-compare.cjs");
+const {eventTerm}=require("./dsh-sdk-compare.cjs");
 
 const fixture=require("./session-format-fixture.cjs")(compiler,dsh);
 const {Session,session,stockProjections,format,zstd}=fixture;
@@ -60,7 +61,7 @@ const think={type:"thinking",thinking:"thought",thinkingSignature:"think.sig",re
 const tool={type:"toolCall",id:"id-1",name:"lookup",arguments:{},namespace:"scope",thoughtSignature:"call.sig"};
 const base=[text,tool,think];
 const defs=["open DshReplayWriter DshWriterSource DshReplayEnvelope DshThinkingPrefix PiBody"];
-const check=oracle(out,"DshWriterObservations","DshBlockAssembly",defs);
+const check=oracle(out,"DshWriterObservations","DshSdkEvents",defs);
 const q=JSON.stringify;
 function lean(v){
   if(v===null)return "Value.null";
@@ -107,26 +108,29 @@ async function observe(options={}){
   const abort=new AbortController(), id="writer-"+histories;
   const h={id,cwd:"/fixture",createdAt:0,isSeeded:false,version:session.SESSION_FORMAT_VERSION};
   const open=seed=>Session.fromRestore(id,seed,h,0,"detached",stockProjections);
-  const current=open([]),records=[],chunks=[];
+  const current=open([]),records=[],chunks=[],executions=[];
   current.append("turn/start",{turn:1});
   current.append("step/start",{turn:1,step:1});
-  async function* events(){
+  const observedEvents=[];
+  async function* sourceEvents(){
     yield* streamBlocks(bs,bad);
     if(cancel==="before"){abort.abort();throw abort.signal.reason;}
     if(terminal==="done")yield {type:"done",message:m};
     if(terminal==="error")yield {type:"error",error:m};
   }
+  async function* events(){for await(const e of sourceEvents()){observedEvents.push(e);yield e;}}
   const agent=Object.assign(new Agent(),{phase:{kind:"running",turn:1,step:1,abort},assistantAttemptCounter:0,assistantStreamRevision:0,
     session:{id,surface:current.surface,append(...args){const event=current.append(...args);records.push(event);return event;}},
     prepareRequest:()=>({config:{},preparedCall:{toolUpdate:"native",stream:()=>toStreamChunks(events(),undefined,abort.signal,requested,sent.digest)}}),
     loopCtx:{systemPrompt:{refreshContext:()=>({})},agentLoop:{config:{maxParallelToolCalls:{get:()=>1}}},
-      tools:{execute:()=>({concluded:true,additionalContexts:[]})}},runtimeContext:{project:()=>undefined},systemPrompt:{project:()=>[]},
+      tools:{execute:({calls})=>{executions.push(calls);return {concluded:true,additionalContexts:[]};}}},runtimeContext:{project:()=>undefined},systemPrompt:{project:()=>[]},
     buildRequest:()=>({provider:sourceProvider,model:sourceModel}),dispatch:{waterfall:()=>undefined,emit(_name,{frame}){
       if(frame.type==="chunk"){chunks.push(frame.chunk);if(cancel==="after"&&frame.chunk.type==="finish")abort.abort();}
     }}});
   let error;
   try{await agent.step({messages:[],assembly:{tools:[]},selection:{}},new Map());}catch(e){error=e;}
   assert.equal(records.length,1,error?.stack);
+  if(bad)assert.equal(executions.length,0,"latched arguments error dispatched tools");
   const event=records[0]; assert.ok(["assistant/message","assistant/attempt"].includes(event.type));
   const actualMessage=event.type==="assistant/message";
   if(actualMessage)messages++;else attempts++;
@@ -153,7 +157,15 @@ async function observe(options={}){
   defs.push("private def "+head+"Event := "+call);
   check.observe(head+"Event.isSome",actualMessage);
   const folded=head+"Fold",ev=head+"FromChunks";
-  defs.push("private def "+folded+" := DshBlockAssembly.consume ["+chunks.map(c=>chunkTerm(c,lean)).join(",")+"]");
+  const observedChunks=head+"Observed",sdk=head+"Sdk";
+  defs.push("private def "+observedChunks+" : List DshBlockAssembly.Chunk := ["+chunks.map(c=>chunkTerm(c,lean)).join(",")+"]");
+  // These adapter fixtures have no capacity limit or classifier match. The SDK
+  // oracle exercises the regex tables, numeric capacity leaves, and abort timing.
+  defs.push("private def "+sdk+" := DshSdkEvents.drive ⟨⟨none,fun _ _ => false⟩,"+
+    opt(requested)+","+request+".digest,false⟩ DshSdkEvents.eof {} ["+observedEvents.map(e=>eventTerm(e,lean)).join(",")+"]");
+  defs.push("private def "+folded+" := DshBlockAssembly.consume "+sdk+".chunks");
+  check.observe("("+sdk+".chunks.length == "+observedChunks+".length)",true);
+  check.observe("(DshThinkingPrefix.jsText "+folded+".replay == DshThinkingPrefix.jsText (DshBlockAssembly.consume "+observedChunks+").replay)",true);
   defs.push("private def "+ev+" := DshBlockAssembly.chunkJournal "+folded+" ."+exit);
   check.observe(ev+".isSome",actualMessage);
   check.observe("(("+ev+".map (fun p => (p.1.map jsText,jsText p.2))) == ("+head+"Event.map (fun p => (p.1.map jsText,jsText p.2))))",true);

@@ -11,12 +11,30 @@ module.exports=function fixture(compiler,dsh,out){
     ["persistBatch","materialize","materializePosix","syncDirPosix","writeSyncedTempFile",
       "encodeMaterialization","encodeEventBatch","appendLines","rollbackAppend"],
     {...format,...zstd,...fs,dirname:path.dirname,randomBytes});
+  // Fail after a real append of seven bytes. Stock rollback opens its own
+  // handle, truncates and syncs. The subsequent attempt uses the normal Disk.
+  const failure = new Error("fixture short write");
+  const Partial = methods(file("session/session-persistence-jsonl/src/index.ts"),
+    ["persistBatch","encodeEventBatch","appendLines","rollbackAppend"], {
+      ...format, ...zstd,
+      async open(dest, flag) {
+        const handle = await fs.open(dest, flag);
+        if (flag !== "a") return handle;
+        return {
+          stat: () => handle.stat(), close: () => handle.close(), sync: () => handle.sync(),
+          async writeFile(content) {
+            await handle.writeFile(Buffer.from(content).subarray(0, 7));
+            throw failure;
+          }
+        };
+      }
+    });
   const meta={version:4,id:"search-fixture",createdAt:time,isSeeded:false,cwd:"/fixture"};
   const header=JSON.stringify(format.toHeaderLine(meta));
   const q=JSON.stringify, ls=xs=>"["+xs.join(",")+"]", units=s=>ls(Array.from(s,c=>c.codePointAt(0)));
-  const defs=["import SearchJournal","open Lean HarnessSecurity HarnessSecurity.SearchCredentialResult",
+  const defs=["import JournalRetry","open Lean HarnessSecurity HarnessSecurity.SearchCredentialResult",
     'private def parse (s : String) : Option Authorization.Url := if s ∈ ["https://fixture.invalid/messages","https://fixture.invalid"] then some ⟨"https://fixture.invalid","","","fixture.invalid"⟩ else none'];
-  const buffers=new Map(), frames=new Map(), tests=[];
+  const buffers=new Map(), frames=new Map(), tests=[], retries=[];
   let checks=0;
   const check=(term,value)=>{tests.push("#guard ("+term+") == "+value);checks++;};
   function bufferRef(bytes){
@@ -63,6 +81,11 @@ module.exports=function fixture(compiler,dsh,out){
         await disk.persistBatch(meta,firstRows,false,0);
         const dest=format.logPath(root,meta.cwd,meta.id,mode);
         const initial=await fs.readFile(dest);
+        const partial = Object.assign(new Partial(), disk);
+        await assert.rejects(partial.persistBatch(meta,nextRows,true,0), error => error === failure);
+        const afterRollback = await fs.readFile(dest);
+        assert.deepEqual(afterRollback, initial);
+        files.push(afterRollback);
         await disk.persistBatch(meta,nextRows,true,0);
         const final=await fs.readFile(dest);
         assert.deepEqual(final.subarray(0,initial.length),initial);
@@ -78,6 +101,13 @@ module.exports=function fixture(compiler,dsh,out){
         const bytes=(stage,rows)=>"SearchJournal.bytes nativeFrame "+q(mode)+" "+stage+" "+rows;
         check(bytes("(.materialize "+q(header)+")",first),bufferRef(initial));
         check(bytes(".append",next),bufferRef(delta));
+        const attempt = "JournalRetry.searchAttempt nativeFrame "+q(mode)+" (fun _ => "+id+"S) ";
+        const failed = id+mode+"Failed";
+        retries.push("private def "+failed+" := "+attempt+"⟨"+bufferRef(initial)+","+first+".length⟩ "+
+          "⟨JournalRetry.faults [.write] 7,"+ls(nextSlots)+"⟩");
+        check(failed+".file.contents",bufferRef(afterRollback));
+        check(failed+".errors","[.write]");
+        check("("+attempt+failed+".file ⟨JournalRetry.faults [],"+ls(nextSlots)+"⟩).file.contents",bufferRef(final));
         const history=ls([ls(firstSlots),ls(nextSlots)])+".foldl (SearchJournal.persist nativeFrame "+q(mode)+" "+q(header)+
           " (fun _ => "+id+"S)) ({} : SearchJournal.Image)";
         check("("+history+").contents",bufferRef(final));files.push(final);
@@ -101,7 +131,7 @@ module.exports=function fixture(compiler,dsh,out){
     }
     defs.push("private def nativeFrame (input : ByteArray) : ByteArray := "+
       [...frames].map(([text,b])=>"if input == "+q(text)+".toUTF8 then "+b+" else ").join("")+"ByteArray.empty");
-    await fs.writeFile(path.join(out,"SearchJournalObservations.lean"),[...defs,...tests,""].join("\n"));
+    await fs.writeFile(path.join(out,"SearchJournalObservations.lean"),[...defs,...retries,...tests,""].join("\n"));
     console.log("Search journal source and file observations:",checks);
   }
   return {start,observe,finish};

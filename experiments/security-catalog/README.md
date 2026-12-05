@@ -77,6 +77,15 @@ Pi 的 SessionManager.createBranchedSession 从叶子沿 parentId 读到根，�
 
 [源码投影](extract-pi-export.cjs)从固定 AST 提取头字段、工具声明字段、后缀以及识别头与普通记录的谓词，两个谓词由 LemmaScript 翻译。[112 个差分断言](pi-export-compare.cjs)运行 Pi 的命令处理器、会话管理器方法、序列化和 HTML 生成代码，回读临时文件中每条 JSONL 记录或解码页面内嵌数据。覆盖引号、Unicode 空白、同 ID 多条记录、缺失父记录、分支外内容变化和无磁盘会话；额外渲染输出使用受控回调。
 
+## Pi 分享会话时的接收方和内容
+
+在固定版本的交互处理器中，匹配 `/share` 后直接进入分享流程。默认目的地是 `auto`。Pi 先把活动分支写成临时 JSONL，末尾追加一条 `pi.share` 记录，含当前系统提示和工具名称、描述、参数结构。末条的 parentId 取回溯路径最后一条的 ID，空路径时为 null。
+
+- **Radius** 可用时，Pi 优先采用 Radius 的非空 API key，其次从第一个不区分大小写匹配 Authorization 的头取 Bearer 值。首次 fetch 是发往固定 Radius artifacts 地址的 POST，可见性参数为 organization。正文来自上传前对临时 JSONL 的再次读取，长度头来自这次读取的字节数。如果临时文件保留原来的字节，解出的正文恰好是当前祖先路径加分享元数据。同样的文件和公开输入下，更换有效 token 只影响首次请求的 Authorization 头。
+- **Gist** 在默认设置下，要求缺少 Radius provider 或取凭据正常返回且没有可用值，随后 GitHub CLI 的登录检查和 HTML 导出均须通过。Pi 重新导出当时的整个会话，为 `gh gist create --public=false` 提供 HTML 路径。兄弟分支以及第一次导出后新增的非头记录都可以出现在该页面。显式选 gist 会跳过 Radius。显式选 radius 时不回退。Radius 凭据查询抛错、已认证路径请求失败或上传期间取消均不会触发 Gist 交付。
+
+[路由、凭据和内容定理](PiShare.lean)观察每次命令交给 fetch 的首个请求，以及启动 gh 时传入的参数和此前导出的页面。服务端最终访问控制、重定向后的实际接收方、外部进程随后打开文件时的内容和远端是否已经保存各有独立的证明义务。[差分验证](pi-share-compare.cjs)运行固定源码的命令入口、分享流程、凭据提取、会话序列化和 HTML 导出，读取临时文件；网络、进程和认证回调使用本地夹具。覆盖不同可用性、请求失败、取消、两次导出之间的会话变化，以及写后读回不同字节。
+
 ## DSH 的 ZIP 会话导出
 
 浏览器 ZIP 导出在 URL 参数省略 `includeDescendants` 或取值为 `false` 时，只选取请求中的根会话。即使其他会话的存在性、父子关系、全部日志或未引用附件发生变化，固定根日志和它引用的对象，各逻辑归档条目仍相同。这个默认部署结论由 `root_only_archive_private` 给出。[组合定理](ZipAttachments.lean)

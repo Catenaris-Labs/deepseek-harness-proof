@@ -280,5 +280,8 @@
   "signal-exit:3.0.7": "46378f80b5bbe1d8049399d2ebebbd28c153d6dd24c56b38f81111d1bea79a08",
   "pi:packages/coding-agent/src/core/session-export.ts": "8ec53e13bd4bc9097e4f7640e2fd2e58ffbbdcadce6df5efdf5cb5622f98d285",
   "pi:packages/coding-agent/src/core/export-html/index.ts": "2d64006e5adb58412fc074193199ce31526f960c42d6b3addb3f0650472caefd",
-  "pi:packages/coding-agent/src/core/export-html/template.html": "47d208235b066c856dae69c60281a3b99d164b99be9b81153d880375c9327105"
+  "pi:packages/coding-agent/src/core/export-html/template.html": "47d208235b066c856dae69c60281a3b99d164b99be9b81153d880375c9327105",
+  "pi:packages/coding-agent/src/modes/interactive/session-share.ts": "786a667a4ad4b16d180b99403a86d886cffc28146495ba323999d66f4cb74234",
+  "pi:packages/coding-agent/src/cli/auth-command.ts": "e1bd889cf9fb2b1c771febac20c5a17b13810ed2d70fcc8893790080d5feab55",
+  "pi:packages/ai/src/providers/radius-config.ts": "57c177cabd244191ae1cf18b610809ee2370929fbb8129e13fa5b6d33ec9cc4e"
 }

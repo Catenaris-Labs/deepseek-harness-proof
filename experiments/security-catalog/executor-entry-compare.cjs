@@ -58,7 +58,7 @@ function provider(kind,id,ctx) {
 const defs=["open ExecutorEntry","private def ids (p : Option Instance) := (p.map Instance.id).toList.toArray",
   'private def q (agent : Bool) (reply : String) : Approval.Question := ⟨true,agent,"ask",false,false,false,reply⟩',
   'private def stages (guarded : Bool) : Approval.Stages := ⟨true,false,guarded,false,false,false,true,false,true⟩'];
-const checks=oracle(out,"ExecutorEntryObservations","ExecutorEntry",defs);
+const checks=oracle(out,"ExecutorEntryObservations","ScopeLineage",defs);
 (async()=>{
   const reg=new Registry();reg.scoped=new WeakMap();
   const agents=[undefined,...Array.from({length:4},(_,i)=>({number:i+1}))];
@@ -132,5 +132,17 @@ const checks=oracle(out,"ExecutorEntryObservations","ExecutorEntry",defs);
     checks.observe("nestedBody "+literal(d==="guard"?"allow":d)+" (q true "+literal(id==="denyOnce"?"rejected":"allowed-once")+
       ") (stages "+(d==="guard")+")",bodies.length===1);
   }
+  await require("./delegated-executor-compare.cjs")(compiler,root,defs,checks,provider,async(reg,input,gate,Unavailable)=>{
+    selectedCalls=[];bodies=[];decisions=[gate];
+    try{await reg.execute(input);}catch(e){if(!(e instanceof Unavailable))throw e;}
+    const selected=selectedCalls.map(x=>{assert.equal(x.input,input);return x.id;});
+    assert.ok(selected.length<=1);
+    const body=bodies.map(([i,name,id])=>{
+      assert.deepEqual([i,name,id],[0,input.calls[0].name,input.calls[0].id]);
+      assert.equal(selected.length,1);
+      return selected[0];
+    });
+    return {selected,body};
+  });
   console.log("Executor entry:",audit,"named boundary sites;",checks.write(),"source observations");
 })().catch(e=>{console.error(e);process.exitCode=1;});

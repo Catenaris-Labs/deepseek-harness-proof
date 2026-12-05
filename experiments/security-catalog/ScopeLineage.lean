@@ -1,4 +1,5 @@
 import ScopedRegistration
+import ExecutorEntry
 import «ScopeLineageProgram.types»
 
 namespace HarnessSecurity.ScopeLineage
@@ -382,5 +383,173 @@ theorem source_edge_authority (history : List Change) (child parent : Nat)
     · exact .inl first
     · obtain ⟨p,original⟩ := source_handle_origin _ _ _ handle
       exact .inr ⟨h,p,move,original⟩
+
+/-- Successful composeFrom followed by join. A registered child binding and
+    an existing scope edge are distinct checks in the registry and scope map.
+    The budget is for evaluating the already proved terminating ancestor walk. -/
+def composeChild (s : State) (fuel index parent child : Nat) (present : Nat → Bool)
+    (bound hasKey : Bool) : Option State := do
+  let g ← DelegationPreset.joinParent (s.parents parent) present bound hasKey
+  guard (s.parents child).isNone
+  let joined := change fuel index s (.bind child g)
+  guard (joined.parents child == some g)
+  return joined
+
+private theorem bind_elsewhere (s : State) (fuel index child g k : Nat) (other : k ≠ child) :
+    (change fuel index s (.bind child g)).parents k = s.parents k := by
+  simp only [change,requested]
+  by_cases existing : Pure.slExisting (s.parents child).isSome = true
+  · simp [existing]
+  · simp [existing]
+    split <;> try rfl
+    split <;> simp [replace,other]
+
+/-- Both Agent objects point to the parent's retained generation on return.
+    The child does not acquire the parent's agent-local scope as an ancestor. -/
+theorem composed_generation (s : State) (fuel index parent child : Nat) (present : Nat → Bool)
+    (bound hasKey : Bool) (joined : State) (ok : composeChild s fuel index parent child present bound hasKey = some joined) :
+    ∃ g, s.parents parent = some g ∧ present g = true ∧ bound = false ∧ hasKey = true ∧
+      s.parents child = none ∧ joined.parents parent = some g ∧ joined.parents child = some g ∧
+      joined = change fuel index s (.bind child g) := by
+  unfold composeChild at ok
+  cases h : DelegationPreset.joinParent (s.parents parent) present bound hasKey with
+  | none => simp [h] at ok
+  | some g =>
+    obtain ⟨parentEdge,retained,fresh,keyed⟩ := (DelegationPreset.joined_exact ..).mp h
+    cases old : s.parents child with
+    | some link => simp [h,old,guard] at ok
+    | none =>
+      cases edge : (change fuel index s (.bind child g)).parents child with
+      | none => simp [h,old,edge,guard] at ok
+      | some link =>
+        by_cases same : link = g
+        · subst link
+          simp [h,old,edge,guard] at ok
+          subst joined
+          have distinct : parent ≠ child := by rintro rfl; simp [old] at parentEdge
+          exact ⟨g,parentEdge,retained,fresh,keyed,rfl,(bind_elsewhere _ _ _ _ _ _ distinct).trans parentEdge,edge,rfl⟩
+        · simp [h,old,edge,guard,same] at ok
+
+/-- Evaluate the actual nearest-first scope walk before selecting a provider.
+    An unloaded nearest registration masks the rest of the path. -/
+def providerAt (r : ExecutorEntry.Registry) (s : State) (fuel key : Nat) :=
+  (walk s.parents fuel (some key)).bind (ExecutorEntry.selected r)
+
+private theorem provider_on_path (r : ExecutorEntry.Registry) (s : State) (fuel key : Nat)
+    (path : List Nat) (traced : Walk s.parents (s.parents key) path) (enough : path.length < fuel) :
+    providerAt r s fuel key =
+      match r (some key) with
+      | some localRecord => localRecord.installed
+      | none => ExecutorEntry.selected r path := by
+  have w : Walk s.parents (some key) (key::path) := .next traced
+  have found := (bounded s.parents fuel (some key) (key::path)).mpr ⟨w,by simp; omega⟩
+  cases h : r (some key) <;> simp [providerAt,found,ExecutorEntry.selected,ExecutorEntry.nearest,h]
+
+/-- The two lookups share their entire tail, including the deployment default.
+    Agent-local records, including disposed records, take precedence separately. -/
+theorem joined_executor_sources (s : Valid) (fuel index parent child : Nat) (present : Nat → Bool)
+    (bound hasKey : Bool) (joined : State) (ok : composeChild s.val fuel index parent child present bound hasKey = some joined)
+    (r : ExecutorEntry.Registry) :
+    ∃ g path, present g = true ∧ Walk joined.parents (some g) path ∧
+      ∀ budget, path.length < budget →
+        ∀ key ∈ [parent,child], providerAt r joined budget key =
+          match r (some key) with
+          | some localRecord => localRecord.installed
+          | none => ExecutorEntry.selected r path := by
+  obtain ⟨g,_,retained,_,_,_,pEdge,cEdge,same⟩ := composed_generation _ _ _ _ _ _ _ _ _ ok
+  have total : Total joined.parents := same.symm ▸ change_terminates fuel index s.val (.bind child g) s.property
+  obtain ⟨path,traced⟩ := total (some g)
+  refine ⟨g,path,retained,traced,?_⟩
+  intro budget enough key mem
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at mem
+  rcases mem with rfl | rfl
+  · exact provider_on_path _ _ _ _ path (pEdge ▸ traced) enough
+  · exact provider_on_path _ _ _ _ path (cEdge ▸ traced) enough
+
+private theorem other_edge (s : State) (fuel index parent target key : Nat) (op : Change)
+    (req : requested s op = some (parent,target)) (other : key ≠ parent) :
+    (change fuel index s op).parents key = s.parents key := by
+  simp only [change,req]
+  split <;> try rfl
+  split <;> simp [replace,other]
+
+private theorem preserve_walk {p : Parents} {start : Option Nat} {path : List Nat} (w : Walk p start path)
+    (next : Parents) (kept : ∀ k ∈ path, next k = p k) : Walk next start path := by
+  induction w with
+  | root => exact .root
+  | @next k tail rest ih =>
+    apply Walk.next
+    rw [kept k (by simp)]
+    exact ih (fun n hn => kept n (List.mem_cons_of_mem _ hn))
+
+/-- Moving the parent Agent to another preset, even one with the same display
+    name, cannot redirect the already composed child. Executor records are held
+    fixed across this individual binding change; independent unloads are separate. -/
+theorem moving_parent_preserves_child_executor (s : State) (fuel index parent child : Nat)
+    (present : Nat → Bool) (bound hasKey : Bool) (joined : State)
+    (ok : composeChild s fuel index parent child present bound hasKey = some joined)
+    (path : List Nat) (w : Walk joined.parents (some child) path)
+    (move : Change) (target n budget : Nat) (req : requested joined move = some (parent,target))
+    (enough : path.length ≤ budget) (r : ExecutorEntry.Registry) :
+    providerAt r (change budget n joined move) budget child = providerAt r joined budget child := by
+  obtain ⟨g,old,_,_,_,fresh,parentEdge,childEdge,_⟩ := composed_generation _ _ _ _ _ _ _ _ _ ok
+  have distinct : parent ≠ child := by rintro rfl; simp [fresh] at old
+  cases w with
+  | @next _ tail rest =>
+    have suffixWalk : Walk joined.parents (some g) tail := childEdge ▸ rest
+    have parentWalk : Walk joined.parents (some parent) (parent::tail) := .next (parentEdge ▸ suffixWalk)
+    have absent := (List.nodup_cons.mp (chain_no_repeated_scope parentWalk)).1
+    have original := Walk.next rest
+    have moved := preserve_walk original (change budget n joined move).parents (by
+      intro k inside
+      apply other_edge _ _ _ _ _ _ _ req
+      rintro rfl
+      exact (List.mem_cons.mp inside).elim distinct absent)
+    simp [providerAt,(bounded ..).mpr ⟨moved,enough⟩,(bounded ..).mpr ⟨original,enough⟩]
+
+/-- Every valid source join is represented for all sufficiently large walk
+    budgets. The fresh child is checked against the complete generation chain. -/
+theorem valid_join_is_represented (s : State) (index parent child g fuel : Nat) (present : Nat → Bool)
+    (path : List Nat) (edge : s.parents parent = some g) (retained : present g = true)
+    (fresh : s.parents child = none) (ancestry : Walk s.parents (some g) path)
+    (acyclic : child ∉ path) (enough : path.length ≤ fuel) :
+    (composeChild s fuel index parent child present false true).isSome = true := by
+  have walked := (bounded ..).mpr ⟨ancestry,enough⟩
+  have selected := (DelegationPreset.joined_exact (s.parents parent) present false true g).mpr ⟨edge,retained,rfl,rfl⟩
+  have noCycle : ¬ ∃ k ∈ path, Pure.slCycle (k == child) = true := by
+    rintro ⟨k,inside,test⟩
+    have eq : k = child := by simpa [Pure.slCycle] using test
+    exact acyclic (eq ▸ inside)
+  simp [composeChild,selected,fresh,change,requested,Pure.slExisting,walked,noCycle,replace,guard]
+
+def childBody (r : ExecutorEntry.Registry) (s : State) (fuel child : Nat) (calls : List ExecutorEntry.Call)
+    (i : Nat) (gate : String) (q : Approval.Question) (st : Approval.Stages) :=
+  (walk s.parents fuel (some child)).bind fun path => ExecutorEntry.rootBody r path calls i gate q st
+
+/-- A default delegation with no Agent-local executor records at dispatch uses
+    the same provider as the parent, while the scheduled slot still needs its
+    own effective gate. Parameterize external observations as in rootBody. -/
+theorem inherited_body_uses_parent_provider (s : Valid) (fuel index parent child budget : Nat)
+    (present : Nat → Bool) (bound hasKey : Bool) (joined : State)
+    (ok : composeChild s.val fuel index parent child present bound hasKey = some joined)
+    (group tool : String) (input : DelegationPreset.Input) (checks : DelegationPreset.Checks)
+    (picked : DelegationPreset.stock group tool input checks = some .inherit)
+    (r : ExecutorEntry.Registry) (parentLocal : r (some parent) = none) (childLocal : r (some child) = none)
+    (calls : List ExecutorEntry.Call) (i : Nat) (p : ExecutorEntry.Instance) (gate : String)
+    (q : Approval.Question) (st : Approval.Stages) (entered : childBody r joined budget child calls i gate q st = some p) :
+    input = .omitted ∧ providerAt r joined budget parent = some p ∧ (calls.map ExecutorEntry.Call.id).Nodup ∧
+      (∃ c, calls[i]? = some c ∧ (p.kind ≠ .ptc ∨ c.name = "run_code")) ∧
+      (gate = "allow" ∨ gate = "ask" ∧ Approval.accepted q) ∧ Approval.runnable st := by
+  obtain ⟨path,walked,body⟩ := Option.bind_eq_some_iff.mp entered
+  obtain ⟨ids,chosen,name,auth,ready⟩ := (ExecutorEntry.public_body_iff ..).mp body
+  obtain ⟨g,_,_,_,_,_,parentEdge,childEdge,_⟩ := composed_generation _ _ _ _ _ _ _ _ _ ok
+  have ⟨trace,len⟩ := (bounded ..).mp walked
+  cases trace with
+  | @next _ tail rest =>
+    have parentWalk : Walk joined.parents (some parent) (parent::tail) := .next (by rwa [parentEdge,←childEdge])
+    have seen := (bounded joined.parents budget (some parent) (parent::tail)).mpr ⟨parentWalk,len⟩
+    have same : providerAt r joined budget parent = some p := by
+      simpa [providerAt,seen,ExecutorEntry.selected,ExecutorEntry.nearest,parentLocal,childLocal] using chosen
+    exact ⟨(DelegationPreset.stock_only_inherits _ _ _ _ _ picked).1,same,ids,name,auth,ready⟩
 
 end HarnessSecurity.ScopeLineage

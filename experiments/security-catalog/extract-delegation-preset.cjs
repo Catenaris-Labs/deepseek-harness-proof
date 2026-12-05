@@ -56,7 +56,13 @@ module.exports=function extract({ts,dsh,decl,only,call,lower,pinnedText,dshRoot,
   assert.deepEqual(inherit.body.statements.slice(-3).map(compact),["if(this.bindings.has(key))thrownewError('Childalreadyjoinedapreset')","this.join(ctx,key,generation)","returngeneration.mount.presetId"]);
   const via=decl(registry,"generationFor");
   assert.deepEqual(via.body.statements.map(compact),["constkey=scopeOf(ctx)","constparent=key===undefined?undefined:scopeParentOf(key)","returnparent===undefined?undefined:this.generations.get(parent)"]);
-  const join=decl(registry,"join");assert.equal(compact(join.body.statements[1]),"generation.users++");
+  const join=decl(registry,"join");
+  assert.deepEqual(join.body.statements.slice(0,3).map(compact),[
+    "constbinding={parent:bindScopeParent(key,generation.key),generation}",
+    "generation.users++","this.bindings.set(key,binding)"
+  ]);
+  assert.equal(compact(inherit.body.statements[2]),"constkey=scopeOf(ctx)");
+  assert.ok(compact(inherit.body.statements[3]).startsWith("if(key===undefined)throw"));
   const release=call(join,"ctx.effect").arguments[0].body.body;
   assert.deepEqual(release.statements.map(compact),["this.bindings.delete(key)","binding.generation.users--","awaitthis.collect(binding.generation)"]);
   const req=createRequire(path.resolve(dshRoot,"packages/boot/config-editor/package.json"));

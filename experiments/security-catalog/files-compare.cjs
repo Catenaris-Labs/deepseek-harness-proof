@@ -196,6 +196,7 @@ async function finish(){
   for(const s of ["","  signed-in-token  ","\tfoo\tbar\t","\r\nvalue\r\n","foo\nbar","\u0000","令牌","é","\u0080","a\u000bb"])
     await direct("x-dsh-auth-token",s,{kind:"list"});
   await compareCleanup();
+  await require("./upload-index-compare.cjs")({out,tree,file,load,moduleBody,shared,Store,RequestFiles,baseURL,LlmError});
   console.log("Files client and upload store observations:",check.write());
 }
 module.exports = {withService,record,finish};

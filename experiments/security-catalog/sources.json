@@ -116,6 +116,7 @@
   "dsh:packages/llm/llm-deepseek/src/models.ts": "8c088f2c66b30c066dac77b7f277f17bd3f8cddcbdc5004c8295facfb39ebdea",
   "dsh:packages/llm/llm-deepseek/src/request-files.ts": "3452a66c61d167dd13d609e757a5e45eb6536e036b144ed0df32a34b933e8e90",
   "dsh:packages/llm/llm-deepseek/src/request-pricing.ts": "8dcbb62ffcdb7f45eecc176c5219bc1dd424e36c4c9b469d5cb6223b1a503d8d",
+  "dsh:packages/llm/llm-deepseek/src/serialize.ts": "60dc713b2f2167e1d126f4580d30dc5960b776fdcb3bccacb9d3ad03828c90fc",
   "dsh:packages/llm/llm-deepseek/src/upload-index.ts": "33fec15645d8e7bef9714aa25aed2be01ee9759309d73056533cf51830f1dd7d",
   "dsh:packages/llm/llm/package.json": "8d8d0a10677eca74ec8362df6198c55daa4a6e9f53e69dade7295d5d5d950484",
   "dsh:packages/llm/llm/src/attribution.ts": "52af791077c32506841d6b936bf82e6af58f9f3269f383405811ae51bb2b6ad0",

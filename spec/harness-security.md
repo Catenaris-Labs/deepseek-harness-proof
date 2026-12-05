@@ -89,3 +89,11 @@ LemmaScript 翻译了从 TypeScript 语法树提取的错误模板与退出条�
 串行或并行的工具分派仍须通过整批调用的收尾检查。对于选中的已完成调用，空白参数产生空对象；其他文本先交给 JavaScript 的 `JSON.parse`。首次解析失败时，Pi 扫描 UTF-16 码元，修复字符串内的控制字符或不合法转义；文本确有变化才重试解析。最终解析报错或值不是对象时，诊断保留完整收到的参数文本。`prepareArguments` 可以先运行并返回一个新对象，但解析诊断仍随该调用进入校验，原工具体无法开始执行。成功时工具体收到准备和 schema 校验后的值；schema 类型转换或执行前回调可能进一步改变内容。上述拒绝结论仅约束工具体入口。[解析诊断与执行定理](../experiments/security-catalog/PiFinalArguments.lean)
 
 对照检查使用实际 SDK 的 SSE 解码、Pi 参数流、schema 实现及三种调用入口，工具体只记录内存中的入口参数。检查了分片和完整替换、两个交错输出位置、缺少开始事件时的收尾、UTF-16 代理对跨增量、修复后成功的文本和被拒绝的最终参数。Lean 的修复扫描采用从源码提取并由 LemmaScript 翻译的分支和字符表；宿主 `JSON.parse` 的结果、工具准备函数和 schema 校验仍是显式边界。这里证明了执行参数与预览算法的独立性，实时预览每一帧的具体字段另需证明。[差分检查](../experiments/security-catalog/pi-final-arguments-compare.cjs)
+
+### DSH 上传索引如何把图片绑定到本次凭据（D1、D3）
+
+默认本地部署的多个会话可以共用磁盘上的上传索引。DSH 用默认 API 地址与本次授权产生的凭据头计算 SHA-256，再用该摘要与图片版本一起查找文件 ID。相同凭据可以跨会话复用图片。切换凭据后，只要新旧摘要不同，就只能命中新摘要下的记录。API key 和账号令牌分别使用自己的头名，即使值一样，两者参与哈希的文本也不同。
+
+Lean 定理 `stock_wire_origin` 从 Messages 请求中某个附件的文件 ID 反查到对应图片版本、本次实际选用的凭据和文件记录。记录可以来自第一次读到的索引、并发提交时锁内重新读到的索引，或本次上传结果。锁内已有可复用记录时，两个竞争者采用已提交的文件 ID。显式释放附件时，`release_recipient` 把删除请求的地址绑定到本凭据下查到的文件 ID。成功提交会清理索引内各凭据下的过期记录，其他凭据下仍可复用的记录会保留。[Lean 定理](../experiments/security-catalog/UploadIndex.lean)
+
+匹配、过期判断、提交时的保留条件以及组合键分隔符从固定 TypeScript 提取后交给 LemmaScript，其余索引状态、锁内提交顺序和附件到请求字段的传递由 Lean 显式描述。离线差分使用真实磁盘索引、文件锁、上传存储和 Messages 序列化器，网络响应由本地测试提供。结论以散列结果、磁盘读到的记录和锁内串行提交为前提。外部程序预先写入的文件 ID 的来源、操作系统锁实现及断电持久性均属于可信边界。[源码提取](../experiments/security-catalog/extract-upload-index.cjs) · [差分检查](../experiments/security-catalog/upload-index-compare.cjs)

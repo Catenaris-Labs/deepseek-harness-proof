@@ -35,6 +35,22 @@ module.exports = function extract({ts, pi, decl, only, call, lower, trustDefault
   }));
   const runtime = decl(main,"createRuntime");
   assert.equal(compact(init(runtime,"cachedProjectTrust")), "projectTrustByCwd.get(cwd)");
+  assert.equal(compact(decl(main,"projectTrustByCwd").initializer),"newMap<string,boolean>()");
+  const options=only(runtime,n=>ts.isPropertyAssignment(n)&&n.name.getText()==="resourceLoaderReloadOptions").initializer;
+  assert.equal(compact(options.condition),"shouldResolveProjectTrust");
+  assert.equal(compact(options.whenFalse),"undefined");
+  const callback=options.whenTrue.properties[0];
+  assert.equal(callback.name.getText(),"resolveProjectTrust");
+  const statementsInCallback=callback.initializer.body.statements;
+  assert.equal(statementsInCallback.length,3);
+  const resolved=decl(callback,"trusted").initializer;
+  assert.ok(ts.isAwaitExpression(resolved)&&resolved.expression.expression.getText()==="resolveProjectTrusted");
+  assert.equal(compact(statementsInCallback[1]),"projectTrustByCwd.set(cwd,trusted);");
+  assert.equal(compact(statementsInCallback[2]),"returntrusted;");
+  const references=[];
+  function uses(node){if(ts.isIdentifier(node)&&node.text==="projectTrustByCwd")references.push(node);ts.forEachChild(node,uses);}
+  uses(main);
+  assert.equal(references.length,3); // declaration, lookup and publication
   fn("piNeedsTrustDecision","overridePresent: boolean, cached: boolean, resources: boolean","boolean",
     lower(init(runtime,"shouldResolveProjectTrust"),{"parsed.projectTrustOverride === undefined":"!overridePresent",
       "cachedProjectTrust === undefined":"!cached","hasTrustRequiringResources":"resources"}));

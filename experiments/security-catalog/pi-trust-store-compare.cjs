@@ -123,4 +123,5 @@ async function run() {
     console.log("Project trust store observations:",test.write());
   } finally {fs.rmSync(root,{recursive:true,force:true});}
 }
-run().catch(e=>{console.error(e);process.exitCode=1;});
+module.exports={lib,flow};
+if(require.main===module)run().catch(e=>{console.error(e);process.exitCode=1;});

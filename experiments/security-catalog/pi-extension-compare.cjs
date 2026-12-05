@@ -206,6 +206,6 @@ async function run() {
   await cacheObservations();
   console.log("Pi extension observations:",checks.write());
 }
-module.exports.observeProjectStartup=(cwd,resolve)=>exercise([entry(path.join(cwd,"fixture-extension.ts"),"project")],
-  [],true,false,[],undefined,false,{cwd,resolve});
+module.exports.observeProjectStartup=(cwd,resolve,initialDecision=false)=>exercise([entry(path.join(cwd,"fixture-extension.ts"),"project")],
+  [],resolve!==undefined,initialDecision,[],undefined,false,{cwd,resolve});
 if(require.main===module)run().catch(e=>{console.error(e);process.exitCode=1;});

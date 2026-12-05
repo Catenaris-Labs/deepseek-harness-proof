@@ -284,5 +284,8 @@
   "pi:packages/coding-agent/src/modes/interactive/session-share.ts": "786a667a4ad4b16d180b99403a86d886cffc28146495ba323999d66f4cb74234",
   "pi:packages/coding-agent/src/cli/auth-command.ts": "e1bd889cf9fb2b1c771febac20c5a17b13810ed2d70fcc8893790080d5feab55",
   "pi:packages/ai/src/providers/radius-config.ts": "57c177cabd244191ae1cf18b610809ee2370929fbb8129e13fa5b6d33ec9cc4e",
-  "dsh:packages/util/atomic-write/src/index.ts": "856b89d8d165ca6a47e6444b7114aee5a588c68f28fbc8038a045e0365c65747"
+  "dsh:packages/util/atomic-write/src/index.ts": "856b89d8d165ca6a47e6444b7114aee5a588c68f28fbc8038a045e0365c65747",
+  "dsh:packages/client/ui-settings-web-search/src/client/web-search-card-controller.ts": "b7b0af2a9dade7f14c7df207ccac245719f8565b7d072d291ca4e9b9d4cbc776",
+  "dsh:packages/client/ui-primitives/src/settings-form/form-model.ts": "2dcd07c849abcd0b26d9c1855c9870a1dd1231ce58ef9a6d767ba092608ee81b",
+  "dsh:packages/client/ui-settings-models/src/client/operations.ts": "84f3eb709ebd05da4609f66590458c4e8dbb59466450cbb003cd04b0fba9d9f4"
 }

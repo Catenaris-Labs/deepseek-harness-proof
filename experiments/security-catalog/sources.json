@@ -156,6 +156,7 @@
   "dsh:packages/spill/spill-policy/src/retention.ts": "d5bdb2d450d368361703aa7277ccb91507e9123284f6a3a960303691cd8debf1",
   "dsh:packages/subagent/subagent-fork-in-process/src/index.ts": "1bc4ff5ff22c20937b6224ffe208a3c37b18c2b741ed77330c27432ce23cf30e",
   "dsh:packages/subagent/subagent-spawn-in-process/src/index.ts": "6bb457b871c8a8a3c638affff51665cba08eaf4f3c9e9738d6137d951b8c4ec0",
+  "dsh:packages/subagent/subagent/src/activation.ts": "eb4363430b67029c7775fea3fad1d4a3380fcdbe3a0c5c16348395c21f54ae65",
   "dsh:packages/subagent/subagent/src/child-agent.ts": "8124eb5650b983227c696e69b912ff3ea68c7ee3a27dfd69edb36bc2cdafb36a",
   "dsh:packages/subagent/subagent/src/index.ts": "c5a04f315d64606d0bb0450cad50bd7252c3232c4dd910c077e03c37aa6697c2",
   "dsh:packages/subagent/subagent/src/manager.ts": "a18a5d3c50d717fa37f9f2974654d6d971b2127dd4c41d87707c838e4db15df3",

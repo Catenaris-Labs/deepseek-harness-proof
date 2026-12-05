@@ -45,7 +45,7 @@ def view (provider : String) (aborted : Bool) (r : PiErrorDisplay.Reply) :=
 `]);
 const units=s=>Array.from({length:s.length},(_,i)=>s.charCodeAt(i));
 let serial=0;
-async function trial(raw,status,provider,abort,key,flushed){
+async function trial(raw,status,provider,abort,key,flushed,failFetch){
   const controller=new AbortController(),model={id:"fixture",provider,api:"openai-responses",baseUrl:"https://api.openai.com/v1"};
   const context={messages:[]},trace=[],finalEvents=[];
   const name=path.join(folder,String(++serial)+".jsonl");
@@ -53,19 +53,23 @@ async function trial(raw,status,provider,abort,key,flushed){
   const sm=Object.assign(new Manager(),{persist:true,flushed,sessionFile:name,fileEntries:[],byId:new Map(),leafId:null});
   const app=Object.assign(new Handler(),{sessionManager:sm,_entryIdsByMessage:new Map(),_eventListeners:[],_retryAttempt:0,
     _extensionRunner:{emit:async()=>{},emitMessageEnd:async()=>undefined}});
+  let attempts=0;
   const fetch=async(url,init)=>{
+    attempts++;
     assert.equal(String(url),"https://api.openai.com/v1/responses");
     assert.equal(new Headers(init.headers).get("Authorization"),"Bearer "+key);
+    if(failFetch) return failFetch(controller);
     return new Response(raw,{status,headers:{"content-type":"application/json","x-request-id":"fixture-"+serial}});
   };
   const options={apiKey:key,fetch,maxRetries:0,signal:controller.signal,onResponse:e=>{
-    assert.equal(e.status,status); if(abort)controller.abort();
+    assert.ok(!failFetch);assert.equal(e.status,status); if(abort)controller.abort();
   }};
   const source=()=>lazy.lazyStream(model,async()=>stream(model,{},options),{
     onEvent:e=>{assert.equal(e.type,"error");finalEvents.push(e);},
   });
   const final=await streamAssistantResponse(context,{model,convertToLlm:async msgs=>msgs},undefined,
     async e=>{trace.push(e.type);await app._handleAgentEvent(e);},source);
+  assert.equal(attempts,1);
   assert.deepEqual(trace,["message_start","message_end"]);
   assert.equal(finalEvents.length,1);assert.equal(finalEvents[0].error,final);
   assert.equal(finalEvents[0].reason,final.stopReason);assert.equal(context.messages[0],final);
@@ -98,4 +102,5 @@ async function trial(raw,status,provider,abort,key,flushed){
   checks.observe(predicted+".size",observed.message.length);
   checks.observe("("+predicted+".extract 3995 4080)",units(observed.message).slice(3995,4080));
   console.log("Pi terminal HTTP error display: "+checks.write()+" differential observations in "+serial+" requests");
+  await require("./pi-connection-observations.cjs")(out,trial);
 })().catch(e=>{console.error(e);process.exitCode=1;});

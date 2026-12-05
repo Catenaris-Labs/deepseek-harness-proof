@@ -64,6 +64,12 @@ DSH 选择原装 `dsh web`（base + web-app），Pi 选择原装本地 coding ag
 
 ### Pi 的 OpenAI Responses 错误消息与会话文件（D2）
 
-在请求头能正常构造、服务端返回同一个最终 HTTP 错误、provider 和取消状态相同的条件下，替换请求密钥不会改变助手消息里的 `errorMessage` 和 `stopReason`。模型使用固定版本 SDK 的错误字段选择规则和 Pi 的格式化规则。非空、无法解析为 JSON 的响应正文会原样出现在消息内。4000 个 UTF-16 码元的截取规则只作用于格式化的对象正文，因此不能据此断言所有错误文本都已脱敏或限长。结论假定输入字符串由 Unicode 标量组成，已解析数据为普通 JSON 值且数值有限。网络连接异常、流中途失败和随密钥变化的服务端响应另需论证。[错误消息定理](../experiments/security-catalog/PiErrorDisplay.lean)
+在请求头能正常构造、服务端返回同一个最终 HTTP 错误、provider 和取消状态相同的条件下，替换请求密钥不会改变助手消息里的 `errorMessage` 和 `stopReason`。模型使用固定版本 SDK 的错误字段选择规则和 Pi 的格式化规则。非空、无法解析为 JSON 的响应正文会原样出现在消息内。4000 个 UTF-16 码元的截取规则只作用于格式化的对象正文，因此不能据此断言所有错误文本都已脱敏或限长。结论假定输入字符串由 Unicode 标量组成，已解析数据为普通 JSON 值且数值有限。连接异常见下节；流中途失败和随密钥变化的服务端响应另需论证。[错误消息定理](../experiments/security-catalog/PiErrorDisplay.lean)
 
 正常交付且消息未被回调替换时，默认会话写入器首次写文件会依次写出原有记录和该消息，后续写文件只追加该消息。Lean 证明本次写入请求的最后一条消息引用原事件；对照程序让真实 SDK 接收内存中的 HTTP 响应，经过 Pi 的事件分发与会话写入器，从临时 JSONL 文件读回消息，逐字段与事件结果比较。请求正文构造使用固定夹具，文件观察点为正常写入返回之后。[源码对照程序](../experiments/security-catalog/pi-error-display-compare.cjs)
+
+### Pi 在收到响应之前遇到连接错误（D2）
+
+对内置 OpenAI Responses 路径，普通 API 密钥请求因 Fetch 抛错而最终结束时，错误消息有两个来源。SDK 通过最外层错误及直接原因判断超时，还会沿原因链最多查看八个对象，识别特定的 undici 接口不匹配。Pi 沿 SDK 包装错误之下连续的 `Error.cause` 最多走五层，取到的最后一个错误可贡献消息、名称或错误码。普通对象可触发 SDK 诊断，但会结束 Pi 的详情遍历。若 Pi 的重试处理器捕获异常时信号已取消，则使用固定取消文本。停止原因取决于适配器随后处理异常时的信号。[连接错误模型与定理](../experiments/security-catalog/PiConnectionDisplay.lean)
+
+Lean 证明，两个请求均能构造请求头、异常被正常交付且消息未经替换时，只要前八个节点的可见字段和两处取消判断相同，即使密钥、会话写入历史、消息编号或更深的原因不同，写入器最后一条消息的错误文本和停止原因也相同。传输实现自己写进可见错误详情的内容仍可能进入 JSONL。模型假定普通、稳定的错误字段，宿主提供 JavaScript 字符串转换的结果；这条定理不涉及传输日志、OAuth、X.509、已开始接收的流或文件持久性。离线检查通过真实 SDK 的 Fetch 接口产生终局失败，设置零次重试，读取首次写入和后续追加的 JSONL 文件，并覆盖深度边界和循环原因。[源码对照](../experiments/security-catalog/pi-connection-observations.cjs)

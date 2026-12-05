@@ -19,7 +19,9 @@ const registration=methods(gw,["registerRemoteEvents","consumeRemoteEvents","clo
 const q=JSON.stringify, literalJson=v=>'(js '+q(q(v))+')';
 const roles=["owner","member","member","member","member","member","member","unregistered"];
 const rows=[[],["global"],["S"],["T"],["S","T"],["global","S","T"],["global","S","T"],[]];
-const checks=oracle(out,"StockEventObservations","StockEvents",[
+const recordFixture=require("./record-equality-fixture.cjs");
+const checks=oracle(out,"StockEventObservations","RecordEquality",[
+  ...recordFixture.lean,
   "open Lean StockEvents EventFeed",
   'private def js (s : String) := (Json.parse s).toOption.getD .null',
   'private def slots : List (Client × Bool) := ['+roles.map((r,i)=>'(⟨'+q(String(i))+','+i+','+(r==="owner")+'⟩,'+(i===6)+')').join(',')+']',
@@ -30,7 +32,7 @@ const checks=oracle(out,"StockEventObservations","StockEvents",[
   'private def visits (name : String) := slots.zipIdx.map fun ((cl,closed),i) => let (kind,p) := sampled name i cl.peer; visitAs cl closed kind p',
   'private def arr (j : Json) := j.getArr?.toOption.getD #[]',
   'private def refs (rows : List (String × String)) : StockEvents.Snapshot String := ⟨rows.map Prod.fst,fun k => rows.lookup k⟩',
-  'private def recs (rows : List (String × Json)) : StockEvents.Snapshot Json := ⟨rows.map Prod.fst,fun k => rows.lookup k⟩'
+  'private def recs (rows : List (String × Tree)) : StockEvents.Snapshot Tree := ⟨rows.map Prod.fst,fun k => rows.lookup k⟩'
 ]);
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 (async()=>{
@@ -104,7 +106,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
     let disk;
     const Reconcile=methods(local,["reconcileFromDisk","changedRefs","changedRecords"],{...helpers,...brands,
       assertOwnerOnly:async()=>{},readFile:async()=>disk});
-    const term=(obj,record)=>'['+Object.entries(obj).map(([k,v])=>'('+q(k)+','+(record?literalJson(v):q(v))+')').join(',')+']';
+    const term=(obj,encode)=>'['+Object.entries(obj).map(([k,v])=>'('+q(k)+','+encode(v)+')').join(',')+']';
     for(const prefix of ["one","different"]){
       const host=new Cred(),source=new Reconcile();let before={refs:{},records:{}};
       host.ctx={events:{dispatch:(_,args)=>[listeners.get(args[0])]},logger:{warn:e=>{throw e;}}};
@@ -118,9 +120,12 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
         {refs:{},records:{}},{refs:{},records:{}}
       ]){
         grantName=refName;
+        const oldRecords=Object.fromEntries(source.records);
         disk=q({version:1,...after});await source.reconcileFromDisk();
+        const newRecords=Object.fromEntries(source.records);
         const observed=await drain();
-        const changes='(notices (· == ·) (refs '+term(before.refs,false)+') (refs '+term(after.refs,false)+') (recs '+term(before.records,true)+') (recs '+term(after.records,true)+'))';
+        const model=recordFixture([...Object.values(oldRecords),...Object.values(newRecords)]);
+        const changes='('+model.bindings+'notices (compareRecord heap) (refs '+term(before.refs,q)+') (refs '+term(after.refs,q)+') (recs '+term(oldRecords,model.tree)+') (recs '+term(newRecords,model.tree)+'))';
         checks.observe('Json.arr (((visits '+q(grantName)+').map fun v => Json.arr (delivered (fun _ => v) '+changes+').toArray).toArray) == '+literalJson(observed),true);
         const owner=observed[0];
         assert.ok(owner.every(f=>[refName,recordName].includes(f.event)&&f.args.length===1));

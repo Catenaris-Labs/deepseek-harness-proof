@@ -1151,3 +1151,7 @@ require("./extract-pi-summary.cjs")({ts,pi,decl,only,lower,
   layout:s=>fs.writeFileSync(path.join(out,"PiSummaryText.lean"),s)});
 
 fs.writeFileSync(path.join(out,"PiCheckpointRow.lean"),require("./extract-pi-write.cjs")(ts,sessions,only));
+
+require("./extract-pi-checkpoint-event.cjs")({ts,agent,sessions,only,lower,
+  program:s=>fs.writeFileSync(path.join(out,"PiCheckpointEventProgram.ts"),s),
+  layout:s=>fs.writeFileSync(path.join(out,"PiCheckpointEventData.lean"),s)});

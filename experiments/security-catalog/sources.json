@@ -285,6 +285,8 @@
   "pi:packages/ai/src/utils/hash.ts": "2cdfce4af41810d1a92c7f0a55c78637a3173041038aafd85b378be345761ed8",
   "pi:packages/ai/src/utils/provider-env.ts": "3829251ae0674cef7ca09800cee9f46d4e305770129b72b822ea2f6f85efe675",
   "pi:packages/ai/src/utils/sanitize-unicode.ts": "f8ef2c957f9f13a77df45ebf344f1b852dfe8f2e3d164d815127ea7290c12e22",
+  "pi:packages/coding-agent/src/core/usage-totals.ts": "92067dbcaa4f43c6f464f5577a4f95cf751a3d83a3f4bc293ec92655ad6326ec",
+  "pi:packages/ai/src/utils/retry.ts": "7174128609c5e044965feacedc0f05f5c2dd086c7b4efcaa6511e3a012ae3d7a",
   "pi:packages/ai/src/utils/text.ts": "afd14685bef440b184b32c2ddb8bc5c751c542e5114d4384b66befbc6af0cec3",
   "pi:packages/ai/src/utils/transcript.ts": "1a99597907e03b3716de601e3beff5b97698f8b1d5ba67f71f37eeea57b92218",
   "pi:packages/ai/src/utils/validation.ts": "78675918c09c649aba19b6d268cc07aacb25629351ae2950d18d5b3d282867ad",

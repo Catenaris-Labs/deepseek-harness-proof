@@ -203,6 +203,7 @@ structure Projected where
   suffixOK : Bool
   externalTarget : Option String
   summaryCount : Nat
+  previousSummary : Option String
 
 def projected (millis : String → Json) (cost : Json → Nat) (e : Json) (ms : List Json) : Projected :=
   let intrinsic := kind e != "context_edit" && !(messagesFor millis e).isEmpty
@@ -212,7 +213,7 @@ def projected (millis : String → Json) (cost : Json → Nat) (e : Json) (ms : 
    kind e == "message" && role (val e "message") == "assistant" && omitted,
    !cp && (!intrinsic || omitted),
    if kind e == "context_edit" && val e "replacement" != .null then some (txt e "targetId") else none,
-   if cp then 0 else (ms.filter fun m => role m != "system").length⟩
+   if cp then 0 else (ms.filter fun m => role m != "system").length,if cp then some (txt e "summary") else none⟩
 
 private def advance (suffix : List Projected) :=
   let omitted := (suffix.filter (·.omitted)).map (·.id)
@@ -223,9 +224,21 @@ def projectedCut (rows : List Projected) (start stop budget : Nat) : Cut :=
   scan (rows.map (·.common)) start stop budget fun chosen =>
     advance ((rows.take stop).drop (chosen+1))
 
-/-- These are the two message arrays after convertToLlm for normal
-    compaction and its optional turn-prefix summary. -/
-def prepared (rows : List Projected) (start budget : Nat) : Option (String × Bool × List Json × List Json) := do
+structure SummaryBatch where
+  kept : String
+  split : Bool
+  history : List Json
+  turn : List Json
+  historyCount : Nat
+  turnCount : Nat
+  previous : Option String
+  deriving BEq
+
+def SummaryBatch.arrays (b : SummaryBatch) := (b.kept,b.split,b.history,b.turn)
+
+/-- Count source messages before convertToLlm, since compact uses those
+    lengths when it decides whether to issue a history or prefix request. -/
+def groups (rows : List Projected) (start budget : Nat) (previous : Option String) : Option SummaryBatch := do
   let c := projectedCut rows start rows.length budget
   let kept ← rows[c.firstKept]?
   if kept.id = "" then none else
@@ -235,15 +248,22 @@ def prepared (rows : List Projected) (start budget : Nat) : Option (String × Bo
     if (history ++ turn).all (fun p => p.summaryCount == 0) then none else
       let msgs := fun (p : Projected) => if p.checkpoint then [] else
         p.common.llm.filter (fun m => role m != "system")
-      some (kept.id,c.split,history.flatMap msgs,turn.flatMap msgs)
+      some ⟨kept.id,c.split,history.flatMap msgs,turn.flatMap msgs,
+        (history.map (·.summaryCount)).sum,(turn.map (·.summaryCount)).sum,previous⟩
+
+def prepared (rows : List Projected) (start budget : Nat) :=
+  (groups rows start budget none).map SummaryBatch.arrays
 
 private def ready (ps : List Projected) (budget : Nat) :=
   let prior := ps.zipIdx.find? fun (p,_) => p.checkpoint && p.hasMessages
-  prepared ps ((prior.map (fun (_,i) => i+1)).getD 0) budget
+  groups ps ((prior.map (fun (_,i) => i+1)).getD 0) budget (prior.bind (fun (p,_) => p.previousSummary))
 
-def fromPath (millis : String → Json) (cost : Json → Nat) (path : List Json) (budget : Nat) :=
+def batchFromPath (millis : String → Json) (cost : Json → Nat) (path : List Json) (budget : Nat) :=
   if path.getLast?.any (fun e => kind e == "compaction") then none else
     ready ((projectPath millis path).entries.map fun (e,ms) => projected millis cost e ms) budget
+
+def fromPath (millis : String → Json) (cost : Json → Nat) (path : List Json) (budget : Nat) :=
+  (batchFromPath millis cost path budget).map SummaryBatch.arrays
 
 def ProjectedPair (a b : Json × List Json) :=
   RowPair a.1 b.1 ∧ txt a.1 "id" = txt b.1 "id" ∧ List.Forall₂ MessagePair a.2 b.2
@@ -421,9 +441,9 @@ theorem projected_rows (millis : String → Json) {a b : List Json} (h : List.Fo
           exact private_edit _ _ x y _
   exact all retained 0
 
-theorem selected_path_private (millis : String → Json) (cost : Json → Nat) (a b : List Json)
+theorem selected_batch_private (millis : String → Json) (cost : Json → Nat) (a b : List Json)
     (h : List.Forall₂ StoredPair a b) (budget : Nat) :
-    fromPath millis cost a budget = fromPath millis cost b budget := by
+    batchFromPath millis cost a budget = batchFromPath millis cost b budget := by
   have sameLast : ∀ {xs ys}, Aligned xs ys →
       xs.getLast?.any (fun e => kind e == "compaction") = ys.getLast?.any (fun e => kind e == "compaction") := by
     intro xs ys h
@@ -442,7 +462,12 @@ theorem selected_path_private (millis : String → Json) (cost : Json → Nat) (
     induction related with
     | nil => rfl
     | cons pair _ ih => simp only [List.map_cons,projected_agreement millis cost _ _ pair,ih]
-  simp only [fromPath,sameLast h,views (projected_rows millis h)]
+  simp only [batchFromPath,sameLast h,views (projected_rows millis h)]
+
+theorem selected_path_private (millis : String → Json) (cost : Json → Nat) (a b : List Json)
+    (h : List.Forall₂ StoredPair a b) (budget : Nat) :
+    fromPath millis cost a budget = fromPath millis cost b budget := by
+  simp only [fromPath,selected_batch_private millis cost _ _ h]
 
 theorem selected_model_input_private (millis : String → Json) (a b : List Json)
     (h : List.Forall₂ StoredPair a b) :

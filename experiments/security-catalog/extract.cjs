@@ -1145,3 +1145,7 @@ require("./extract-pi-context-secrecy.cjs")({ts,pi,decl,only,
 
 require("./extract-pi-trigger.cjs")({ts,pi,decl,only,lower,
   write:s=>fs.writeFileSync(path.join(out,"PiTriggerProgram.ts"),s)});
+
+require("./extract-pi-summary.cjs")({ts,pi,decl,only,lower,
+  program:s=>fs.writeFileSync(path.join(out,"PiSummaryProgram.ts"),s),
+  layout:s=>fs.writeFileSync(path.join(out,"PiSummaryText.lean"),s)});

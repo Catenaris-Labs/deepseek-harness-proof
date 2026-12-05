@@ -74,7 +74,8 @@ const decideTrust=load(declarations(trust,["resolveProjectTrusted","selectProjec
 const warningHelpers=functions(resources,["collectExtensionPackageWarnings","collectPackageInstallWarnings",
   "mergeExtensionWarnings","omitReplacedExtensions"],env);
 const stop=Symbol("final extensions collected");
-async function exercise(project,user,hasPre,decision,disabled,genericRows,configured=false) {
+async function exercise(project,user,hasPre,decision,disabled,genericRows,configured=false,external) {
+  const cwd=external?.cwd??"/work";
   const packageFile="/work/package.ts",localFile="/work/local.ts";
   const projectConfig=configured?{packages:[packageFile],extensions:[localFile]}:{};
   const phases=[],registerCalls=[],iterations=[];
@@ -125,7 +126,8 @@ async function exercise(project,user,hasPre,decision,disabled,genericRows,config
   const hasSaved=disabled.length>0;
   const resolveProjectTrust=({extensionsResult})=>decideTrust({cwd,extensionsResult,trustStore:{get:()=>hasSaved?decision:null},
     projectTrustContext:{hasUI:true,ui:{select:async()=>decision?"Trust (this session only)":"Do not trust (this session only)"}}});
-  await assert.rejects(loader.reload(hasPre?{resolveProjectTrust}:undefined),e=>e===stop);
+  await assert.rejects(loader.reload(hasPre?{resolveProjectTrust:external?.resolve??resolveProjectTrust}:undefined),e=>e===stop);
+  if(external)return phases.map(round=>round.imports);
   const trustPhases="PiTrust.phases "+option(hasPre?undefined:decision)+" "+option(hasSaved?decision:undefined)+
     " true true true true "+decision;
   checks.observe("("+trustPhases+").toArray",phases.map(round=>round.trusted));
@@ -204,4 +206,6 @@ async function run() {
   await cacheObservations();
   console.log("Pi extension observations:",checks.write());
 }
-run().catch(e=>{console.error(e);process.exitCode=1;});
+module.exports.observeProjectStartup=(cwd,resolve)=>exercise([entry(path.join(cwd,"fixture-extension.ts"),"project")],
+  [],true,false,[],undefined,false,{cwd,resolve});
+if(require.main===module)run().catch(e=>{console.error(e);process.exitCode=1;});

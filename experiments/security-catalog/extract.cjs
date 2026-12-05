@@ -952,6 +952,9 @@ require("./extract-pi-deepseek.cjs")({pi,ts,decl,only,field,call,
   sdk:file=>parse(fs.readFileSync(path.join(openaiRoot,"src",file),"utf8")),
   write:s=>fs.writeFileSync(path.join(out,"PiDeepSeekProgram.ts"),s)});
 require("./extract-pi-extensions.cjs")({ts,pi,decl,only,call,lower,write:s=>fs.writeFileSync(path.join(out,"PiExtensionProgram.ts"),s)});
+require("./extract-pi-trust-store.cjs")({ts,pi,decl,only,call,field,
+  write:s=>fs.writeFileSync(path.join(out,"PiTrustStoreProgram.ts"),s)});
+
 require("./extract-pi-trust.cjs")({ts,pi,decl,only,call,lower,trustDefault,
   write:s=>fs.writeFileSync(path.join(out,"PiTrustProgram.ts"),s)});
 require("./extract-pi-invocation.cjs")({ts,pi,decl,only,call,field,

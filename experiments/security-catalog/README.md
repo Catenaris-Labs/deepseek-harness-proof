@@ -70,6 +70,8 @@ Pi 的 SessionManager.createBranchedSession 从叶子沿 parentId 读到根，�
 
 原生对照从 `Session.fromRestore` 的消息出发，调用固定源码的 `prepareImages`、`prepareFileIds` 和 `serialize`，并在适配器的 Fetch 边界截获 POST 请求体。它覆盖同 ID 不同名称、非 ASCII 字符和孤立代理项、用户与工具结果合并、读取失败、预算超限、Files 回退和扩展处理。定理观察媒体来源和扩展合并前已存在的正文键；扩展字段定理以贡献者返回时的基准对象为输入。附件读取和远端文件 ID 是服务结果，预算规格针对通过配置校验的正整数步长及可精确表示的总量。[源码提取](extract-image-request.cjs) · [原生对照](image-request-compare.cjs)
 
+DSH 的 `llm-pi-ai` 适配器先检查模型是否支持图片、附件服务是否可用。即使所有图片都已标记为省略，这两个检查仍会执行。通过检查后，只读取保留的图片。每个 ID 的首次保留位置决定读取顺序，末次保留位置决定交给附件服务的引用。一次读取返回的 Promise 被拒绝时，后面的读取仍可能已经发起。成功交给 Pi SDK 的用户消息和工具结果中，每个图片块的媒体类型和 Base64 字节都可追溯到对应读取。对照使用实际的会话恢复与适配器，在 `streamSimple` 入口记录消息，附件服务使用测试替身。[Lean 定理](PiImageContext.lean) · [源码提取](extract-pi-image-context.cjs) · [原生对照](pi-image-context-compare.cjs)
+
 普通会话的冷恢复沿请求 ID 打开写句柄。模型先检查观察到的会话 ID、工作目录、投影是否就绪，以及观察或已发布的会话是否由子 agent 管理。准备成功时，磁盘头也必须匹配目标 ID。固定该会话的输入、服务结果和时钟，改变其他会话的内容不会改变打开的句柄、追加记录或准备出的历史。[冷恢复定理](ColdRestore.lean)
 
 冷恢复会在补写修复事件后检查继承前缀。会话头的 `isSeeded` 为假时，只能继承零条，任何会话声明的继承条数都不能超过修复后的日志长度。如果分界处有继承标记，其后不能再有继承标记。源码只在分界处已经有标记时才做最后一项检查。比较表达式由固定版本构造函数提取，经 LemmaScript 生成 Lean；数组取值和后缀扫描用 Lean 列表建模。差分运行 V4 的 `Session.fromRestore`，包含修复后长度才够、重复标记、分界处没有标记而后面有标记的情况。[继承边界定理](ColdRestore.lean)

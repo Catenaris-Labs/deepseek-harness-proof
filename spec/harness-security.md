@@ -104,6 +104,8 @@ Lean 定理 `stock_wire_origin` 从 Messages 请求中某个附件的文件 ID �
 
 对于已恢复会话，`restored_file_credential` 进一步说明哪些图片能使用这条索引。成功构造的 DeepSeek Messages 请求中，每个 Files 图片块都对应一个保留的附件引用、一个请求版本，以及本次凭据范围内的文件记录。会话中已经省略的图片位置只产生文本；同 ID 的另一个保留位置仍可使用该文件。占位文本可以包含附件名和只读路径。原生对照在适配器 Fetch 入口读取序列化的请求体。[恢复、附件读取和序列化定理](../experiments/security-catalog/ImageRequest.lean)
 
+DSH 通过 `llm-pi-ai` 发送时，`restored_dispatch` 将 Pi SDK 收到的用户消息及工具结果里的每个图片块追溯到恢复后保留的附件引用。同一 ID 只读取一次，使用最后一个保留引用，块中的媒体类型和字节来自该次读取。若没有保留引用，成功转换的这些消息中图片块数为零。这一结论覆盖到 DSH 调用 `streamSimple`，SDK 随后的网络编码仍要单独验证。[模型与定理](../experiments/security-catalog/PiImageContext.lean)
+
 ### DSH 上传索引写到哪一步，重启才能读到（D1、D3）
 
 DSH 在目标索引旁创建一个仅所有者可读写的临时文件，把完整 JSON 写进去，然后用同目录的 `rename` 替换目标。读索引只打开目标路径。进程在第一次写入的重命名前退出，另一个进程会读到空索引；替换已有索引时则保留旧记录。一次成功的重命名使新索引对随后打开目标的进程可见。外层函数还要释放文件锁才会成功返回，因此解锁报错或进程退出时，新记录可能已经可读。碰到已有可复用记录的重复提交，以及没有匹配记录的清理，都可以成功返回而无需替换目标文件。[DSH 原子写入](../upstream/packages/util/atomic-write/src/index.ts) · [索引的提交和清理](../upstream/packages/llm/llm-deepseek/src/upload-index.ts)

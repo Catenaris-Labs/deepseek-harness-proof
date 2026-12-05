@@ -1,18 +1,9 @@
 // Offline: stock Session, image preparation and Messages serializer. Only the
 // attachment backend and Files service return fixture bytes/ids; no network.
-const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
-const {createHash}=require("node:crypto");
+const assert=require("node:assert/strict");
 const {oracle}=require("./oracle.cjs"),{jsonTerm}=require("./seed-event-compare.cjs"),{wireText}=require("./restore-header-compare.cjs");
 const [compiler,dsh,out]=process.argv.slice(2);
-const {file,load}=require("./source-fixture.cjs")(compiler,dsh);
-const {ts}=require("../lemmascript-catalog/source.cjs")(compiler);
-const pins=require("./sources.json");
-function native(name,exports,env={}){
-  const raw=fs.readFileSync(path.join(dsh,"packages",name));assert.equal(createHash("sha256").update(raw).digest("hex"),pins["dsh:packages/"+name],name);
-  const tree=file(name), body=tree.statements.filter(n=>!ts.isImportDeclaration(n)&&!ts.isExportDeclaration(n)).map(n=>n.getText()).join("\n");
-  const mod=load(body,"exports",env);
-  return Object.fromEntries(exports.split(",").map(k=>{assert.ok(Object.hasOwn(mod,k),name+" "+k);return [k,mod[k]];}));
-}
+const native=require("./pinned-image-module.cjs")(compiler,dsh);
 const c=native("llm/llm/src/content.ts","projectOffloadedImages,offloadedImageText,requestImageHandleText,contentHasImage,requiredImageOffload"),
   dir="llm/llm-deepseek/src/";
 class LlmError extends Error{constructor(m,code,details){super(m);this.code=code;this.details=details;}}

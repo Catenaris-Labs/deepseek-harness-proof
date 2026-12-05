@@ -1126,3 +1126,15 @@ fs.writeFileSync(path.join(out,"PiContextProgram.ts"),[
     {"foundFirstKept":"found","entry.message.role":"role","entry.type":"tag"})
 ].join("\n")+"\n");
 pinnedText("pi:packages/coding-agent/src/core/messages.ts");
+
+const loadFile = decl(sessions, "loadEntriesFromFile");
+const invalidHeader = only(loadFile,n => ts.isIfStatement(n) && n.expression.getText().includes("typeof"));
+const migration = decl(sessions,"migrateToCurrentVersion");
+const versionTests = migration.body.statements.filter(ts.isIfStatement);
+assert.equal(versionTests.length,3);
+fs.writeFileSync(path.join(out,"PiDiskProgram.ts"),[
+  projectionGuard("pdRejectHeader","tag: string,stringId: boolean",invalidHeader.expression,
+    {"header.type":"tag",'typeof (header as { id?: unknown }).id !== "string"':"!stringId"}),
+  ...versionTests.map((s,j) => "function "+["pdCurrent","pdNeedsTree","pdNeedsRoles"][j]+
+    "(version: number): boolean { return "+s.expression.getText().replace("CURRENT_SESSION_VERSION",piVersion)+"; }")
+].join("\n")+"\n");

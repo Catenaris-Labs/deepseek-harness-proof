@@ -1,20 +1,8 @@
 // Run the pinned SessionManager entry points and the standalone builder.
 const assert = require("node:assert/strict");
 const [compiler, pi, out] = process.argv.slice(2);
-const { file, load, methods, declarations } = require("./source-fixture.cjs")(compiler, pi);
 const { literal, oracle } = require("./oracle.cjs");
-const source = file("coding-agent/src/core/session-manager.ts");
-const helpers = file("coding-agent/src/core/messages.ts");
-const helperNames = ["createCustomMessage", "createBranchSummaryMessage", "createCompactionSummaryMessage"];
-const helpersEnv = Object.fromEntries(helperNames.map(name => [name, load(declarations(helpers, [name]), name)]));
-const names = ["buildEntryIndex", "buildSessionPath", "getSessionContextSettings",
-  "sessionEntryToContextMessages", "buildContextEntries", "projectContextEntry", "buildSessionProjection"];
-const code = names.map(name => {
-  const defs = source.statements.filter(s => s.name?.text === name);
-  assert.equal(defs.length, 1, name);
-  return defs[0].getText();
-}).join("\n");
-const api = load(code, "({buildContextEntries,buildSessionProjection})", helpersEnv);
+const { methods, source, api } = require("./pi-session-source.cjs")(compiler, pi);
 const Session = methods(source, ["_buildIndex","getEntries","buildContextEntries","buildSessionProjection","buildSessionContext"], api);
 const timestamp = "2025-04-01T12:00:01.123Z";
 const row = (id, parentId, type, fields) => ({id, parentId, type, timestamp, ...fields});

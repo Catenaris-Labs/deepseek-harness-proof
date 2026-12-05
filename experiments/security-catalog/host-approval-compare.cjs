@@ -1,5 +1,5 @@
 // Exercise the browser approval, the Web adapter, and the Host method together.
-// The RPC fixture resolves the supplied agent ID. The oracle stops at activate.
+// The RPC fixture resolves the supplied agent ID; the real Host settles the browser response.
 const assert = require("node:assert/strict");
 const [compiler,root,out] = process.argv.slice(2);
 const {file,load,methods,declarations} = require("./source-fixture.cjs")(compiler,root);
@@ -9,7 +9,7 @@ const client = file("extensions/cordis-client-runner/src/client/orchestrator.ts"
 const bridge = file("extensions/cordis-client-runner/src/client/index.ts");
 const Page = load(declarations(client,["CordisRunOrchestrator"]),"CordisRunOrchestrator");
 const source = file("extensions/cordis-host-runner/src/index.ts");
-const Runner = methods(source,["define","run","runHostHalf","getClientCode","activate","startFresh","retract","failAttempt","diagnostic","resolvePlan","owned","createAttempt","runResponse"],{
+const Runner = methods(source,[...new Set([...require("./host-settlement-compare.cjs").runnerMethods,"define","run","runHostHalf","getClientCode","activate","startFresh","retract","failAttempt","diagnostic","resolvePlan","owned","createAttempt","runResponse"])],{
   precheckCode:load(declarations(file("extensions/cordis-host-runner/src/sandbox.ts"),["precheckCode"]),"precheckCode"),
   missingFor:load(declarations(source,["missingFor"]),"missingFor"),brandString:s=>s, missingPluginMessage:id=>"missing "+id, Remote:()=>()=>{}
 });
@@ -17,6 +17,7 @@ const reg = file("extensions/cordis-host-runner/src/registry.ts");
 const Registry = load(declarations(reg,["DynamicCordisRegistry"]),"DynamicCordisRegistry",{brandString:s=>s});
 const adapter = only(bridge,n=>ts.isPropertyAssignment(n) && n.name.getText()==="runHostHalf");
 const reader = only(bridge,n=>ts.isPropertyAssignment(n) && n.name.getText()==="getClientCode");
+const resolver = only(bridge,n=>ts.isPropertyAssignment(n) && n.name.getText()==="resolveRequestRun");
 const definitions = [
   'open HarnessSecurity.HostApproval',
   'private def entry {α : Type} (key : String) (v : Option α) := fun (k : String) => if k = key then v else none',
@@ -41,7 +42,7 @@ async function compare(mode, future, flag, automatic=false) {
   if(automatic) plugin.approvedClientPackages.add(pkg.packageId);
   plugin.approvedClientPackages.add = function(id){writes.push(id);return Set.prototype.add.call(this,id);};
   registry.add(plugin);
-  Object.assign(runner,{registry,starting:new Map()});
+  Object.assign(runner,{registry,starting:new Map(),rootCtx:{get:()=>undefined}});
   const agent={id:plugin.sessionId};
   let emitted;
   runner.ctx={emit:(topic,row)=>{if(topic==="cordis/request-run") emitted=row;}};
@@ -65,9 +66,16 @@ async function compare(mode, future, flag, automatic=false) {
     return {ok:true,value};
   },getClientCode:async(agentId,pluginId,run)=>({ok:true,value:runner.getClientCode({id:agentId},pluginId,run)})}}};
   const start=load("const forward = "+adapter.initializer.getText(),"forward",{ctx});
+  const acknowledgements=[];
+  ctx.remote.dynamicCordisRunner.resolveRequestRun=async(key,response)=>{
+    const ack=await runner.resolveRequestRun(key,response);
+    acknowledgements.push({key,response,ack});
+    return {ok:true,value:ack};
+  };
+  const resolve=load("const forward = "+resolver.initializer.getText(),"forward",{ctx});
   const read=load("const forward = "+reader.initializer.getText(),"forward",{ctx});
   const page=new Page({host:{runHostHalf:start,getClientCode:read,
-    resolveRequestRun:async()=>({accepted:true})},runner:{load:async row=>{
+    resolveRequestRun:resolve},runner:{load:async row=>{
       loaded.push([row.agentId,row.pluginId,row.packageId,row.pluginRunId,row.name,row.code]);
       return {ok:true,pluginRunId:row.pluginRunId};
     }}});
@@ -109,6 +117,16 @@ async function compare(mode, future, flag, automatic=false) {
   const after="(installed "+[plugin.sessionId,plugin.run?.pluginRunId??"",plugin.run?.packageId??"",pkg.name,pkg.clientCode].map(q).join(" ")+")";
   check.observe("(("+browser+" >>= host "+init+" >>= fun a => "+activate+" >>= fun result => clientLoad "+after+
     " a.call.agent a.call.plugin result.runId).map loadView).toList.toArray",loaded);
+  if(loaded.length) {
+    assert.equal(acknowledgements.length,1);
+    const [{key,response,ack}]=acknowledgements;
+    assert.equal(key,id);
+    assert.ok(response.ok && ack.accepted);
+    assert.equal(response.pluginRunId,runId);
+    assert.equal(plugin.currentPackageId,pkg.packageId);
+    assert.equal(plugin.nextPackageId,undefined);
+    assert.equal(registry.peekRequest(id),undefined);
+  }
   assert.equal(writes.length,effects.length===0 || automatic?0:future?2:1);
 }
 (async()=>{

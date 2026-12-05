@@ -47,4 +47,27 @@ module.exports = function extract(compiler,root,out) {
     "def format (owner reference detail : String) := "+outer,"def invalidCode := "+JSON.stringify(invalid.text),
     "def defaultRef := "+JSON.stringify(defaultRef.text),"def defaultHeaders : List String := "+JSON.stringify(headers.elements.map(h=>h.text)),
     "end HarnessSecurity.KeyAuthorizationData",""].join("\n"));
+  const provider=file("web/web-search-deepseek/src/provider.ts");
+  const settings=file("web/web-search-deepseek/src/index.ts");
+  const missing=checked(provider,"authHeaders","d42efae42c4214baeecc7ab6b9b39777b8cec4c20006026becea3100ab65e5c3");
+  const wrapping=checked(provider,"resolveCredential","8c397e6a063e2c7a6cee53ee67d969475608195e9787335856a5053f8c080dc7");
+  const abortable=checked(provider,"abortable","31149569dd7e50f0db86bcd3bb68b4584c0ac91a4cd5f0ac43dc9d880102a7b5");
+  const rethrow=only(abortable,n=>ts.isNewExpression(n)&&n.expression.getText()==="Error");
+  assert.equal(rethrow.arguments[0].getText(),"String(error).replace(/^Error: /u, '')");
+  const errorClass=pinned(only(auth,n=>ts.isClassDeclaration(n)&&n.name?.text==="DeepSeekAuthError"),
+    "6804d7f0077008879c62d9f77c66939521852ababb6cd9bd5b0039fe9c065c13");
+  const errorName=only(errorClass,n=>ts.isBinaryExpression(n)&&n.left.getText()==="this.name").right;
+  const args=fn=>only(fn,n=>ts.isNewExpression(n)&&n.expression.getText()==="WebError").arguments;
+  const [missingText,missingCode]=args(missing),[wrapText,wrapCode]=args(wrapping);
+  const guard=only(wrapping,ts.isIfStatement).expression;
+  assert.ok(ts.isBinaryExpression(guard)&&guard.left.getText()==="signal?.aborted === true"
+    &&guard.operatorToken.kind===ts.SyntaxKind.BarBarToken&&guard.right.getText()==="isAbortError(error)");
+  fs.writeFileSync(path.join(out,"SearchCredentialProgram.ts"),
+    "function lookupInterrupted(caller: boolean, abortError: boolean): boolean { return caller "+guard.operatorToken.getText()+" abortError; }\n");
+  fs.writeFileSync(path.join(out,"SearchCredentialData.lean"),["namespace HarnessSecurity.SearchCredentialData",
+    "def owner := "+render(decl(settings,"name").initializer,{}),
+    "def errorName := "+render(errorName,{}),
+    "def missingCode := "+render(missingCode,{}),"def missing (ref : String) := "+render(missingText,{ref:"ref"}),
+    "def wrapCode := "+render(wrapCode,{}),"def wrapped (text : String) := "+render(wrapText,{"String(error)":"text"}),
+    "end HarnessSecurity.SearchCredentialData",""].join("\n"));
 };

@@ -137,6 +137,8 @@ async function run(c,mode,secret) {
   n++;
 }
 async function main(){
+  await require("./search-credential-result-compare.cjs")({compiler,dsh,out,Runtime,Slot,provider,deps,WebError,harness,
+    resolveOptions,applyWebSearchTool,block,ACCOUNT_TOKEN_HEADER});
   for(const mode of ["literal","reference","account"])for(const secret of ["fixture-one","fixture-two"])
     for(const c of [
       {blocks:content},{blocks:content,cap:2},{blocks:[{type:"web_search_tool_result"}]}, {},

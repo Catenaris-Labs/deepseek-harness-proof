@@ -1,5 +1,5 @@
 // Real pipeline, approval service, gateway registration, wire decoder and reply
-// settlement. All three attempts use a harmless in-memory recorder as the tool.
+// settlement. Additional write schedules run the local backend in a fresh directory.
 const assert=require("node:assert/strict");
 const [compiler,dsh,out]=process.argv.slice(2);
 const {file,methods,load,declarations}=require("./source-fixture.cjs")(compiler,dsh);
@@ -8,6 +8,8 @@ const names=(tree,ids,env={})=>load(declarations(tree,ids),"({"+ids.join(",")+"}
 const defs=["open ApprovalBinding", "private def q : Approval.Question := ⟨true,true,\"ask\",false,false,false,\"\"⟩",
   "private def st : Approval.Stages := ⟨true,false,false,false,false,false,true,false,true⟩"];
 const checks=oracle(out,"BindingObservations","ApprovalBinding",defs);
+const publicationDefs=[...defs.slice(1)];
+const publications=oracle(out,"ApprovedWriteChainObservations","ApprovedWrite",publicationDefs);
 const lifetimeDefs=[], traceDefs=[];
 const bodyDefs=[];
 const bodyChecks=oracle(out,"WaterfallBindingObservations","Waterfall",bodyDefs);
@@ -24,8 +26,10 @@ const batchCases=require("./batch-approval-compare.cjs")(out);
 const yes="allowed-once";
 const immediate=()=>new Promise(resolve=>setImmediate(resolve));
 let run=0;
-async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=false,viaBatch=false,multi=false}={}) {
+async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=false,viaBatch=false,multi=false,diskRun}={}) {
   const scope="sched"+run++,draws=multi?["evt1","evt2","evt3"]:["evt1","evt1","evt2",reuse?"evt1":"evt3"];
+  const fileActions=[],fileCalls=new Map();
+  const toolName=diskRun?"write":"fixture";
   let ticket=0;
   const Gateway=gateway(()=>{assert.ok(draws.length);return draws.shift();});
   const gw=new Gateway(),frames=[],entered=[],tokens=[],asks=[],audits=[],prepared=[];
@@ -54,8 +58,14 @@ async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=
     ToolNotFoundError:Error
   });
   const p=new Pipeline(),tool={execute:(args,x)=>{
-    assert.equal(x.arguments,args);assert.ok(Object.isFrozen(args)&&Object.isFrozen(args.nested));
+    assert.equal(x.arguments,args);assert.ok(Object.isFrozen(args));if(!diskRun)assert.ok(Object.isFrozen(args.nested));
     entered.push({token:tokens.indexOf(x.token),tool:x.name,cid:x.callId,args:JSON.stringify(args)});
+    if(diskRun){
+      const token=tokens.indexOf(x.token);
+      const result=diskRun.execute(token,args,x);
+      fileCalls.set(token,result);
+      return result;
+    }
     return {content:[]};
   }};
   for(const k of ["deferredContexts","contentFinalizers","contentProjectors","cancellationStates"])p[k]=new WeakMap();
@@ -83,6 +93,7 @@ async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=
   const keys=["evt1","evt2","evt3"];
   const stockPlan='(fun _ _ => Waterfall.bundled "dispatch" true (Waterfall.timeoutNext true true true) (Checkpoint.toolNext true false false .ok) false true)';
   function record(term) {
+    if(diskRun)fileActions.push(term);
     const name=scope+"trace"+actions.length;
     const prev=actions.at(-1);
     traceDefs.push("private def "+name+" : List (ApprovalLifetime.Action String) := "+
@@ -109,9 +120,9 @@ async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=
   }
   client.fixtureStream=0;
   async function start(i) {
-    const args={nested:[i,{value:"initial"}]},original=JSON.stringify(args), controller=new AbortController(), signal=controller.signal;
+    const args=diskRun?diskRun.args(i):{nested:[i,{value:"initial"}]},original=JSON.stringify(args), controller=new AbortController(), signal=controller.signal;
     controllers.push(controller);
-    const native={arguments:args,callId:"shared",name:"fixture",signal,agent};
+    const native={arguments:args,callId:"shared",name:toolName,signal,agent};
     async function dispatch(exec) {
       prepared.push({token:tokens.indexOf(exec.token),tool:exec.name,cid:exec.callId,args:JSON.stringify(exec.arguments)});
       if(delay && i===1) await held;
@@ -133,9 +144,11 @@ async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=
     const f=frames.at(-1),req=asks[i];assert.ok(f,"expected an outstanding native ask");
     assert.equal(new Set(tokens).size,tokens.length);
     assert.equal(req.signal,signal);assert.equal(req.agent,agent);
-    args.nested[1].value="subsequent caller edit";
+    if(diskRun){args.file_path="changed.txt";args.content="changed";}else args.nested[1].value="subsequent caller edit";
     const cap=scope+"c"+i,r=scope+"r"+i;caps.push(cap);sessions.push(f.eventId);
-    defs.push("private def "+cap+" : Capture String := ⟨\"agent\","+literal("sig"+i)+",\"fixture\",\"shared\","+i+","+literal(original)+"⟩");
+    defs.push("private def "+cap+" : Capture String := ⟨\"agent\","+literal("sig"+i)+","+literal(toolName)+",\"shared\","+i+","+literal(original)+"⟩");
+    if(diskRun)publicationDefs.push("private def "+cap+" : ApprovalBinding.Capture ApprovedWrite.WriteArgs := "+
+      '⟨"agent",'+literal("sig"+i)+',"write","shared",'+i+',⟨'+literal(diskRun.files[i])+','+literal(diskRun.texts[i])+'⟩⟩');
     const hints=presentation[i],display=hints.displayReason===undefined?undefined:JSON.stringify(hints.displayReason);
     defs.push("private def "+r+" : Reasons := ⟨"+opts(hints.reason)+","+opts(display)+"⟩");
     const label=(k,v)=>k==="agent"?"agent":k==="signal"?"sig"+i:k==="displayReason"?JSON.stringify(v):v;
@@ -157,6 +170,10 @@ async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=
     const response=await gw.dispatchRpc("answer",{args:{clientId:"client",eventId:sessions[i],outcome:{kind:"result",value}}},peer.signal,peer);
     assert.equal(response.ok,true);
     await immediate();
+    if(diskRun && fileCalls.has(i)){
+      if(diskRun.occupied && i===1) await assert.rejects(fileCalls.get(i),{code:"FS_NOT_OBSERVED"});
+      else await fileCalls.get(i);
+    }
     record('.reply ⟨"owner","answer",false,some 0,0,'+stream+','+literal(sessions[i])+ '⟩ (.result '+literal(value)+')');
     for(const [j,id] of sessions.entries()){
       const wire="(⟨\"owner\",\"answer\",false,some 0,0,"+stream+","+literal(sessions[i])+"⟩ : Replies.Wire)";
@@ -178,7 +195,12 @@ async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=
     }
   }
   await respond(1,answers[1]);await respond(1,answers[1]);
-  await respond(0,answers[0]);release();await immediate();await start(2);
+  await respond(0,answers[0]);
+  // Finish this body before releasing the earlier approved continuation.
+  if(diskRun && delay) await fileCalls.get(0);
+  release();await immediate();
+  if(diskRun) await Promise.all(calls);
+  await start(2);
   if(cancel) {
     controllers[2].abort();
     await immediate();
@@ -200,6 +222,26 @@ async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=
     bodyChecks.observe("(let es := "+actual+"; ("+ordered+".flatMap (fun (k,n) => [k,toString n])).toArray)",
       entered.flatMap(x=>[sessions[x.token],String(epochs[x.token])]));
   }
+  if(diskRun){
+    publicationDefs.push(...diskRun.definitions(scope));
+    const claims=scope+"claims", effects=scope+"effects", order=scope+"order";
+    publicationDefs.push('private def '+claims+' := ApprovalLifetime.history (['+fileActions.join(',')+
+      '] : List (ApprovalLifetime.Action ApprovedWrite.WriteArgs)) (fun _ => ⟨0,none⟩)');
+    // Under the delayed schedule the second claim to settle runs first.
+    publicationDefs.push('private def '+order+' := '+(delay?
+      '([1,0,2] : List Nat).filterMap (fun i => '+claims+'[i]?)':claims));
+    publicationDefs.push('private def '+effects+' := ApprovedWrite.publications '+order+
+      ' (fun c => ('+stockPlan+' c.1 c.2)) (fun _ => '+scope+'run)');
+    publications.observe('('+effects+'.flatMap fun (c,a) => [c.1,toString c.2.epoch,toString c.2.capture.token,'+
+      'c.2.capture.callId,a.path,a.content]).toArray',
+      diskRun.receipts.flatMap(row=>[sessions[row.token],String(epochs[row.token]),String(row.token),row.callId,row.path,row.content]));
+    const rows=await diskRun.contents();
+    const seed='(['+diskRun.seedRows.map(([p,text])=>'('+literal(p)+','+literal(text)+')').join(',')+'] : List (String × String))';
+    const files='('+seed+' ++ ('+effects+'.map fun row => (FileWrite.Attempt.path row.2,FileWrite.Attempt.content row.2)))';
+    publications.observe(files+'.length',rows.length);
+    for(const [name,text] of rows)
+      publications.observe('('+files+'.contains ('+literal(name)+','+literal(text)+'))',true);
+  }
   for(let i=0;i<3;i++)assert.deepEqual(audits.filter(([tag,x])=>tag==="approval/decided"&&x.id==="audit"+(i+1)).map(([,x])=>x.outcome),[cancel&&i===2?"cancelled":answers[i]]);
 }
 (async()=>{
@@ -211,6 +253,17 @@ async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=
   await schedule([yes,yes,yes],{viaBatch:true,delay:true});
   await schedule([yes,yes,yes],{viaBatch:true,multi:true});
   await schedule([yes,"rejected",yes],{viaBatch:true,multi:true});
+  const createDisk=require("./approved-write-disk.cjs");
+  for(const [answers,options,occupied] of [
+    [[yes,yes,yes],{delay:true,reuse:true},false],
+    [[yes,"rejected",yes],{reconnect:true,reuse:true},false],
+    [[yes,yes,yes],{cancel:true,reuse:true},true],
+  ]){
+    const diskRun=await createDisk(compiler,dsh,out,occupied);
+    try {await schedule(answers,{viaBatch:true,...options,diskRun});}
+    finally {await diskRun.dispose();}
+  }
+  console.log("Recorded "+publications.write()+" approval-to-disk observations.");
   console.log("Recorded "+batchCases.write()+" multi-call batch and approval observations.");
   bodyDefs.push(...defs,...traceDefs);
   console.log("Recorded "+bodyChecks.write()+" approved batch-to-native prefix observations.");

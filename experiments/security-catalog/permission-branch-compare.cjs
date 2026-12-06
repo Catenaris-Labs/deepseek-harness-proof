@@ -20,7 +20,7 @@ const queue=load("function queue(scope,name){return "+exclusive.getText()+"}","q
 const ext=file("coding-agent/src/core/extensions/runner.ts");
 const snapshotEventHandlers=load(declarations(ext,["snapshotEventHandlers"]),"snapshotEventHandlers");
 const Dispatch=fixtures(compiler,pi).methods(ext,["emitToolCall"],{snapshotEventHandlers});
-const lines=["import PermissionTranslation","open HarnessSecurity BranchSemantics PermissionBranchAST",
+const lines=["import StockToolFields","open HarnessSecurity BranchSemantics PermissionBranchAST",
   "private def run (p : Source α) (yes : List String) (fault : Option String) := p.compile.eval",
   "  (fun k (trace : List String) => (trace ++ [k], if some k = fault then none else some (yes.contains k))) []"];
 const q=JSON.stringify,list=xs=>"["+xs.map(q).join(",")+"]";
@@ -179,6 +179,7 @@ async function main(){
     for(const c of bool)for(const fail of [undefined,"held","global","tool"])queueCase(a,b,c,fail);
   }
   await require("./scheduled-native-fixture.cjs")(compiler,dsh,lines);
+  await require("./stock-tool-fields-compare.cjs")(compiler,dsh,lines);
   fs.writeFileSync(path.join(out,"PermissionBranchObservations.lean"),lines.join("\n")+"\n");
   console.log("Permission branch returns and ordered reads:",lines.filter(l=>l.startsWith("#guard")).length);
 }

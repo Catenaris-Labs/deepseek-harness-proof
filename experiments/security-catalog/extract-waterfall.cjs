@@ -102,5 +102,6 @@ module.exports = function extract({ts,source,dsh,decl,only,call,lower,write}) {
     "  const capturedRef = "+lower(mutable.initializer.expression,{exec:"dispatchRef"})+";",
     "  const nativeRef = "+lower(callbackArg,{mutableExec:"capturedRef"})+";",
     "  return "+lower(bodyArg,{exec:"nativeRef"})+";", "}");
+  require("./extract-stock-fields.cjs")({ts,dsh,decl,only,call,fn,pipe,native,handler});
   write(code.join("\n")+"\n");
 };

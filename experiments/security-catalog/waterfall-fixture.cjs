@@ -27,5 +27,5 @@ module.exports=function fixtures(compiler,dsh,createToolResultMessage=input=>inp
     };
     return events;
   }
-  return {filter,execute,installCheckpoint,installTimeout,failedDeadline,installFence,bus};
+  return {filter,execute,installCheckpoint,installTimeout,timeoutPolicy,failedDeadline,installFence,bus};
 };

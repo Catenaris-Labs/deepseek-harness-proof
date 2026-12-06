@@ -54,7 +54,7 @@ LemmaScript 翻译了源码中的标记、方法名、版本模式、审批标�
 
 使用本仓库的 DSH 子模块和已构建的 LemmaScript 提交 `a3eee9168434d7dec79447e00fcb70d2682d4c0a`，Lean 4.34.0。将 lean 和 lake 加入 PATH，PI_ROOT 指向 Pi 提交 `cf9b1ba2afff889d676cfe76a87357bf5478f171` 的源码根目录。
 
-Pi 的推理与重定向对照使用其锁文件中的 OpenAI SDK 7.59.0 和 Undici 8.12.4。安装 Pi 工作区依赖后可直接复查；独立解包时，将 PI_OPENAI_ROOT 和 PI_UNDICI_ROOT 分别指向含 package.json 的包目录。凭据并发刷新对照还使用 proper-lockfile 4.1.2 及其锁定的依赖，可用 PI_LOCKFILE_ROOT 指向已安装的 proper-lockfile 目录。Pi 编辑对照还会读取锁定的 diff 8.0.4，可通过 PI_DIFF_ROOT 指向该包。检查器验证所用实现和建模源码的内容哈希。
+Pi 的推理与重定向对照使用其锁文件中的 OpenAI SDK 7.59.0、Undici 8.12.4 和 Anthropic SDK 0.129.0。联邦身份对照可用 `PI_ANTHROPIC_ROOT` 指向已安装运行依赖的 Anthropic SDK 包目录。安装 Pi 工作区依赖后可直接复查；独立解包时，将 PI_OPENAI_ROOT 和 PI_UNDICI_ROOT 分别指向含 package.json 的包目录。凭据并发刷新对照还使用 proper-lockfile 4.1.2 及其锁定的依赖，可用 PI_LOCKFILE_ROOT 指向已安装的 proper-lockfile 目录。Pi 编辑对照还会读取锁定的 diff 8.0.4，可通过 PI_DIFF_ROOT 指向该包。检查器验证所用实现和建模源码的内容哈希。
 
 DSH 的 Responses 请求体对照使用 DSH 锁文件中的 `@earendil-works/pi-ai@1.3.0` 和 `openai@7.19.0`。安装 DSH 工作区依赖后，检查器从适配器包解析这两个依赖。单独解包时，把 DSH 的 `upstream/patches/@earendil-works__pi-ai@1.3.0.patch` 应用到 pi-ai 包根目录，再把 `DSH_PI_AI_ROOT` 和 `DSH_OPENAI_ROOT` 指向各自含 `package.json` 的目录。检查器校验被加载的 pi-ai 源文件和 OpenAI 包的 CommonJS 实现。对照在本地替换 Fetch 并记录 POST 正文。
 
@@ -1751,3 +1751,9 @@ CLI 读取非空的 `parsed.apiKey` 与所选模型。没有模型时生成诊�
 `resolveProviderAuthWithSignal` 在请求带有 API key 时直接调用提供者解析器。内置 DeepSeek 解析器接受非空凭据；只有需要环境值时才读取 `DEEPSEEK_API_KEY`。请求环境中的空串会回落到宿主环境。随后 `prepareRequest` 优先取请求中的已定义值，包括空串。没有独立认证头时，适配器要求最终 key 非空。`empty_explicit_never_sent` 证明了从这些不同判断得到的实际发送结果。`inherited_requests` 把未传请求级 key 的路径归约到已有的运行时凭据和 SDK 重试模型。`external_hops_independent` 比较两次成功构造请求后其他源的完整已建模观察，保留 Authorization 字段。[源码投影](pi-request-key-source.cjs) · [组合定理](PiRequestKey.lean)
 
 148 组输入对照是否进入凭据服务、是否读过备存、是否访问宿主环境、解析结果、交给适配器的 key 及发送序列。覆盖请求级 key 缺失、显式空串、非空、空白和不能编码为 HTTP 头的值，搭配运行时覆盖、备存类型错误、读失败和两级环境值。另以显式请求 key 重跑原版 SDK 和禁止外网的 Fetch 重定向对照，单独读取其他源实际收到的字段。请求体中的公开参数、目录、调度和外部响应固定，未建模的自定义认证头、地址及扩展回调不在该定理的量化范围内。[凭据与发送对照](pi-request-key-compare.cjs) · [重定向对照](pi-redirect-compare.cjs)
+
+### Pi Anthropic 联邦断言的来源和接收方
+
+源码投影读取 Pi 的 provider 名称检查、可识别的认证头、三个必需的环境字段，以及锁定 SDK 的 POST 方法、路径、grant type 和 JWT 长度上限。LemmaScript 翻译分支谓词。Lean 补充环境查找、UTF-8 解码后字符串的 trim、UTF-16 长度、JSON 正文字段顺序、SDK 对 Authorization 的覆盖及 Fetch 重定向语义。文件读数和已接受的重定向位置是宿主输入。配置以 Pi 准备好的请求参数为起点，调用者提供自定义 client 的路径另计。[源码投影](pi-federation-source.cjs) · [证明](PiFederation.lean)
+
+差分使用固定 Pi 方法构造真实 SDK 客户端，在临时目录读取合成身份文件。进程内 Fetch 返回测试令牌，逐项比较配置、首次 POST 的目的地与实际 JSON 正文，以及 Messages 请求的授权头。17 组场景包含文件缺失、只有空白的文件、环境分层、三种认证头、已有 API key、空白或 null 头及含非 BMP 字符的长度边界。长正文两例比较接收与拒绝并核对发送断言；较短输入逐字比较序列化正文。测试不访问真实凭据或服务。[源码差分](pi-federation-compare.cjs)

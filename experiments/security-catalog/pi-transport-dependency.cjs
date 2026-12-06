@@ -6,9 +6,9 @@ const {createHash} = require("node:crypto");
 const {createRequire} = require("node:module");
 const assert = require("node:assert/strict");
 module.exports = function dependency(pi,name) {
-  const owner=name==="openai"?"ai":"coding-agent";
+  const owner=(name==="openai" || name==="@anthropic-ai/sdk")?"ai":"coding-agent";
   const lookup = createRequire(path.resolve(pi,"packages",owner,"package.json"));
-  const overrides={openai:"PI_OPENAI_ROOT",undici:"PI_UNDICI_ROOT",diff:"PI_DIFF_ROOT"};
+  const overrides={"@anthropic-ai/sdk":"PI_ANTHROPIC_ROOT",openai:"PI_OPENAI_ROOT",undici:"PI_UNDICI_ROOT",diff:"PI_DIFF_ROOT"};
   assert.ok(Object.hasOwn(overrides,name));
   const root=process.env[overrides[name]] || path.dirname(lookup.resolve(name==="diff"?"diff/package.json":name));
   const locked=JSON.parse(fs.readFileSync(path.join(pi,"package-lock.json"))).packages["node_modules/"+name];

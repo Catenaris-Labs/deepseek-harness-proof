@@ -69,6 +69,21 @@ theorem matching_edit_detail (decode : Decode) (id : String) (xs : List Root) (r
     detail decode (some id) xs = none := by
   simp [detail,(first_iff ..).mpr first,command,Pure.avField,edit,ordinary]
 
+/-- The file-mutation row passes its diff and output to ToolRow and omits bodyRaw.
+    The focus callback closes over the originating row's public call ID. -/
+def rowFocus (id state : String) (expanded enabled hasOutput hasDiff : Bool) : Option String :=
+  if Pure.avOpen expanded (Pure.avCanExpand state false hasOutput hasDiff) && enabled
+  then some id else none
+
+theorem running_edit_focus (id : String) (expanded enabled : Bool) :
+    rowFocus id "running" expanded enabled false true =
+      (if expanded && enabled then some id else none) := by
+  cases expanded <;> cases enabled <;> rfl
+
+theorem preparing_row_focus (id : String) (expanded enabled hasOutput hasDiff : Bool) :
+    rowFocus id "preparing" expanded enabled hasOutput hasDiff = none := by
+  simp [rowFocus, Pure.avOpen, Pure.avCanExpand]
+
 structure Cell where
   kind : String
   callId : Option String

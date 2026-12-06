@@ -136,6 +136,51 @@ function rootsFromEvent(event) {
   assert.equal(tr.argsRaw,raw);assert.equal(cr.argsRaw,raw);
   return {tr,chat:{kind:"tool-call",data:{root:cr}}};
 }
+// Exercise the native edit row before the approval listener settles. Labels,
+// titles and size estimates are supplied by the fixture. The diff, disclosure,
+// button and call-ID closure come from the pinned components.
+const {row,fileRow,callTree,diff,rawCall,model} = loaded;
+const parsedToolCall = js("const parsedCalls = new WeakMap();\n" + source(rawCall, ["parsedToolCall"]), "parsedToolCall");
+const diffCardModel = js(source(diff, ["intendedDiff", "diffCardModel"]), "diffCardModel", {parsedToolCall});
+const rowModel = decl(model, "toolRowModel");
+const pendingModel = js("function pending(block) { const done = 'kind' in block; return {state:" +
+  decl(rowModel, "state").initializer.getText() + ",output:" + decl(rowModel, "output").initializer.getText() +
+  ",summary:'',variant:'edit',titleKey:'edit'}; }", "pending");
+const label = () => ({});
+const ToolRow = js(source(row, ["stateStatus"]), decl(row, "ToolRow").initializer.arguments[0].getText(), {
+  useMemo: fn => fn(), useCallback: fn => fn, clsx: () => "", css: {},
+  terminalBlockLabels: label, diffBlockLabels: label, readBlockLabels: label,
+  searchBlockLabels: label, webBlockLabels: label, terminalExitLabel: () => null,
+  diffTotals: () => ({added:0, removed:0}), CHAT_DIFF_MAX_LINES:9,
+  DiffBlock:"diff", TextShimmer:"shimmer", DisclosureRow:"disclosure", IconInspectOutlineRegular:"icon"
+});
+const fileComponent = js(source(fileRow, ["FileMutationRow"]), "FileMutationRow", {
+  toolRowModel: (_tool, block) => pendingModel(block), diffCardModel, contentKilobytes: () => null,
+  FILE_MUTATION_ICON:"icon", ToolRow
+});
+const ownerComponent = js("", decl(callTree, "ToolCall").initializer.arguments[0].getText(), {
+  useMemo: fn => fn(), css:{}
+});
+function inspectEditRow(block, expanded, enabled) {
+  let requested;
+  const selected = ownerComponent({
+    callId:block.callId, toolName:block.name, call:{phase:block.phase, block}, renderFallback:() => null,
+    useDisclosure:() => ({expanded,toggle:() => {}}),
+    inspectCall: enabled ? id => { requested = id; } : undefined,
+    renderSlot: (_slot,owner,options) => {
+      assert.equal(options.entryKey,"edit");
+      return fileComponent({...owner, t, useContextMenu:() => ({getTriggerProps:() => ({})})});
+    }
+  });
+  const file = elements(selected).find(n => n.type === ToolRow);
+  const nodes = elements(ToolRow(file.props));
+  const inspectButton = nodes.find(n => n.type === "button" && n.children.includes("row.inspect"));
+  inspectButton?.props.onClick();
+  const term = ["rowFocus",string(block.callId),string(file.props.state),expanded,enabled,
+    file.props.output != null,file.props.diff != null].join(" ");
+  check.observe("("+term+" == "+opt(requested)+")",true);
+  return requested;
+}
 async function throughBatch(flag) {
   const {execute}=require("./waterfall-fixture.cjs")(compiler,dsh);
   const disk=await require("./approved-edit-disk.cjs")(compiler,dsh,out,"success");
@@ -158,7 +203,9 @@ async function throughBatch(flag) {
         const {tr,chat}=rootsFromEvent(events[0]);
         decision=await listen({sessions:{scopeOf:()=>"session"}},{},{toolName:"edit",callId:"local"},async()=>"delegated",p=>{
           const turns=derive({nodes:[],partial:null,runningCalls:[tr]},t);
-          const selected=inspector("local",turns,turns,[]);
+          const requested=inspectEditRow(chat.data.root,true,true);
+          assert.equal(requested,"local");
+          const selected=inspector(requested,turns,turns,[]);
           const rendered=payload({record:{cell:selected},direction:"input",t});
           assert.equal(booleanLeaf(rendered.props.data),String(flag));
           trajectory("local",turns,turns);
@@ -189,6 +236,12 @@ async function throughBatch(flag) {
 async function run() {
   const edit=flag=>JSON.stringify({file_path:"file",old_string:"x",new_string:"y",replace_all:flag});
   const a=start("edit",edit(false),"local"),b=start("edit",edit(true),"local");
+  for (const block of [a.chat.data.root,{...a.chat.data.root,phase:"preparing"},
+    {...a.chat.data.root,argsRaw:"{}"},{...a.chat.data.root,parentCallId:"parent"}]) {
+    for (const expanded of [false,true]) {
+      for (const enabled of [false,true]) inspectEditRow(block,expanded,enabled);
+    }
+  }
   const layoutOf=calls=>derive({nodes:[],partial:null,runningCalls:calls},t);
   const A=layoutOf([a.tr]), B=layoutOf([b.tr]);
   const cell=flatten(A)[0].cell;

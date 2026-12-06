@@ -50,6 +50,23 @@ function sources(compiler,dsh) {
     program.push("function av"+tag+"Key(kind: string, value: string): string { return kind + "+
       JSON.stringify(kind.literal.text)+" + value; }");
   }
+  const toolDir = "client/ui-tool/src/client/tool/";
+  const row = read(toolDir + "components/ToolRow.tsx");
+  const fileRow = read(toolDir + "toolviews/file-mutation-row.tsx");
+  const callTree = read(toolDir + "ToolCallTree.tsx");
+  const diff = read(toolDir + "models/diff-card-model.ts");
+  const rawCall = read(toolDir + "models/raw-tool-call.ts");
+  const model = read(toolDir + "models/tool-call-model.ts");
+  const canExpand = decl(row, "expandable").initializer.getText()
+    .replace("inputRaw !== null", "hasInput").replace("outputText !== null", "hasOutput")
+    .replace("card !== null", "hasCard");
+  program.push("function avCanExpand(state: string, hasInput: boolean, hasOutput: boolean, hasCard: boolean): boolean { return " + canExpand + "; }");
+  const visible = decl(row, "open").initializer.getText();
+  program.push("function avOpen(expanded: boolean, expandable: boolean): boolean { return " + visible + "; }");
+  assert.equal(decl(row, "expandedContent").initializer.arguments[0].body.condition.getText(), "open");
+  const button = only(row, n => ts.isJsxElement(n) && n.openingElement.tagName.getText() === "button" &&
+    n.openingElement.attributes.properties.some(p => p.initializer?.getText() === "{inspect}"));
+  assert.equal(button.parent.parent.left.getText(), "inspect !== undefined");
   const focus=only(table,n=>ts.isCallExpression(n)&&n.expression.getText()==="flattenRecords(turns).find");
   assert.equal(focus.arguments[0].body.getText(),"record.cell.callId === inspectCallId");
   const select=decl(table,"selectedTemplate").initializer.arguments[0];
@@ -70,7 +87,7 @@ function sources(compiler,dsh) {
   assert.ok(decl(table,"openRecordSummary").getText().includes("setSelectedRecordId(trajectoryRecordId(target.cell))"));
   const start=decl(batch,"startCall").getText();
   assert.match(start,/settlement.start\(call.block\)[\s\S]*await pipeline.prepare\(call.exec\)/);
-  const loaded = {tree,chatTool,chat,panel,card,pending,listener,table,layout,record,tool,batch};
+  const loaded = {row,fileRow,callTree,diff,rawCall,model,tree,chatTool,chat,panel,card,pending,listener,table,layout,record,tool,batch};
   return {ts,only,decl,fingerprint,read,program,loaded,focus,select};
 }
 module.exports=sources;

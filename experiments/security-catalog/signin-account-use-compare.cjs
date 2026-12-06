@@ -11,6 +11,11 @@ module.exports=function accountUse({compiler,dsh,out,z,KEY,Local,environment,yam
     'private def showRequest (p : AccountRoute.Request × String) := #[p.1.route.target,p.1.route.verb,p.1.credential.1,p.2]',
     'private def nativeUnits (s : String) := (nativeHeader s).toList.map (fun v => (v.toList.map Char.toNat).toArray) |>.toArray',
     'private def args : AccountRoute.Arguments := ⟨"note/1","note%2F1","click"⟩'];
+  const layout=oracle(out,"GrantYamlLoginObservations","GrantYamlDocument",[
+    "open GrantYaml GrantYamlDocument","set_option maxRecDepth 20000",
+    'private def publicPacket (p : AccountRoute.Request × String) := #[p.1.route.target,p.1.route.verb,p.1.credential.1,p.2]',
+    'private def note : AccountRoute.Arguments := ⟨"note/1","note%2F1","click"⟩',
+  ]);
   const proof=oracle(out,"SignInAccountUseObservations","SignInAccountUse",defs);
   const client={version:"1",locale:"en-US",timezoneOffsetSeconds:0};
   const ops={profile:"getProfile",balance:"getBalance",list:"getNotifications",content:"getNotificationContent",event:"reportNotificationEvent",logout:"signOut"};
@@ -23,7 +28,7 @@ module.exports=function accountUse({compiler,dsh,out,z,KEY,Local,environment,yam
     return Object.assign(new Local(),{spec:{filename},text:undefined,values:new Map(),records:new Map(),closed:false,
       operations:Promise.resolve(),ctx:{get:()=>environment,logger:{warn(){}}},notifyUpdated(){},notifyRecordUpdated(){}});
   }
-  async function sample(filename,productionBytes,opList) {
+  async function sample(filename,productionBytes,opList,fromLogin=false) {
     const records=yaml.parseDocument(productionBytes,{uniqueKeys:true}).toJS().records;
     const g=graph(records), name="coldHeap"+checked++;
     defs.push("private def "+name+" : Heap "+g.size+" := "+g.heap);
@@ -51,6 +56,8 @@ module.exports=function accountUse({compiler,dsh,out,z,KEY,Local,environment,yam
         await Promise.all(p.revocations);
         proof.observe("((wireCall "+name+' (fun _ => "") "fixture.yaml" '+g.start+" ."+op+
           " args true).map showRequest).toList.toArray",seen);
+        if(fromLogin) layout.observe("((accountRequest defaultTag "+JSON.stringify(productionBytes)+" ."+op+
+          " note true).map publicPacket).toList.toArray",seen);
         if(op==="logout" && seen.length) {
           const reopened=open(isolated);
           await reopened.refresh();
@@ -61,7 +68,12 @@ module.exports=function accountUse({compiler,dsh,out,z,KEY,Local,environment,yam
   }
   async function check(filename,token) {
     const bytes=await fs.readFile(filename,"utf8");
-    await sample(filename,bytes,Object.keys(ops));
+    const records=yaml.parse(bytes).records;
+    const id=records["deepseek-account-platform/device"].payload.id;
+    layout.observe('((document defaultTag '+L(id)+' '+L(token)+').splitOn "\\n").toArray',bytes.split("\n"));
+    layout.observe("((readDocument defaultTag "+JSON.stringify(bytes)+").map (fun p => #[p.1,p.2])).toList.toArray",
+      [[id,records[KEY].payload.token]]);
+    await sample(filename,bytes,Object.keys(ops),true);
     if(checked===1) {
       for(const change of [
         records=>{records[KEY].payload.issuer=harness;},
@@ -96,5 +108,5 @@ module.exports=function accountUse({compiler,dsh,out,z,KEY,Local,environment,yam
       proof.observe("nativeUnits "+input,result);
     }
   }
-  return {check,write:()=>proof.write()};
+  return {check,write(){console.log("Fresh login YAML:",layout.write(),"observations");return proof.write();}};
 };

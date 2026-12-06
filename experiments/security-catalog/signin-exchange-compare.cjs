@@ -285,8 +285,9 @@ async function main() {
     for(const filename of [left,right]) await fs.writeFile(filename,"version: 1\n",{mode:0o600});
     for(const prefix of ["first-login","repeat-login"]) {
       const visibleASCII=Array.from({length:94},(_,i)=>String.fromCharCode(i+33)).join("");
-      const a=await scenario(prefix+"-private-A"+visibleASCII,"ok",true,left);
-      assert.deepEqual(a,await scenario(prefix+"-private-B","ok",true,right));
+      const a=await scenario("#"+prefix+"-private-A"+visibleASCII,"ok",true,left);
+      const b=prefix==="first-login"?'"first-login-private-B':prefix+"-private-B";
+      assert.deepEqual(a,await scenario(b,"ok",true,right));
     }
   } finally {await fs.rm(dir,{recursive:true,force:true});}
   console.log("Cold sign-in grant use:",accountUse.write(),"observations");

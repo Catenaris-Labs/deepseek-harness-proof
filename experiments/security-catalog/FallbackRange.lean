@@ -146,27 +146,12 @@ private theorem gated_callback (p : Platform) (trace : List Input)
       · obtain ⟨w, hw, obs⟩ := ih (by simpa [callbacks, he, Ne.symm he] using h)
         exact ⟨w, by simp [hw], obs⟩
 
-private theorem without_callback (events : List Event) (s : State) (hs : s.observer ≠ .confirmed)
-    (h : Event.ownerOK ∉ events) : (run false s events).observer ≠ .confirmed := by
-  induction events generalizing s with
-  | nil => exact hs
-  | cons e es ih =>
-    simp only [List.mem_cons, not_or] at h
-    apply ih _ _ h.2
-    obtain ⟨o, r, t, g⟩ := s
-    cases e <;> cases o <;> cases r <;> cases t <;>
-      simp_all [step, directSettled, observe, startTermination, confirmed, Pure.terminationStopped, Pure.retryExit]
-
 /-- Apply to any prefix ending at removal. The witness is an actual sampled
     input of that prefix, including an earlier read reused by a later waiter. -/
 theorem removed_has_backend_evidence (p : Platform) (trace : List Input)
     (removed : (run false {} (callbacks p false trace)).release = .removed) :
     ∃ r, Input.poll r ∈ trace ∧ stopEvidence p r = true := by
-  have confirmedExit := removal_requires_confirmation false _ removed
-  have occurred : Event.ownerOK ∈ callbacks p false trace := by
-    apply Classical.byContradiction
-    intro missing
-    exact without_callback _ {} (by decide) missing confirmedExit
+  have occurred := removal_has_owner_callback false _ removed
   obtain ⟨r, hr, obs⟩ := gated_callback p trace occurred
   exact ⟨r, hr, (exact_stop_evidence p r).mp obs⟩
 

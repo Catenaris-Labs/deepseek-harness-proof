@@ -96,6 +96,23 @@ theorem removal_requires_confirmation (cleanup : Bool) (events : List Event) :
   | nil => exact fun _ h => h
   | cons e es ih => exact fun s h => ih _ (registration_step cleanup s e h)
 
+private theorem without_callback (cleanup : Bool) (events : List Event) (s : State) (hs : s.observer ≠ .confirmed)
+    (h : Event.ownerOK ∉ events) : (run cleanup s events).observer ≠ .confirmed := by
+  induction events generalizing s with
+  | nil => exact hs
+  | cons e es ih =>
+    simp only [List.mem_cons, not_or] at h
+    apply ih _ _ h.2
+    obtain ⟨o, r, t, g⟩ := s
+    cases e <;> cases o <;> cases r <;> cases t <;>
+      simp_all [step, directSettled, observe, startTermination, confirmed, Pure.terminationStopped, Pure.retryExit] <;> cases cleanup <;> decide
+
+theorem removal_has_owner_callback (cleanup : Bool) (events : List Event)
+    (removed : (run cleanup {} events).release = .removed) : Event.ownerOK ∈ events := by
+  apply Classical.byContradiction
+  intro missing
+  exact without_callback cleanup events {} (by decide) missing (removal_requires_confirmation _ _ removed)
+
 /-- Quantifies over traces, so repeatedly waiting, observing exit, or asking
     for termination cannot substitute for a direct result. -/
 theorem direct_pending_without_result (cleanup : Bool) (events : List Event) (s : State)

@@ -37,7 +37,7 @@ DSH 选择原装 `dsh web`（base + web-app），Pi 选择原装本地 coding ag
 
 对安全目录的 171 个 TypeScript 投影，另一个前端读取全部 1,133 个函数体，将其翻译为 Lean 表达式。Lean 对每个函数证明表达式求值与 LemmaScript 生成的纯函数相同，并证明在该次执行满足值域条件时，它也与可调用方法相同。在解释器上还直接证明了 DSH 继承权限需要每一层都允许、替换凭据值不会改变 Pi 和 DSH 的列表结果，以及 DSH 在结果缺失时如何根据开始记录选择报告。保证从投影函数入口开始。下表中涉及上游异步调用、磁盘或外部服务的前提仍分别适用。[解释器上的安全定理](../experiments/security-catalog/ProjectedSecurity.lean) · [值域、定理与运行对照](../experiments/security-catalog/README.md)
 
-D2 的凭据列表出口已经覆盖 DSH 和 Pi 三个上游方法的完整函数体。固定键、类型、枚举顺序、加载器结果和取消条件，任意替换私有字段，列表的返回值、错误和已建模的宿主调用顺序都相同。DSH 的结论还接到了凭据文档解析器的成功结果。Pi 的两个加载器仍以方法调用边界上的返回或异常为前提。[完整方法体与安全定理](../experiments/security-catalog/CredentialList.lean)
+D2 的凭据列表出口已经覆盖 DSH 和 Pi 三个上游方法的完整函数体。固定键、类型、枚举顺序、加载器结果和取消条件，任意替换私有字段，列表的返回值、错误和已建模的宿主调用顺序都相同。DSH 的结论还接到了凭据文档解析器的成功结果。Pi 的只读加载器进一步接到了解码后的凭据文件。对任意有限的列表调用序列，替换秘密字符串并保持公开标签和结构，逐次返回、错误、读盘与否及缓存的公开内容都相同。JSON 解码失败时的具体错误消息由宿主给出。普通可写存储的异步加载仍在方法调用边界上建模。[只读加载与缓存定理](../experiments/security-catalog/PiReadonly.lean) [完整方法体与安全定理](../experiments/security-catalog/CredentialList.lean)
 
 DSH 默认 Web 的动态插件入口另有一条贯穿 P1 和 P2 的定理。对 Cordis runner 的 12 个 RPC，只有有效的 owner 连接能通过网关进入方法。在严格描述符已挂载的前提下，可以继续追溯该连接使用的浏览器或 API 凭据。在严格 invoke 入口，实际调用的处理函数来自该插件当前运行的方法表。插件 ID、运行 ID、方法名和解码后的参数均可追溯到同一请求。若从空表按本次运行的注册历史重建，还能定位这次调用使用的包装函数在哪个名称下注册。[处理函数分发定理](../experiments/security-catalog/CordisInvoke.lean) 对于成功的请求结算，Host 按请求 ID 找到登记，并只提交与答复运行 ID 对应的活跃运行的包。这个结论允许持有效凭据的程序发出请求，人的审批意图仍是外部前提。[默认网关与结算定理](../experiments/security-catalog/CordisGateway.lean)
 

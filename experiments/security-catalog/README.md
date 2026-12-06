@@ -85,6 +85,12 @@ PI_AGENT_LOOP="$PI_ROOT/packages/agent/src/agent-loop.ts" ./experiments/permissi
 
 252 次差分对照直接执行三个上游方法，逐次比较完整的观察结果。样本包括空表、多行、整数形态的 Pi 键、DSH 键解析失败、Pi 加载失败、可选信号缺席和先后两次检查时取消。[差分检查](credential-list-compare.cjs)
 
+### Pi 只读凭据加载器
+
+`ReadOnlyAuthStorage.list` 调用的 `load` 已接入同一个列表模型。缓存命中时复用已经校验的对象，文件缺席时缓存空表。首次成功解码后，模型依原枚举顺序检查每个 provider 的 API key、环境变量或 OAuth 字段。字段校验失败时保留首个失败的 provider，缓存保持为空。固定方法的外层控制流采用手工翻译，对象、键和环境变量条件从 TypeScript AST 翻译到表达式解释器，API key 与 OAuth 接受条件复用已有 LemmaScript 定义。[谓词翻译](pi-readonly-source.cjs) · [加载与缓存定理](PiReadonly.lean)
+
+`history_private` 量化任意有限的列表调用序列。每次都可以按对象和字段分别替换字符串的内容，保留凭据行的类型标签、字段类型、对象键与顺序、数值和共享结构。结论包括每次调用的结果、读盘与否及缓存中公开的键与类型。它也覆盖字段校验失败、先前读盘失败后的重试、文件缺席后持续命中空缓存，以及较晚的取消留下成功缓存。`JSON.parse`、文件读错和取消信号是宿主边界，语法错误的原始消息作为输入保留。差分运行使用 Pi 的原装 BOM 处理、JSON 解析和两个上游方法，528 次调用逐次对照这些观察。[上游运行对照](pi-readonly-compare.cjs)
+
 ## DSH 会话分叉
 
 `session/fork` 用同一份请求的会话 ID 查权限、读取源会话，并把它写入新会话的 parentSource。显式 atSeq 是包含该事件的截断点。省略时，从最后一个 turn/end 向后保留独立事件，遇到下一轮输入或收件箱边界就停止。`creation_uses_source_prefix` 证明继承区恰好是前 cut+1 个源事件，可共享的持久化前缀还受到源快照中已落盘数量的限制。新种子随后加入带 inherited 标记的边界事件，并根据已复制的历史合成缺失工具结果、步骤结束和回合结束。`recovered_start_has_log_evidence` 证明恢复器保留的每个工具开始序号在已观察事件里都有相同调用 ID 的 tool/call 记录。[分叉定理](Fork.lean)

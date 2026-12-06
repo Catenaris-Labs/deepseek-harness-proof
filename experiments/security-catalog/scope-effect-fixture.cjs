@@ -14,13 +14,14 @@ module.exports = function scopeEffectFixture(compiler, root) {
   const effectInertia = new WeakMap();
   const { symbols } = from(util, ["symbols"]);
   const defineProperty = load(propertyFn.getText(), "defineProperty");
-  const bodies = ["_execute", "effect", "assertActive"].map((name) =>
+  const bodies = ["_execute", "effect", "assertActive", "_unload", "_getState", "_updateState"].map((name) =>
     only(fiber, (n) => ts.isMethodDeclaration(n) && n.name.text === name && n.body).getText(),
   );
   const Fiber = load("class Fiber {" + bodies.join("\n") + "}", "Fiber", {
     ...utils,
     ...from(fiber, ["runDisposable"], { effectInertia }),
     effectInertia,
+    ...from(fiber, ["INACTIVE"]),
     FiberState,
     symbols,
     CordisError: Error,

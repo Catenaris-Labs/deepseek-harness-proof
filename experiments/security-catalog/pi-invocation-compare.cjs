@@ -224,6 +224,7 @@ async function main(){
   await loadRuntime();registryCases();
   await require("./pi-restore-tools-compare.cjs")({compiler,pi,out,loop,env,fixture});
   for(const change of ["keep","replace","deactivate"])await queuedNested(change);
+  await require("./pi-tool-policy-compare.cjs")({compiler,pi,out,env,fixture,loop});
   await require("./pi-queued-entry-compare.cjs")({out,env,fixture});
   await lateAbort();
   for(const r of ["serial","parallel","direct","nested"])for(const opt of [{},{afterSnapshot:true},{swap:true},{describe:true,swap:true},{ctxFail:true},

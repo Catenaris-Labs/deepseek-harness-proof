@@ -43,7 +43,7 @@ Pi 可写凭据文件还覆盖了构造器之间的缓存隔离。对于同一�
 
 DSH 的 P1、P3 还覆盖了作用域限制从登记到撤销的历史。在注册和父链固定时，新增限制无法放出一个先前不可见的工具。若撤销后某个工具重新可执行，能指出本次使用的句柄属于哪一次有效登记，以及该登记当时拒绝了哪个名称。对已经开始的步骤，撤销只能恢复最初获准、且当前仍具有相同定义和注册身份的工具。此结论以宿主已向调用方提供作用域或撤销句柄为前提。[工具限制与步骤恢复定理](../experiments/security-catalog/RestrictionHistory.lean)
 
-P3、P4 的一条实际入口是子 agent 冷恢复。可恢复的限制来自子会话自己的第一条描述符，其中保存的 allow、deny 数组原样进入规则。当前版本新建本地子任务时生成的描述符省略此掩码，旧记录可以携带掩码。子上下文安装规则后，直接持有撤销函数的是调用方 Fiber。宿主卸载该 Fiber 时，共用同一工具作用域的其他 Fiber 的规则仍然有效。结论覆盖成功完成安装的同步 restriction effect；业务代码另行转交某个撤销函数时，接收者的授权需要独立证明。[恢复来源](../experiments/security-catalog/RestoredRestriction.lean) · [宿主撤销归属](../experiments/security-catalog/RestrictionOwner.lean)
+P3、P4 的一条实际入口是子 agent 冷恢复。可恢复的限制来自子会话自己的第一条描述符，其中保存的 allow、deny 数组原样进入规则。当前版本新建本地子任务时生成的描述符省略此掩码，旧记录可以携带掩码。子上下文安装规则后，直接持有撤销函数的是调用方 Fiber。宿主卸载该 Fiber 时，共用同一工具作用域的其他 Fiber 的规则仍然有效。结论覆盖成功完成安装的同步 restriction effect；业务代码另行转交某个撤销函数时，接收者的授权需要独立证明。对安装结束后的嵌套清理，若工具恢复可见，必须有一个从起点可追溯的回调撤销了原先拒绝它的有效掩码；若该掩码来自另一 Fiber，中间必须存在一次跨 Fiber 的回调收集。所有回调都正常完成且初始均未被调用时，最终恰好撤销所有可达限制。[嵌套撤销证明](../experiments/security-catalog/NestedCallbacks.lean) · [恢复来源](../experiments/security-catalog/RestoredRestriction.lean) · [宿主撤销归属](../experiments/security-catalog/RestrictionOwner.lean)
 
 DSH 默认 Web 的动态插件入口另有一条贯穿 P1 和 P2 的定理。对 Cordis runner 的 12 个 RPC，只有有效的 owner 连接能通过网关进入方法。在严格描述符已挂载的前提下，可以继续追溯该连接使用的浏览器或 API 凭据。在严格 invoke 入口，实际调用的处理函数来自该插件当前运行的方法表。插件 ID、运行 ID、方法名和解码后的参数均可追溯到同一请求。若从空表按本次运行的注册历史重建，还能定位这次调用使用的包装函数在哪个名称下注册。[处理函数分发定理](../experiments/security-catalog/CordisInvoke.lean) 对于成功的请求结算，Host 按请求 ID 找到登记，并只提交与答复运行 ID 对应的活跃运行的包。这个结论允许持有效凭据的程序发出请求，人的审批意图仍是外部前提。[默认网关与结算定理](../experiments/security-catalog/CordisGateway.lean)
 

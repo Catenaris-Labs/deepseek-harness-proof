@@ -231,7 +231,7 @@ async function withCredentialStore(record, response, action) {
     save(filename,record);
     const i=instance(filename),ctx=newContext({reply:response});
     return session.run(ctx,async()=>{
-      try { return await action(i.client,ctx); }
+      try { return await action(i.client,ctx,filename); }
       finally { await i.credentials.settled(); }
     });
   });

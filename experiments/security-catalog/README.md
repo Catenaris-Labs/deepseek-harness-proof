@@ -1526,3 +1526,13 @@ LemmaScript 翻译固定源码的参数标志、导出条件、存储选择、�
 LemmaScript 翻译命令分派、参数拒绝、凭据类型跳过条件、默认期限、计数判定和输出换行；Lean 描述候选查找、逐项等待、错误和最后一次输出。模型名称解析针对同一规范 provider 的候选池，复用源码的前缀、thinking 后缀分解以及宿主大小写、排序结果。模型投影跟踪用于凭据查找的 provider 和模型 ID。已有认证头模型处理 API key 与 Bearer 值的提取。
 
 差分执行固定源码的 CLI 解析、模型查找、打印循环和标准输出调用。144 组候选组合、18 组提前退出、10 组真实临时凭据文件与 OAuth 读取场景、8 组 DeepSeek API key 读取场景产生 325 项 Lean 对照。OAuth 刷新执行原始文件锁、解析和写入逻辑，服务端令牌回复由测试提供。其余通用 provider 使用受控的认证读取；对照还检查了实际查询的 provider、模型 ID 和有效期选项。[证明](PiPrint.lean) · [源码提取](extract-pi-print.cjs) · [命令对照](pi-print-compare.cjs)
+
+### Pi 的凭据诊断与刷新后的退出状态（D2、O3）
+
+两条凭据打印命令在运行期遇到普通异常时，stderr 只写一行 `Error: Failed to resolve credential`。只有真正的 `AuthCommandError` 会公开自身消息。命令参数和 provider 名可以进入公开消息。对无色终端，模型给出含换行的 UTF-8 字节；对有样式的输出，比较两边使用相同的颜色函数。字符串域为 Unicode 标量序列，命令在新的 CLI 进程中运行，stderr 正常接受写入。
+
+`failure_position` 定位第一个符合凭据类型条件且抛错的读取。`secrets_preserve_stderr` 证明，在各次读取能否取到非空凭据、provider 身份、异常类别及公开命令消息保持相同的条件下，替换凭据内容和普通异常详情保持 stderr 字节及退出码相同。`auth check` 在内层捕获凭据检查异常，正常完成结果输出时 stderr 为空；外层仍处理校验或输出失败。[凭据诊断定理](PiAuthDiagnostic.lean)
+
+`stored_but_too_short` 同时描述三个观察点。当锁内刷新成功、新令牌按源码写回、随后发现剩余有效期仍低于打印要求时，存储模型已有新令牌，stdout 没有凭据，stderr 给出通用错误且退出码为 1。差分在临时 auth.json 中执行原装刷新，命令返回后重新打开文件核对 access 和 refresh。它还覆盖初读后记录被删除、持锁时读不到 OAuth 记录的情形，得到无可用令牌的命令消息。磁盘结论指文件写回成功，断电后的持久性另需文件系统保证。
+
+LemmaScript 翻译从固定 TypeScript AST 提取的消息模板、异常选择、用法和退出码。Lean 组合逐项读取、异常传播、打印分支和已有刷新模型；所选模型及部分外部调用结果是输入。与源码新增 186 项 stderr 字节及退出码对照，含真实 Node Console、无颜色输出、两种异常的不同捕获位置和同步写出异常。令牌服务器使用测试响应。[提取器](extract-pi-auth-diagnostic.cjs) · [差分](pi-print-compare.cjs)

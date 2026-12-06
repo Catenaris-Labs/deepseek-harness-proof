@@ -1,5 +1,7 @@
 // Execute stock Pi commands with synthetic provider data and isolated stdout/stderr.
 const fs = require("node:fs"), path = require("node:path"), assert = require("node:assert/strict");
+const {Console} = require("node:console");
+const {Writable} = require("node:stream");
 const [compiler,pi,out] = process.argv.slice(2);
 const {file,load,declarations} = require("./source-fixture.cjs")(compiler,pi);
 const src = n => file("coding-agent/src/"+n+".ts");
@@ -16,17 +18,31 @@ const text = s => /[\x00-\x1f]/u.test(s) ? "(String.ofList [" +
 const list = xs => "["+xs.join(",")+"]";
 const opt = s => s == null ? "none" : "(some "+text(s)+")";
 const pairs = xs => list(xs.map(([k,v])=>"("+text(k)+","+text(v)+")"));
-const lines = ["import PiPrint","open HarnessSecurity.PiPrint"];
+const lines = ["import PiAuthDiagnostic","open HarnessSecurity.PiPrint HarnessSecurity.PiAuthDiagnostic"];
 const guard = s => lines.push("#guard "+s);
 const func = (arg,entries,last) => "(fun "+arg+" => "+entries.map(([key,v])=>"if "+arg+" = "+text(key)+" then "+v+" else ").join("")+last+")";
-async function run(args,runtime,setupFailed=false) {
-  const writes=[],errors=[],proc={stdout:{write:s=>writes.push(s)}};
+let diagnosticCount=0;
+function observeDiagnostic(term,got,optional=false) {
+  const bytes="ByteArray.mk #["+[...got.stderr].join(",")+"]";
+  const expected="("+bytes+","+got.exit+")";
+  if(optional)guard("("+term+").map Diagnostic.observable == some "+expected);
+  else guard("("+term+").observable == "+expected);
+  diagnosticCount++;
+}
+async function run(args,runtime,setupFailed=false,overrides={},writeFailure) {
+  const writes=[],chunks=[],proc={stdout:{write(s){
+    if(writeFailure)throw writeFailure;
+    writes.push(s);
+  }}};
+  const sink=new Writable({write(chunk,_,done){chunks.push(Buffer.from(chunk));done();}});
+  const terminal=new Console({stdout:sink,stderr:sink,colorMode:false});
   const runAuth = get("main",["runAuthCommand"],{...cli,...argv,...printing,APP_NAME:"pi",
-    process:proc,console:{error:s=>errors.push(s)},chalk:{red:s=>s,dim:s=>s},
-    ModelRuntime:{create:async opts=>{assert.equal(opts.allowModelNetwork,false);if(setupFailed)throw Error("setup failed");return runtime;}}}).runAuthCommand;
+    process:proc,console:terminal,chalk:{red:s=>s,dim:s=>s},
+    ModelRuntime:{create:async opts=>{assert.equal(opts.allowModelNetwork,false);if(setupFailed)throw Error("setup failed");return runtime;}},...overrides}).runAuthCommand;
   assert.equal(await runAuth(args),true);
   assert.ok(writes.length<=1);
-  return {line:writes[0],error:errors.join("\n"),exit:proc.exitCode??0};
+  const stderr=Buffer.concat(chunks);
+  return {line:writes[0],error:stderr.toString("utf8"),stderr,exit:proc.exitCode??0};
 }
 const providers=["alpha","beta","gamma"];
 const models=[
@@ -110,6 +126,10 @@ async function check(kind,s,state,index) {
   guard("cliSink "+text(label)+" "+argTerm+" true (some "+pre+"Rows) "+ops+" "+list(providers.map(text))+
     " "+modelList+" "+ls+" "+fb+" "+pre+"Replies == "+opt(got.line));
   const hist="("+pre+"Targets.mapIdx (fun i t => (⟨t,"+pre+"Replies i t⟩ : Attempt)))";
+  const diagnosticHist="("+pre+"Targets.map (fun t => (⟨t,match "+pre+"Replies 0 t with "+
+    '| .result a => Event.returned a | .rejected => Event.failed (.ordinary "private backend detail")⟩ : TryRead)))';
+  observeDiagnostic("selectedPrint plain ."+kind+" "+pre+"Rows "+opt(s.provider)+" "+text(s.model??"")+
+    " "+providers.includes(s.provider)+" none "+diagnosticHist+" none",got);
   const actual=list(calls.map(([id,m])=>"("+text(id)+","+opt(m)+")"));
   guard("(queried "+k+" "+hist+").map (fun t => (t.authProvider, t.model.map Prod.snd)) == "+actual);
   if(got.error.includes("Multiple configured providers matched")) {
@@ -146,13 +166,14 @@ async function stock() {
   const cases=[
     {delta:1800001},{delta:1800000},{delta:300000,ms:"0ms"},{delta:300001,ms:"0ms"},
     {delta:0,seconds:1200},{delta:0,seconds:3600},{delta:0,ms:"2h",seconds:3600},
-    {delta:0,ms:"10m",seconds:1200},{delta:0,wrongType:true},{delta:0,writeFails:true},
+    {delta:0,ms:"10m",seconds:1200},{delta:0,wrongType:true},{delta:0,writeFails:true},{delta:0,removed:true},
   ];
   for (const test of cases) {
     const record=test.wrongType ? {type:"api_key",key:"fixture-only"} :
       {...rotation.initial(),expires:rotation.clock+test.delta};
-    await rotation.withCredentialStore(record,rotation.granted(test.seconds??3600),async(client,ctx)=>{
+    await rotation.withCredentialStore(record,rotation.granted(test.seconds??3600),async(client,ctx,filename)=>{
       ctx.writeFails=!!test.writeFails;
+      if(test.removed)ctx.afterRead=()=>fs.writeFileSync(filename,"{}");
       const args=["auth","print-bearer-token","--provider","openai",...(test.ms?["--min-expiry",test.ms]:[])];
       const runtime={
         listCredentials:opts=>client.credentials.list(opts),getProvider:id=>client.providers.get(id),
@@ -168,6 +189,19 @@ async function stock() {
       const ms=test.ms?"(some (Float.ofInt "+ctx.minimum+"))":"none";
       lines.push("open HarnessSecurity.PiRotation HarnessSecurity.PiOAuth in");
       guard("stockPrint "+ms+" "+c+" "+rotation.lockTerm(locked)+" false == "+opt(got.line));
+      lines.push("open HarnessSecurity.PiRotation HarnessSecurity.PiOAuth in");
+      observeDiagnostic("stockDiagnostic "+ms+" "+c+" "+rotation.lockTerm(locked)+' false "private failure detail"',got);
+      if(test.seconds===1200 && !test.ms) {
+        const saved=JSON.parse(fs.readFileSync(filename,"utf8")).openai;
+        assert.equal(saved.access,"rotated-access");
+        assert.equal(saved.refresh,"rotated-refresh");
+        assert.equal(got.exit,1);
+        assert.equal(got.stderr.toString("utf8"),"Error: Failed to resolve credential\n");
+      }
+      if(test.removed){
+        assert.equal(got.error,"Error: No usable OAuth bearer token is configured\n");
+        assert.equal(ctx.locked[0],undefined);
+      }
       if(test.delta===1800001)assert.equal(got.line,"old-access\n");
       if(test.delta===1800000)assert.equal(got.line,"rotated-access\n");
       if(test.seconds===1200 && !test.ms)assert.equal(got.line,undefined);
@@ -216,10 +250,56 @@ async function apiKeys() {
   return tests.length;
 }
 
+async function diagnosticBoundaries() {
+  for(const [label,kind] of [["check","check"],["print-api-key","api_key"],["print-bearer-token","bearer_token"]]) {
+    const prefix="preflight plain \"pi\" "+text(kind)+" ";
+    for (const [flags,entry,setupFailed] of [
+      [[], "{hasSelector := false}",false],
+      [["--unknown","x","--another","y"],'{unknownFlag := some "unknown"}',false],
+      [["extra"],"{extra := true, hasSelector := false}",false],
+      [["--provider","alpha","--api-key","synthetic"],"{extra := true}",false],
+      ...(label==="check"?[]:[[["extra"],'{extra := true, printSetup := some (.ordinary "setup failed")}',true]]),
+    ]) {
+      const got=await run(["auth",label,...flags],{},setupFailed);
+      observeDiagnostic(prefix+entry,got,true);
+    }
+    for(const command of [false,true]) {
+      const detail=command?"public CLI reason Ω":"synthetic private detail Ω";
+      const err=command?new cli.AuthCommandError(detail):Object.assign(Error(detail),{name:"AuthCommandError"});
+      const variant=command?".commandError":".ordinary";
+      const argv=["auth",label,"--provider","alpha"];
+      const parse=await run(argv,{},false,{parseAuthCommand(){throw err;}});
+      observeDiagnostic("caught plain "+text(kind)+" true ("+variant+" "+text(detail)+")",parse);
+      if(label==="check") {
+        const inside=await run(argv,{},false,{AuthStorage:{create(){throw err;}}});
+        assert.equal(inside.line,"invalid\n");
+        const write=await run(argv,{},false,{AuthStorage:{create(){throw err;}}},err);
+        observeDiagnostic('checked ⟨false,false,true⟩ ⟨"alpha",none,false,false,.absent,.absent⟩ '+
+          '(fun _ => ⟨.other,.error⟩) (some ('+variant+" "+text(detail)+")) plain",write);
+        observeDiagnostic('checked ⟨false,false,true⟩ ⟨"alpha",none,false,false,.absent,.absent⟩ '+
+          '(fun _ => ⟨.other,.error⟩) none plain',inside);
+      } else {
+        const runtime={listCredentials:async()=>[{providerId:"alpha",type:kind==="api_key"?"api_key":"oauth"}],
+          getProvider:()=>({id:"alpha"}),getAuth:async()=>{throw err;}};
+        const got=await run(argv,runtime);
+        const k=kind==="api_key"?".api":".bearer";
+        const success={...runtime,getAuth:async()=>({auth:{apiKey:"fixture-key"}})};
+        const write=await run(argv,success,false,{},err);
+        observeDiagnostic("evaluated plain "+k+' [("alpha",'+text(kind==="api_key"?"api_key":"oauth")+
+          ')] true [⟨⟨"alpha",none⟩,.returned ⟨"fixture-key",[]⟩⟩] (some ('+variant+" "+text(detail)+"))",write);
+        observeDiagnostic("evaluated plain "+k+' [("alpha",'+text(kind==="api_key"?"api_key":"oauth")+
+          ')] true [⟨⟨"alpha",none⟩,.failed ('+variant+" "+text(detail)+")⟩] none",got);
+      }
+    }
+  }
+}
+
 async function main() {
   let count=0;
   for(const k of ["api","bearer"])for(const s of selectors)for(const h of history)await check(k,s,h,count++);
   const early=await earlyStops(),rotations=await stock(),api=await apiKeys();
+  await diagnosticBoundaries();
+  console.log(diagnosticCount+" stderr UTF-8/exit-code comparisons");
   fs.writeFileSync(path.join(out,"PiPrintObservations.lean"),lines.join("\n")+"\n");
   console.log(count+" CLI selection cases, "+early+" early stops, "+rotations+" OAuth file cases, "+api+" API-key cases, "+lines.filter(l=>l.startsWith("#guard")).length+" Lean comparisons");
 }

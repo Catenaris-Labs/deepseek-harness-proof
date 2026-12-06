@@ -1,4 +1,5 @@
 import AccountRoute
+import SignInExchange
 import «SignInTransportProgram.types»
 
 namespace HarnessSecurity.SignInTransport
@@ -147,5 +148,106 @@ theorem cancel_iff (a : Attempt) (aborted closed : Bool) (id : Option String) (o
     cancel a aborted closed id = some out ↔ aborted = true ∧ closed = false ∧
       ∃ v, id = some v ∧ out = request .cancel #["authorize_id",v,"code_verifier",a.verifier] := by
   cases aborted <;> cases closed <;> cases id <;> simp [cancel,loginCancelBody,eq_comm]
+
+/-- A failed read or missing record has no device identity. For a returned
+    record, the optional identity is the result of parsing its payload with Zod. -/
+inductive DeviceRead | missing | record (kind : String) (parsedId : Option String)
+  deriving DecidableEq, Repr
+
+def DeviceRead.identity : DeviceRead → Option String
+  | .missing => none
+  | .record kind id => if loginDeviceRejected kind then none else id
+
+structure Checkpoints where
+  /-- Lifetime signal when the continuation resumes after awaiting the code. -/
+  abortedAtCode : Bool
+  /-- Cancellation since the check, including synchronous phase listeners. -/
+  cancelledDuringRead : Bool
+  /-- The request's own timeout at Fetch entry. -/
+  timedOut : Bool
+
+def fetchCall (a : Attempt) (rs : List Callback) (g : Checkpoints) (d : DeviceRead) :
+    Option (Request × Bool) := do
+  if g.abortedAtCode then none else
+    let id ← d.identity
+    let req ← exchange {a with deviceId := id} rs
+    return (req, g.cancelledDuringRead || g.timedOut)
+
+/-- Requests eligible to enter Fetch's network path after its pre-abort
+    check. Network completion and later cancellation remain separate. -/
+def eligible (a : Attempt) (rs : List Callback) (g : Checkpoints) (d : DeviceRead) : Option Request := do
+  let (req,aborted) ← fetchCall a rs g d
+  if loginPreAborted aborted then none else some req
+
+theorem fetch_iff (a : Attempt) (rs : List Callback) (g : Checkpoints) (d : DeviceRead)
+    (req : Request) (signal : Bool) :
+    fetchCall a rs g d = some (req,signal) ↔ g.abortedAtCode = false ∧
+      ∃ id, d = .record "grant" (some id) ∧ exchange {a with deviceId := id} rs = some req ∧
+        (g.cancelledDuringRead || g.timedOut) = signal := by
+  cases d with
+  | missing => simp [fetchCall,DeviceRead.identity]
+  | record kind id =>
+    cases id with
+    | none => simp [fetchCall,DeviceRead.identity,loginDeviceRejected]
+    | some id =>
+      cases he : exchange {a with deviceId := id} rs <;>
+        simp [fetchCall,DeviceRead.identity,loginDeviceRejected,he] <;> grind
+
+theorem eligible_iff (a : Attempt) (rs : List Callback) (g : Checkpoints) (d : DeviceRead) (req : Request) :
+    eligible a rs g d = some req ↔ g.abortedAtCode = false ∧
+      g.cancelledDuringRead = false ∧ g.timedOut = false ∧
+      ∃ id, d = .record "grant" (some id) ∧ exchange {a with deviceId := id} rs = some req := by
+  have h : eligible a rs g d = some req ↔ fetchCall a rs g d = some (req,false) := by
+    cases hc : fetchCall a rs g d with
+    | none => simp [eligible,hc,loginPreAborted]
+    | some p => obtain ⟨r,s⟩ := p; cases s <;> simp [eligible,hc,loginPreAborted]
+  rw [h,fetch_iff]
+  grind
+
+/-- Candidate Locations admitted by the status/mode branch. Further URL and
+    transport checks apply inside httpRedirectFetch when following is enabled. -/
+def redirectCandidates (mode : String) : List (Int × String) → List String
+  | [] => []
+  | (status,location) :: tail =>
+    if loginHttpRedirect status && loginFollow mode then location :: redirectCandidates mode tail else []
+
+theorem stock_redirects_stop (s : Stage) (fields : Array String) (responses : List (Int × String)) :
+    redirectCandidates (request s fields).redirect responses = [] := by
+  cases responses with
+  | nil => rfl
+  | cons pair tail =>
+    obtain ⟨status,location⟩ := pair
+    simp [redirectCandidates,request,loginRedirect,loginFollow]
+
+/-- Compose an observed successful platform reply with the account's grant
+    writer. The reply is supplied by the environment for the eligible request. -/
+def writeAfterReply (a : Attempt) (rs : List Callback) (g : Checkpoints) (d : DeviceRead)
+    (reply : Request → Option (SignInExchange.Exchange × String)) : Option SignInExchange.Write := do
+  let req ← eligible a rs g d
+  let (x,token) ← reply req
+  SignInExchange.writing {x with origin := AccountRoute.platform} token
+
+theorem write_from_bound_callback (a : Attempt) (rs : List Callback) (g : Checkpoints) (d : DeviceRead)
+    (reply : Request → Option (SignInExchange.Exchange × String)) (w : SignInExchange.Write)
+    (h : writeAfterReply a rs g d reply = some w) :
+    g.abortedAtCode = false ∧ g.cancelledDuringRead = false ∧ g.timedOut = false ∧
+    ∃ id c r req x token, d = .record "grant" (some id) ∧ r ∈ rs ∧
+      classify a.listener r false = .accept c ∧
+      req = request .exchange #["code",c,"code_verifier",a.verifier,
+        "redirect_uri",a.listener.origin ++ "/oauth/callback","device_id",id,"device_model",a.model,"os_version",a.os] ∧
+      reply req = some (x,token) ∧ x.store.gate.canWrite = true ∧
+      w = ⟨"deepseek-account-platform/default","grant",1,token,AccountRoute.platform⟩ := by
+  cases he : eligible a rs g d with
+  | none => simp [writeAfterReply,he] at h
+  | some req =>
+    obtain ⟨hc,hd,ht,id,hi,hr⟩ := (eligible_iff ..).mp he
+    obtain ⟨c,r,hm,ha,hb⟩ := exchange_evidence _ _ _ hr
+    cases hp : reply req with
+    | none => simp [writeAfterReply,he,hp] at h
+    | some p =>
+      obtain ⟨x,token⟩ := p
+      simp only [writeAfterReply,he,hp,Bind.bind,Option.bind] at h
+      obtain ⟨_,hg,hw⟩ := (SignInExchange.writes_exactly ..).mp h
+      exact ⟨hc,hd,ht,id,c,r,req,x,token,hi,hm,ha,hb,hp,hg,hw⟩
 
 end HarnessSecurity.SignInTransport

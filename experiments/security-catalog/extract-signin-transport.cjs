@@ -41,6 +41,20 @@ module.exports = function extract({ts,dsh,decl,only,call,field,lower}) {
   assert.deepEqual(handler.statements.slice(-2).map(compact),["attempt.callback=res","code.resolve(receivedCode)"]);
   assert.equal(compact(only(run,n=>ts.isVariableDeclaration(n) && n.name.getText()==="receivedCode" && ts.isAwaitExpression(n.initializer)).initializer),"awaitcode.promise");
   assert.equal(compact(decl(run,"redirectUri").initializer),"`${attempt.origin}/oauth/callback`");
+  const result = decl(run,"result").parent.parent;
+  const statements = result.parent.statements;
+  const at = statements.indexOf(result);
+  const before = statements.slice(at-6,at);
+  assert.deepEqual(before.slice(0,3).map(compact),[
+    "constreceivedCode=awaitcode.promise","signal.throwIfAborted()","this.update(attempt,{phase:'exchanging'})",
+  ]);
+  assert.equal(compact(before[3]),"constdeviceRecord=awaitthis.ctx.credentials.modifyRecord(DEVICE,current=>Promise.resolve(current===undefined?{kind:'grant',payload:{id:randomUUID()}}:undefined))");
+  const check = before[4];
+  assert.ok(ts.isIfStatement(check) && !check.elseStatement);
+  assert.equal(compact(check.thenStatement),"thrownewPlatformAuthError('storage')");
+  fn("loginDeviceRejected","kind: string","boolean",lower(check.expression,{"deviceRecord?.kind":"kind"}));
+  assert.equal(compact(before[5]),"constidentity=device.parse(deviceRecord.payload)");
+  assert.equal(compact(decl(account,"device").initializer),"z.object({id:z.uuid()})");
   const operands = new Map(Object.entries({
     challenge:"challenge",state:"state",redirectUri:"redirectUri","attempt.locale":"locale",
     "attempt.loginSource":"source",receivedCode:"code",verifier:"verifier","identity.id":"deviceId",
@@ -84,5 +98,6 @@ module.exports = function extract({ts,dsh,decl,only,call,field,lower}) {
   const fetch = call(decl(protocol,"platformRequest"),"fetch");
   assert.equal(compact(fetch),"fetch(url,{...init,redirect:'error',signal})");
   fn("loginRedirect","","string",field(fetch.arguments[1],"redirect").getText());
+  require("./extract-signin-fetch.cjs")({ts,only,decl,call,lower,fn});
   return output.join("\n")+"\n";
 };

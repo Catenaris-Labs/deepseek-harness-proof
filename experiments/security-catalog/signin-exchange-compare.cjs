@@ -265,6 +265,7 @@ async function capabilityChecks() {
 async function main() {
   effects={diag:[]};
   await transport.redirectChecks(platformPeer);
+  await require("./signin-device-compare.cjs")({out,Account,DEVICE,uuid,origin,openPage,setEffects:value=>{effects=value;}});
   await capabilityChecks();
   for(const s of [""," ","!","~","\u007f","A\n","α","a b","a~A"])
     proof.observe("tokenOK "+term(s),protocol.exchange.safeParse({token:s,authorized_url:origin}).success);
@@ -285,7 +286,7 @@ async function main() {
       assert.deepEqual(a,await scenario(prefix+"-private-B","ok",true,right));
     }
   } finally {await fs.rm(dir,{recursive:true,force:true});}
-  console.log("Sign-in transport:",transport.write(),"observations and 15 offline Node Fetch redirect checks");
+  console.log("Sign-in transport:",transport.write(),"observations including 15 offline Node Fetch redirect checks");
   console.log("Sign-in exchange:",4*(modes.length+1)+4,"runs,",proof.write(),"observations");
 }
 function stalled(){console.error("Sign-in exchange fixture stalled");process.exitCode=1;}

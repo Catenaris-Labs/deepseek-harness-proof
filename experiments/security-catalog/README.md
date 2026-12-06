@@ -1388,3 +1388,11 @@ Cordis 进入一次 `waterfall` 时先取出符合条件的回调并复制到数
 默认平台上的三个 POST 请求各有固定路径。初始化发送 S256 挑战值与 state，交换发送已接收的授权码、同次尝试的 verifier、回调地址和设备信息。已取得授权 ID 的尝试在取消信号生效且服务仍开放时，取消请求包含该 ID 和同一个 verifier。三个 Fetch 调用均指定 `redirect: 'error'`。模型给出传给 Fetch 的字段和值；浏览器发往本地监听地址的请求及浏览器最终收到的 302 是另一条通信路径。[账号协议源码](../../upstream/packages/account/deepseek-account/src/protocol.ts) · [请求字段定理](SignInTransport.lean)
 
 差分执行原有 60 次离线登录并检查发给 Fetch 的请求，额外采集 200 项回调及请求观测。使用 Node 自带的 Fetch 和禁用联网的 MockAgent 对三个接口各返回五种重定向，15 次均验证只发生第一跳。Lean 以 Node 解析后的 URL、解码参数、随机值及挑战值为输入。交换结论以流程通过取消检查并取得有效设备记录、到达发送点为前提。它描述应用生成的请求。DNS、TLS、平台服务端和 PKCE 密码学性质超出此定理的范围。[运行对照](signin-transport-compare.cjs)
+
+### 登录期间取消时，交换请求是否到达 Fetch 和网络
+
+DSH 在取得回调中的授权码后检查取消信号，再等候设备凭据。设备读取失败、记录类型错误或 UUID 校验失败都会结束交换。若在设备读取期间取消，随后返回的设备记录仍然有效，DSH 会以已经取消的信号调用 Fetch。运行时创建 Request 时传播已有的取消状态，随后在调入网络处理函数前提前返回。服务仍开放且已有授权 ID 时，清理请求使用独立的注销信号。若交换已到达网络，随后才取消，已发出的请求仍可被对端观察到。[DSH 控制流提取](extract-signin-transport.cjs) · [当前 Node 内置 Fetch 的源码提取](extract-signin-fetch.cjs)
+
+`fetch_iff` 与 `eligible_iff` 分别描述调用 Fetch 和通过其入口取消检查的条件。`write_from_bound_callback` 将条件接到真实回复的建模输入和已有凭据写入定理，追溯写入请求所属的登录回调、验证通过的设备 ID、已获授权的当前写入槽位，以及请求送往的平台。`stock_redirects_stop` 证明对任意提供的 HTTP 响应序列，三个登录端点在运行时的状态码及模式分支都不进入跟随重定向的处理函数。证明以可成功构造的请求、Node 的 AbortController 语义、Zod 对设备 ID 的校验结果以及所给平台回复为前提。DNS、代理和对端的内部处理仍在范围之外。[组合定理](SignInTransport.lean)
+
+20 次独立调度使用 DSH 的账号方法、Zod、内置 Fetch 和禁止联网的 MockAgent，覆盖读设备前取消、读取期间取消、已收到网络响应后取消和正常完成。设备输入包含读失败、缺失记录、错误类型、无效 UUID、已有设备以及首次创建设备。100 项 Lean 对照分别观察调用参数、信号、进入本地 dispatcher 的请求、提交的 grant 和清理请求。另有 15 项原生重定向对照。这次验证使用 Node 26.4.0 内置的 Undici 8.5.0；提取器在运行检查时读取当前 Node 的对应源码分支。[离线调度](signin-device-compare.cjs) · [重定向对照](signin-transport-compare.cjs)

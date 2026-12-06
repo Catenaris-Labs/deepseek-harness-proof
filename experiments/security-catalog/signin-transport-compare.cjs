@@ -7,7 +7,7 @@ const strings = values => "["+values.map(L).join(",")+"]";
 module.exports = function transport(out) {
   const proof = oracle(out,"SignInTransportObservations","SignInTransport",[
     "open HarnessSecurity.SignInTransport",
-    'private def replyTag : Reply → String | .delegate => "next" | .bad => "400" | .stale => "410" | .accept c => "accept:" ++ c',
+    'private def replyTag : SignInTransport.Reply → String | .delegate => "next" | .bad => "400" | .stale => "410" | .accept c => "accept:" ++ c',
     "private def wire (r : Request) := #[r.url,r.verb,r.redirect] ++ r.fields",
   ]);
   function fixture(locale,source,deviceId) {
@@ -56,6 +56,9 @@ module.exports = function transport(out) {
           seen.length=0;
           await assert.rejects(post(platform,name,{fixture:"local"},new AbortController().signal,{}),e=>e.code==="no-response");
           assert.deepEqual(seen,[platform]);
+          const stage={auth_init:".init",auth_exchange:".exchange",auth_cancel:".cancel"}[name];
+          proof.observe("(redirectCandidates (request "+stage+" #[]).redirect [("+status+","+L(sink+"/next")+")]).toArray",
+            seen.slice(1));
         }
       } finally {await mock.close();}
     }

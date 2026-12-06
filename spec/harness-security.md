@@ -62,6 +62,8 @@ DSH 默认 Web 的动态插件入口另有一条贯穿 P1 和 P2 的定理。对
 
 固定默认本地部署中，平台交换请求的授权码来自同一登录尝试第一个通过检查的回调。该回调需要匹配本地监听地址、路径和本次 state，且恰有一个非空授权码。后来的回调保留同一交换请求。初始化、交换和取消请求都使用固定的平台端点和禁止跟随重定向的 Fetch 选项。初始化放入 S256 挑战值，原始 verifier 只作为交换和取消的指定字段。定理描述到达发送点时构造的请求，运行对照覆盖五种 HTTP 重定向状态。[回调和接收方定理](../experiments/security-catalog/SignInTransport.lean) · [离线对照](../experiments/security-catalog/signin-transport-compare.cjs)
 
+同一次登录若在等待设备凭据期间取消，即便设备记录随后通过校验，带有 verifier 的交换请求也会在 Node Fetch 的预取消分支结束。若已经收到交换响应，此后取消仍允许平台此前见过该请求。写入 grant 时，已有组合定理可将其追溯至通过校验的设备记录、本次被接受的登录回调和当前尝试持有的提交槽位。固定模式对任意响应序列都不会发起 HTTP 重定向的下一跳。[检查点、重定向与写入定理](../experiments/security-catalog/SignInTransport.lean)
+
 ### DSH 浏览器登录完成后的令牌披露与成功回执（D2、O3）
 
 在固定版本的本地账号登录路径，平台交换得到的令牌只作为此流程的私有输入进行替换。保留公开 URL、尝试 ID、语言、时序和回调 nonce，两次各自成功写入并读取不同的有效 grant 时，账号状态的 JSON 文本、登录阶段、授权结果事件，以及浏览器回调的状态码、应用响应头和正文相同。存储端仍可读回各自的原值。登录成功还要求当前尝试持有提交槽位、本次文件替换和后处理成功，以及授权服务观察到同一键的更新并确认记录存在。结论覆盖交换阶段以后的指定输出，平台网络传输和操作系统掉电恢复属于另行验证的边界。[登录证明](../experiments/security-catalog/SignInExchange.lean) · [与固定源码对照](../experiments/security-catalog/signin-exchange-compare.cjs)

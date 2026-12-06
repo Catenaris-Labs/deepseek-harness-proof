@@ -167,3 +167,16 @@ module.exports=function makeCheckpoint({file,load,declarations,methods,fixture,D
     }};
   };
 };
+
+// Shared native Session and POSIX writer for file-backed turn tests.
+module.exports.testRuntime=function testRuntime(compiler,dsh,out) {
+  const fixture=require("./session-format-fixture.cjs")(compiler,dsh);
+  const source=require("./source-fixture.cjs")(compiler,dsh);
+  const io=require("./posix-journal-fixture.cjs")(compiler,dsh,fixture,source);
+  const {installCheckpoint}=require("./waterfall-fixture.cjs")(compiler,dsh,fixture.createToolResultMessage);
+  const valueSource=source.file("util/values/src/index.ts").statements.map(n=>n.getText())
+    .filter(s=>!s.startsWith("import ")&&!s.startsWith("export {")).join("\n");
+  const util=source.load(valueSource,"({snapshotJsonValue,isJsonValue,deepFreeze,assertNever})");
+  const open=module.exports({...source,...io,fixture,installCheckpoint,util,out,compiler,dsh});
+  return {fixture,source,open};
+};

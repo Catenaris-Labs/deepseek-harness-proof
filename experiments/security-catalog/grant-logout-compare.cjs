@@ -61,6 +61,8 @@ module.exports = function logoutChecks({compiler, dsh, out, open, account, clien
     };
     await require("./turn-evidence-compare.cjs")({compiler,dsh,out,signout});
     assert.equal(sequence,6);
+    await require("./write-cancel-compare.cjs")({compiler,dsh,out,signout});
+    assert.equal(sequence,18);
   }
   let runs = 0;
   async function check(filename, bytes) {

@@ -2,14 +2,7 @@
 // pending input and injected append failures are controlled fixture inputs.
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
 module.exports=async function compare({compiler,dsh,out,signout}) {
-  const fixture=require("./session-format-fixture.cjs")(compiler,dsh);
-  const source=require("./source-fixture.cjs")(compiler,dsh);
-  const io=require("./posix-journal-fixture.cjs")(compiler,dsh,fixture,source);
-  const {installCheckpoint}=require("./waterfall-fixture.cjs")(compiler,dsh,fixture.createToolResultMessage);
-  const module=source.file("util/values/src/index.ts").statements.map(n=>n.getText())
-    .filter(s=>!s.startsWith("import ")&&!s.startsWith("export {")).join("\n");
-  const util=source.load(module,"({snapshotJsonValue,isJsonValue,deepFreeze,assertNever})");
-  const open=require("./sdk-journal-fixture.cjs")({...source,...io,fixture,installCheckpoint,util,out,compiler,dsh});
+  const {fixture,source,open}=require("./sdk-journal-fixture.cjs").testRuntime(compiler,dsh,out);
   const {ts,only}=require("../lemmascript-catalog/source.cjs")(compiler);
   const {load,file,declarations}=source;
   const agent=file("core/agent-loop/src/agent.ts"),policy=file("llm/llm-deepseek-account/src/account-tasks.ts");

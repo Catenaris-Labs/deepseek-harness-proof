@@ -38,9 +38,10 @@ module.exports = function logoutChecks({compiler, dsh, out, open, account, clien
   const proof = oracle(out,"GrantLogoutObservations","GrantLogout",defs);
   const cases = ["success","retry","exhaust","already-deleted","new-login","before-read","after-rename","closed","signed-out"];
   const flight = require("./account-flight-compare.cjs")({compiler,dsh,out,open,account,authorizer,client,u,platform,connect});
+  const catalog = require("./catalog-flight-compare.cjs")({compiler,dsh,out,open,account,authorizer,client,u,platform,connect});
   let runs = 0;
   async function check(filename, bytes) {
-    if (runs === 0) {apiKey = "independent-key"; await flight.check(filename,bytes);}
+    if (runs === 0) {apiKey = "independent-key"; await flight.check(filename,bytes); await catalog.check(filename,bytes);}
     for (const mode of cases) {
       const file = filename + ".logout." + mode;
       await fs.writeFile(file,bytes,{mode:0o600});
@@ -132,5 +133,5 @@ module.exports = function logoutChecks({compiler, dsh, out, open, account, clien
       } finally {await mock.close();}
     }
   }
-  return {check,write() {flight.write(); console.log("Local logout:",runs,"runs,",proof.write(),"observations");}};
+  return {check,write() {catalog.write(); flight.write(); console.log("Local logout:",runs,"runs,",proof.write(),"observations");}};
 };

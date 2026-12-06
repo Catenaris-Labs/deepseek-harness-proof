@@ -28,8 +28,9 @@ module.exports=function create({compiler,dsh,out}){
   const headerDigest=h=>h===undefined?"":hash(h);
   class E extends Error {constructor(message,code,opts){super(message,opts);this.code=code;}}
   const timers={setTimeout:()=>({unref(){}}),clearTimeout(){}};
-  const Cache=load(body(cache),"ModelListingCache",{createHash,serializeAuthHeaders:serialize,...timers,LISTING_TIMEOUT:"MODEL_LISTING_TIMEOUT",
-    MAX_TIMER_DELAY_MS:2147483647,deepEqualJson:isDeepStrictEqual,deadline:signal=>({signal,[Symbol.dispose](){}})});
+  const makeCache=deadline=>load(body(cache),"ModelListingCache",{createHash,serializeAuthHeaders:serialize,...timers,LISTING_TIMEOUT:"MODEL_LISTING_TIMEOUT",
+    MAX_TIMER_DELAY_MS:2147483647,deepEqualJson:isDeepStrictEqual,deadline});
+  const Cache=makeCache(signal=>({signal,[Symbol.dispose](){}}));
   const protocolBase=decl(tree("config"),"PUBLIC_BASE_URL").initializer.text;
   const protocol=tree("config");
   const bindings={MAX_TIMER_DELAY_MS:2147483647,deepEqualJson:isDeepStrictEqual,
@@ -70,10 +71,10 @@ module.exports=function create({compiler,dsh,out}){
       check.observe("toJson (configured ."+route+" "+L(new URL(base).origin)+" "+builtin+") == "+json(url??null),true);
     }
   }
-  function cacheFor(deps,fetch,now=()=>100){
+  function cacheFor(deps,fetch,now=()=>100,CacheClass=Cache){
     const transport=load(body(misc),"requestModelListing",{APP_IDENTITY:{product:"fixture"},attributionHeaders:attribution,fetch,
       LlmError:E,timeoutOf:()=>undefined});
-    const create=api(host,"createModelListingCache",{ModelListingCache:Cache,requestModelListing:transport,
+    const create=api(host,"createModelListingCache",{ModelListingCache:CacheClass,requestModelListing:transport,
       console:{error(){},warn(){}},Date:{now}});
     return create({effect(){},emit(){}},"fixture","fixture",deps);
   }
@@ -216,7 +217,14 @@ module.exports=function create({compiler,dsh,out}){
     }
     await cache.dispose();
   }
-  return {routeCase,record,histories,redirects,refreshes,disabled(c,p,reads){
+  function accountCache(service,fetch,deadline,now) {
+    const selected=resolvers.account.modelConfig({});
+    const options={...selected.protocol,catalog:selected.catalog};
+    const deps=resolvers.account.callbacks({deepseekAuth:service},options);
+    const cache=cacheFor(deps,fetch,now,makeCache(deadline));
+    return {cache,settings:selected.catalog,digest:hash};
+  }
+  return {accountCache,routeCase,record,histories,redirects,refreshes,disabled(c,p,reads){
     assert.deepEqual(reads,[]);assert.deepEqual(p.sends,[]);
     check.observe("(configured .key "+L(p.origin)+" "+!c.customModels+").isSome",false);
   },write:()=>check.write()};

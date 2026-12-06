@@ -64,6 +64,27 @@ fn("yamlWordTag","s: string","boolean",permitted.map(s=>"s === "+JSON.stringify(
 // The block document recognizer uses the exact ordered property names from
 // the two record constructors, and yaml's default two-space block indentation.
 const account=source("packages/account/deepseek-account/src/index.ts",dsh);
+// Bind the manual deletion and revocation composition to the pinned call
+// order and target. The file mutation and retry semantics are imported.
+const removal=only(local,n=>ts.isMethodDeclaration(n) && n.name.getText()==="deleteRecord");
+const signout=only(account,n=>ts.isMethodDeclaration(n) && n.name.getText()==="signOut");
+function ordered(tree, fragments) {
+  const body=tree.getText();
+  let cursor=-1;
+  for(const fragment of fragments) {
+    cursor=body.indexOf(fragment,cursor+1);
+    assert.notEqual(cursor,-1,fragment);
+  }
+}
+ordered(removal,["withFileLock(this.spec.filename","await this.reconcileFromDisk()","if (!this.records.has(key)) return",
+  "renderRecord(this.text, key, undefined)","await writeFileAtomic(this.spec.filename, nextText",
+  "this.records.delete(key)","this.notifyRecordUpdated(key)"]);
+ordered(render,["if (record === undefined) deleteSectionEntry(document, 'records', key)","return document.toString()"]);
+assert.equal(only(decl(local,"deleteSectionEntry"),n=>ts.isCallExpression(n) &&
+  n.expression.getText()==="document.deleteIn").arguments[0].getText(),"[section, key]");
+ordered(signout,["await this.ctx.credentials.readRecord(KEY)","if (record !== undefined)","grant.safeParse(record.payload)",
+  "parsed.data.issuer !== this.origin","await this.ctx.credentials.deleteRecord(KEY)","this.revoke(parsed.data.token",
+  "this.publishSignedOut()"]);
 const run=decl(account,"run");
 const device=only(decl(run,"deviceRecord"),n=>ts.isObjectLiteralExpression(n) && n.properties.some(p=>p.name.text==="kind"));
 const grant=only(run,n=>ts.isCallExpression(n) && n.expression.getText()==="session.commit").arguments[0];

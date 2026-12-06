@@ -28,6 +28,14 @@ module.exports=function accountUse({compiler,dsh,out,z,KEY,Local,environment,yam
     return Object.assign(new Local(),{spec:{filename},text:undefined,values:new Map(),records:new Map(),closed:false,
       operations:Promise.resolve(),ctx:{get:()=>environment,logger:{warn(){}}},notifyUpdated(){},notifyRecordUpdated(){}});
   }
+  function account(local) {
+    return Object.assign(new cls(),{ctx:{credentials:local},origin:platform,harnessOrigin:harness,inferenceOrigin:"https://api.deepseek.com",signedOut:new AbortController(),
+        detailsLifetime:new AbortController(),logoutLifetime:new AbortController(),revocations:new Set(),
+        closed:false,platform:null,accountRequestHeaders:{},requestHeaders:{},requestTimeout:30000,balanceTimeout:30000,
+        logoutPolicy:{maxRetries:5,delayMs:1,requestTimeoutMs:30000},getState:()=>({}),publishSignedOut(){},changed(){}});
+  }
+  const logout=require("./grant-logout-compare.cjs")({compiler,dsh,out,open,account,client,ops,KEY,u,platform,
+    connect:mock=>{dispatch=(url,init)=>fetch(url,{...init,dispatcher:mock});}});
   async function sample(filename,productionBytes,opList,fromLogin=false) {
     const records=yaml.parseDocument(productionBytes,{uniqueKeys:true}).toJS().records;
     const g=graph(records), name="coldHeap"+checked++;
@@ -45,10 +53,7 @@ module.exports=function accountUse({compiler,dsh,out,z,KEY,Local,environment,yam
         return {statusCode:200,data:JSON.stringify({code:0,data:{biz_code:0,biz_data:results[op]}})};
       });
       dispatch=(url,init)=>fetch(url,{...init,dispatcher:mock});
-      const p=Object.assign(new cls(),{ctx:{credentials:local},origin:platform,harnessOrigin:harness,
-        detailsLifetime:new AbortController(),logoutLifetime:new AbortController(),revocations:new Set(),
-        closed:false,platform:null,accountRequestHeaders:{},requestHeaders:{},requestTimeout:30000,balanceTimeout:30000,
-        logoutPolicy:{maxRetries:5,delayMs:1,requestTimeoutMs:30000},getState:()=>({}),publishSignedOut(){},changed(){}});
+      const p=account(local);
       try {
         await local.refresh();
         try {await p[ops[op]](...(op==="content"?["note/1",client]:op==="event"?["note/1","click",client]:[client]));}
@@ -73,6 +78,7 @@ module.exports=function accountUse({compiler,dsh,out,z,KEY,Local,environment,yam
     layout.observe('((document defaultTag '+L(id)+' '+L(token)+').splitOn "\\n").toArray',bytes.split("\n"));
     layout.observe("((readDocument defaultTag "+JSON.stringify(bytes)+").map (fun p => #[p.1,p.2])).toList.toArray",
       [[id,records[KEY].payload.token]]);
+    await logout.check(filename,bytes);
     await sample(filename,bytes,Object.keys(ops),true);
     if(checked===1) {
       for(const change of [
@@ -108,5 +114,5 @@ module.exports=function accountUse({compiler,dsh,out,z,KEY,Local,environment,yam
       proof.observe("nativeUnits "+input,result);
     }
   }
-  return {check,write(){console.log("Fresh login YAML:",layout.write(),"observations");return proof.write();}};
+  return {check,write(){logout.write();console.log("Fresh login YAML:",layout.write(),"observations");return proof.write();}};
 };

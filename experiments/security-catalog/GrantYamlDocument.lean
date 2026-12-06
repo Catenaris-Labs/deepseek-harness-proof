@@ -85,6 +85,21 @@ theorem document_roundtrip (typed : String → Bool) (device token : String)
   rw [show detect (scalarText typed false 8 (some 7) token) = choose typed false token from detected ..]
   simp [emitted_token _ _ _ _ _ ok]
 
+/-- Read a valid device-only document after the account record is removed. -/
+def readDeviceOnly (text : String) : Option String := do
+  let tail ← strip beforeDevice.toList text.toList
+  let (id, body) ← line tail
+  if body.isEmpty then return String.ofList id else none
+
+theorem device_only_parse (d : String) (hd : '\n' ∉ d.toList) :
+    let text := beforeDevice ++ d ++ "\n"
+    readDeviceOnly text = some d ∧ readDocument defaultTag text = none := by
+  intro text
+  have tail : strip beforeDevice.toList text.toList = some (d.toList ++ ['\n']) := by
+    simp [text, List.append_assoc, strip_append]
+  have device := line_append d.toList [] hd
+  simp [readDeviceOnly, readDocument, tail, device, beforeToken, yamlBeforeToken, strip]
+
 theorem file_determines_grant (typed : String → Bool) (d e a b : String)
     (hd : '\n' ∉ d.toList) (he : '\n' ∉ e.toList) (ha : tokenOK a = true) (hb : tokenOK b = true)
     (same : document typed d a = document typed e b) : d = e ∧ a = b := by

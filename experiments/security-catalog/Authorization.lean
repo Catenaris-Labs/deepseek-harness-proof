@@ -313,4 +313,21 @@ theorem key_header_scope (parse : String → Option Url) (r : Request) (s : Stor
   simp_all
   exact congrArg Issued.headers ok.symm
 
+/-- With no account grant on the selected provider, any successful authorization
+    is backed by a valid independent key at the selected reference. -/
+theorem absent_account_key_only (parse : String → Option Url) (connect : String → Option Connection)
+    (r : Request) (s : Stores) (g : Issued) (absent : s.account.record = .absent)
+    (hit : (authorize parse connect r s).outcome = .grant g) :
+    g.target.kind = "api-key" ∧ ∃ key, s.key g.target.reference = .grant key ∧ validKey key = true ∧
+      g.headers = r.headers.eraseDups.map (fun n => (n,Pure.authKeyHeader n key)) := by
+  obtain ⟨_,_,_,resolved⟩ := issued_binding _ _ _ _ _ hit
+  by_cases kind : g.target.kind = "api-key"
+  · exact ⟨kind,key_header_scope _ _ _ _ kind _ resolved⟩
+  · simp only [resolve,kind] at resolved
+    split at resolved <;> try contradiction
+    simp at resolved
+    split at resolved <;> try contradiction
+    split at resolved <;> try contradiction
+    split at resolved <;> simp_all [accountRead]
+
 end HarnessSecurity.Authorization

@@ -1,3 +1,4 @@
+import Waterfall
 import PermissionBranchAST
 import PermissionProof
 import «PiToolPolicyProgram.types»
@@ -134,6 +135,108 @@ theorem dsh_prepared_native_entry_reads (read : Read S) (start afterPrepare atCa
   rcases dsh_dispatch_reads _ _ _ _ prep with h | h
   · exact Or.inl (by rw [h]; rfl)
   · exact Or.inr (by rw [h]; rfl)
+
+/-- Follow one ready execution from the end of gate resolution through the
+    scheduler and one Cordis invocation. Strings are opaque labels for heap
+    identities. The read function can inspect mutable state at each label.
+    advance accounts for scheduler and listener effects before the callback. -/
+def scheduledNativeEntry (ref : String) (read : String → Read S) (initial : S)
+    (advance : S → S) (schedulerOK : Bool) (hooks : List String) (attempts : List Nat) :
+    Option (String × Reads) := do
+  let ((prepared, state), tag) := dshAfterResolution.eval (logged (read ref)) ([], initial)
+  let kind ← tag
+  guard (schedulerOK && Pure.wfDispatchArm kind)
+  guard ((Waterfall.run hooks attempts).2.contains .inner)
+  let target := Pure.wfBodyExecution ref
+  let ((seen, _), entered) := dshNativeEntry.eval (logged (read target)) (prepared, advance state)
+  guard ((← entered) == true)
+  return (target, seen.reverse)
+
+/-- Exact characterization at the original Cordis inner continuation. Refs
+    identify objects, including when two calls have equal public arguments. -/
+theorem scheduled_entry_iff (ref target : String) (read : String → Read S) (initial : S)
+    (advance : S → S) (schedulerOK : Bool) (hooks : List String) (attempts : List Nat) (seen : Reads) :
+    scheduledNativeEntry ref read initial advance schedulerOK hooks attempts = some (target,seen) ↔
+    target = ref ∧ schedulerOK = true ∧ Waterfall.Event.inner ∈ (Waterfall.run hooks attempts).2 ∧
+    ∃ past state log finalState,
+      dshAfterResolution.eval (logged (read ref)) ([],initial) = ((past,state),some "dispatch") ∧
+      dshNativeEntry.eval (logged (read ref)) (past,advance state) = ((log,finalState),some true) ∧
+      seen = log.reverse := by
+  constructor
+  · intro entry
+    unfold scheduledNativeEntry at entry
+    rcases prep : dshAfterResolution.eval (logged (read ref)) ([],initial) with ⟨⟨past,state⟩,tag⟩
+    rw [prep] at entry
+    cases tag with
+    | none => contradiction
+    | some kind =>
+      by_cases ok : schedulerOK = true ∧ kind = "dispatch"
+      · obtain ⟨rfl,rfl⟩ := ok
+        by_cases reached : Waterfall.Event.inner ∈ (Waterfall.run hooks attempts).2
+        · rcases native : dshNativeEntry.eval (logged (read ref)) (past,advance state) with
+            ⟨⟨log,finalState⟩,result⟩
+          cases result with
+          | none => simp [Pure.wfBodyExecution,Pure.wfDispatchArm,reached,native,guard] at entry
+          | some entered =>
+            cases entered <;> simp [Pure.wfBodyExecution,Pure.wfDispatchArm,reached,native,guard] at entry
+            obtain ⟨rfl,rfl⟩ := entry
+            exact ⟨rfl,rfl,reached,past,state,log,finalState,rfl,native,rfl⟩
+        · simp [Pure.wfDispatchArm,reached,guard] at entry
+      · simp [Pure.wfDispatchArm,ok,guard] at entry
+  · rintro ⟨rfl,rfl,reached,past,state,log,finalState,prep,native,rfl⟩
+    simp [scheduledNativeEntry,prep,reached,Pure.wfDispatchArm,Pure.wfBodyExecution,native,guard]
+
+theorem scheduled_entry_evidence (ref target : String) (read : String → Read S) (initial : S)
+    (advance : S → S) (schedulerOK : Bool) (hooks : List String) (attempts : List Nat)
+    (seen : Reads)
+    (entry : scheduledNativeEntry ref read initial advance schedulerOK hooks attempts = some (target,seen)) :
+    let checks : Reads := [("cancel",false),("allow",true),("guardDenied",false),("callerLate",false),
+      ("missingState",false),("aborted",false),("found",true)]
+    target = ref ∧ schedulerOK = true ∧ Waterfall.innerCount (Waterfall.run hooks attempts).2 = 1 ∧
+      (seen = [("callerAtAsk",true),("approvalCancelled",false)] ++ checks ∨
+       seen = ("callerAtAsk",false) :: checks) := by
+  obtain ⟨rfl,ok,reached,past,state,log,finalState,prep,native,rfl⟩ :=
+    (scheduled_entry_iff ..).mp entry
+  have positive : 0 < Waterfall.innerCount (Waterfall.run hooks attempts).2 := List.count_pos_iff.mpr reached
+  have bound := Waterfall.inner_at_most_once hooks attempts
+  exact ⟨rfl,ok,by omega,dsh_prepared_native_entry_reads _ _ _ _ _ _ _ prep native⟩
+
+/-- Top-level stock tool execution with an agent, the timeout and checkpoint
+    listeners, and the original inner callback selected by event resolution. -/
+def stockChain (order lookup budget deadline checkpointAbort : Bool) (flush : Checkpoint.Status) :=
+  Waterfall.bundled "dispatch" order (Waterfall.timeoutNext lookup budget deadline)
+    (Checkpoint.toolNext true false checkpointAbort flush) false true
+
+def stockNativeEntry (ref : String) (read : String → Read S) (initial : S) (advance : S → S)
+    (schedulerOK order lookup budget deadline checkpointAbort : Bool) (flush : Checkpoint.Status) :=
+  let chain := stockChain order lookup budget deadline checkpointAbort flush
+  scheduledNativeEntry ref read initial advance schedulerOK (Waterfall.selected chain.hasFilter chain.hooks) chain.attempts
+
+theorem stock_entry_iff (ref target : String) (read : String → Read S) (initial : S) (advance : S → S)
+    (schedulerOK order lookup budget deadline checkpointAbort : Bool) (flush : Checkpoint.Status) (seen : Reads) :
+    stockNativeEntry ref read initial advance schedulerOK order lookup budget deadline checkpointAbort flush =
+      some (target,seen) ↔
+    target = ref ∧ schedulerOK = true ∧ (lookup = true ∧ (budget = false ∨ deadline = true) ∧
+      flush = .ok ∧ checkpointAbort = false) ∧
+    ∃ past state log finalState,
+      dshAfterResolution.eval (logged (read ref)) ([],initial) = ((past,state),some "dispatch") ∧
+      dshNativeEntry.eval (logged (read ref)) (past,advance state) = ((log,finalState),some true) ∧
+      seen = log.reverse := by
+  let chain := stockChain order lookup budget deadline checkpointAbort flush
+  let events := (Waterfall.run (Waterfall.selected chain.hasFilter chain.hooks) chain.attempts).2
+  have bound : Waterfall.innerCount events ≤ 1 := Waterfall.inner_at_most_once ..
+  have hit : Waterfall.Event.inner ∈ events ↔ Waterfall.innerCount events = 1 := by
+    change _ ↔ events.count .inner = 1
+    change events.count .inner ≤ 1 at bound
+    rw [← List.count_pos_iff]
+    omega
+  have stock := Waterfall.top_level_bundled_entry_iff "dispatch" order lookup budget deadline checkpointAbort false true flush
+  change Waterfall.innerCount events = 1 ↔ _ at stock
+  simp only [true_and,and_true] at stock
+  unfold stockNativeEntry
+  rw [scheduled_entry_iff]
+  change (_ ∧ _ ∧ Waterfall.Event.inner ∈ events ∧ _) ↔ _
+  rw [hit,stock]
 
 theorem pi_prepared_reads (read : Read S) (s finalState : S) (seen : Reads)
     (ran : piAfterHook.eval (logged read) ([],s) = ((seen,finalState),some "prepared")) :

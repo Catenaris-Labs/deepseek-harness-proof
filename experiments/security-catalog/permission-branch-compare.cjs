@@ -178,6 +178,7 @@ async function main(){
     await handlerCase(a,b);
     for(const c of bool)for(const fail of [undefined,"held","global","tool"])queueCase(a,b,c,fail);
   }
+  await require("./scheduled-native-fixture.cjs")(compiler,dsh,lines);
   fs.writeFileSync(path.join(out,"PermissionBranchObservations.lean"),lines.join("\n")+"\n");
   console.log("Permission branch returns and ordered reads:",lines.filter(l=>l.startsWith("#guard")).length);
 }

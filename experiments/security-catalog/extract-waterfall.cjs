@@ -70,5 +70,37 @@ module.exports = function extract({ts,source,dsh,decl,only,call,lower,write}) {
   assert.equal(compact(w.arguments.at(-1)),"()=>this.dispatchToolBody(mutableExec)");
   const native=decl(pipe,"dispatchToolBody");
   assert.equal(compact(call(native,"tool.execute")),"tool.execute(exec.arguments,exec)");
+  // Track the object reference across function-local scopes. Each substitution
+  // represents a call argument, return field, or erased TypeScript cast.
+  const prepare = decl(pipe,"prepare");
+  const [created, early, preparedBinding] = prepare.body.statements;
+  assert.equal(compact(created),"constcreated=this.createExecution(input)");
+  assert.equal(compact(early),"if(created.kind!=='ready')returncreated");
+  assert.equal(compact(preparedBinding),"constexec=created.exec");
+  const finish = only(prepare,ts.isTryStatement).tryBlock.statements.at(-1);
+  assert.equal(compact(finish),"return{kind:'dispatch',exec}");
+  const forwarded = finish.expression.properties[1];
+  assert.ok(ts.isShorthandPropertyAssignment(forwarded));
+  const prepared = decl(start,"prepared");
+  assert.equal(compact(prepared.initializer),"awaitpipeline.prepare(call.exec)");
+  assert.equal(compact(start.statements[start.statements.indexOf(branches)-1]),"throwSchedulerFailure()");
+  const wrapper = decl(pipe,"dispatch");
+  const mutable = decl(wrapper,"mutableExec");
+  assert.equal(compact(mutable.parent.parent),"constmutableExec=execasMutableToolRunContext");
+  assert.equal(w.arguments[2].getText(),mutable.name.getText());
+  assert.deepEqual([wrapper.parameters[0].name.getText(),native.parameters[0].name.getText()],["exec","exec"]);
+  assert.equal(w.arguments.length,4);
+  assert.equal(w.arguments[3].parameters.length,0);
+  assert.equal(next.parent.parameters.length,0);
+  assert.equal(dispatch.parent.parameters.length,0);
+  const callbackArg = w.arguments[3].body.arguments[0];
+  const bodyArg = call(native,"tool.execute").arguments[1];
+  code.push("function wfBodyExecution(createdRef: string): string {",
+    "  const preparedBinding = "+lower(decl(preparedBinding,"exec").initializer,{"created.exec":"createdRef"})+";",
+    "  const returnedRef = "+lower(forwarded.name,{exec:"preparedBinding"})+";",
+    "  const dispatchRef = "+lower(send.arguments[0],{"prepared.exec":"returnedRef"})+";",
+    "  const capturedRef = "+lower(mutable.initializer.expression,{exec:"dispatchRef"})+";",
+    "  const nativeRef = "+lower(callbackArg,{mutableExec:"capturedRef"})+";",
+    "  return "+lower(bodyArg,{exec:"nativeRef"})+";", "}");
   write(code.join("\n")+"\n");
 };

@@ -3,7 +3,7 @@
 const assert=require("node:assert/strict");
 const {EventEmitter}=require("node:events");
 const {literal:L,oracle}=require("./oracle.cjs");
-module.exports=async function redirects({compiler,root,out,runSdk}) {
+module.exports=async function redirects({compiler,root,out,name="PiRedirectObservations",runSdk}) {
   const u=require(require("./pi-transport-dependency.cjs")(root,"undici"));
   const {file,load,declarations}=require("./source-fixture.cjs")(compiler,root);
   const http=file("coding-agent/src/core/http-dispatcher.ts");
@@ -19,7 +19,7 @@ module.exports=async function redirects({compiler,root,out,runSdk}) {
   const defs=["open HarnessSecurity.PiDeepSeek HarnessSecurity.PiRedirect",
     "def fields (s : Hop) := #[s.target.origin.protocol,s.target.origin.hostname,s.target.origin.port,s.target.pathQuery,"+
     's.verb,s.auth.getD "<absent>",s.body.getD "<absent>"]'];
-  const checks=oracle(out,"PiRedirectObservations","PiRedirect",defs);
+  const checks=oracle(out,name,"PiRedirect",defs);
   const start=new URL("https://api.deepseek.com/chat/completions"), other=new URL("https://redirect.invalid/second");
   const target=x=>"⟨⟨"+[x.protocol,x.hostname,x.port].map(L).join(",")+"⟩,"+L(x.pathname+x.search)+"⟩";
   const hop=(status,location)=>({status,location});

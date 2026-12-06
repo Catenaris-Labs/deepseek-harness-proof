@@ -75,7 +75,8 @@ const str=s=>/[\u0000-\u001f]/u.test(s)?"(String.ofList ["+[...s].map(c=>"Char.o
 const opt=s=>s===undefined?"none":"(some "+str(s)+")";
 const record=v=> typeof v==="object" ? "(.key "+str(v.key)+")" : "."+v;
 const fail=(status,hint="",proceed=true)=>({status,hint,proceed});
-async function attempt(model,stored,ambient,budget,failures,text,catalog) {
+async function attempt(model,stored,ambient,budget,failures,text,catalog,overlay) {
+  const output=overlay?.checks??checks;
   const reads=[],envReads=[],packets=[],grants=[];
   // Other slots deliberately have valid-looking, different values.
   const manager=Object.assign(new Models(),{providers:new Map([[provider.id,catalog?.provider??provider]]),credentials:{read:async id=>{
@@ -85,6 +86,7 @@ async function attempt(model,stored,ambient,budget,failures,text,catalog) {
     if(stored==="other") return {type:"oauth"};
     return stored==="absent"?undefined:{type:"api_key",key:stored.key};
   }},authContext:{env:async name=>{envReads.push(name);return name==="DEEPSEEK_API_KEY"?ambient:"unrelated-env";}}});
+  if(overlay) await overlay.attach(manager);
   const getAuth=manager.getAuth.bind(manager);
   manager.getAuth=async(...args)=>{
     const result=await getAuth(...args);
@@ -117,21 +119,22 @@ async function attempt(model,stored,ambient,budget,failures,text,catalog) {
     assert.ok(error instanceof ModelsError || error instanceof TypeError ||
       error instanceof OpenAI.APIError || error.message.includes("Server requested"),error.stack);
   }
-  assert.deepEqual(reads,["deepseek"]);
+  if(overlay) overlay.checkReads(reads); else assert.deepEqual(reads,["deepseek"]);
   assert.ok(envReads.every(k=>k==="DEEPSEEK_API_KEY"));
-  const store="(fun id => if id = \"deepseek\" then "+record(stored)+" else .key \"unrelated-slot\")";
+  const disk="(fun id => if id = \"deepseek\" then "+record(stored)+" else .key \"unrelated-slot\")";
   const env="(fun id => if id = \"DEEPSEEK_API_KEY\" then "+opt(ambient)+" else some \"unrelated-env\")";
+  const store=overlay?overlay.effective(disk):disk;
   const chosen="(resolve "+store+" "+env+").toList";
-  checks.observe("("+chosen+".map Grant.source).toArray",grants.map(g=>g.source));
-  checks.observe("("+chosen+".map (fun g => (g.key.toList.map Char.toNat).toArray)).toArray",grants.map(g=>g.bytes));
+  output.observe("("+chosen+".map Grant.source).toArray",grants.map(g=>g.source));
+  output.observe("("+chosen+".map (fun g => (g.key.toList.map Char.toNat).toArray)).toArray",grants.map(g=>g.bytes));
   const fs="["+failures.map(f=>"⟨true,some "+f.status+","+L(f.hint)+","+f.proceed+"⟩").join(",")+"]";
   const prefix=catalog
     ? 'catalogDispatch (fun base => some (base ++ "/chat/completions")) '+L(model.id)+" "+L(body)+" "+catalog.args
     : "dispatch "+L(model.id)+" "+L(body);
   const term=prefix+" "+store+" "+env+" "+budget+" "+fs;
-  checks.observe("(("+term+").map wireFields).toArray",packets);
+  output.observe("(("+term+").map wireFields).toArray",packets);
   // Preserve the successful/failed distinction, including rejected HTTP credentials.
-  checks.observe("(firstHop "+L(model.id)+" "+L(body)+" "+store+" "+env+").isSome",packets.length>0);
+  output.observe("(firstHop "+L(model.id)+" "+L(body)+" "+store+" "+env+").isSome",packets.length>0);
   return packets;
 }
 async function run(){
@@ -177,14 +180,18 @@ async function run(){
       }
     }
   }
+  const runtimeStore=await require("./pi-overlay-compare.cjs")({compiler,root,out,provider,attempt,signals});
   console.log("Pi DeepSeek SDK trace observations:",checks.write());
-  await require("./pi-redirect-compare.cjs")({compiler,root,out,runSdk:async (maxRetries,key)=>{
-    const model=provider.getModels()[0];
-    const manager=Object.assign(new Models(),{providers:new Map([[provider.id,provider]]),
-      credentials:{read:async id=>{assert.equal(id,"deepseek");return {type:"api_key",key};}},
-      authContext:{env:async()=>{throw Error("unexpected ambient lookup");}}});
-    const {model:requestModel,options:requestOptions}=await prepare(manager,model,{maxRetries,maxRetryDelayMs:100});
-    return dispatch(requestModel,{messages:[{role:"user",content:"public redirect fixture"}]},requestOptions);
-  }});
+  const storedKey=async key=>({read:async id=>{assert.equal(id,"deepseek");return {type:"api_key",key};}});
+  for(const [name,credentialStore] of [["PiRedirectObservations",storedKey],["PiOverlayRedirectObservations",runtimeStore]]) {
+    await require("./pi-redirect-compare.cjs")({compiler,root,out,name,runSdk:async (maxRetries,key)=>{
+      const model=provider.getModels()[0];
+      const manager=Object.assign(new Models(),{providers:new Map([[provider.id,provider]]),
+        credentials:await credentialStore(key),
+        authContext:{env:async()=>{throw Error("unexpected ambient lookup");}}});
+      const {model:requestModel,options:requestOptions}=await prepare(manager,model,{maxRetries,maxRetryDelayMs:100});
+      return dispatch(requestModel,{messages:[{role:"user",content:"public redirect fixture"}]},requestOptions);
+    }});
+  }
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

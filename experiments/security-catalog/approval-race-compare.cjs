@@ -2,33 +2,13 @@
 // existing normalization and resolution callbacks without adding an await.
 const assert=require("node:assert/strict");
 const [compiler,dsh,out]=process.argv.slice(2);
-const {file,load,declarations}=require("./source-fixture.cjs")(compiler,dsh);
-const {decl,ts,only}=require("../lemmascript-catalog/source.cjs")(compiler);
+const observeService=require("./approval-observer.cjs")(compiler,dsh);
 const {oracle,literal:L}=require("./oracle.cjs");
-const source=file("interaction/user-approval/src/index.ts");
 const proof=oracle(out,"ApprovalRaceObservations","ApprovalRace",[
   "open HarnessSecurity.ApprovalRace",
   'private def view (x : Option String) := x.getD "<pending>"',
 ]);
 const {Slot}=require("./native-approval-fixture.cjs")(compiler,dsh);
-const decide=decl(source,"decide"),chain=decl(decide,"answer").initializer;
-const callbacks=chain.arguments,fn=decide.getText();
-const insertions=[
-  [callbacks[0].body,'observe("answer",outcome,'+callbacks[0].body.getText()+')'],
-  [callbacks[1].body,'observe("failed",undefined,'+callbacks[1].body.getText()+')'],
-];
-for(const [marker,value] of [["abort","'cancelled'"],["deliver","outcome"]]){
-  const resolver=only(decide,n=>ts.isCallExpression(n)&&n.expression.getText()==="resolve"&&n.arguments[0].getText()===value);
-  insertions.push([resolver.arguments[0],'observe("'+marker+'",undefined,'+value+')']);
-}
-let transformed=fn;
-for(const [node,replacement] of insertions.sort((a,b)=>b[0].pos-a[0].pos)){
-  const start=node.getStart()-decide.getStart(),end=node.end-decide.getStart();
-  assert.equal(transformed.slice(start,end),node.getText());
-  transformed=transformed.slice(0,start)+replacement+transformed.slice(end);
-}
-const vocab=load(declarations(source,["OUTCOMES"]),"OUTCOMES");
-const classText="class Service {"+decl(source,"request").getText()+"\n"+transformed+"}";
 const eventsTerm=events=>"["+events.map(([k,v])=>k==="answer"?".answer "+L(v):"."+k).join(",")+"]";
 const drain=()=>new Promise(r=>setImmediate(r));
 let cases=0;
@@ -37,12 +17,11 @@ async function exercise({raw="allowed-once",policy="ask",timing="normal",signal=
   const ctl=new AbortController(),events=[],rows=[];
   const entered=Promise.withResolvers(),release=Promise.withResolvers();
   let between=false,completed=false,dispatched=false,resolution,prepared,svcReply,early=false;
-  const Service=load(classText,"Service",{brandString:x=>x,randomUUID:()=>"uuid",scopeTarget:()=>undefined,OUTCOMES:vocab,
-    observe(k,input,v){
+  const Service=observeService((k,input,v)=>{
       events.push([k,input]);
       if(k==="answer"&&timing==="between")queueMicrotask(()=>{between=true;ctl.abort();});
       return v;
-    }});
+    },"uuid");
   const session={append(tag,data){
     if(tag==="approval/asked"&&!askOK||tag==="approval/decided"&&!decisionOK)throw Error("fixture append failed");
     rows.push({tag,data});

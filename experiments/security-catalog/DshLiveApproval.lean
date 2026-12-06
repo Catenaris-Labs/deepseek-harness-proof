@@ -80,7 +80,7 @@ private theorem position (key : String) (f : Option Replies.Answer → Option β
       | nil => cases eq; exact Or.inl hit
       | cons h rest => cases eq; exact Or.inr ⟨rest,u,post,rfl,hit⟩
 
-private theorem answered (key : String) (s : State) (op : Change) :
+theorem allowed_reply_iff (key : String) (s : State) (op : Change) :
     (advance key s op).2 = some (.result "allowed-once") ↔
     ∃ u n c cs, op = .reply u ∧
       s.clients.find? (fun row => row.2.id == u.clientId) = some (n,c) ∧
@@ -165,7 +165,7 @@ theorem sdk_reconnect_iff (cfg : Config) (events : List Event) (aborted settled 
       u.answer = .result "allowed-once" ∧ Approval.accepted {q with raw := "allowed-once"} ∧
       Approval.runnable st ∧ ExecutorEntry.selected r path = some p ∧ (p.kind ≠ .ptc ∨ (entryCall b).name = "run_code") := by
   dsimp only
-  simp only [sdkEntries,List.mem_flatMap,Option.mem_toList,position,ask_at_iff,answered]
+  simp only [sdkEntries,List.mem_flatMap,Option.mem_toList,position,ask_at_iff,allowed_reply_iff]
   constructor
   · rintro ⟨calls,sent,pre,op,post,split,⟨u,n,c,cs,rfl,found,live,member,peer,ab,mode,owner,id,yes⟩,accepted,ready,selected,b,pos,ptc,args⟩
     obtain ⟨_,_,_,_,_,_,body,metadata,j,filtered⟩ := (batch_iff ..).mp sent

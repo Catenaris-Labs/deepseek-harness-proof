@@ -1,4 +1,4 @@
-import Waterfall
+import ApprovalEffects
 import FileWrite
 
 namespace HarnessSecurity.ApprovedWrite
@@ -23,7 +23,7 @@ def completed (h : Host) (p : Option Escalation.Policy) (t : Target) (i : Intent
   (publish h p t i {v with missingOnReplace := r.replace == .missing} content).filter
     (fun a => returned r a.operation)
 
-private theorem operations_bound (i : Intent) (os : String) (hasMode : Bool) (r : Replies) :
+theorem operations_bound (i : Intent) (os : String) (hasMode : Bool) (r : Replies) :
     ((operations i os hasMode (r.replace == .missing)).filter (returned r)).length ≤ 1 := by
   obtain ⟨l,w,n⟩ := r
   by_cases create : i = .create <;> cases hw : Pure.fwReplace os hasMode <;>
@@ -93,9 +93,7 @@ abbrev Claim := String × ApprovalLifetime.Entry WriteArgs
 /-- Keep the actual captured registration and each successful destination call.
     Native invocations and destination results are neither truncated nor deduplicated. -/
 def publications (claims : List Claim) (dispatch : Claim → Waterfall.Dispatch) (host : Claim → Run) :=
-  claims.flatMap fun c =>
-    (List.replicate (Waterfall.nativeCount (dispatch c)) c).flatMap fun body =>
-      (writes body.2 (host body)).map fun effect => (body,effect)
+  ApprovalEffects.publications claims dispatch (fun c => writes c.2 (host c))
 
 def stamps (claims : List Claim) (dispatch : Claim → Waterfall.Dispatch) (host : Claim → Run) :=
   (publications claims dispatch host).map fun (c,_) => (c.1,c.2.epoch)
@@ -124,7 +122,7 @@ theorem publication_origin (xs : List (Action WriteArgs)) (dispatch : Claim → 
 theorem reordered_publications (first second : List Claim) (dispatch : Claim → Waterfall.Dispatch)
     (host : Claim → Run) (order : first.Perm second) :
     (publications first dispatch host).Perm (publications second dispatch host) :=
-  order.flatMap (fun _ _ => List.Perm.refl _)
+  ApprovalEffects.reordered_publications _ _ _ _ order
 
 /-- For a concrete syscall receipt, the matching approval is in the gateway
     history, dispatch reached its body, and that very body's write returned
@@ -134,42 +132,14 @@ theorem scheduled_receipt_iff (xs : List (Action WriteArgs)) (table : Table Writ
     (order : claims.Perm (history xs table)) (c : Claim) (a : Attempt) :
     (c,a) ∈ publications claims dispatch host ↔
       c ∈ history xs table ∧ Waterfall.nativeCount (dispatch c) = 1 ∧ a ∈ writes c.2 (host c) := by
-  rw [(reordered_publications _ _ dispatch host order).mem_iff]
-  constructor
-  · intro seen
-    obtain ⟨claim,member,bodies⟩ := List.mem_flatMap.mp seen
-    have bound := Waterfall.native_count_le_one (dispatch claim)
-    obtain ⟨body,invoked,effects⟩ := List.mem_flatMap.mp bodies
-    obtain ⟨effect,written,eq⟩ := List.mem_map.mp effects
-    cases eq
-    obtain ⟨nonzero,rfl⟩ := List.mem_replicate.mp invoked
-    exact ⟨member,by omega,written⟩
-  · rintro ⟨member,entered,written⟩
-    apply List.mem_flatMap.mpr
-    refine ⟨c,member,List.mem_flatMap.mpr ⟨c,by simp [entered],?_⟩⟩
-    exact List.mem_map.mpr ⟨a,written,rfl⟩
-
-private theorem stamps_sublist (claims : List Claim) (dispatch : Claim → Waterfall.Dispatch)
-    (host : Claim → Run) :
-    (stamps claims dispatch host).Sublist (claims.map fun c => (c.1,c.2.epoch)) := by
-  induction claims with
-  | nil => simp [stamps,publications]
-  | cons c cs ih =>
-    rcases Nat.le_one_iff_eq_zero_or_eq_one.mp (Waterfall.native_count_le_one (dispatch c)) with zero | one
-    · simpa [stamps,publications,zero] using ih.cons (c.1,c.2.epoch)
-    · have bound := writes_bound c.2 (host c)
-      cases w : writes c.2 (host c) with
-      | nil => simpa [stamps,publications,one,w] using ih.cons (c.1,c.2.epoch)
-      | cons a tail =>
-        have empty : tail = [] := by simpa [w] using bound
-        simpa [stamps,publications,one,w,empty] using ih.cons_cons (c.1,c.2.epoch)
+  exact ApprovalEffects.scheduled_receipt_iff xs table claims dispatch _ order c a
 
 /-- Any ordering of completed destination publications has distinct approval
     lifetimes, including when one wire ID is registered several times. -/
 theorem one_publication_per_approval (xs : List (Action WriteArgs)) (table : Table WriteArgs)
     (dispatch : Claim → Waterfall.Dispatch) (host : Claim → Run) (actual : List (String × Nat))
     (schedule : actual.Perm (stamps (history xs table) dispatch host)) : actual.Nodup :=
-  reordered_body_schedule_safe xs table _ actual (stamps_sublist _ dispatch host) schedule
+  ApprovalEffects.one_publication_per_approval xs table dispatch _ (fun c => writes_bound c.2 (host c)) actual schedule
 
 /-- Claim scheduling can permute whole executions before the host reports any
     receipts. The successful calls computed from that schedule still have

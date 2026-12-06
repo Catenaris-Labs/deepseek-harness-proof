@@ -10,6 +10,8 @@ const defs=["open ApprovalBinding", "private def q : Approval.Question := ⟨tru
 const checks=oracle(out,"BindingObservations","ApprovalBinding",defs);
 const publicationDefs=[...defs.slice(1)];
 const publications=oracle(out,"ApprovedWriteChainObservations","ApprovedWrite",publicationDefs);
+const editDefs=[...defs.slice(1)];
+const editChecks=oracle(out,"ApprovedEditObservations","ApprovedEdit",editDefs);
 const lifetimeDefs=[], traceDefs=[];
 const bodyDefs=[];
 const bodyChecks=oracle(out,"WaterfallBindingObservations","Waterfall",bodyDefs);
@@ -29,7 +31,10 @@ let run=0;
 async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=false,viaBatch=false,multi=false,diskRun}={}) {
   const scope="sched"+run++,draws=multi?["evt1","evt2","evt3"]:["evt1","evt1","evt2",reuse?"evt1":"evt3"];
   const fileActions=[],fileCalls=new Map();
-  const toolName=diskRun?"write":"fixture";
+  const toolName=diskRun?.toolName ?? (diskRun?"write":"fixture");
+  const editing=toolName==="edit";
+  const effectDefs=editing?editDefs:publicationDefs;
+  const effectType=editing?"ApprovedEdit.Args":"ApprovedWrite.WriteArgs";
   let ticket=0;
   const Gateway=gateway(()=>{assert.ok(draws.length);return draws.shift();});
   const gw=new Gateway(),frames=[],entered=[],tokens=[],asks=[],audits=[],prepared=[];
@@ -144,11 +149,24 @@ async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=
     const f=frames.at(-1),req=asks[i];assert.ok(f,"expected an outstanding native ask");
     assert.equal(new Set(tokens).size,tokens.length);
     assert.equal(req.signal,signal);assert.equal(req.agent,agent);
-    if(diskRun){args.file_path="changed.txt";args.content="changed";}else args.nested[1].value="subsequent caller edit";
+    if(editing){args.file_path="changed.txt";args.old_string="changed";args.new_string="changed";args.replace_all=false;}else if(diskRun){args.file_path="changed.txt";args.content="changed";}else args.nested[1].value="subsequent caller edit";
     const cap=scope+"c"+i,r=scope+"r"+i;caps.push(cap);sessions.push(f.eventId);
     defs.push("private def "+cap+" : Capture String := ⟨\"agent\","+literal("sig"+i)+","+literal(toolName)+",\"shared\","+i+","+literal(original)+"⟩");
-    if(diskRun)publicationDefs.push("private def "+cap+" : ApprovalBinding.Capture ApprovedWrite.WriteArgs := "+
-      '⟨"agent",'+literal("sig"+i)+',"write","shared",'+i+',⟨'+literal(diskRun.files[i])+','+literal(diskRun.texts[i])+'⟩⟩');
+    if(diskRun){
+      const argument=editing?diskRun.capture(i):'⟨'+literal(diskRun.files[i])+','+literal(diskRun.texts[i])+'⟩';
+      effectDefs.push("private def "+cap+" : ApprovalBinding.Capture "+effectType+" := "+
+        '⟨"agent",'+literal("sig"+i)+','+literal(toolName)+',"shared",'+i+','+argument+'⟩');
+      if(editing){
+        const v=diskRun.preview(JSON.parse(original));
+        assert.deepEqual(Object.keys(v),["card","title","diffs","locations"]);
+        assert.equal(v.diffs.length,1);assert.equal(v.locations.length,1);
+        const [diff]=v.diffs;
+        const term='('+[v.card,v.title].map(x=>JSON.stringify(x)).join(",")+', [('+JSON.stringify(diff.path)+','+
+          (diff.oldText===null?'none':'some '+JSON.stringify(diff.oldText))+','+JSON.stringify(diff.newText)+')],['+
+          JSON.stringify(v.locations[0].path)+'])';
+        editChecks.observe('(ApprovedEdit.preview '+cap+'.args == '+term+')',true);
+      }
+    }
     const hints=presentation[i],display=hints.displayReason===undefined?undefined:JSON.stringify(hints.displayReason);
     defs.push("private def "+r+" : Reasons := ⟨"+opts(hints.reason)+","+opts(display)+"⟩");
     const label=(k,v)=>k==="agent"?"agent":k==="signal"?"sig"+i:k==="displayReason"?JSON.stringify(v):v;
@@ -171,7 +189,8 @@ async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=
     assert.equal(response.ok,true);
     await immediate();
     if(diskRun && fileCalls.has(i)){
-      if(diskRun.occupied && i===1) await assert.rejects(fileCalls.get(i),{code:"FS_NOT_OBSERVED"});
+      if(editing && diskRun.expectedError(i)) await assert.rejects(fileCalls.get(i),{code:diskRun.expectedError(i)});
+      else if(diskRun.occupied && i===1) await assert.rejects(fileCalls.get(i),{code:"FS_NOT_OBSERVED"});
       else await fileCalls.get(i);
     }
     record('.reply ⟨"owner","answer",false,some 0,0,'+stream+','+literal(sessions[i])+ '⟩ (.result '+literal(value)+')');
@@ -223,24 +242,32 @@ async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=
       entered.flatMap(x=>[sessions[x.token],String(epochs[x.token])]));
   }
   if(diskRun){
-    publicationDefs.push(...diskRun.definitions(scope));
+    effectDefs.push(...diskRun.definitions(scope));
     const claims=scope+"claims", effects=scope+"effects", order=scope+"order";
-    publicationDefs.push('private def '+claims+' := ApprovalLifetime.history (['+fileActions.join(',')+
-      '] : List (ApprovalLifetime.Action ApprovedWrite.WriteArgs)) (fun _ => ⟨0,none⟩)');
+    effectDefs.push('private def '+claims+' := ApprovalLifetime.history (['+fileActions.join(',')+
+      '] : List (ApprovalLifetime.Action '+effectType+')) (fun _ => ⟨0,none⟩)');
     // Under the delayed schedule the second claim to settle runs first.
-    publicationDefs.push('private def '+order+' := '+(delay?
+    effectDefs.push('private def '+order+' := '+(delay?
       '([1,0,2] : List Nat).filterMap (fun i => '+claims+'[i]?)':claims));
-    publicationDefs.push('private def '+effects+' := ApprovedWrite.publications '+order+
-      ' (fun c => ('+stockPlan+' c.1 c.2)) (fun _ => '+scope+'run)');
-    publications.observe('('+effects+'.flatMap fun (c,a) => [c.1,toString c.2.epoch,toString c.2.capture.token,'+
-      'c.2.capture.callId,a.path,a.content]).toArray',
-      diskRun.receipts.flatMap(row=>[sessions[row.token],String(epochs[row.token]),String(row.token),row.callId,row.path,row.content]));
-    const rows=await diskRun.contents();
-    const seed='(['+diskRun.seedRows.map(([p,text])=>'('+literal(p)+','+literal(text)+')').join(',')+'] : List (String × String))';
-    const files='('+seed+' ++ ('+effects+'.map fun row => (FileWrite.Attempt.path row.2,FileWrite.Attempt.content row.2)))';
-    publications.observe(files+'.length',rows.length);
-    for(const [name,text] of rows)
-      publications.observe('('+files+'.contains ('+literal(name)+','+literal(text)+'))',true);
+    effectDefs.push('private def '+effects+' := '+(editing?'ApprovedEdit':'ApprovedWrite')+'.publications '+order+
+      ' (fun c => ('+stockPlan+' c.1 c.2)) '+(editing?'(ApprovedEdit.fromDisk (fun _ => '+scope+'run) (fun _ => '+scope+'bytes))':'(fun _ => '+scope+'run)'));
+    if(editing){
+      const rows=diskRun.receipts.flatMap(row=>[sessions[row.token],String(epochs[row.token]),String(row.token),row.callId,row.path,row.content]);
+      const term='('+effects+'.flatMap fun (c,a) => match a with | .put _ p text => [c.1,toString c.2.epoch,'+
+        'toString c.2.capture.token,c.2.capture.callId,p,text] | .remove _ => []).toArray';
+      editChecks.observe('('+term+' == #['+rows.map(x=>JSON.stringify(x)).join(",")+'])',true);
+      diskRun.checkDisk(editChecks,effects,await diskRun.contents());
+    } else {
+      publications.observe('('+effects+'.flatMap fun (c,a) => [c.1,toString c.2.epoch,toString c.2.capture.token,'+
+        'c.2.capture.callId,a.path,a.content]).toArray',
+        diskRun.receipts.flatMap(row=>[sessions[row.token],String(epochs[row.token]),String(row.token),row.callId,row.path,row.content]));
+      const rows=await diskRun.contents();
+      const seed='(['+diskRun.seedRows.map(([p,text])=>'('+literal(p)+','+literal(text)+')').join(',')+'] : List (String × String))';
+      const files='('+seed+' ++ ('+effects+'.map fun row => (FileWrite.Attempt.path row.2,FileWrite.Attempt.content row.2)))';
+      publications.observe(files+'.length',rows.length);
+      for(const [name,text] of rows)
+        publications.observe('('+files+'.contains ('+literal(name)+','+literal(text)+'))',true);
+    }
   }
   for(let i=0;i<3;i++)assert.deepEqual(audits.filter(([tag,x])=>tag==="approval/decided"&&x.id==="audit"+(i+1)).map(([,x])=>x.outcome),[cancel&&i===2?"cancelled":answers[i]]);
 }
@@ -263,6 +290,18 @@ async function schedule(answers,{reuse=false,reconnect=false,cancel=false,delay=
     try {await schedule(answers,{viaBatch:true,...options,diskRun});}
     finally {await diskRun.dispose();}
   }
+  for(const [variant,answers,options] of [
+    ["success",[yes,yes,yes],{delay:true,reuse:true}],
+    ["success",[yes,"rejected",yes],{reuse:true,reconnect:true}],
+    ["ambiguous",[yes,yes,yes],{reuse:true,cancel:true}],
+    ["stale",[yes,yes,yes],{reuse:true}]
+  ]){
+    const diskRun=await require("./approved-edit-disk.cjs")(compiler,dsh,out,variant);
+    try { await schedule(answers,{viaBatch:true,...options,diskRun}); }
+    finally { await diskRun.dispose(); }
+  }
+  await require("./approved-edit-input.cjs")(compiler,dsh,out,editChecks);
+  console.log("Recorded "+editChecks.write()+" approval-to-edit observations.");
   console.log("Recorded "+publications.write()+" approval-to-disk observations.");
   console.log("Recorded "+batchCases.write()+" multi-call batch and approval observations.");
   bodyDefs.push(...defs,...traceDefs);

@@ -1771,3 +1771,9 @@ SDK 允许多次调用等待同一刷新。非强制请求可以加入未完成�
 `http401_retry_iff` 给出外层重试的响应头与预算条件，`attempts_bound` 限制可观察的失败前缀长度。`rejected_dispatch_origin` 从 SDK 清除缓存后的首次读取，追到强制刷新 Promise 的成功结算、Messages 实际构造的 Bearer 头和 Fetch 逐跳接收方。支持同一缓存中先前刷新的任意结算顺序。其他认证状态的事件按实例归属过滤。如果有多个共享客户端，首次读取由调度决定。`late_401_after_switch` 将旧请求的拒绝定位到实际发送方，证明发生身份切换后它无法改变新客户端在任意后续相同事件序列下的缓存。这个性质不要求身份服务每次返回不同的令牌字符串。[模型和定理](FederationRejection.lean)
 
 检查器从 Pi 的发送闭包、外层重试和锁定 SDK 抽取判断，使用 LemmaScript 生成 Lean，再执行原装发送闭包、联邦 SDK 与离线 Fetch。对照覆盖普通 401、预算耗尽、显式允许或禁止重试、交错抵达的 401 和跨源后返回原源的跳转。模型中的正常重试要求回调和等待正常完成，重定向回复已通过 Fetch 的其他准入检查。[源码投影](pi-federation-cache-source.cjs) · [运行对照](pi-federation-rejection-compare.cjs)
+
+### DSH 本地编辑的审批范围和发布回执
+
+`one_per_registration` 从任意审批历史和获准调用调度证明，成功发布的编辑回执在登记 ID 和代数上无重复。`publication_origin` 将执行、解析后的路径、版本检查及本次读到的文本绑定到同一份冻结实参。`disk_content_origin` 把读入边界降到字节，覆盖严格 UTF-8、NUL 拒绝、首个 BOM 移除、首 4,096 个 UTF-16 码元内的换行计数，以及写回时恢复存储风格。`same_display_different_scope` 刻画审批请求和预览卡对替换范围的可见性。文件版本取自宿主的实际采样。回执统计宿主返回成功的目标发布调用，不要求随后的读回或结果构造成功。[编辑定理](ApprovedEdit.lean) · [执行次数与调度](ApprovalEffects.lean)
+
+差分从原装审批服务、网关回复、批调度和执行包装进入注册的 edit 工具，调用沙箱检查和本地文件后端。使用 POSIX 临时目录，比较提交的路径、存储正文、审批登记代数和最终读回内容。覆盖并发等待、重复回复、重连、ID 复用、调度换序、拒绝、取消、多匹配和过期版本。额外对照在原装读入函数上检查 BOM、无效字节、换行采样边界及跨边界的代理对。[文件差分](approved-edit-disk.cjs) · [字节差分](approved-edit-input.cjs)

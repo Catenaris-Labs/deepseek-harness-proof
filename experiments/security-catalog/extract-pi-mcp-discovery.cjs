@@ -48,3 +48,4 @@ const request = decl(flow,"tokenRequest");
 const verb = only(request,n=>ts.isPropertyAssignment(n) && n.name.getText()==="method");
 emit("Method","","string",verb.initializer.getText());
 fs.writeFileSync(path.join(out,"PiMcpDiscoveryProgram.ts"),src.join("\n")+"\n");
+require("./extract-pi-mcp-client-auth.cjs")({flow,ts,decl,only,out});

@@ -32,7 +32,7 @@ function urlTerm(raw) {
   return "(⟨"+[u.href,u.origin,u.protocol,u.hostname,u.port,u.pathname,u.search].map(str).join(",")+"⟩ : Url)";
 }
 const resTerm=r=>"(⟨"+str(r.resource)+","+arr(r.authorization_servers??[],str)+"⟩ : Resource)";
-const metaTerm=m=>"(⟨"+str(m.issuer)+","+str(m.token_endpoint)+"⟩ : Metadata)";
+const metaTerm=m=>"(⟨"+str(m.issuer)+","+str(m.token_endpoint)+","+arr(m.token_endpoint_auth_methods_supported??[],str)+"⟩ : Metadata)";
 const infoTerm=c=>"(⟨"+str(c.authorizationServerUrl)+","+opt(c.authorizationServerMetadata,metaTerm)+","+
   opt(c.resourceMetadata,resTerm)+"⟩ : Info)";
 const serverOrigin="https://mcp.invalid",issuerOrigin="https://identity.invalid",tokenOrigin="https://token.invalid";
@@ -98,7 +98,7 @@ function replies(map,format) {
 }
 async function main() {
   const mock=new u.MockAgent();mock.disableNetConnect();
-  const lines=["import PiMcpDiscovery","open HarnessSecurity.PiMcpDiscovery"];
+  const lines=["import PiMcpClientAuth","open HarnessSecurity.PiMcpDiscovery HarnessSecurity.PiMcpClientAuth"];
   let active;
   const target=href=>{const u=new URL(href);return "⟨⟨"+[u.protocol,u.hostname,u.port].map(str).join(",")+"⟩,"+str(u.pathname+u.search)+"⟩";};
   for(const origin of [serverOrigin,issuerOrigin,tokenOrigin,"http://localhost"]) {
@@ -175,11 +175,10 @@ async function main() {
         lines.push("#guard "+prefix+".value == "+opt(resolved,infoTerm));
         lines.push("#guard "+prefix+".gets == "+arr(active.gets,str),
           "#guard "+request+" == "+expected);
-        const auth=test.auth==="basic"?'(.basic '+str("Basic "+Buffer.from("fixture:test secret").toString("base64"))+')':
-          '(.form "fixture" '+(test.auth==="post"?'(some "test secret")':'none')+')';
+        const client='(⟨"fixture",'+(test.auth?'some "test secret"':'none')+',none⟩ : Client)';
         const chain=test.redirect?"[⟨"+test.redirect+",some "+target(tokenOrigin+"/continued")+"⟩]":"[]";
         const wire=arr(active.wire,([dst,method,header,body])=>"⟨"+target(dst)+","+str(method)+","+opt(header,str)+","+opt(body,str)+"⟩");
-        lines.push("#guard ("+request+".toList.flatMap (fun q => dispatches q "+auth+" "+chain+")) == "+wire);
+        lines.push("#guard ("+request+".toList.flatMap (fun q => selectedWire q "+client+" (("+prefix+".value.map methods).getD []) "+chain+")) == "+wire);
         hops+=active.wire.length;
         comparisons+=4;gets+=active.gets.length;posts+=active.posts.length;
         pair.push([active.gets,entry?.slice(0,2),active.wire.map(([dst,method])=>[dst,method])]);

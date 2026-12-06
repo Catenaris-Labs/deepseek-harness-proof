@@ -23,6 +23,7 @@ structure Resource where
 structure Metadata where
   issuer : String
   token : String
+  supported : List String
   deriving DecidableEq, Repr
 structure Info where
   issuer : String

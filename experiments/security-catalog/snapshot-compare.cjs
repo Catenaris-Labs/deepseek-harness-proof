@@ -50,12 +50,13 @@ const pipe = file("core/tools/src/pipeline.ts");
 const Pipeline = methods(pipe,["get","resolveExecution","createExecution","serviceAsk","prepare","dispatch",
   "callerCancelled","dispatchToolBody"],{...copy,...bindings(pipe,["createExecutionToken","isAborted","fuseToolSignals"]),
   scopeTarget:(_tools,agent) => agent,toolErrorResult:error => {throw error;}});
-const lines = ["import SnapshotIsolation","open HarnessSecurity SnapshotIsolation",
-  'private def original : Heap := fun _ => ⟨"input",fun _ => some (.atom "old")⟩',
-  'private def changed : Row := ⟨"input",fun _ => some (.atom "changed")⟩',
+const lines = ["import SnapshotFreeze","open HarnessSecurity SnapshotIsolation",
+  'private def original : Heap := fun _ => ⟨"input",(fun _ => some (.atom "old")),[]⟩',
+  'private def changed : Row := ⟨"input",(fun _ => some (.atom "changed")),[]⟩',
   "private def inspect (s : State) (h : Heap) (p : List String) := match follow h s.root p with",
   '  | none => "missing" | some (.atom a) => "atom:" ++ a | some (.ref n) => (h n).kind ++ ":" ++ toString n'];
 const array = xs => "["+xs.join(",")+"]";
+const freeze=require("./freeze-compare.cjs")({source,load,declarations,copy,lines,check});
 let count = 0, tests = 0, pathsChecked = 0;
 function fixture(make) {
   const objects = [];
@@ -110,7 +111,7 @@ function reader(root,objects,base) {
     for (const k of Object.keys(x)) number(x[k]);
   }
   number(root);
-  return p => {
+  const observe = p => {
     let x=root;
     for (const k of p) {
       if (x === null || typeof x !== "object" || !Object.hasOwn(x,k)) return "missing";
@@ -119,6 +120,9 @@ function reader(root,objects,base) {
     if (x === null || typeof x !== "object") return "atom:"+q(x);
     return (Array.isArray(x)?"array:":"object:")+ids.get(x);
   };
+  ids.base=base;
+  observe.ids=ids;
+  return observe;
 }
 function editCaller(objects) {
   const touched = [];
@@ -133,7 +137,7 @@ function editCaller(objects) {
   return [...new Set(touched)];
 }
 function check(term) {lines.push("#guard "+term);count++;}
-function compare(pre,result,objects,edit) {
+function compare(pre,result,objects,edit,early) {
   const i = tests++, {events,paths,ok,base} = pre;
   lines.push("private def s"+i+" := walk (start "+base+" original) "+array(events));
   check("s"+i+".isSome == "+(result !== undefined));
@@ -146,6 +150,7 @@ function compare(pre,result,objects,edit) {
   const touched = edit();
   const writes = array(touched.map(n=>"("+n+",changed)"));
   check("(s"+i+".map (fun s => "+projected+".map (inspect s (change s.heap "+writes+")))) == some "+array(paths.map(p=>q(observe(p)))));
+  freeze.snapshot(i,result,observe.ids,paths,observe,early);
   pathsChecked += 2*paths.length;
 }
 function shared(own) {
@@ -190,7 +195,7 @@ for (let shape=0;shape<8;shape++) for (const repeat of [false,true]) for (let ed
 async function atApproval(make) {
   const pre=prepare(make), data=fixture(make);
   const pipeline=new Pipeline(), ctx=bus(), caller=new AbortController(), agent={session:{}};
-  let finished, touched, before, after, asked=false;
+  let finished, touched, before, after, retained, asked=false;
   const tool={execute(args,frame) {
     assert.equal(frame.arguments,args);
     after=args;
@@ -211,6 +216,7 @@ async function atApproval(make) {
     asked=true;
     await Promise.resolve();
     touched=editCaller(data.objects);
+    retained=freeze.attempt(before);
     assert.ok(touched.length);
     return "allowed-once";
   }});
@@ -224,11 +230,12 @@ async function atApproval(make) {
   assert.ok(Object.isFrozen(after));
   assert.ok(!data.objects.includes(after));
   // The edits have already happened inside the pending ask.
-  compare(pre,after,data.objects,()=>touched);
+  compare(pre,after,data.objects,()=>touched,retained);
 }
 (async()=>{
   for(const make of cases) run(make);
   for(const make of [shared,changing]) await atApproval(make);
+  freeze.standalone();
   fs.writeFileSync(path.join(out,"SnapshotObservations.lean"),lines.join("\n")+"\n");
   console.log("Argument snapshot:",tests,"cases,",pathsChecked,"path lookups,",count,"Lean guards,",matchingTraces,"complete source event traces");
 })().catch(error=>{console.error(error);process.exitCode=1;});

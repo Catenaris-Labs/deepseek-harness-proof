@@ -9,6 +9,20 @@ inductive Value | atom (label : String) | ref (address : Nat) deriving Decidable
 structure Row where
   kind : String
   field : String → Option Value
+  keys : List String := []
+
+def Row.write (row : Row) (key : String) (value : Value) : Row :=
+  {row with field := fun k => if k = key then some value else row.field k,
+            keys := if key ∈ row.keys then row.keys else row.keys ++ [key]}
+
+def Row.Plain (row : Row) : Prop :=
+  (row.kind = "array" ∨ row.kind = "object") ∧ ∀ k, k ∈ row.keys ↔ (row.field k).isSome = true
+
+private theorem write_plain (r : Row) (plain : r.Plain) (key : String) (v : Value) : (r.write key v).Plain := by
+  refine ⟨plain.1,?_⟩
+  intro k
+  by_cases selected : k = key <;> by_cases exists_ : key ∈ r.keys <;> simp [Row.write,selected,exists_,plain.2]
+
 abbrev Heap := Nat → Row
 
 structure Frame where
@@ -37,10 +51,10 @@ def attach (s : State) (key : String) (v : Value) : State :=
   | [] => {s with root := some v}
   | f :: _ =>
     let row := s.heap f.target
-    {s with heap := put s.heap f.target {row with field := fun k => if k = key then some v else row.field k}}
+    {s with heap := put s.heap f.target (row.write key v)}
 
 def allocate (s : State) (array : Bool) : State :=
-  {s with next := s.next + 1, heap := put s.heap s.next ⟨Pure.snapKind array,fun _ => none⟩}
+  {s with next := s.next + 1, heap := put s.heap s.next ⟨Pure.snapKind array,(fun _ => none),[]⟩}
 
 def step (s : State) : Event → Option State
   | .atom k a => some (attach s k (.atom a))
@@ -75,6 +89,7 @@ structure Closed (base : Nat) (input : Heap) (s : State) : Prop where
   frames : ∀ f ∈ s.stack, base ≤ f.target ∧ f.target < s.next
   fields : ∀ n, base ≤ n → n < s.next → ∀ k, bounded base s.next ((s.heap n).field k)
   original : ∀ n, n < base → s.heap n = input n
+  plain : ∀ n, base ≤ n → n < s.next → (s.heap n).Plain
 
 private theorem widen {lo hi : Nat} {v : Option Value} (h : bounded lo hi v) : bounded lo (hi+1) v := by
   cases v with
@@ -87,22 +102,26 @@ private theorem attach_closed (s : State) (h : Closed b input s) (k : String) (v
     (valid : bounded b s.next (some v)) : Closed b input (attach s k v) := by
   cases stack : s.stack with
   | nil => simpa [attach,stack] using
-      (show Closed b input {s with root := some v} from ⟨h.frontier,valid,h.frames,h.fields,h.original⟩)
+      (show Closed b input {s with root := some v} from ⟨h.frontier,valid,h.frames,h.fields,h.original,h.plain⟩)
   | cons top tail =>
     have addr := h.frames top (by simp [stack])
     simp only [attach,stack]
-    refine ⟨h.frontier,h.root,(by simpa only [stack] using h.frames),?_,?_⟩
+    refine ⟨h.frontier,h.root,(by simpa only [stack] using h.frames),?_,?_,?_⟩
     · intro n lo hi key
       by_cases target : n = top.target
-      · by_cases same : key = k <;> simp [put,target,same,valid,h.fields top.target addr.1 addr.2 key]
+      · by_cases same : key = k <;> simp [put,Row.write,target,same,valid,h.fields top.target addr.1 addr.2 key]
       · simpa [put,target] using h.fields n lo hi key
     · intro n old
       have different : n ≠ top.target := by omega
       simpa [put,different] using h.original n old
+    · intro n lo hi
+      by_cases target : n = top.target
+      · simpa [put,target] using write_plain _ (h.plain top.target addr.1 addr.2) k v
+      · simpa [put,target] using h.plain n lo hi
 
 private theorem allocate_closed (s : State) (h : Closed b input s) (array : Bool) :
     Closed b input (allocate s array) := by
-  refine ⟨Nat.le_succ_of_le h.frontier,widen h.root,?_,?_,?_⟩
+  refine ⟨Nat.le_succ_of_le h.frontier,widen h.root,?_,?_,?_,?_⟩
   · intro f member
     obtain ⟨lo,hi⟩ := h.frames f member
     exact ⟨lo,Nat.lt_succ_of_lt hi⟩
@@ -114,6 +133,11 @@ private theorem allocate_closed (s : State) (h : Closed b input s) (array : Bool
   · intro n old
     have different : n ≠ s.next := Nat.ne_of_lt (Nat.lt_of_lt_of_le old h.frontier)
     simpa [allocate,put,different] using h.original n old
+  · intro n lo hi
+    change n < s.next+1 at hi
+    by_cases fresh : n = s.next
+    · cases array <;> simp [allocate,put,fresh,Row.Plain,Pure.snapKind]
+    · simpa [allocate,put,fresh] using h.plain n lo (by omega)
 
 private theorem attach_next (s : State) (k : String) (v : Value) :
     (attach s k v).next = s.next := by cases h : s.stack <;> simp [attach,h]
@@ -126,7 +150,7 @@ def assignedSlot (parent : List Frame) (key : String) (t : State) : Option Value
 
 theorem assigned_value (s : State) (key : String) (v : Value) :
     assignedSlot s.stack key (attach s key v) = some v := by
-  cases stack : s.stack <;> simp [assignedSlot,attach,stack,put]
+  cases stack : s.stack <;> simp [assignedSlot,attach,stack,put,Row.write]
 
 theorem allocation_contents (s t : State) (h : Closed b input s) (key : String)
     (src : Nat) (array : Bool) (ok : step s (.openNode key src array) = some t) :
@@ -141,7 +165,7 @@ theorem allocation_contents (s t : State) (h : Closed b input s) (key : String)
     | cons f rest =>
       have bound := h.frames f (by simp [stack])
       have other : s.next ≠ f.target := Nat.ne_of_gt bound.2
-      simp [assignedSlot,attach,allocate,stack,put,other]
+      simp [assignedSlot,attach,allocate,stack,put,other,Row.write]
 
 private theorem step_closed (s t : State) (h : Closed b input s) (e : Event) (ok : step s e = some t) :
     Closed b input t := by
@@ -160,7 +184,7 @@ private theorem step_closed (s t : State) (h : Closed b input s) (e : Event) (ok
     | cons f tail =>
       simp [step,stack] at ok
       subst t
-      exact ⟨h.frontier,h.root,fun a member => h.frames a (by simp [stack,member]),h.fields,h.original⟩
+      exact ⟨h.frontier,h.root,fun a member => h.frames a (by simp [stack,member]),h.fields,h.original,h.plain⟩
   | openNode k src array =>
     by_cases active : s.stack.any (fun f => f.source == src) = true
     · simp [step,Pure.snapRejectCycle,active,guard] at ok
@@ -170,7 +194,7 @@ private theorem step_closed (s t : State) (h : Closed b input s) (e : Event) (ok
       have props : Closed b input stored := attach_closed _ (allocate_closed s h array) _ _
         ⟨h.frontier,Nat.lt_succ_self _⟩
       have next : stored.next = s.next + 1 := attach_next ..
-      refine ⟨props.frontier,props.root,?_,props.fields,props.original⟩
+      refine ⟨props.frontier,props.root,?_,props.fields,props.original,props.plain⟩
       intro f member
       change f ∈ ⟨src,s.next⟩ :: s.stack at member
       change b ≤ f.target ∧ f.target < stored.next
@@ -198,7 +222,7 @@ theorem snapshot_closed (base : Nat) (input : Heap) (events : List Event) (s : S
     (ok : walk (start base input) events = some s) : Closed base input s := by
   apply walk_closed events (start base input) s _ ok
   exact ⟨Nat.le_refl _,trivial,by simp [start],fun n lo hi _ => False.elim (Nat.not_lt_of_ge lo hi),
-    fun _ _ => rfl⟩
+    fun _ _ => rfl,fun n lo hi => False.elim (Nat.not_lt_of_ge lo hi)⟩
 
 def follow (heap : Heap) : Option Value → List String → Option Value
   | v, [] => v

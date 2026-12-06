@@ -78,6 +78,9 @@ module.exports = ({ts, dsh, decl, only, call}) => {
   const arg = ready.declarationList.declarations[0].initializer.properties.at(-1);
   assert.equal(arg.initializer.arguments[0].getText(),copy.declarationList.declarations[0].name.getText());
   return [
+    "function freezeSkip(signal: boolean, seen: boolean): boolean { return "+
+      loop.statement.statements[5].expression.getText().replace("node instanceof AbortSignal","signal")+" || "+
+      loop.statement.statements[6].expression.getText().replace("seen.has(node)","seen")+"; }",
     "function snapMintedKey(): string { return "+JSON.stringify(arg.name.getText())+"; }",
     "function snapKind(array: boolean): string { return array ? "+kinds[0]+" : "+kinds[1]+"; }",
     "function snapRejectCycle(active: boolean): boolean { return "+cycle.expression.getText().replace("ancestors.has(current)","active")+"; }",

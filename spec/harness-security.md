@@ -106,6 +106,8 @@ DSH 的批调度与 Cordis 原生回调也已接入同一条 P1 定理。对一�
 
 对 DSH 工具实参，已将准入定理往前接到参数快照的分配。成功复制后，即使调用方在等待审批期间改写原始数组或记录，也无法经这些旧引用改变快照中的任意 JSON 自有字段路径。原对象被多处引用时结论同样成立。工具入口结论要求执行对象仍持有此次快照；有副作用的 getter 按遍历时实际读到的值建模。[参数隔离定理](../experiments/security-catalog/SnapshotIsolation.lean) · [审批期间的源码对照](../experiments/security-catalog/snapshot-compare.cjs)
 
+就绪实参还经过深冻结。Lean 给出了有限快照的遍历上界，并证明所有从根可达的数组和普通记录都会被冻结。即使审批等待期间有代码持有嵌套容器的引用，其普通属性写入也保持原快照的数据路径不变。适用前提包括标准 JavaScript 数据属性冻结语义，以及派发时执行对象仍绑定同一份参数。[冻结与工具交付定理](../experiments/security-catalog/SnapshotFreeze.lean) · [运行时对照](../experiments/security-catalog/freeze-compare.cjs)
+
 在 DSH 的原生 ask 路径，带取消信号的请求只有在本次允许答复先于取消送达、同一审批 ID 的提问和决定都追加成功、最终守卫与取消检查放行时才可能取得派发标签。证明从回调先后顺序推导授权结果，再连接到从源码提取的派发分支。这里的审计保证止于会话追加成功返回。[审批时序与派发定理](../experiments/security-catalog/ApprovalRace.lean)
 
 DSH 的 Web 转发监听器允许客户端选择 `next`。只要还有其他已接单客户端待答，这一次 `next` 就不会触发下游处理器。如果下一位是原生末端处理器，Lean 已证明派发要求同一 Agent 的请求经队列转发，并由收到本次事件的活跃 owner 连接返回确切的允许值，之后还须满足审批时序与派发检查。如果下游还有扩展处理器，定理保留下游独立授权这条路径。这里验证连接身份，操作者是否亲自点击属于另一项要求。[Web 审批来源定理](../experiments/security-catalog/WebApproval.lean)

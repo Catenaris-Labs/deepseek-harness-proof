@@ -5,7 +5,7 @@ const path = require("node:path");
 const assert = require("node:assert/strict");
 const {createRequire} = require("node:module");
 const {oracle} = require("./oracle.cjs");
-module.exports = async function compare({root,out,file,methods,read,controller,model,id,invoke,reply}) {
+function localProvider({root,file,methods,read}) {
   const req = createRequire(path.join(root,"packages/credentials/credentials-local/package.json"));
   const pkg = process.env.DSH_YAML_ROOT || "yaml";
   assert.equal(req(path.join(pkg,"package.json")).version,"2.9.0");
@@ -36,6 +36,10 @@ module.exports = async function compare({root,out,file,methods,read,controller,m
     "warnIgnoredKeys","changedRefs","changedRecords","modifyRecord","readRecord","listRecords","describeRecord","describe","inherited","dotenvFallback"],{...helpers,...brands,...atomic,...launch,
     ...read(local,["maskCredential"]),
     DOCUMENT_LOCK_WAIT_MS:30000,mkdir:fs.mkdir,dirname:path.dirname,readFile:fs.readFile});
+  return {yaml,helpers,environment,Local,setContentionObserver};
+}
+module.exports = async function compare({root,out,file,methods,read,controller,model,id,invoke,reply}) {
+  const {yaml,helpers,environment,Local,setContentionObserver} = localProvider({root,file,methods,read});
   const checks = oracle(out,"CredentialRefFileObservations","CredentialRefFile",["open CredentialRefFile",
     'private def outcome (r : Except CredentialRefresh.Diagnostic Store) := match r with | .error e => #[e.name,e.message] | .ok _ => #[]']);
   const q = JSON.stringify;
@@ -155,3 +159,5 @@ module.exports = async function compare({root,out,file,methods,read,controller,m
     await fs.rm(dir,{recursive:true,force:true});
   }
 };
+
+module.exports.localProvider = localProvider;

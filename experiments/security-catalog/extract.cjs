@@ -1185,3 +1185,6 @@ fs.writeFileSync(path.join(out,"ResultOwnerProgram.ts"),require("./extract-resul
 fs.writeFileSync(path.join(out,"ResultJournalFields.lean"),require("./extract-result-journal.cjs")({ts,dsh,decl,only,call}));
 
 fs.writeFileSync(path.join(out,"ResultEventFields.lean"),require("./extract-result-event.cjs")({ts,dsh,decl,only,call}));
+
+fs.writeFileSync(path.join(out,"SignInExchangeProgram.ts"),
+  require("./extract-signin-exchange.cjs")({ts,dsh,decl,only,call,field,lower}));

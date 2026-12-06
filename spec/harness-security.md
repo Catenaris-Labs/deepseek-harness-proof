@@ -58,6 +58,10 @@ DSH 默认 Web 的动态插件入口另有一条贯穿 P1 和 P2 的定理。对
 
 可分别查验 [DSH 网关到搜索响应](../experiments/security-catalog/ResourceResolution.lean)、[审批到工具体](../experiments/security-catalog/Approval.lean)和[两个系统的凭据视图](../experiments/security-catalog/Credentials.lean)。复现入口为 [P1 调度验证](../experiments/permission-entry/README.md) 和[安全目录验证](../experiments/security-catalog/README.md)。
 
+### DSH 浏览器登录完成后的令牌披露与成功回执（D2、O3）
+
+在固定版本的本地账号登录路径，平台交换得到的令牌只作为此流程的私有输入进行替换。保留公开 URL、尝试 ID、语言、时序和回调 nonce，两次各自成功写入并读取不同的有效 grant 时，账号状态的 JSON 文本、登录阶段、授权结果事件，以及浏览器回调的状态码、应用响应头和正文相同。存储端仍可读回各自的原值。登录成功还要求当前尝试持有提交槽位、本次文件替换和后处理成功，以及授权服务观察到同一键的更新并确认记录存在。结论覆盖交换阶段以后的指定输出，平台网络传输和操作系统掉电恢复属于另行验证的边界。[登录证明](../experiments/security-catalog/SignInExchange.lean) · [与固定源码对照](../experiments/security-catalog/signin-exchange-compare.cjs)
+
 ### Pi 恢复会话时，哪些记录可以改变模型可执行的工具（P1、P3、D3）
 
 Pi 按默认工具配置启动时会恢复工具声明。SDK 显式指定普通工具列表或禁用工具时，保留构建时的工具选择。恢复时，Pi 从打开文件的当前叶子向上追溯，只读取这条分支上 `type=message` 且 `message.role=system` 的工具变更。恢复时的助手消息、工具结果、压缩摘要即使带同名字段，也不能改变工具集合。没有系统消息时保留恢复前的活动工具；有系统消息时，即使它没有声明工具，也会重新计算集合。[恢复模型和非干扰定理](../experiments/security-catalog/PiRestoreTools.lean)

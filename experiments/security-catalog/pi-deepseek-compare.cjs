@@ -15,8 +15,9 @@ const registry=ai("src/models"), adapter=ai("src/api/openai-completions");
 const identity=get(ai("src/utils/identity"),["mergeClientIdentity","getClientVersion","runtimeDescription","formatUserAgent",
   "matchesHost","OPENCODE_HOST","isOpenCode","getOpenCodeSessionHeaders","getAttributionHeaders","getIdentityHeaders"],{PI_AI_VERSION:"fixture"});
 const signals=get(ai("src/utils/abort"),["abortReason","operationSignal","raceWithAbortSignal"]);
-class ModelsError extends Error {}
-const resolver=get(ai("src/auth/resolve"),["resolveProviderAuth","resolveProviderAuthWithSignal","resolveApiKey","readCredential"],{...signals,ModelsError});
+const {ModelsError}=get(ai("src/utils/models-error"),["ModelsError","withCauseDetail"],
+  get(ai("src/utils/diagnostics"),["formatThrownValue"]));
+const resolver=get(ai("src/auth/resolve"),["resolveProviderAuth","resolveProviderAuthWithSignal","overlayEnvAuthContext","resolveApiKey","readCredential"],{...signals,ModelsError});
 const methods=["getAuth","getProvider","requireProvider"].map(name=>only(registry,n=>ts.isMethodDeclaration(n)&&n.name.getText()===name&&n.body).getText());
 const Models=load("class Models {"+methods.join("\n")+"}","Models",{...signals,...resolver,...identity,ModelsError,...get(registry,["mergeHeaders"])});
 const core=name=>file("coding-agent/src/core/"+name+".ts");
@@ -180,16 +181,19 @@ async function run(){
       }
     }
   }
+  await require("./pi-request-key-compare.cjs")({compiler,root,out,Models,provider,prepare,dispatch});
   const runtimeStore=await require("./pi-overlay-compare.cjs")({compiler,root,out,provider,attempt,signals});
   console.log("Pi DeepSeek SDK trace observations:",checks.write());
   const storedKey=async key=>({read:async id=>{assert.equal(id,"deepseek");return {type:"api_key",key};}});
-  for(const [name,credentialStore] of [["PiRedirectObservations",storedKey],["PiOverlayRedirectObservations",runtimeStore]]) {
+  const forbiddenRead=async()=>({read:async()=>{throw Error("request key unexpectedly consulted the store");}});
+  for(const [name,credentialStore,explicit] of [["PiRedirectObservations",storedKey,false],
+    ["PiOverlayRedirectObservations",runtimeStore,false],["PiRequestKeyRedirectObservations",forbiddenRead,true]]) {
     await require("./pi-redirect-compare.cjs")({compiler,root,out,name,runSdk:async (maxRetries,key)=>{
       const model=provider.getModels()[0];
       const manager=Object.assign(new Models(),{providers:new Map([[provider.id,provider]]),
         credentials:await credentialStore(key),
         authContext:{env:async()=>{throw Error("unexpected ambient lookup");}}});
-      const {model:requestModel,options:requestOptions}=await prepare(manager,model,{maxRetries,maxRetryDelayMs:100});
+      const {model:requestModel,options:requestOptions}=await prepare(manager,model,{...(explicit?{apiKey:key}:{}),maxRetries,maxRetryDelayMs:100});
       return dispatch(requestModel,{messages:[{role:"user",content:"public redirect fixture"}]},requestOptions);
     }});
   }

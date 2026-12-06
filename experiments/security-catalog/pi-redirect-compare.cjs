@@ -66,7 +66,10 @@ module.exports=async function redirects({compiler,root,out,name="PiRedirectObser
       checks.observe("(("+terms.join(" ++ ")+").map fields).toArray",seen);
       checks.observe("(("+terms.join(" ++ ")+").filter (fun h => h.auth.isSome)).length",
         seen.filter(row=>row[5]!=="<absent>").length);
-      return seen.map(([scheme,host,port,path,verb,,body])=>[scheme,host,port,path,verb,body]);
+      const external=seen.filter(([scheme,host,port])=>scheme!==start.protocol || host!==start.hostname || port!==start.port);
+      if(name==="PiRequestKeyRedirectObservations")
+        checks.observe("(("+terms.join(" ++ ")+").filter (fun h => h.target.origin != api.origin) |>.map fields).toArray",external);
+      return {public:seen.map(([scheme,host,port,path,verb,,body])=>[scheme,host,port,path,verb,body]),external};
     } finally {u.setGlobalDispatcher(installed);await mock.close();}
   }
   async function exercise(chains) {

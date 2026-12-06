@@ -1737,3 +1737,9 @@ CLI 读取非空的 `parsed.apiKey` 与所选模型。没有模型时生成诊�
 `last_committed_write` 从历史中定位某提供者最后一次生效的变更。`foreign_op_ignored` 根据调用指定的提供者排除无关操作。`other_providers_preserve_fetch` 比较其他提供者可以完全不同的两段历史。`cli_key_to_fetch` 将 CLI 的一次设置、读时历史和默认 DeepSeek SDK、Fetch 的既有定理串起来。结论允许读之前对其他提供者任意操作；读到凭据后的重试和跳转沿用该请求取得的值。模型以相关回调实际进入、修改和读取的顺序为输入，公开请求体、目录选择、外部返回和重试条件固定。
 
 差分执行固定源码中的 CLI 分支、ModelRuntime 队列、运行时凭据及请求准备器。16 段历史分别配四种备存结果，检查备存读取、实际授权材料和 SDK 构造的请求。取消排队任务、暂挂的备存读取以及等待删除期间重新设置密钥另行交错对照。重定向检查分别从备存和 CLI 运行时密钥开始，使用禁止外网的原版 Fetch 和 SDK。[凭据与交错对照](pi-overlay-compare.cjs) · [首次发送与重试](pi-deepseek-compare.cjs) · [重定向](pi-redirect-compare.cjs)
+
+### Pi 单次请求的认证选项（D1、D2）
+
+`resolveProviderAuthWithSignal` 在请求带有 API key 时直接调用提供者解析器。内置 DeepSeek 解析器接受非空凭据；只有需要环境值时才读取 `DEEPSEEK_API_KEY`。请求环境中的空串会回落到宿主环境。随后 `prepareRequest` 优先取请求中的已定义值，包括空串。没有独立认证头时，适配器要求最终 key 非空。`empty_explicit_never_sent` 证明了从这些不同判断得到的实际发送结果。`inherited_requests` 把未传请求级 key 的路径归约到已有的运行时凭据和 SDK 重试模型。`external_hops_independent` 比较两次成功构造请求后其他源的完整已建模观察，保留 Authorization 字段。[源码投影](pi-request-key-source.cjs) · [组合定理](PiRequestKey.lean)
+
+148 组输入对照是否进入凭据服务、是否读过备存、是否访问宿主环境、解析结果、交给适配器的 key 及发送序列。覆盖请求级 key 缺失、显式空串、非空、空白和不能编码为 HTTP 头的值，搭配运行时覆盖、备存类型错误、读失败和两级环境值。另以显式请求 key 重跑原版 SDK 和禁止外网的 Fetch 重定向对照，单独读取其他源实际收到的字段。请求体中的公开参数、目录、调度和外部响应固定，未建模的自定义认证头、地址及扩展回调不在该定理的量化范围内。[凭据与发送对照](pi-request-key-compare.cjs) · [重定向对照](pi-redirect-compare.cjs)

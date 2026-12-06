@@ -186,12 +186,81 @@ theorem first_grant_iff (attempt : Nat → Attempt) (ids : List Nat) :
         cases eq
         exact .inr ⟨prior _ (by simp),rest,id,post,rfl,fun k m => prior k (by simp [m]),yes⟩
 
-def prepare (ops : List Action) (hasFilter : Bool) (accepts : Nat → Bool) (attempt : Nat → Attempt)
+/-- True when the built-in registration handler is selected by the context filter
+    and its branch takes ownership of this name. -/
+def diverts (selected : Bool) (name : String) (globalHook : Bool) :=
+  selected && stockDiverts name globalHook
+
+theorem host_falls_through (name : String) (member : name ∈ hostNames) (selected globalHook : Bool) :
+    diverts selected name globalHook = false := by
+  have absent : "internal/update" ∉ hostNames := by decide
+  have diff : name ≠ "internal/update" := fun eq => absent (eq ▸ member)
+  simp [diverts,stockDiverts,diff]
+
+/-- Neither a Host table mount nor an arbitrary browser event name can
+    install another interceptor using these two dynamic subscriptions. -/
+theorem dynamic_interceptor_separation (draw name : String) :
+    "internal/listener" ∉ hostNames ∧ subscriptionPrivateKey draw name ≠ "internal/listener" := by
+  constructor
+  · decide
+  · intro eq
+    have size := congrArg String.length eq
+    simp only [subscriptionPrivateKey,String.length_append] at size
+    have prefixLength : "internal/api-gateway/remote-event/".length = 34 := by decide
+    have target : "internal/listener".length = 17 := by decide
+    rw [prefixLength,target] at size
+    omega
+
+/-- For a reached registration the selected built-in listener may redirect it
+    to fiber-local storage. Removing a callback does not run the interceptor. -/
+def registrationStep (s : Registry) (entry : Change × Bool) : Registry :=
+  match entry.1 with
+  | .add name _ globalHook _ =>
+    if diverts entry.2 name globalHook then s else step s entry.1
+  | .remove .. => step s entry.1
+
+theorem registration_step_preserves_approval (s : Registry) (op : Change) (selected : Bool) :
+    registrationStep s (op,selected) = step s op := by
+  cases op with
+  | remove => rfl
+  | add name ctx g p =>
+    by_cases eq : name = ask
+    · subst name; simp [registrationStep,diverts,stockDiverts,ask]
+    · simp [registrationStep,step,eq]
+
+def registrationHistory (s : Registry) (entries : List (Change × Bool)) :=
+  entries.foldl registrationStep s
+
+theorem registration_history_preserves_approval (s : Registry) (entries : List (Change × Bool)) :
+    registrationHistory s entries = replay s (entries.map Prod.fst) := by
+  induction entries generalizing s with
+  | nil => rfl
+  | cons entry rest ih =>
+    obtain ⟨op,selected⟩ := entry
+    change registrationHistory (registrationStep s (op,selected)) rest = replay (step s op) _
+    rw [registration_step_preserves_approval,ih]
+
+def prepareOn (s : Registry) (hasFilter : Bool) (accepts : Nat → Bool) (attempt : Nat → Attempt)
     (ticks : List Tick) (c : Checks) (log middle : List Lean.Json) (q : ApprovalLog.Ask) (ta td : Lean.Json) :=
-  let ids := snapshot (registry empty ops) hasFilter accepts
+  let ids := snapshot s hasFilter accepts
   let events := ticks.filterMap (event (answer attempt ids))
   let rows := ApprovalRace.publish log middle q ta td c.turn c.asked c.decided (ApprovalRace.decide true c.early c.policy events)
   (rows.1,ApprovalRace.dispatch c.service c.agent rows.2 c.guardDenied c.caller c.late)
+
+def prepare (ops : List Action) (hasFilter : Bool) (accepts : Nat → Bool) (attempt : Nat → Attempt)
+    (ticks : List Tick) (c : Checks) (log middle : List Lean.Json) (q : ApprovalLog.Ask) (ta td : Lean.Json) :=
+  prepareOn (registry empty ops) hasFilter accepts attempt ticks c log middle q ta td
+
+/-- The previous dispatch, completion, and audit theorems apply unchanged to
+    any choices made by the filter for the built-in registration listener. -/
+theorem registered_prepare (ops : List Action) (entries : List (Change × Bool))
+    (reached : entries.map Prod.fst = ops.flatMap changes)
+    (hasFilter : Bool) (accepts : Nat → Bool) (attempt : Nat → Attempt)
+    (ticks : List Tick) (c : Checks) (log middle : List Lean.Json) (q : ApprovalLog.Ask) (ta td : Lean.Json) :
+    prepareOn (registrationHistory empty entries) hasFilter accepts attempt ticks c log middle q ta td =
+    prepare ops hasFilter accepts attempt ticks c log middle q ta td := by
+  rw [registration_history_preserves_approval,reached]
+  rfl
 
 def visited (attempt : Nat → Attempt) : List Nat → List Nat
   | [] => []
@@ -257,5 +326,19 @@ theorem stock_dispatch_iff (ops : List Action) (hasFilter : Bool) (accepts : Nat
     have source := (first_grant_iff attempt ids).mpr winner
     apply gate.mpr
     simpa only [events,source,timelyGrant] using checks
+
+/-- Source registrations including Cordis's built-in interceptor, all the way
+    to the decision to dispatch the tool. -/
+theorem registered_dispatch_iff (ops : List Action) (entries : List (Change × Bool))
+    (reached : entries.map Prod.fst = ops.flatMap changes)
+    (hasFilter : Bool) (accepts : Nat → Bool) (attempt : Nat → Attempt) (ticks : List Tick)
+    (c : Checks) (log middle : List Lean.Json) (q : ApprovalLog.Ask) (ta td : Lean.Json) :
+    (prepareOn (registrationHistory empty entries) hasFilter accepts attempt ticks c log middle q ta td).2 = true ↔
+    (∃ pre id post, snapshot (registrationHistory empty entries) hasFilter accepts = pre ++ id :: post ∧
+      (∀ k ∈ pre, (attempt k).source = .next) ∧ claimed (attempt id)) ∧
+    c.service = true ∧ c.agent = true ∧ c.turn = true ∧ c.asked = true ∧ c.decided = true ∧
+    c.guardDenied = false ∧ c.late = false ∧ c.early = false ∧ c.policy ≠ "never" ∧ timelyGrant ticks := by
+  rw [registered_prepare ops entries reached,registration_history_preserves_approval,reached]
+  exact stock_dispatch_iff ops hasFilter accepts attempt ticks c log middle q ta td
 
 end HarnessSecurity.ApprovalSources

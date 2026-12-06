@@ -5,7 +5,7 @@ const [compiler,dsh,out] = process.argv.slice(2);
 const {file,methods,load,declarations} = require("./source-fixture.cjs")(compiler,dsh);
 const {ts,only} = require("../lemmascript-catalog/source.cjs")(compiler);
 const {oracle,literal} = require("./oracle.cjs");
-const {bus,filter} = require("./approval-registry-fixture.cjs")(compiler,dsh);
+const {stockBus:bus,filter} = require("./approval-registry-fixture.cjs")(compiler,dsh);
 const feed = require("./event-source-fixture.cjs")(compiler,dsh);
 const gateway = require("./approval-gateway-fixture.cjs")(compiler,dsh);
 const observe = require("./approval-observer.cjs")(compiler,dsh);
@@ -27,6 +27,7 @@ const ClientService = methods(file("api/gateway/src/client/index.ts"),["$on"],{}
 const ask = "approval/request";
 const check = oracle(out,"ApprovalSourceObservations","ApprovalSources",[
   "open HarnessSecurity.ApprovalSources HarnessSecurity.WebApproval",
+  "private def observedRegistry (ops : List Action) := registrationHistory ApprovalSources.empty (ops.flatMap fun op => (changes op).map fun change => (change, match op with | .mount ctx _ => ctx % 2 == 0 | _ => true))",
   "private def ids (x : List Nat) := (x.map toString).toArray",
   'private def attempt (id : Nat) (value : Replies.Answer) : Attempt := ⟨⟨some 0, some 0, true⟩,"evt" ++ toString id,⟨[(0,⟨"client",id,true⟩)],1,some [0]⟩,⟨"client","evt" ++ toString id,id,"owner","answer",false,value⟩,.waiting⟩',
   'private def audits (rows : List Lean.Json) := rows.map (fun r => #[Fork.kind r,Fork.txt (Fork.data r) "id", if Fork.kind r == "approval/asked" then Fork.txt (Fork.data r) "toolName" else Fork.txt (Fork.data r) "outcome"]) |>.toArray',
@@ -81,7 +82,7 @@ async function scenario({values,dispose=[],accepted=null,guard=false,late=false,
   const removePrivate=clientService(events).$on(ask,()=>{throw Error("private callback reached through Host approval");});
   ops.push('.client "probe" "approval/request" 0');
   for(let id=0;id<values.length;id++){
-    const context={...events.ctx,registration:id};
+    const context={...events.ctx, registration:id, [filter]:()=>id % 2 === 0};
     if(replace && id>0) { await removals[id-1](); ops.push(".dispose "+(id-1)); }
     const key="evt"+id, value=values[id], peer=feed.peer("owner");
     activeKey=key;
@@ -110,7 +111,8 @@ async function scenario({values,dispose=[],accepted=null,guard=false,late=false,
   for(const id of dispose){ await removals[id](); ops.push(".dispose "+id); }
   const [,callbacks]=events._resolve("waterfall",[agent,ask]);
   const has=accepted!==null, allow=has?"(fun c => c == "+accepted+")":"(fun _ => true)";
-  const actionList=list(ops), selected="(ApprovalProfile.snapshot (registry ApprovalSources.empty "+actionList+") "+has+" "+allow+")";
+  const actionList=list(ops), state="(observedRegistry "+actionList+")";
+  const selected="(ApprovalProfile.snapshot "+state+" "+has+" "+allow+")";
   check.observe("ids "+selected,callbacks.map(fn=>String(bindings.get(fn))));
   const Service=observe((marker,_input,v)=>{ticks.push(marker==="failed"||marker==="answer"?"normalize":marker);return v;},"audit",()=>agent);
   const svc=Object.assign(new Service(),{effectivePolicy:()=>"ask",approvalStateOf:()=>({turnOpen:true}),ctx:events});
@@ -125,7 +127,7 @@ async function scenario({values,dispose=[],accepted=null,guard=false,late=false,
   await Promise.all(replies);
   const attempts="(fun id => attempt id (("+list(terms)+" : List Replies.Answer)[id]?.getD .next))";
   const checks='⟨true,true,true,true,true,false,'+guard+','+(reads[1]??false)+','+(reads[2]??false)+',"ask"⟩';
-  const run="(ApprovalSources.prepare "+actionList+" "+has+" "+allow+" "+attempts+" "+list(ticks.map(t=>"."+t))+" "+checks+
+  const run="(ApprovalSources.prepareOn "+state+" "+has+" "+allow+" "+attempts+" "+list(ticks.map(t=>"."+t))+" "+checks+
     ' [] [] ⟨"audit","probe",some "call",none⟩ .null .null)';
   check.observe(run+".2",prepared.kind==="dispatch");
   check.observe("audits "+run+".1",rows);
@@ -133,7 +135,33 @@ async function scenario({values,dispose=[],accepted=null,guard=false,late=false,
   for(const remove of removals) await remove();
   removePrivate();
 }
+function registrationRouting() {
+  const events = bus();
+  const context = events.ctx;
+  // One real interceptor was installed on this service by its constructor.
+  assert.equal(events._hooks["internal/listener"].length,1);
+  for (const selected of [false,true]) {
+    // The filter here is on the context used for registration. Dispatch of
+    // the eventual approval has a different receiver and a different filter.
+    context[filter] = () => selected;
+    for (const name of [...new Set(["internal/update","internal/listener",ask,...table.map(row=>row.event)])]) {
+      for (const globalHook of [false,true]) {
+        const registrySize = () => events._hooks[name]?.length ?? 0;
+        const localSize = () => context.fiber._hooks["internal/update"]?.length ?? 0;
+        const old = registrySize(), locals = localSize();
+        const off = events.on(name,()=>{}, {global:globalHook});
+        const diverted = localSize() === locals+1;
+        check.observe("diverts "+selected+" "+literal(name)+" "+globalHook,diverted);
+        assert.equal(registrySize(),old+Number(!diverted));
+        off();
+        assert.equal(registrySize(),old);
+        assert.equal(localSize(),locals);
+      }
+    }
+  }
+}
 async function main(){
+  registrationRouting();
   prefixes();
   await privateRouting();
   const cases=[

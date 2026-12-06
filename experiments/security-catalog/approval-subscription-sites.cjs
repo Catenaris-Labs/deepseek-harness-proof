@@ -23,6 +23,7 @@ const indirect = {
 };
 module.exports = function subscriptionSites(ts, root) {
   const plain = new Set(), dynamic = new Map(), named = new Map(), indirectReferences = [];
+  const listenerSites = [];
   let files = 0, calls = 0;
   function strip(n) {
     while (n && (ts.isAsExpression(n) || ts.isParenthesizedExpression(n) || ts.isTypeAssertionExpression(n) ||
@@ -58,6 +59,7 @@ module.exports = function subscriptionSites(ts, root) {
           if (arg && ts.isStringLiteralLike(arg)) {
             // Profile selection accounts for these complete packages. Client
             // $on uses the private key builder even for a literal event name.
+            if (arg.text === "internal/listener") listenerSites.push(rel + ":" + expr.getText());
             const pathClass = rel.startsWith("packages/sdk/server/") ? "sdk" :
               rel.startsWith("packages/acp/acp/") ? "acp" : key === "$on" ? "client" : "ordinary";
             if (pathClass === "ordinary") plain.add(arg.text);
@@ -87,6 +89,7 @@ module.exports = function subscriptionSites(ts, root) {
     "packages/acp/acp/src/index.ts":"acp","packages/client/ui-approval/src/client/index.ts":"client",
     "packages/sdk/server/src/server.ts":"sdk",
   });
+  assert.deepEqual(listenerSites, ["vendor/cordis/src/events.ts:this.on"]);
   const synthetic = "packages/experimental/webworker-runtime/src/transport/synthetic-http.ts:res.once = res.on";
   assert.deepEqual(indirectReferences.sort(), [
     "packages/experimental/claude-code-mods/src/module.ts:{ on, hooks } = createOn(mod)",synthetic,synthetic,

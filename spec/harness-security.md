@@ -82,6 +82,8 @@ DSH 的 Web 转发监听器允许客户端选择 `next`。只要还有其他已�
 
 对默认 Web 配置中已覆盖的普通订阅路径，现在可以去掉“后续审批回调均已注销或被过滤”这一假设。Host 在转发表第二项注册公开审批监听器，浏览器对同名事件的订阅使用独立的网关私有键。从空表开始，即使经历部分挂载、注销和重新挂载，成功派发仍能追溯到具体的有效注册、该请求的 owner 连接和同一审批 ID 的审计记录。适用范围由固定源码的订阅站点检查和注册模型共同限定。任意插件反射、绕过注册 API 直接写表等行为仍需要独立依据。[审批来源定理](../experiments/security-catalog/ApprovalSources.lean) · [覆盖范围与差分](../experiments/security-catalog/README.md#默认-web-配置的审批答复来自哪一次挂载)
 
+Cordis 注册时还会先询问内置的 `internal/listener`。固定版本的这个监听器只接管非全局的 `internal/update`，对 Host 转发表内的每个事件都走普通注册路径。把这一步加入模型后，已覆盖注册序列的工具派发充要条件仍然成立，包括作用域筛选有时跳过该监听器的情形。差分使用实际事件服务构造函数安装内置监听器，并检查注册前后公共表与 fiber 本地表的内容数量。[内置注册监听器与审批派发](../experiments/security-catalog/ApprovalSources.lean)
+
 ### Pi 在发送前修改请求正文的扩展回调（P1、D2）
 
 固定版本的 OpenAI Responses 路径在构造请求正文后调用 `before_provider_request`。没有监听器时，SDK 收到原来的正文，之前证明的工具字段及其取值仍然成立。有监听器时，Pi 在创建上下文后复制当时的处理器列表，按列表顺序传递正文。返回 `undefined` 会保留当前引用，返回 `null` 会替换该引用。处理器抛错前对正文的原地修改仍然有效。要把某个字段的安全性质传到 SDK，需要证明快照内每一步都保持它，包括错误处理对正文的影响。[回调定理](../experiments/security-catalog/PiPayloadHook.lean)

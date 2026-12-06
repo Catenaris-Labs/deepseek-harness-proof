@@ -71,8 +71,46 @@ module.exports = function extract({ts, dshRoot, dsh, source, decl, only}) {
   const once = only(core,n=>ts.isMethodDeclaration(n)&&n.name.getText()==="once");
   const onceOn = only(once,n=>ts.isCallExpression(n)&&n.expression.getText()==="this.on");
   assert.equal(onceOn.arguments[0].getText(),once.parameters[0].name.getText());
+  // The constructor installs a special handler for registrations. Translate its
+  // condition only after checking both the diversion and the fall-through.
+  const constructor = only(core, ts.isConstructorDeclaration);
+  const install = only(constructor,n => ts.isCallExpression(n) && n.expression.getText() === "this.on" &&
+    n.arguments[0]?.text === "internal/listener");
+  assert.equal(install.arguments.length,2);
+  const handler = install.arguments[1];
+  assert.ok(ts.isFunctionExpression(handler));
+  assert.deepEqual(handler.parameters.map(p=>p.name.getText()),["this","name","listener","options"]);
+  assert.equal(handler.body.statements.length,1);
+  const branch = handler.body.statements[0];
+  assert.ok(ts.isIfStatement(branch) && !branch.elseStatement);
+  const guard = branch.expression;
+  assert.ok(ts.isBinaryExpression(guard) && guard.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken);
+  const nameTest = guard.left;
+  assert.ok(ts.isBinaryExpression(nameTest) && nameTest.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken &&
+    nameTest.left.getText() === "name" && ts.isStringLiteral(nameTest.right));
+  assert.equal(compact(guard.right),"!options.global");
+  assert.deepEqual(branch.thenStatement.statements.map(compact),[
+    "consthooks=this.fiber._hooks['internal/update']??=newDisposableList()",
+    "constmethod=options.prepend?'unshift':'push'",
+    "returnthis.fiber.effect(()=>hooks[method](listener),'ctx.on(\"internal/update\")')",
+  ]);
+  const bail = decl(core,"bail");
+  assert.deepEqual(bail.body.statements.map(compact),[
+    "const[thisArg,callbacks]=this._resolve('bail',args)",
+    "for(constcallbackofcallbacks){constresult=Reflect.apply(callback,thisArg,args)if(isBailed(result))returnresult}",
+  ]);
+  assert.equal(compact(decl(core,"isBailed").body.statements[0]),"returnvalue!==null&&value!==false&&value!==undefined");
+  const on = decl(core,"on");
+  assert.deepEqual(on.body.statements.slice(-4).map(compact),[
+    "constresult=this.bail(this.ctx,'internal/listener',name,listener,options)",
+    "if(result)returnresult",
+    "constlabel=`ctx.on(${typeofname==='string'?JSON.stringify(name):name.toString()})`",
+    "returnthis.register(label,name,listener,options)",
+  ]);
   const q = JSON.stringify;
-  return "function subscriptionPrivateKey(draw: string, event: string): string { return "+
+  return "function stockDiverts(name: string, globalHook: boolean): boolean { return name === "+
+    q(nameTest.right.text)+" && !globalHook; }\n"+
+    "function subscriptionPrivateKey(draw: string, event: string): string { return "+
     q(prefix.head.text)+" + draw + "+q(prefix.templateSpans[0].literal.text)+" + event; }\n"+
     "function subscriptionLiteralNames(): string[] { return "+q(inventory.plain)+"; }\n";
 };

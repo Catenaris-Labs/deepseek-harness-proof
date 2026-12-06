@@ -1757,3 +1757,11 @@ CLI 读取非空的 `parsed.apiKey` 与所选模型。没有模型时生成诊�
 源码投影读取 Pi 的 provider 名称检查、可识别的认证头、三个必需的环境字段，以及锁定 SDK 的 POST 方法、路径、grant type 和 JWT 长度上限。LemmaScript 翻译分支谓词。Lean 补充环境查找、UTF-8 解码后字符串的 trim、UTF-16 长度、JSON 正文字段顺序、SDK 对 Authorization 的覆盖及 Fetch 重定向语义。文件读数和已接受的重定向位置是宿主输入。配置以 Pi 准备好的请求参数为起点，调用者提供自定义 client 的路径另计。[源码投影](pi-federation-source.cjs) · [证明](PiFederation.lean)
 
 差分使用固定 Pi 方法构造真实 SDK 客户端，在临时目录读取合成身份文件。进程内 Fetch 返回测试令牌，逐项比较配置、首次 POST 的目的地与实际 JSON 正文，以及 Messages 请求的授权头。17 组场景包含文件缺失、只有空白的文件、环境分层、三种认证头、已有 API key、空白或 null 头及含非 BMP 字符的长度边界。长正文两例比较接收与拒绝并核对发送断言；较短输入逐字比较序列化正文。测试不访问真实凭据或服务。[源码差分](pi-federation-compare.cjs)
+
+### Pi Anthropic 联邦客户端复用与访问令牌刷新（D1、D3）
+
+`key_eq_iff` 证明 Pi 对基本 URL 和固定形状联邦配置执行 JSON.stringify 后，比较相等恰好意味着基本 URL 和所有配置字段相等。对 Unicode 标量字符串，编码中的结束引号与任意输入字符的编码可区分，两个连续 JSON 字符串的边界不能互相吞并。字段顺序来自固定源码，可选属性值 undefined 被省略。`retained_iff` 把这个条件推广到任意长的客户端构造历史，Fetch 的函数对象用身份编号表示。结论从成功构造并持有客户端的调用开始。[字符串边界](JsonStringBoundary.lean) · [缓存键和构造历史](FederationClient.lean)
+
+SDK 允许多次调用等待同一刷新。非强制请求可以加入未完成的 Promise，显式失效后的首次读取强制发起刷新。后台刷新失败时，错误回调记录的时间用于下一次退避判断。模型把读到的剩余时间及距上次错误的时间作为输入；对有限的 JavaScript 剩余秒数取上整后，与 30 和 120 的严格比较保持一致。模型分别记录仍在运行的刷新和当前可加入的 Promise，以保留源码的回调完成顺序。成功回调可以写缓存，失败回调保留已有值；两者都会清空当前 pending 槽。[缓存返回与实例隔离](FederationTokenCache.lean)
+
+离线对照使用锁定的 Pi 客户端和 SDK 缓存，在本地 Fetch 捕获真实身份交换与 Messages 请求。覆盖保持配置、更换文件或工作区、替换 Fetch 函数、配置切回、旧客户端继续使用、同路径轮换文件内容。另一组测试控制 SDK 的时钟与 Promise 完成时刻，逐步核对立即返回或等待、实际发起的刷新、缓存内容、强制标志和等待句柄，并逐项比较等待方在对应 Promise 结算前后的返回值。174 项差分同时核对成功、失败、仍在等待和当前缓存这几种情况。已证明等待结果来自该 Promise 的第一次有效结算。[源码提取](pi-federation-cache-source.cjs) · [调度与文件差分](pi-federation-cache-compare.cjs)

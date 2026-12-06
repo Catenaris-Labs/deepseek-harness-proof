@@ -10,7 +10,6 @@ const { file, load, declarations } = require("./source-fixture.cjs")(
 );
 const { oracle, literal } = require("./oracle.cjs");
 const sdk = require("./pi-transport-dependency.cjs")(pi, "@anthropic-ai/sdk");
-const { Anthropic } = require(path.join(sdk, "client.js"));
 const api = file("ai/src/api/anthropic-messages.ts");
 const code = (tree, names) => declarations(tree, names);
 const keys = [
@@ -27,23 +26,10 @@ const constants = load(
   ),
   "({" + keys.map((k) => k + "_ENV").join(",") + "})",
 );
-const { decl } = require("../lemmascript-catalog/source.cjs")(compiler);
-const cacheDecl = decl(api, "federationClient").parent.parent.getText();
-const makeClient = load(
-  cacheDecl +
-    "\n" +
-    code(api, [
-      "PiAnthropic",
-      "mergeHeaders",
-      "isOAuthToken",
-      "createClient",
-      "getAnthropicCompat",
-    ]),
-  "createClient",
-  {
-    Anthropic,
-    getIdentityHeaders: () => ({}),
-  },
+const makeClient = require("./pi-federation-client-fixture.cjs")(
+  compiler,
+  pi,
+  sdk,
 );
 const checks = oracle(out, "PiFederationObservations", "PiFederation", [
   "open PiFederation",

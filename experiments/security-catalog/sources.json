@@ -84,6 +84,8 @@
   "dsh:packages/client/ui-trajectory/src/client/TrajectoryTable.tsx": "d00e272310c0a3e93b36609f95903ea010c643e602f1ba8baecc164b63f4afcc",
   "dsh:packages/client/ui-trajectory/src/client/TrajectoryView.tsx": "28c5101420fb52243c779f6e4db6194af337d89deeb914006ce7038322b8ff5d",
   "dsh:packages/client/ui-trajectory/src/client/layout.ts": "59712c5a03f40498d84beb60a8f272a4d087c8094539809c146ad2491e8d9c3e",
+  "dsh:packages/client/ui-trajectory/src/client/trajectory-assistant-definition.ts": "aaf935e0a998376c9b139d379711e51564140bad26eb7d1d243ad0131c251556",
+  "dsh:packages/client/ui-trajectory/src/client/trajectory-event-projection.ts": "d38fa4fd56ae078c4d13fdde5f12ddb3ae93e717cd8da039f4f76f3f890ffa69",
   "dsh:packages/client/ui-trajectory/src/client/trajectory-record.ts": "99be6143d7c18725a3d699c343beaeba7b4e06d7d8b468a2ebf91ceeddbeb1af",
   "dsh:packages/client/ui-trajectory/src/client/trajectory-snapshot-builder.ts": "8ce1db4f34542be76c1e78b0fb95705ecef14b2a5105173eb332a94fd0a056c6",
   "dsh:packages/client/ui-trajectory/src/client/trajectory-tool-definition.ts": "d33cac586ff99db19d5783ab05ebebeaa4289b7fe2db547bbb60300d46508a8c",

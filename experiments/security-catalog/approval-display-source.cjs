@@ -50,6 +50,60 @@ function sources(compiler,dsh) {
     program.push("function av"+tag+"Key(kind: string, value: string): string { return kind + "+
       JSON.stringify(kind.literal.text)+" + value; }");
   }
+  const running = only(layout, n => ts.isForOfStatement(n) && n.expression.getText() === "runningCalls" &&
+    n.statement.getText().includes("seenCalls.has(call.callId)"));
+  const skip = running.statement.statements[0];
+  assert.ok(ts.isIfStatement(skip) && ts.isContinueStatement(skip.thenStatement));
+  program.push("function avSkipRunning(phase: string, seen: boolean): boolean { return " +
+    skip.expression.getText().replace("call.phase","phase").replace("seenCalls.has(call.callId)","seen") + "; }");
+  const member = (node,name) => only(node, n => ts.isPropertyAssignment(n) && n.name.getText() === name);
+  assert.equal(member(decl(running,"laidList"),"inputDetail").initializer.getText(),"call.argsRaw");
+  assert.equal(member(decl(tool,"rootCall"),"argsRaw").initializer.getText(),"match.event.data.arguments");
+  assert.equal(member(decl(batch,"start"),"arguments").initializer.getText(),"block.arguments");
+  const agent = read("core/agent-loop/src/agent.ts");
+  const projection = read("client/ui-trajectory/src/client/trajectory-event-projection.ts");
+  const assistant = read("client/ui-trajectory/src/client/trajectory-assistant-definition.ts");
+  const toolCalls = decl(agent,"toolCalls").initializer;
+  assert.equal(toolCalls.expression.getText(),"message.content.filter");
+  program.push("function avAgentTool(tag: string): boolean { return " +
+    toolCalls.arguments[0].body.getText().replace("block.type","tag") + "; }");
+  const admission = decl(agent,"invalidBatch");
+  assert.equal(admission.initializer.getText(),"duplicateToolCallError(toolCalls)");
+  const scope = admission.parent.parent.parent;
+  const append = only(scope,n => ts.isCallExpression(n) && n.expression.getText() === "this.session.append" &&
+    n.arguments[0]?.text === "assistant/message");
+  assert.ok(append.arguments[1].properties.some(p => ts.isShorthandPropertyAssignment(p) && p.name.text === "message"));
+  const limited = scope.statements.find(s => ts.isIfStatement(s) && s.expression.getText().includes("'max-tokens'"));
+  assert.equal(limited.thenStatement.getText(),"return { kind: 'max-tokens' }");
+  assert.ok(append.pos < limited.pos);
+  program.push("function avAtTokenLimit(finish: string): boolean { return " +
+    limited.expression.getText().replace("finish.kind","finish") + "; }");
+  const execute = only(scope,n => ts.isCallExpression(n) && n.expression.getText() === "this.loopCtx.tools.execute");
+  assert.equal(member(execute,"calls").initializer.getText(),"toolCalls");
+  assert.ok(toolCalls.pos < admission.pos && admission.pos < append.pos && append.pos < execute.pos);
+  const final = decl(assistant,"finalNode").body.statements.find(ts.isIfStatement);
+  assert.equal(member(final.thenStatement,"blocks").initializer.getText(),"toAssistantBlocks(event.data.message.content)");
+  const toBlock = decl(projection,"toAssistantBlock");
+  const variant = only(toBlock,n => ts.isCaseClause(n) && n.expression.text === "tool-call");
+  const fields = variant.statements[0].expression;
+  assert.equal(member(fields,"argsRaw").initializer.getText(),"block.arguments");
+  assert.equal(member(fields,"callId").initializer.getText(),"String(block.id)");
+  const expand = decl(layout,"expandAssistant");
+  assert.equal(member(expand,"inputDetail").initializer.getText(),"block.argsRaw");
+  const skipOther = only(expand,n => ts.isIfStatement(n) && ts.isContinueStatement(n.thenStatement));
+  program.push("function avAssistantSkip(kind: string): boolean { return " +
+    skipOther.expression.getText().replace("block.kind","kind") + "; }");
+  const nativeEdit = read("fs/tool-fs/src/edit.ts");
+  const sandbox = read("fs/tool-fs/src/sandbox.ts");
+  const params = member(decl(nativeEdit,"applyEditTool"),"parameters").initializer;
+  assert.deepEqual(params.properties.filter(ts.isPropertyAssignment).map(p => p.name.text),
+    ["file_path","old_string","new_string","replace_all"]);
+  assert.deepEqual(decl(sandbox,"schemaFields").body.statements[0].expression.properties.map(p => p.name.text),
+    ["sandbox_permissions","justification"]);
+  const pipe = read("core/tools/src/pipeline.ts");
+  assert.equal(decl(decl(pipe,"createExecution"),"detached").initializer.getText(),"snapshotJsonValue(exec.arguments)");
+  assert.ok(decl(pipe,"createExecution").getText().includes("arguments: deepFreeze(detached)"));
+  read("util/values/src/index.ts");
   const toolDir = "client/ui-tool/src/client/tool/";
   const row = read(toolDir + "components/ToolRow.tsx");
   const fileRow = read(toolDir + "toolviews/file-mutation-row.tsx");
@@ -87,7 +141,7 @@ function sources(compiler,dsh) {
   assert.ok(decl(table,"openRecordSummary").getText().includes("setSelectedRecordId(trajectoryRecordId(target.cell))"));
   const start=decl(batch,"startCall").getText();
   assert.match(start,/settlement.start\(call.block\)[\s\S]*await pipeline.prepare\(call.exec\)/);
-  const loaded = {row,fileRow,callTree,diff,rawCall,model,tree,chatTool,chat,panel,card,pending,listener,table,layout,record,tool,batch};
+  const loaded = {assistant,projection,agent,row,fileRow,callTree,diff,rawCall,model,tree,chatTool,chat,panel,card,pending,listener,table,layout,record,tool,batch};
   return {ts,only,decl,fingerprint,read,program,loaded,focus,select};
 }
 module.exports=sources;

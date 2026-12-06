@@ -1506,3 +1506,11 @@ LemmaScript 翻译父进程结算条件、计数和句柄选择，Lean 补写两
 Linux 原生 scope 的成功证据包含顶层退出和同一次范围观察取得的 systemd 停止读数。首次等待超时，升级信号之后仍等待原来的观察。首次观察本身报错时，再次观察成功仍保留首次错误。回退路径要求关闭 shell 前后两次清理都没有观察到存活的后代。追踪后代时，采用新进程身份需要在当次进程树中核对启动时捕获的根 PID 和启动标识。Windows 回退可以根据已捕获根身份的存活读数确认 shell 消失，补发空退出结果前还要复查。定理以系统实际返回的进程快照为输入。
 
 浏览器消费完输出并取得直接结果后发布退出状态。读流或直接结果报错会发布失败状态。浏览器关闭还要等控制器释放和屏幕等资源清理完成。差分执行固定源码中的服务、终端句柄、Linux scope 观察、浏览器和保留管理器。默认检查包含 24 组受管调度、8 组回退调度，以及身份、失败重试和页面关闭历史，共 91 项 Lean 对照。Linux 管理器响应、Windows 进程读数和时序由测试提供。本机 macOS 可把 `DSH_MAC_NODE_PTY_ROOT` 指向按上游锁文件解包并应用上游补丁的 `node-pty@1.2.0-beta.15` 包目录，追加真实 PTY、真实进程身份和退出码的对照，共 93 项。LemmaScript 翻译从固定 AST 提取的条件，Lean 补写异步观察和释放次序。[退出与移除定理](PtyExit.lean) · [源码提取](extract-pty-exit.cjs) · [差分对照](pty-exit-compare.cjs)
+
+### Pi 的凭据检查输出（D2、O3）
+
+`pi auth check` 经过参数校验后，先按请求的 provider 或解析出的模型检查认证状态。默认纯文本输出状态，JSON 还带 provider、认证类型或失败原因。开启刷新时，检查就绪和导出凭据是两次独立的认证观察。只有命令含 `--credentials` 且首次检查就绪，才进入导出读取；第二次读取可以失败，也可以选到新值。`status_only` 证明在提供者和公开就绪结果相同时，任意替换导出读取中的秘密都保持 stdout 的 UTF-8 字节及退出码相同。该规格覆盖成功通过参数校验并写入标准输出的 check 命令，字符串取 Unicode 标量值。
+
+`--no-refresh` 使用同一个只读存储实例。对健康、已注册且支持 OAuth 的 provider，若经完整校验的 auth.json 对象在该 provider 下有 OAuth 记录，检查只依赖类型和处理器是否存在。`readonly_key_substitution` 对两份文件给出相同输出和退出码的定理，允许 access、refresh、有效期以及其他有效条目同时改变。`file_release_source` 把此模式明确输出的非空凭据追溯至该 provider 自己的 access 字段。它以 JSON.parse 已解码的自有字段及其类型为输入；运行时额外设置的 API key 不在这条文件定理的假设内。报告 ready 表示配置检查通过，对令牌在远端仍然有效没有作判断。空 access 在显式导出时得到 not_ready，纯文本模式写出一个换行，JSON 模式省略 credentials。
+
+LemmaScript 翻译固定源码的参数标志、导出条件、存储选择、记录校验条件、退出码和行结束符。Lean 补写异常分支、两次读取和 JS 输出格式，复用已有认证头与 JSON 编码模型。差分运行原始参数解析器、命令处理器、状态查询与输出逻辑，核对 240 组完整 stdout 和退出码。其中 72 组通过真实临时 auth.json、原始只读存储、运行时凭据包装和模型注册表检查方法，覆盖 UTF-8 BOM、整文件校验、替换文件后继续读缓存、空密钥和过期令牌。通用路径的提供者与模型解析结果、刷新结果和 I/O 故障由测试提供。[Lean 定理](PiCheckOutput.lean) · [源码提取](extract-pi-check-output.cjs) · [CLI 差分](pi-check-output-compare.cjs)

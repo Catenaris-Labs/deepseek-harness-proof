@@ -67,7 +67,7 @@ export PI_ROOT=/absolute/path/to/pi
 PI_AGENT_LOOP="$PI_ROOT/packages/agent/src/agent-loop.ts" ./experiments/permission-entry/check.sh
 ```
 
-[文件清单](sources.json)按完整文件 SHA-256 固定两个实现。[提取器](extract.cjs)检查相应的 TypeScript AST，投影条件、返回字段和调用位置，再交给 LemmaScript 生成 Lean 定义。[形式证明](Proofs.lean)直接引用这些定义。脚本编译生成的纯函数、方法及定理，并逐条打印具名规格的公理依赖。随后，编译产物审计从本次构建的每个生产模块读取 Lean 声明表，检查定理和公理的传递依赖。允许的基础公理为 propext、Classical.choice 和 Quot.sound。统计包含私有定理和编译器生成的辅助定理。[运行对照](compare.cjs)在内存中执行所列原函数或方法，用合成的注册表、父链、密钥和权限状态对照投影；其通过数单独报告。
+[文件清单](sources.json)按完整文件 SHA-256 固定两个实现。[提取器](extract.cjs)检查相应的 TypeScript AST，投影条件、返回字段和调用位置，再交给 LemmaScript 生成 Lean 定义。[形式证明](Proofs.lean)直接引用这些定义。脚本编译生成的纯函数、方法及定理，并逐条打印具名规格的公理依赖。随后，编译产物审计从本次构建的每个生产模块读取 Lean 声明表，检查定理和公理的传递依赖。对 LemmaScript 生成的 types 和 def 模块，还检查每个定义和不透明声明的公理依赖，包括没有独立定理的生成模块。允许的基础公理为 propext、Classical.choice 和 Quot.sound。统计包含私有定理和编译器生成的辅助定理。[运行对照](compare.cjs)在内存中执行所列原函数或方法，用合成的注册表、父链、密钥和权限状态对照投影；其通过数单独报告。
 
 循环与外部服务需要额外适配。网关的同步删除和后续查表建模为单个事件的在册状态；单次回调间的并发按 JS 事件循环的先后顺序量化。远端条件回调抽象为缺席、返回或抛错。会话索引读建模为纯查表，保留祖先链的次序。字符串预览的切片和重复按码点列表解释。源码摘要、AST 检查和运行对照只支撑这些对应关系；把 TypeScript 运行的全部行为精化到 Lean 仍是独立的证明义务。网络、文件持久化与操作系统权限也位于这一步之外。
 

@@ -1765,3 +1765,9 @@ CLI 读取非空的 `parsed.apiKey` 与所选模型。没有模型时生成诊�
 SDK 允许多次调用等待同一刷新。非强制请求可以加入未完成的 Promise，显式失效后的首次读取强制发起刷新。后台刷新失败时，错误回调记录的时间用于下一次退避判断。模型把读到的剩余时间及距上次错误的时间作为输入；对有限的 JavaScript 剩余秒数取上整后，与 30 和 120 的严格比较保持一致。模型分别记录仍在运行的刷新和当前可加入的 Promise，以保留源码的回调完成顺序。成功回调可以写缓存，失败回调保留已有值；两者都会清空当前 pending 槽。[缓存返回与实例隔离](FederationTokenCache.lean)
 
 离线对照使用锁定的 Pi 客户端和 SDK 缓存，在本地 Fetch 捕获真实身份交换与 Messages 请求。覆盖保持配置、更换文件或工作区、替换 Fetch 函数、配置切回、旧客户端继续使用、同路径轮换文件内容。另一组测试控制 SDK 的时钟与 Promise 完成时刻，逐步核对立即返回或等待、实际发起的刷新、缓存内容、强制标志和等待句柄，并逐项比较等待方在对应 Promise 结算前后的返回值。174 项差分同时核对成功、失败、仍在等待和当前缓存这几种情况。已证明等待结果来自该 Promise 的第一次有效结算。[源码提取](pi-federation-cache-source.cjs) · [调度与文件差分](pi-federation-cache-compare.cjs)
+
+### Pi 联邦 Messages 请求收到 HTTP 401 后的凭据来源
+
+`http401_retry_iff` 给出外层重试的响应头与预算条件，`attempts_bound` 限制可观察的失败前缀长度。`rejected_dispatch_origin` 从 SDK 清除缓存后的首次读取，追到强制刷新 Promise 的成功结算、Messages 实际构造的 Bearer 头和 Fetch 逐跳接收方。支持同一缓存中先前刷新的任意结算顺序。其他认证状态的事件按实例归属过滤。如果有多个共享客户端，首次读取由调度决定。`late_401_after_switch` 将旧请求的拒绝定位到实际发送方，证明发生身份切换后它无法改变新客户端在任意后续相同事件序列下的缓存。这个性质不要求身份服务每次返回不同的令牌字符串。[模型和定理](FederationRejection.lean)
+
+检查器从 Pi 的发送闭包、外层重试和锁定 SDK 抽取判断，使用 LemmaScript 生成 Lean，再执行原装发送闭包、联邦 SDK 与离线 Fetch。对照覆盖普通 401、预算耗尽、显式允许或禁止重试、交错抵达的 401 和跨源后返回原源的跳转。模型中的正常重试要求回调和等待正常完成，重定向回复已通过 Fetch 的其他准入检查。[源码投影](pi-federation-cache-source.cjs) · [运行对照](pi-federation-rejection-compare.cjs)

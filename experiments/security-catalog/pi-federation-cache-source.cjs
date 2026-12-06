@@ -110,6 +110,45 @@ project(
     ).initializer.getText(),
   },
 );
+// Pi constructs a fresh SDK request inside the outer retry loop.
+const requestOptions = pinned(decl(api, "requestOptions"),
+  "2fde52a9d42d9c2f459845b0ef33af33e7b991e60187f274327ffa578fd5501a");
+pinned(decl(api, "send"), "9dd9690b121daa31db837e9c88a416e3ddca20c1d5ce29d6c9d0aad84c09292b");
+const sdkBudget = requestOptions.initializer.properties.at(-1);
+assert.equal(sdkBudget.name.getText(), "maxRetries");
+code.push("function fcSdkBudget(): number { return " + sdkBudget.initializer.getText() + "; }");
+const retry = file("ai/src/utils/provider-retry.ts");
+pinned(decl(retry, "retryProviderRequest"), "b32322fab8c0cc827804f011e11f4d9abca503849135dba67e815a297834a4a1");
+const policy = pinned(decl(retry, "isRetryableProviderError"),
+  "9a8ce6cc95c734bcbea6cecd93e6fc74a04d840470ab8195c867d78a96c8bf7c");
+// This projection starts with an HTTP error carrying a numeric response status.
+// Absent/malformed retry headers are equivalent here (only two literals match).
+const statements = policy.body.statements;
+const statuses = statements.at(-1).expression.getText()
+  .replaceAll("error.status", "status").replace('typeof status === "number" && ', "");
+code.push("function fcHttpRetry(shouldRetry: string, status: number): boolean { " +
+  statements.slice(1, 3).map(n => n.getText()).join(" ") + " return " + statuses + "; }");
+const shouldRetry = only(clientSdk, n => ts.isMethodDeclaration(n) && n.name.getText() === "shouldRetry");
+const reactive = shouldRetry.body.statements[1];
+project("Invalidate401", "status: number, cache: boolean, used: boolean, marked: boolean",
+  reactive.expression, {"response.status":"status", "this._authState.tokenCache":"cache",
+    "flags.usedTokenCache":"used", "flags.didRefreshFor401":"marked"});
+assert.deepEqual(reactive.thenStatement.statements.map(x => x.getText()), [
+  "flags.didRefreshFor401 = true;", "this._authState.tokenCache.invalidate();", "return true;",
+]);
+const make = decl(clientSdk, "makeRequest").getText();
+assert.match(make, /if \(retriesRemaining == null\)[^}]+_requestAuthFlags\.delete\(options\)/s);
+assert.match(make, /const shouldRetry = await this.shouldRetry\(response, options\);\s*if \(retriesRemaining && shouldRetry\)/);
+assert.match(decl(clientSdk, "authHeaders").getText(),
+  /await this\._authState\.tokenCache\.getToken\(\);\s*this\._authFlags\(opts\)\.usedTokenCache = true/);
+const flags = decl(clientSdk, "_authFlags").getText();
+assert.match(flags, /flags = \{ usedTokenCache: false, didRefreshFor401: false \}/);
+const betaMessages = sdkFile("resources/beta/messages/messages");
+const post = only(betaMessages, n => ts.isCallExpression(n) &&
+  n.expression.getText() === "this._client.post" && n.arguments[0]?.text === "/v1/messages?beta=true");
+for (const [name,value] of [["Path", post.arguments[0].text], ["Verb", post.expression.name.text.toUpperCase()]]) {
+  code.push("function fcMessages" + name + "(): string { return " + JSON.stringify(value) + "; }");
+}
 fs.writeFileSync(
   path.join(out, "PiFederationCacheProgram.ts"),
   code.join("\n") + "\n",

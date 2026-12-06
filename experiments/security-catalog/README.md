@@ -1573,3 +1573,13 @@ LemmaScript 提取了命名键模板、迁移和删除分支、刷新窗口及�
 保存前，provider 重新读取该账户。已有行的 serverUrl 与连接的完整 URL 不同，就从只有本 URL 的记录开始写入。相同时保留其余状态，并替换整个 tokens 和过期时间。旧格式记录仍经过文件存储的迁移路径。保存成功后，即使其他键在最终重读前改变，只要刚写入的命名记录保持不变，提前刷新路径返回的 access_token 就等于本次响应里的值。时钟和文件快照是输入。模型计算二进制浮点毫秒时刻及 JSON 文件值，非数字 expires_in 的 JS Number 转换依赖宿主。证明起于本次交换的响应，授权端身份、发现和失败后外层重试各自需要证据。
 
 LemmaScript 从固定源码投影可选字段缺失、必填字符串、错误响应和 scope 回退条件。113 个响应场景调用原版 runFlow、HTTP 响应解析、provider 和文件存储，另有 3 条路径从连接用的 token() 入口经过真实刷新锁、refreshStoredTokens 和 authorizeMcp。独立 Fetch 替身提供合成响应，不访问网络。锁内只有 refresh_token 改变时，原版实现发出新的刷新值；access_token 已改变时，跳过交换并返回新访问令牌。共 286 项源码与 Lean 对照。[源码投影](extract-pi-mcp-refresh.cjs) · [差分验证](pi-mcp-refresh-compare.cjs)
+
+### Pi 内置 MCP 刷新被拒后的凭据清理与重试（D1、D3）
+
+令牌端点拒绝客户端时，固定版本的 authorizeMcp 根据错误码决定是否再运行一次 runFlow。提前刷新遇到 invalid_client 或 unauthorized_client，会比较第一次使用的客户端 ID 与处理错误时重读的 ID。配置指定了客户端时，两次读取都优先使用配置值。ID 不同就直接重试；ID 相同则按 client、tokens、discovery 的顺序分别清理后再试。两次 ID 都缺失也通过这个相等检查。invalid_grant 直接清理 tokens 和 tokensExpireAt。它没有比较文件里的刷新令牌和刚才提交的值，因而定理无法保证同名记录里刚换上的令牌幸存。[错误分支与定理](PiMcpRecovery.lean)
+
+三次清理各自读取记录并保存，中途保存失败只留下此前已完成的清理，本次不会重试。对每次成功保存，所有删掉与保留的字段都由清理类型和加载时有效的同 URL 记录决定；其他存储键保留保存时的值。provider 会忽略 URL 不匹配的旧行。这解释了在提前刷新路径上保留待登录的 codeVerifier、oauthState 的准确含义：清理会保留加载时该 URL 记录中的这两个字段，检查客户端 ID 与后续写回之间没有跨操作的原子比较。底层 load 仍可能迁移旧 URL 键，文件的 load 和 save 各自加锁。
+
+重试重新取得客户端、再读取令牌。如果刚清掉的命名记录直到重读取令牌时仍未变，即便别的账户已经变化，重试也无法发出旧 grant。如果同名记录在此期间又被更新，到达 token POST 时发送的是这次读取的 refresh_token。重试失败直接交回调用者。一次 authorizeMcp 最多调用两次 runFlow；发现服务或刷新服务自身的 HTTP 次数另计。结论以原装 refreshOnly 路径、类型正确的客户端与令牌字段为范围，发现和构造请求成功是发送定理的前提。
+
+差分调用固定源码的 authorizeMcp、runFlow、McpOAuthProvider 和临时文件存储。44 组场景包含配置优先、客户端更换、令牌更换、仅使用客户端元数据文档、分步清理失败、两次读取之间出现新写入和第二次端点拒绝。观测到 52 次成功清理、29 次重试，其中 12 次实际发出刷新 POST，共 324 项 Lean 对照。发现服务的返回值和 token POST 响应由本地替身提供。[源码投影](extract-pi-mcp-recovery.cjs) · [运行对照](pi-mcp-recovery-compare.cjs)

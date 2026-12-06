@@ -148,6 +148,8 @@ module.exports = async function compare({file, functions, klass, store, filename
       assert.equal(used,"later-access");
     }
   }
+  await require("./pi-mcp-recovery-compare.cjs")({file,functions,parser,errors,isObject,selectResource,Provider,
+    store,filename,server,key,legacy,out,val,stateTerm});
   fs.writeFileSync(path.join(out,"PiMcpRefreshObservations.lean"), [...lines,...guards].join("\n")+"\n");
   console.log(cases.length + " refresh response cases; 3 full provider connections; " + guards.length + " Lean comparisons");
 };

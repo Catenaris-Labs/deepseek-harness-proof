@@ -12,7 +12,7 @@ function pinned(name, hash) {
 }
 const types = pinned("oauth/types", "7371f37257e886e09010f43e05e7db5872a4c6a852e7cfb8310397401239f63b");
 const flow = pinned("oauth/flow", "3dc2a411b48627370cf55fe274e92a24334fcd9524939c2944ed84c500dd33fe");
-pinned("oauth/provider", "e2eda770cab15680b71a5f995aeff18872090881ad62bc0ed86dc55f2eb75f22");
+const provider = pinned("oauth/provider", "e2eda770cab15680b71a5f995aeff18872090881ad62bc0ed86dc55f2eb75f22");
 pinned("oauth/client-settings", "53b1ed8d2739bb212931357c2ee6e7b20656dd62cd13902b99db344908af6e34");
 pinned("protocol/jsonrpc", "64072c5acae189c5d98878dab45be7ee09c3c0910ddbfe50125c342f96b952d9");
 const src = [];
@@ -36,3 +36,4 @@ const fallback = decl(flow,"withScope").body.statements[0].expression.condition;
 project("mrfInheritScope", "missing: boolean, previous: boolean", fallback.getText(),
   [["tokens.scope === undefined","missing"], ["&& scope","&& previous"]]);
 fs.writeFileSync(path.join(out, "PiMcpRefreshProgram.ts"), src.join("\n") + "\n");
+require("./extract-pi-mcp-recovery.cjs")({flow,provider,ts,decl,only,out});

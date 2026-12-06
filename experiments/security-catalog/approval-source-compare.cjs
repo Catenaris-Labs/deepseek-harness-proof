@@ -161,6 +161,7 @@ function registrationRouting() {
   }
 }
 async function main(){
+  await require("./approval-flight-compare.cjs")({out,table,bus,create,lifetime,gateway,feed,Slot,observe,oracle,literal});
   registrationRouting();
   prefixes();
   await privateRouting();

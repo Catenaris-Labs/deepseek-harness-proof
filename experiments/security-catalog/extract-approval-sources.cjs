@@ -107,8 +107,49 @@ module.exports = function extract({ts, dshRoot, dsh, source, decl, only}) {
     "constlabel=`ctx.on(${typeofname==='string'?JSON.stringify(name):name.toString()})`",
     "returnthis.register(label,name,listener,options)",
   ]);
+  const resolve = decl(core,"_resolve");
+  const cbs = decl(resolve,"callbacks").initializer;
+  assert.equal(compact(cbs),"(this._hooks[name]||[]).filter(hook=>hook.global||!filter||filter.call(thisArg,hook.ctx)).map(hook=>hook.callback)");
+  const waterfallMethod = decl(core,"waterfall");
+  const dispatchBody = decl(waterfallMethod,"dispatch").initializer.body;
+  assert.equal(compact(dispatchBody.statements[0]),"constcallback=callbacks.shift()");
+  assert.equal(compact(waterfallMethod.body.statements[0]),"const[thisArg,callbacks]=this._resolve('waterfall',args)");
+  const remotes = dsh("api/remotes/src/index.ts");
+  const queue = only(remotes,n=>ts.isClassDeclaration(n) && n.name?.text==="RemoteEventQueue");
+  const push = decl(queue,"push").body.statements;
+  assert.equal(compact(push[0].expression),"this.done");
+  assert.deepEqual(push.map(compact),["if(this.done)returnfalse","this.buffer.pushBack(frame)","this.waiter?.()","returntrue"]);
+  const end = decl(queue,"end").body.statements;
+  assert.equal(compact(end[1]),"this.done=true");
+  assert.equal(compact(end[2]),"while(this.buffer.size>0){constdispatch=this.buffer.popFront()asTypertRemoteEventDispatchif('context'indispatch)dispatch.reject(reason)}");
+  const gateway = dsh("api/gateway/src/index.ts");
+  const remove = decl(gateway,"registerRemoteEvents").body.statements.at(-1).expression.body;
+  assert.equal(compact(remove.statements[0].expression),"this.remoteEvents===registration");
+  assert.deepEqual(remove.statements[0].thenStatement.statements.slice(-2).map(compact),
+    ["registration.lifetime.abort(error)","this.closeRemoteEvents(error)"]);
+  const iterate = decl(queue,"iterate");
+  assert.equal(compact(decl(iterate,"abort").initializer.body),"{this.end(remoteEventSourceEndReason(signal))}");
+  const hook = only(iterate,n=>ts.isCallExpression(n) && n.expression.getText()==="signal.addEventListener");
+  assert.equal(compact(hook),"signal.addEventListener('abort',abort,{once:true})");
+  const cleanupBlock = only(iterate,ts.isTryStatement).finallyBlock;
+  assert.deepEqual(cleanupBlock.statements.map(compact),["signal.removeEventListener('abort',abort)",
+    "this.end(remoteEventSourceEndReason(signal))","cleanup()"]);
+  const consume = decl(gateway,"consumeRemoteEvents");
+  const delivery = only(consume,ts.isForOfStatement);
+  assert.ok(delivery.awaitModifier);
+  assert.deepEqual(delivery.statement.statements.map(compact),[
+    "if(signal.aborted){if('context'indispatch)dispatch.reject(signal.reason)return}",
+    "if('context'indispatch)this.startRemoteEvent(dispatch)elsethis.broadcastRemoteEvent(dispatch)",
+  ]);
+  const close = decl(gateway,"closeRemoteEvents").body.statements[0];
+  assert.equal(compact(close),"for(constpendingof[...this.pendingRemoteEvents.values()]){this.cancelRemoteEvent(pending,reason)}");
+  const cancel = decl(gateway,"cancelRemoteEvent").body.statements;
+  assert.deepEqual(cancel.map(compact),["if(this.pendingRemoteEvents.get(pending.id)!==pending)return",
+    "this.finishRemoteEvent(pending)","pending.source.reject(reason)"]);
   const q = JSON.stringify;
-  return "function stockDiverts(name: string, globalHook: boolean): boolean { return name === "+
+  return "function flightAccepts(done: boolean): boolean { if (done) return "+push[0].thenStatement.expression.getText()+
+    "; return "+push.at(-1).expression.getText()+"; }\n"+
+    "function stockDiverts(name: string, globalHook: boolean): boolean { return name === "+
     q(nameTest.right.text)+" && !globalHook; }\n"+
     "function subscriptionPrivateKey(draw: string, event: string): string { return "+
     q(prefix.head.text)+" + draw + "+q(prefix.templateSpans[0].literal.text)+" + event; }\n"+

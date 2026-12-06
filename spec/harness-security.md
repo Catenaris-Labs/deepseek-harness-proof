@@ -84,6 +84,8 @@ DSH 的 Web 转发监听器允许客户端选择 `next`。只要还有其他已�
 
 Cordis 注册时还会先询问内置的 `internal/listener`。固定版本的这个监听器只接管非全局的 `internal/update`，对 Host 转发表内的每个事件都走普通注册路径。把这一步加入模型后，已覆盖注册序列的工具派发充要条件仍然成立，包括作用域筛选有时跳过该监听器的情形。差分使用实际事件服务构造函数安装内置监听器，并检查注册前后公共表与 fiber 本地表的内容数量。[内置注册监听器与审批派发](../experiments/security-catalog/ApprovalSources.lean)
 
+对已经在等待的 Web 工具审批，运行中新增的监听器不能接管本次提问。只注销监听器时，Cordis 仍使用起初取出的回调名单。关闭整个转发源后，尚未结算的旧请求不能从该源获得新的允许，已经结算的答复仍须通过派发前的审计、守卫及取消检查。成功派发可以定位到原名单中实际获准回答的挂载，以及匹配其未结算请求的 owner 答复。[运行中审批的授权来源](../experiments/security-catalog/ApprovalInFlight.lean)
+
 ### Pi 在发送前修改请求正文的扩展回调（P1、D2）
 
 固定版本的 OpenAI Responses 路径在构造请求正文后调用 `before_provider_request`。没有监听器时，SDK 收到原来的正文，之前证明的工具字段及其取值仍然成立。有监听器时，Pi 在创建上下文后复制当时的处理器列表，按列表顺序传递正文。返回 `undefined` 会保留当前引用，返回 `null` 会替换该引用。处理器抛错前对正文的原地修改仍然有效。要把某个字段的安全性质传到 SDK，需要证明快照内每一步都保持它，包括错误处理对正文的影响。[回调定理](../experiments/security-catalog/PiPayloadHook.lean)

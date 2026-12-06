@@ -34,6 +34,18 @@ module.exports = function extract({ts,dsh,decl,only,call,write}) {
   const renames=walk(atomic,n=>ts.isCallExpression(n)&&n.expression.getText()==="rename");
   assert.equal(renames.length,2);
   for(const n of renames) assert.deepEqual(n.arguments.map(compact),["tempPath","absolutePath"]);
+  // The two renames occupy different arms. Only a rejected Windows replace
+  // with ENOENT proceeds to the fallback; successful replacement skips it.
+  const create = only(atomic,n=>ts.isIfStatement(n)&&compact(n.expression)==="options.createIfAbsent");
+  const windows = create.elseStatement;
+  assert.ok(ts.isIfStatement(windows));
+  assert.deepEqual(windows.thenStatement.statements.map(n=>n.kind),[ts.SyntaxKind.TryStatement]);
+  const attempt = windows.thenStatement.statements[0];
+  const statements = block => block.statements.map(compact);
+  assert.deepEqual(statements(attempt.tryBlock),["awaitreplaceFile(absolutePath,tempPath)"]);
+  assert.deepEqual(statements(attempt.catchClause.block),["if(!isENOENT(error))throwerror","awaitrename(tempPath,absolutePath)"]);
+  assert.equal(attempt.finallyBlock,undefined);
+  assert.deepEqual(statements(windows.elseStatement),["awaitrename(tempPath,absolutePath)"]);
   const containment = dsh("fs/fs-sandbox/src/containment.ts");
   const under = decl(containment,"isPathUnder");
   args(under,"isLexicallyUnder",["path","root","caseSensitive"]);

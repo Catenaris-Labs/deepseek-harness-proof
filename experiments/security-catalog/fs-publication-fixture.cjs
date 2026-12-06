@@ -9,6 +9,6 @@ module.exports = function publicationFixture({load,decl,fsio}) {
 module.exports.localWriter = function localWriter({load,decl,tree,backend}) {
   const code=(source,names)=>names.map(name=>decl(source,name).getText()).join("\n");
   return load("function classes(env){const {probe,FsError,writeFileAtomic,readTextForDiff,normalizeLineEndings,writableRoots,isPathUnder}=env;"+
-  "class Local{"+code(tree,["writeTarget","writeText"])+"}\nclass Sandboxed extends Local{"+
+  "class Local{"+code(tree,["withLock","withLocks","writeTarget","writeText"])+"}\nclass Sandboxed extends Local{"+
   code(backend,["checkedTarget","writeText"])+"} return Sandboxed}","classes");
 };

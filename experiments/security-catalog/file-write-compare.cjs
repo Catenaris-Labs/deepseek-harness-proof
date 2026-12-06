@@ -13,11 +13,11 @@ const fsio = file("fs/fs-local/src/fsio.ts");
 const rootTree = file("sandbox/sandbox/src/roots.ts");
 const tool = file("fs/tool-fs/src/write.ts");
 const defs = ["open FileWrite Escalation"];
+const successes = oracle(out,"ApprovedWriteObservations","ApprovedWrite",defs);
 const checks = oracle(out,"FileWriteObservations","FileWrite",defs);
 class Refusal extends Error {}
 const escalation=require("./escalation-service-fixture.cjs")(compiler,dsh);
 const denied = () => {throw new Refusal()};
-const text = "fixture-content";
 const target = {displayPath:"/display/item",targetKey:"/first/item"};
 const fresh = {displayPath:"/display/item",targetKey:"/fresh/item"};
 const extra = "/extra", workspace = "/work", temp = "/user-temp";
@@ -59,23 +59,28 @@ function pathTerm(root,failure) {
   return '(⟨id,"/",'+parentTerm+','+rstat+','+astat+'⟩ : PathView)';
 }
 
-async function sample({mode,intent,state,version="v",platform="darwin",failure="",root=workspace,hasMode=true,desired,reply="allowed-once"}) {
+async function sample({mode,intent,state,version="v",platform="darwin",failure="",root=workspace,hasMode=true,desired,reply="allowed-once",filePath="fixture.txt",text="fixture-content"}) {
   const authority = {mode,workspaceRoot:workspace,additionalWritableRoots:[extra],sessionId:"session"};
   const requested = intent==="unconditional"?undefined:intent==="create"?{kind:"createIfAbsent"}:{kind:"replaceIfVersion",version:"v"};
   const existing = state==="missing"?null:{type:state==="file"?"file":"directory",version,mode:hasMode?384:undefined};
   let allowed,effective;
-  const attempts=[],rootsTried=[];
+  const attempts=[],commits=[],rootsTried=[];
   const signal=new AbortController().signal;
   const exec={signal,agent:{session:{id:"session"}},callId:"call"};
   let stagedContent, lock, asked=0;
   const log=(op,p)=>attempts.push([op,p,stagedContent]);
+  const replaceMissing = ["replaceMissing","fallbackFailed"].includes(failure);
+  const publishCall = (op,p) => {
+    log(op,p);
+    if (op === "replace" && replaceMissing) throw Object.assign(new Refusal(),{code:"ENOENT"});
+    if (failure === op+"Failed" || (op === "rename" && failure === "fallbackFailed")) denied();
+    commits.push([op,p,stagedContent]);
+  };
   const atomic=makeAtomic({
     dirname:path.dirname,join:path.join,basename:path.basename,randomUUID:()=>"id",mkdir:async()=>{},
-    chmod:async()=>{},throwIfAborted:()=>{},copyFileDaclWin32:async()=>{},replaceFileWin32:async(p)=>{
-      log("replace",p);
-      if(failure==="replaceMissing")throw Object.assign(new Refusal(),{code:"ENOENT"});
-    },
-    link:async(_from,p)=>log("link",p),rename:async(_from,p)=>log("rename",p),lstat:denied,rm:async()=>{},
+    chmod:async()=>{},throwIfAborted:()=>{},copyFileDaclWin32:async()=>{},replaceFileWin32:async p=>publishCall("replace",p),
+    link:async(_from,p)=>publishCall("link",p),rename:async(_from,p)=>publishCall("rename",p),lstat:denied,rm:async()=>{if(failure==="cleanup")denied()},
+    throwGuardedCreateFailure:async e=>{throw e},
     open:async()=>({chmod:async()=>{},sync:async()=>{},close:async()=>{},writeFile:async(value,{signal:s})=>{
       assert.equal(s,signal);stagedContent=value;if(failure==="staging")denied();
     }}),
@@ -86,15 +91,17 @@ async function sample({mode,intent,state,version="v",platform="darwin",failure="
     if(p===extra&&failure==="extra")denied();return p==="/tmp"?"/physical/tmp":p;
   }},statSync:()=>({isDirectory:()=>true}),relative:path.relative,tmpdir:()=>temp,SandboxInvalidRootError:Refusal});
   const checkPath=simulation(root,failure);
-  const Sandbox=classes({probe:async p=>{assert.equal(p,allowed.targetKey);return existing},
+  const Sandbox=classes({probe:async p=>{assert.equal(p,allowed.targetKey);if(commits.length && failure==="afterProbe")denied();return existing},
     FsError:Refusal,writeFileAtomic:atomic,readTextForDiff:async()=>null,normalizeLineEndings:x=>x,
     writableRoots,isPathUnder:async(k,r)=>{assert.equal(k,fresh.targetKey);rootsTried.push(r);
       return checkPath(k,r,true);}});
   const fs=new Sandbox();
   fs.config={diffBasisMaxBytes:4};fs.internals={platform};
-  fs.versionAfterWrite=()=>"";fs.withLock=async(k,f)=>{lock=k;return f()};
+  fs.versionAfterWrite=()=>"";fs.locks=new Map();
+  const withLock=fs.withLock.bind(fs);
+  fs.withLock=(k,f)=>{lock=k;return withLock(k,f)};
   fs.resolve=async(p,options)=>{
-    if(options){assert.equal(options.cwd,workspace);assert.equal(options.signal,signal);assert.equal(p,"fixture.txt");return target}
+    if(options){assert.equal(options.cwd,workspace);assert.equal(options.signal,signal);assert.equal(p,filePath);return target}
     assert.equal(p,target.displayPath);if(failure==="resolve")denied();return fresh;
   };
   const ctx={fs,workingDirectory:{ensure:async(agent,s)=>{
@@ -124,10 +131,16 @@ async function sample({mode,intent,state,version="v",platform="darwin",failure="
     effective=policy.mode;allowed=effective==="danger-full-access"?target:fresh;
     return policy;
   };
-  try {await mutation(ctx,sandbox).execute({file_path:"fixture.txt",content:text,
-    ...(desired===undefined?{}:{sandbox_permissions:desired,justification:"fixture reason"})},exec)}
+  let finished=false;
+  try {await mutation(ctx,sandbox).execute({file_path:filePath,content:text,
+    ...(desired===undefined?{}:{sandbox_permissions:desired,justification:"fixture reason"})},exec);finished=true}
   catch(e){if(!(e instanceof Refusal || e instanceof escalation.Refusal))throw e;}
   assert.equal(asked,1);
+  assert.equal(fs.locks.size,0);
+  if(failure==="afterProbe" || failure==="cleanup"){
+    assert.equal(commits.length,1);
+    assert.equal(finished,failure==="cleanup");
+  }
   if(attempts.length)assert.equal(lock,allowed.targetKey);
   const p='(⟨'+literal(mode)+',"/work",some ["/extra"],some "session"⟩ : Policy)';
   const host='(⟨(fun _ => '+(failure==="resolve"?'none':'some ⟨"/display/item","/fresh/item"⟩')+'),'+
@@ -136,13 +149,21 @@ async function sample({mode,intent,state,version="v",platform="darwin",failure="
     'containsPath '+pathTerm(root,failure)+' 3⟩ : Host)';
   const s=state==="file"?'(.file '+literal(version)+')':'.'+state;
   const i=intent==="replace"?'(.replace "v")':'.'+intent;
-  const v='(⟨fun _ => some '+s+', fun _ => '+(failure!=="staging")+', '+hasMode+', '+literal(platform)+', '+(failure==="replaceMissing")+'⟩ : IOView)';
+  const v='(⟨fun _ => some '+s+', fun _ => '+(failure!=="staging")+', '+hasMode+', '+literal(platform)+', '+replaceMissing+'⟩ : IOView)';
   const escalationArgs=desired===undefined?'⟨none,none,false⟩':'⟨some '+literal(desired)+',some "fixture reason",false⟩';
   const decision='⟨true,"ask",false,false,false,'+literal(reply)+',true⟩';
   const resolved='(fromHistory .file '+p+' ⟨some 1,"write","call"⟩ '+escalationArgs+' '+decision+' []).output';
-  const result='publish '+host+' '+(failure==="policy"?'none':resolved)+' ⟨"/display/item","/first/item"⟩ '+i+' '+v+' '+literal(text);
+  const inputs=host+' '+(failure==="policy"?'none':resolved)+' ⟨"/display/item","/first/item"⟩ '+i+' '+v;
+  const result='publish '+inputs+' '+literal(text);
   const expected='(['+attempts.map(([o,k,c])=>'⟨.'+o+','+literal(k)+','+literal(c)+'⟩').join(',')+'] : List Attempt)';
   checks.observe('('+result+' == '+expected+')',true);
+  const replies='⟨'+(failure!=="linkFailed")+',.'+(replaceMissing?'missing':failure==="replaceFailed"?'failed':'ok')+
+    ','+(!["renameFailed","fallbackFailed"].includes(failure))+'⟩';
+  const published='(['+commits.map(([o,k,c])=>'⟨.'+o+','+literal(k)+','+literal(c)+'⟩').join(',')+'] : List Attempt)';
+  const entry='⟨1,⟨"agent","signal","write","call",7,⟨'+literal(filePath)+','+literal(text)+'⟩⟩⟩';
+  const resolver='(fun p => if p = '+literal(filePath)+' then some ⟨"/display/item","/first/item"⟩ else none)';
+  const run='⟨'+resolver+','+host+','+(failure==="policy"?'none':resolved)+','+i+','+v+','+replies+'⟩';
+  successes.observe('(ApprovedWrite.writes '+entry+' '+run+' == '+published+')',true);
   if(effective==="workspace-write" && !["policy","resolve","extra"].includes(failure)){
     const ordered=[workspace,extra,"/physical/tmp",temp], stop=ordered.findIndex(r=>r===root||(r===extra&&failure==="inspect"));
     assert.deepEqual(rootsTried,stop<0?ordered:ordered.slice(0,stop+1));
@@ -204,5 +225,13 @@ async function pathCases(){
   for(const desired of ["workspace-write","danger-full-access"])
     for(const reply of ["allowed-once","rejected","cancelled","unavailable"])
       await sample({mode:"read-only",intent:"create",state:"missing",desired,reply});
-  console.log("File write observations (100 tool-to-publication, 40 path checks):",checks.write());
+  for(const [intent,state,platform,failure] of [
+    ["create","missing","linux","linkFailed"],["unconditional","missing","linux","renameFailed"],
+    ["replace","file","win32","replaceFailed"],["replace","file","win32","fallbackFailed"],
+    ["replace","file","win32","afterProbe"],["replace","file","win32","cleanup"],
+  ]) await sample({mode:"workspace-write",intent,state,platform,failure});
+  await sample({mode:"workspace-write",intent:"create",state:"missing",filePath:" 带空格 ",text:""});
+  await sample({mode:"danger-full-access",intent:"unconditional",state:"file",filePath:"sub/second.txt",text:"正文🙂"});
+  console.log("File write attempt and containment observations:",checks.write());
+  console.log("Successful destination publication observations:",successes.write());
 })().catch(e=>{console.error(e);process.exitCode=1});

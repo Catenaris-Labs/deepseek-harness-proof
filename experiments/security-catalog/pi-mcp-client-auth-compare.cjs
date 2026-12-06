@@ -55,6 +55,49 @@ module.exports = async function compare({pi,file,functions,klass,store,filename,
   }
 
   const configurations=[{}, {clientId:"config",clientSecret:"config secret"}, {clientId:"config"}, {clientId:"",clientSecret:"unused"}];
+  // Begin after discovery with only a legacy row. A configured client skips
+  // the load that otherwise migrates it before the independent grant read.
+  const otherHref="https://other.invalid/mcp", otherName="other-server";
+  const transactionList=(name,address,ops)=>"["+ops.map(op=>
+    "⟨keys "+str(name)+" "+str(address)+",."+op+"⟩").join(",")+"]";
+  lines.push("private def fileValue (v : HarnessSecurity.PiBody.Value) := (present v,v.json)");
+  lines.push("private def legacyInfo : Info := ⟨"+str(issuer)+",some ⟨"+str(issuer)+","+
+    str(endpoint)+",[]⟩,some ⟨"+str(audience)+",[]⟩⟩");
+  let legacyRuns=0;
+  for(const configuration of configurations) {
+    let baseline;
+    for(const interleaved of [false,true]) {
+      const legacy={serverUrl:href,clientInformation:{client_id:"config",client_secret:"config secret"},
+        tokens:{refresh_token:grant}};
+      const other={serverUrl:otherHref,tokens:{refresh_token:"another fixture grant"}};
+      const initial=interleaved?{[href]:legacy,[otherHref]:other}:{[href]:legacy};
+      fs.writeFileSync(filename,JSON.stringify(initial));
+      const provider=new Provider({...configuration,serverUrl:href,redirectUrl:"http://localhost/cb",
+        clientMetadata:{},store:store.forServer(...server)});
+      if(interleaved) assert.deepEqual(store.forServer(otherName,otherHref).load(),other);
+      const atClient=JSON.parse(fs.readFileSync(filename));
+      const client=await provider.clientInformation();
+      const disk=JSON.parse(fs.readFileSync(filename));
+      const expected={...atClient};
+      if(!configuration.clientId) { delete expected[href]; expected[key]=legacy; }
+      assert.deepEqual(disk,expected);
+      const lookup="(afterClientLookup (keys "+str(server[0])+" "+str(href)+") (configuredClient "+
+        opt(configuration.clientId)+" "+opt(configuration.clientSecret)+") "+stateTerm(atClient)+")";
+      for(const field of [href,key]) guard("fileValue ("+lookup+" "+str(field)+") == fileValue ("+stateTerm(disk)+" "+str(field)+")");
+      if(interleaved) assert.equal(store.remove(otherName,otherHref),true);
+      const tokens=await provider.tokens(),seen=[];
+      await refreshAuthorization(issuer,{clientInformation:client,metadata:{token_endpoint:endpoint},
+        resource:audience,refreshToken:tokens.refresh_token,fetch:capture(seen)});
+      assert.equal(seen.length,1);
+      guard("scheduledRefresh parse "+url(href)+" legacyInfo "+str(server[0])+" "+
+        opt(configuration.clientId)+" "+opt(configuration.clientSecret)+" none "+stateTerm(initial)+" "+
+        transactionList(otherName,otherHref,interleaved?["load"]:[])+" "+
+        transactionList(otherName,otherHref,interleaved?["remove"]:[])+" [] == "+hops(seen));
+      if(interleaved) assert.deepEqual(seen,baseline);
+      else baseline=seen;
+      legacyRuns++;
+    }
+  }
   const modes=["disk-basic","disk-post","disk-public","document","missing","change-before-token-read"];
   for(const configuration of configurations) for(const mode of modes) {
     const info={client_id:"disk",client_secret:"disk 😀",token_endpoint_auth_method:
@@ -64,28 +107,51 @@ module.exports = async function compare({pi,file,functions,klass,store,filename,
       token_endpoint_auth_methods_supported:[basic,post,none]},resourceMetadata:{resource:audience}};
     const record={serverUrl:href,discovery:cached,tokens:{token_type:"Bearer",refresh_token:grant},
       ...(mode==="missing"||doc?{}:{clientInformation:info})};
-    fs.writeFileSync(filename,JSON.stringify({[key]:record}));
-    const handle=store.forServer(...server);
-    const provider=new Provider({...configuration,serverUrl:href,redirectUrl:"http://localhost/cb",clientMetadata:{},store:handle,
-      clientMetadataDocument:doc?()=>({url:doc,redirectUrl:"http://localhost/cb"}):undefined});
-    let first,last;
-    const read=()=>JSON.parse(fs.readFileSync(filename));
-    const getClient=provider.clientInformation.bind(provider),getTokens=provider.tokens.bind(provider);
-    provider.clientInformation=async()=>{first=read();return getClient();};
-    provider.tokens=async()=>{
-      if(mode==="change-before-token-read") handle.save({...record,tokens:{refresh_token:"replacement grant"},
-        clientInformation:{client_id:"later",client_secret:"later secret"}});
-      last=read();return getTokens();
-    };
-    const seen=[];
-    const result=await authorizeMcp(provider,{serverUrl:href,refreshOnly:true,fetch:capture(seen)});
-    assert.equal(seen.length,result==="AUTHORIZED"?1:0);
-    assert.ok(first);
-    const i="fileInfo"+files++;
-    lines.push("private def "+i+" : Info := ⟨"+str(issuer)+",some ⟨"+str(issuer)+","+str(endpoint)+","+
-      list([basic,post,none])+"⟩,some ⟨"+str(audience)+",[]⟩⟩");
-    guard("stockRefresh parse "+url(href)+" "+i+" "+str(server[0])+" "+
-      opt(configuration.clientId)+" "+opt(configuration.clientSecret)+" "+opt(doc)+" "+stateTerm(first)+" "+stateTerm(last??{})+" [] == "+hops(seen));
+    const siblingName="sibling";
+    let original;
+    for(const side of mode==="change-before-token-read"?[0]:[0,1]) {
+      const legacy={...record,clientInformation:{client_id:"sibling-"+side},tokens:{refresh_token:"other-"+side}};
+      fs.writeFileSync(filename,JSON.stringify({[key]:record,[href]:legacy}));
+      const sibling=store.forServer(siblingName,href);
+      const beforeOps=side===1?["load"]:[], betweenOps=side===1?["remove"]:[];
+      function perform(ops) {
+        for(const op of ops) {
+          if(op==="load") assert.deepEqual(sibling.load(),legacy);
+          else assert.equal(store.remove(siblingName,href),true);
+        }
+      }
+      const handle=store.forServer(...server);
+      const provider=new Provider({...configuration,serverUrl:href,redirectUrl:"http://localhost/cb",clientMetadata:{},store:handle,
+        clientMetadataDocument:doc?()=>({url:doc,redirectUrl:"http://localhost/cb"}):undefined});
+      let initial,first,last;
+      const read=()=>JSON.parse(fs.readFileSync(filename));
+      const getClient=provider.clientInformation.bind(provider),getTokens=provider.tokens.bind(provider);
+      provider.clientInformation=async()=>{
+        initial=read(); perform(beforeOps); first=read(); return getClient();
+      };
+      provider.tokens=async()=>{
+        if(mode==="change-before-token-read") handle.save({...record,tokens:{refresh_token:"replacement grant"},
+          clientInformation:{client_id:"later",client_secret:"later secret"}});
+        perform(betweenOps); last=read();return getTokens();
+      };
+      const seen=[];
+      const result=await authorizeMcp(provider,{serverUrl:href,refreshOnly:true,fetch:capture(seen)});
+      assert.equal(seen.length,result==="AUTHORIZED"?1:0);
+      assert.ok(first);
+      const i="fileInfo"+files++;
+      lines.push("private def "+i+" : Info := ⟨"+str(issuer)+",some ⟨"+str(issuer)+","+str(endpoint)+","+
+        list([basic,post,none])+"⟩,some ⟨"+str(audience)+",[]⟩⟩");
+      guard("stockRefresh parse "+url(href)+" "+i+" "+str(server[0])+" "+
+        opt(configuration.clientId)+" "+opt(configuration.clientSecret)+" "+opt(doc)+" "+stateTerm(first)+" "+stateTerm(last??{})+" [] == "+hops(seen));
+      if(mode!=="change-before-token-read") {
+        const txs=ops=>transactionList(siblingName,href,ops);
+        guard("scheduledRefresh parse "+url(href)+" "+i+" "+str(server[0])+" "+
+          opt(configuration.clientId)+" "+opt(configuration.clientSecret)+" "+opt(doc)+" "+
+          stateTerm(initial)+" "+txs(beforeOps)+" "+txs(betweenOps)+" [] == "+hops(seen));
+        if(side===0) original=seen;
+        else assert.deepEqual(seen,original);
+      }
+    }
   }
   // Compare complete public hop observations while replacing just the client secret.
   // All three cases have a public observation after the form is removed by a 303.
@@ -132,5 +198,5 @@ module.exports = async function compare({pi,file,functions,klass,store,filename,
     }
   } finally {await mock.close();}
   fs.writeFileSync(path.join(out,"PiMcpClientAuthObservations.lean"),lines.join("\n")+"\n");
-  console.log(matrix+" method selections; "+rejections+" pre-fetch rejections; "+files+" file-backed runs; "+redirectCases+" redirect histories; "+comparisons+" Lean comparisons");
+  console.log(matrix+" method selections; "+rejections+" pre-fetch rejections; "+files+" file-backed runs; "+legacyRuns+" legacy refresh sequences; "+redirectCases+" redirect histories; "+comparisons+" Lean comparisons");
 };

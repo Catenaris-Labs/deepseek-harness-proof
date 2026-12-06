@@ -77,11 +77,10 @@ theorem history_frame (ts : List Tx) (d : Disk) (q : String) (skip : ∀ t ∈ t
     change run (next t d) rest q = d q
     rw [ih _ (fun a h => skip a (List.mem_cons_of_mem _ h)),field_frame _ _ _ (skip t (by simp))]
 
-theorem isolated_observation (t : Tx) (d e : Disk) (a b : List Tx) (initial : agree t.target d e)
-    (left : ∀ x ∈ a, ∀ k, owns t.target k → ¬owns x.target k)
-    (right : ∀ x ∈ b, ∀ k, owns t.target k → ¬owns x.target k) :
-    plan t (run d a) = plan t (run e b) := by
-  apply plan_local
+theorem histories_agree (k : Keys) (d e : Disk) (a b : List Tx) (initial : agree k d e)
+    (left : ∀ x ∈ a, ∀ q, owns k q → ¬owns x.target q)
+    (right : ∀ x ∈ b, ∀ q, owns k q → ¬owns x.target q) :
+    agree k (run d a) (run e b) := by
   constructor
   · rw [history_frame _ _ _ (fun x h => left x h _ (Or.inl rfl)),
         history_frame _ _ _ (fun x h => right x h _ (Or.inl rfl))]
@@ -89,6 +88,12 @@ theorem isolated_observation (t : Tx) (d e : Disk) (a b : List Tx) (initial : ag
   · rw [history_frame _ _ _ (fun x h => left x h _ (Or.inr rfl)),
         history_frame _ _ _ (fun x h => right x h _ (Or.inr rfl))]
     exact initial.2
+
+theorem isolated_observation (t : Tx) (d e : Disk) (a b : List Tx) (initial : agree t.target d e)
+    (left : ∀ x ∈ a, ∀ k, owns t.target k → ¬owns x.target k)
+    (right : ∀ x ∈ b, ∀ k, owns t.target k → ¬owns x.target k) :
+    plan t (run d a) = plan t (run e b) := by
+  exact plan_local _ _ _ (histories_agree _ _ _ _ _ initial left right)
 
 theorem migrate_exact (k : Keys) (d : Disk) :
     (plan ⟨k,.load⟩ d).2.migration = some k.legacy ↔
@@ -155,6 +160,12 @@ def observeRounds (side : Bool) (k : Keys) (d : Disk) : List Round → List (Val
 
 private theorem same_field_after (edit : Edit) (d e : Disk) (q : String) (eq : d q = e q) :
     edit.apply d q = edit.apply e q := by cases edit <;> simp [Edit.apply,set,eq]
+
+theorem next_agrees (t : Tx) (d e : Disk) (before : agree t.target d e) :
+    agree t.target (next t d) (next t e) := by
+  unfold next
+  rw [plan_local t d e before]
+  exact ⟨same_field_after _ _ _ _ before.1, same_field_after _ _ _ _ before.2⟩
 
 theorem named_account_isolation (k : Keys) (d e : Disk) (schedule : List Round)
     (separate : k.current ≠ k.legacy) (own : d k.current = e k.current)

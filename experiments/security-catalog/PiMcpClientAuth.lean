@@ -293,4 +293,104 @@ theorem retry_basic_source (parse server i name conf doc clients tokens rs h val
     have absent := PiRedirect.absent_header_stays_absent _ rs Pure.piRedirectLimit.toNat rfl h mem
     simp [observed] at absent
 
+
+open PiMcpOAuthStore
+
+def afterClientLookup (k : Keys) (configured : Option Value) (disk : Disk) :=
+  if configured.isSome then disk else next ⟨k,.load⟩ disk
+
+/-- From the client lookup in refreshOnly. Only a file-backed client runs the
+    potentially migrating load. Transactions are serialized store operations
+    before this lookup and between it and the separate grant read. -/
+def scheduledRefresh (parse : Parse) (server : Url) (i : Info) (name : String)
+    (id secret doc : Option String) (initial : Disk) (before between : List Tx)
+    (replies : List PiRedirect.Reply) :=
+  let k := keys name server.href
+  let first := run initial before
+  let afterClient := afterClientLookup k (configuredClient id secret) first
+  stockRefresh parse server i name id secret doc first (run afterClient between) replies
+
+private theorem same_wire_of_rows (parse server i name conf doc clients clients' tokens tokens' replies)
+    (hc : PiMcpRecovery.row server.href (keys name server.href) clients =
+      PiMcpRecovery.row server.href (keys name server.href) clients')
+    (ht : PiMcpRecovery.row server.href (keys name server.href) tokens =
+      PiMcpRecovery.row server.href (keys name server.href) tokens') :
+    refreshWire parse server i name conf doc clients tokens replies =
+      refreshWire parse server i name conf doc clients' tokens' replies := by
+  let k := keys name server.href
+  have client : PiMcpRecovery.client conf server.href k clients = PiMcpRecovery.client conf server.href k clients' := by
+    unfold PiMcpRecovery.client
+    rw [hc]
+  have selection : selectClient server.href k conf clients doc = selectClient server.href k conf clients' doc := by
+    unfold selectClient
+    rw [client]
+  have grant : PiMcpRecovery.retryGrant server.href k conf doc.isSome clients tokens =
+      PiMcpRecovery.retryGrant server.href k conf doc.isSome clients' tokens' := by
+    unfold PiMcpRecovery.retryGrant
+    rw [client,ht]
+  dsimp only [k] at selection grant
+  simp only [refreshWire,selection,grant]
+
+private theorem named_plan (k : Keys) (d : Disk) (exists_ : (d k.current).truth = true) :
+    plan ⟨k,.load⟩ d = (d k.current,.keep) := by
+  simp [plan,Pure.msKeep,exists_]
+
+private theorem named_schedule (parse server i name id secret doc d before between replies)
+    (presentRow : (d (keys name server.href).current).truth = true)
+    (foreign : ∀ t ∈ before ++ between, ¬ owns t.target (keys name server.href).current) :
+    scheduledRefresh parse server i name id secret doc d before between replies =
+      stockRefresh parse server i name id secret doc d d replies := by
+  let k := keys name server.href
+  have first : run d before k.current = d k.current :=
+    history_frame _ _ _ (fun t h => foreign t (List.mem_append_left _ h))
+  have loaded := named_plan k (run d before) (first ▸ presentRow)
+  have unchanged : next ⟨k,.load⟩ (run d before) = run d before := by
+    simp [next,loaded,Edit.apply]
+  have last_ : run (run d before) between k.current = d k.current :=
+    (history_frame _ _ _ (fun t h => foreign t (List.mem_append_right _ h))).trans first
+  dsimp only [k] at unchanged
+  simp only [scheduledRefresh,afterClientLookup,unchanged,ite_self]
+  apply same_wire_of_rows <;> unfold PiMcpRecovery.row
+  · rw [loaded,named_plan k d presentRow,first]
+  · rw [named_plan k _ (last_ ▸ presentRow),named_plan k d presentRow,last_]
+
+/-- Noninterference of named credential files through the refresh request and
+    all modeled redirects. The two histories can differ in both operations
+    and secrets, even at the shared legacy URL key. -/
+theorem named_refresh_isolated (parse server i name id secret doc a b beforeA betweenA beforeB betweenB replies)
+    (named : (a (keys name server.href).current).truth = true)
+    (same : a (keys name server.href).current = b (keys name server.href).current)
+    (left : ∀ t ∈ beforeA ++ betweenA, ¬ owns t.target (keys name server.href).current)
+    (right : ∀ t ∈ beforeB ++ betweenB, ¬ owns t.target (keys name server.href).current) :
+    scheduledRefresh parse server i name id secret doc a beforeA betweenA replies =
+      scheduledRefresh parse server i name id secret doc b beforeB betweenB replies := by
+  have populated := same ▸ named
+  rw [named_schedule _ _ _ _ _ _ _ _ _ _ _ named left,
+      named_schedule _ _ _ _ _ _ _ _ _ _ _ populated right]
+  apply same_wire_of_rows <;> simp [PiMcpRecovery.row,named_plan _ _ named,named_plan _ _ populated,same]
+
+
+/-- Disjoint accounts are isolated even before the first named record exists.
+    A file-backed client may migrate the legacy row before the grant is read. -/
+theorem disjoint_refresh_isolated (parse server i name id secret doc a b beforeA betweenA beforeB betweenB replies)
+    (initial : agree (keys name server.href) a b)
+    (left : ∀ t ∈ beforeA ++ betweenA, ∀ q, owns (keys name server.href) q → ¬ owns t.target q)
+    (right : ∀ t ∈ beforeB ++ betweenB, ∀ q, owns (keys name server.href) q → ¬ owns t.target q) :
+    scheduledRefresh parse server i name id secret doc a beforeA betweenA replies =
+      scheduledRefresh parse server i name id secret doc b beforeB betweenB replies := by
+  let k := keys name server.href
+  have first := histories_agree k a b beforeA beforeB initial
+    (fun t h => left t (List.mem_append_left _ h)) (fun t h => right t (List.mem_append_left _ h))
+  have afterRead : agree k (afterClientLookup k (configuredClient id secret) (run a beforeA))
+      (afterClientLookup k (configuredClient id secret) (run b beforeB)) := by
+    unfold afterClientLookup
+    split
+    · exact first
+    · exact next_agrees ⟨k,.load⟩ _ _ first
+  have last_ := histories_agree k _ _ betweenA betweenB afterRead
+    (fun t h => left t (List.mem_append_right _ h)) (fun t h => right t (List.mem_append_right _ h))
+  apply same_wire_of_rows
+  · exact congrArg (fun p : Value × Edit => PiMcpRefresh.base server.href p.1) (plan_local ⟨k,.load⟩ _ _ first)
+  · exact congrArg (fun p : Value × Edit => PiMcpRefresh.base server.href p.1) (plan_local ⟨k,.load⟩ _ _ last_)
+
 end HarnessSecurity.PiMcpClientAuth

@@ -385,8 +385,12 @@ for types_file in ./*.types.lean; do
 done
 node "$here/../lemmascript-catalog/method-refinements.cjs" "$lsc" "$work" ./*.ts
 compile_module MethodRefinements
-cp "$here/../permission-entry/MethodPermissions.lean" .
+cp "$here/../permission-entry/MethodPermissions.lean" "$here/../permission-entry/PermissionIR.lean" "$here/../permission-entry/SourcePermissions.lean" .
 compile_module MethodPermissions
+node "$here/../permission-entry/permission-ir.cjs" "$lsc" "$work"
+compile_module PermissionIR
+compile_module PermissionIRProofs
+compile_module SourcePermissions
 # Inspect the compiled environment independently of the human-readable list
 # of named specifications, including imported and private dependencies.
 {

@@ -33,7 +33,7 @@ DSH 选择原装 `dsh web`（base + web-app），Pi 选择原装本地 coding ag
 
 以下每格先写 Lean 已检查的具体结论，再写原规格距离端到端证明还缺什么。“不适用”仅指所选部署没有该角色或机制。源码与 Lean 之间依赖经过版本校验的 AST 投影。较早实验中对补丁版本成立的结论未计入这份表。[新增定理与源码索引](../experiments/security-catalog/README.md) · [已有 P1 定理](../experiments/permission-entry/PermissionProof.lean)
 
-对生成的权限方法，Lean 进一步证明 Pi 的最终 veto 以及 DSH 的直接拒绝、审批拒绝、允许后的守卫拒绝都会在对应槽位正常返回 `some false`。对任意建模输入，两套方法链分别等于已有的工具体进入判定，涵盖允许路径。固定版本源码的 203 个槽位同时对照这两层结果。[生成方法上的执行授权定理](../experiments/permission-entry/MethodPermissions.lean)
+对生成的权限方法，Lean 进一步证明 Pi 的最终 veto 以及 DSH 的直接拒绝、审批拒绝、允许后的守卫拒绝都会在对应槽位正常返回 `some false`。对任意建模输入，两套方法链分别等于已有的工具体进入判定，涵盖允许路径。权限投影的十个 TypeScript 函数另由独立的 Lean 语句解释器执行。对每个函数的全部建模输入，解释结果与生成方法一致。固定上游源码的 203 个调度槽位同时对照解释器、生成方法和纯函数的结果。[投影语句的 P1 定理](../experiments/permission-entry/SourcePermissions.lean) · [生成方法上的 P1 定理](../experiments/permission-entry/MethodPermissions.lean)
 
 DSH 默认 Web 的动态插件入口另有一条贯穿 P1 和 P2 的定理。对 Cordis runner 的 12 个 RPC，只有有效的 owner 连接能通过网关进入方法。在严格描述符已挂载的前提下，可以继续追溯该连接使用的浏览器或 API 凭据。在严格 invoke 入口，实际调用的处理函数来自该插件当前运行的方法表。插件 ID、运行 ID、方法名和解码后的参数均可追溯到同一请求。若从空表按本次运行的注册历史重建，还能定位这次调用使用的包装函数在哪个名称下注册。[处理函数分发定理](../experiments/security-catalog/CordisInvoke.lean) 对于成功的请求结算，Host 按请求 ID 找到登记，并只提交与答复运行 ID 对应的活跃运行的包。这个结论允许持有效凭据的程序发出请求，人的审批意图仍是外部前提。[默认网关与结算定理](../experiments/security-catalog/CordisGateway.lean)
 

@@ -27,4 +27,11 @@ LSC_ROOT=/path/to/built/LemmaScript ./experiments/permission-entry/check.sh
 
 默认从 Pi 官方仓库下载固定提交的单个文件。离线复查时把 `PI_AGENT_LOOP` 设为该提交的 `packages/agent/src/agent-loop.ts`。命令在临时目录生成中间代码，执行源码对照，使用 `-DwarningAsError=true` 编译生成的方法、纯函数、二者的等式和权限定理。
 
-对 103 组调度场景里的 203 个实际槽位，脚本分别用纯函数和生成的方法链检查是否进入工具体，共 406 条断言。Lean 对任意建模输入证明两条链返回同一进入判定，生成方法的结果为 `some false` 时，拒绝已经正常返回。[生成方法上的 P1 定理](MethodPermissions.lean)
+对 103 组调度场景里的 203 个实际槽位，脚本分别用纯函数、生成的方法链和投影语法树的解释结果检查是否进入工具体，共 609 条断言。Lean 对任意建模输入证明两条链返回同一进入判定，生成方法的结果为 `some false` 时，拒绝已经正常返回。[生成方法上的 P1 定理](MethodPermissions.lean)
+
+
+### 权限投影的独立语义检查
+
+脚本用 TypeScript 编译器读取送入 LemmaScript 的 `PermissionProgram.ts`。这十个函数使用布尔值和字符串。脚本把变量引用、严格相等、取反、条件表达式、分支、局部常量、块和返回语句按 AST 结构写入 Lean。解释器按顺序执行语句，在块退出时恢复外层绑定，遇到返回就停止执行后续语句。创建语法树的代码遇到当前范围以外的语句会报错。[AST 转换](permission-ir.cjs) · [解释器](PermissionIR.lean)
+
+每个函数都有一条定理：对任意布尔值和可表示的字符串实参，解释这棵树得到的带类型返回值等于对应生成方法的结果。最终两条 P1 定理把这些解释后的函数组合到同一调度槽位。拒绝和允许路径均与原先的进入判定一致。上游完整方法中的回调、环境读取与异步调度如何映射为投影的输入，仍由固定源码提取和运行对照单独检验。[组合定理](SourcePermissions.lean)

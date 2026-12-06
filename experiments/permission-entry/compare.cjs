@@ -30,9 +30,10 @@ const {Slot} = load(functions.join("\n") + "\nclass Slot {" + methods.join("\n")
   scopeTarget: () => undefined, TOOL_ABORTED_BEFORE_DISPATCH: "aborted", toolErrorResult: e => ({content:[], isError:true})
 });
 
-const observations = ["import MethodPermissions","open PermissionEntry"];
-function record(term,method,actual) {
-  observations.push("#guard ("+term+") == "+actual, "#guard ("+method+") == some "+actual);
+const observations = ["import SourcePermissions","open PermissionEntry"];
+function record(term,method,source,actual) {
+  observations.push("#guard ("+term+") == "+actual, "#guard ("+method+") == some "+actual,
+    "#guard ("+source+") == some "+actual);
 }
 
 async function piCase(route, policy, abortInHook = false, lateAbort = false) {
@@ -70,7 +71,7 @@ async function piCase(route, policy, abortInHook = false, lateAbort = false) {
     const args = [policy[i] === "block",abortInHook || (lateAbort && i === policy.length-1),
       policy[i] === "throw",controller.signal.aborted];
     const inputs = "."+route+" "+args.join(" ");
-    record("piMayEnter "+inputs, "Methods.piEntry "+inputs, entered.includes(i));
+    record("piMayEnter "+inputs, "Methods.piEntry "+inputs, "Source.piEntry "+inputs, entered.includes(i));
   }
   if (!abortInHook && !lateAbort) assert.equal(seen.length, policy.length);
 }
@@ -112,7 +113,7 @@ async function dshCase(mode, policy) {
     const selectors = JSON.stringify(gate)+" "+JSON.stringify(answer);
     const inputs = [policy[i] === "guard",false,false,policy[i] === "throw",true,false,true].join(" ");
     record("dshMayEnter (Pure.dshEffective "+selectors+") "+inputs,
-      "Methods.dshEntry "+selectors+" "+inputs, entered.includes(i));
+      "Methods.dshEntry "+selectors+" "+inputs, "Source.dshEntry "+selectors+" "+inputs, entered.includes(i));
     const k = policy[i] === "throw" ? p.dshFailure() :
       p.dshPrepare(decision,policy[i] === "guard",false,false);
     return p.dshDispatch(k) && p.dshNativeBody(true,false,true);

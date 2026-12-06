@@ -104,6 +104,8 @@ DSH 的批调度与 Cordis 原生回调也已接入同一条 P1 定理。对一�
 
 对 DSH 的 P1/P2，默认超时、会话检查点及原生入口的直接写入保留工具名、agent、工具集、父调用的有无和快照参数。若审批取值后存在其他写入，Lean 给出了这些值最终仍然匹配的充要条件。完整参数只在执行对象中传递。固定工具名、调用 ID、身份和展示理由，Host 请求、Web 请求与审批日志可以相同，而成功交付给工具的参数可以不同。通用的逐参数授权因此仍需要额外的授权证据。范围到工具查找和工具实参为止。[字段绑定和不可还原定理](../experiments/security-catalog/StockToolFields.lean) · [固定源码对照](../experiments/security-catalog/stock-tool-fields-compare.cjs)
 
+对 DSH 工具实参，已将准入定理往前接到参数快照的分配。成功复制后，即使调用方在等待审批期间改写原始数组或记录，也无法经这些旧引用改变快照中的任意 JSON 自有字段路径。原对象被多处引用时结论同样成立。工具入口结论要求执行对象仍持有此次快照；有副作用的 getter 按遍历时实际读到的值建模。[参数隔离定理](../experiments/security-catalog/SnapshotIsolation.lean) · [审批期间的源码对照](../experiments/security-catalog/snapshot-compare.cjs)
+
 在 DSH 的原生 ask 路径，带取消信号的请求只有在本次允许答复先于取消送达、同一审批 ID 的提问和决定都追加成功、最终守卫与取消检查放行时才可能取得派发标签。证明从回调先后顺序推导授权结果，再连接到从源码提取的派发分支。这里的审计保证止于会话追加成功返回。[审批时序与派发定理](../experiments/security-catalog/ApprovalRace.lean)
 
 DSH 的 Web 转发监听器允许客户端选择 `next`。只要还有其他已接单客户端待答，这一次 `next` 就不会触发下游处理器。如果下一位是原生末端处理器，Lean 已证明派发要求同一 Agent 的请求经队列转发，并由收到本次事件的活跃 owner 连接返回确切的允许值，之后还须满足审批时序与派发检查。如果下游还有扩展处理器，定理保留下游独立授权这条路径。这里验证连接身份，操作者是否亲自点击属于另一项要求。[Web 审批来源定理](../experiments/security-catalog/WebApproval.lean)

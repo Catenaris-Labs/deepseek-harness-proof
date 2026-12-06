@@ -1022,6 +1022,7 @@ require("./extract-spill-cleanup.cjs")({ts,dsh,decl,only,base,write:s=>fs.writeF
 
 require("./extract-approval-lifetime.cjs")({ts,gateway,decl,only,call,lower,write:s=>fs.writeFileSync(path.join(out,"ApprovalLifetimeProgram.ts"),s)});
 
+fs.writeFileSync(path.join(out,"SnapshotProgram.ts"),require("./extract-snapshot.cjs")({ts,dsh,decl,only,call}));
 require("./extract-waterfall.cjs")({ts,source,dsh,decl,only,call,lower,write:s=>fs.writeFileSync(path.join(out,"WaterfallProgram.ts"),s)});
 
 require("./extract-executor-entry.cjs")({ts,dsh,decl,only,call,pinnedText,dshRoot,write:s=>fs.writeFileSync(path.join(out,"ExecutorEntryProgram.ts"),s)});

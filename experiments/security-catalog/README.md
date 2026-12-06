@@ -1514,3 +1514,15 @@ Linux 原生 scope 的成功证据包含顶层退出和同一次范围观察取�
 `--no-refresh` 使用同一个只读存储实例。对健康、已注册且支持 OAuth 的 provider，若经完整校验的 auth.json 对象在该 provider 下有 OAuth 记录，检查只依赖类型和处理器是否存在。`readonly_key_substitution` 对两份文件给出相同输出和退出码的定理，允许 access、refresh、有效期以及其他有效条目同时改变。`file_release_source` 把此模式明确输出的非空凭据追溯至该 provider 自己的 access 字段。它以 JSON.parse 已解码的自有字段及其类型为输入；运行时额外设置的 API key 不在这条文件定理的假设内。报告 ready 表示配置检查通过，对令牌在远端仍然有效没有作判断。空 access 在显式导出时得到 not_ready，纯文本模式写出一个换行，JSON 模式省略 credentials。
 
 LemmaScript 翻译固定源码的参数标志、导出条件、存储选择、记录校验条件、退出码和行结束符。Lean 补写异常分支、两次读取和 JS 输出格式，复用已有认证头与 JSON 编码模型。差分运行原始参数解析器、命令处理器、状态查询与输出逻辑，核对 240 组完整 stdout 和退出码。其中 72 组通过真实临时 auth.json、原始只读存储、运行时凭据包装和模型注册表检查方法，覆盖 UTF-8 BOM、整文件校验、替换文件后继续读缓存、空密钥和过期令牌。通用路径的提供者与模型解析结果、刷新结果和 I/O 故障由测试提供。[Lean 定理](PiCheckOutput.lean) · [源码提取](extract-pi-check-output.cjs) · [CLI 差分](pi-check-output-compare.cjs)
+
+### Pi 的两条显式凭据打印命令（D2）
+
+`pi auth print-api-key` 和 `pi auth print-bearer-token` 从参数读取 provider 或模型名。若只指定 provider，Pi 可以查询尚未列有持久凭据的 provider，例如使用其环境变量。若只指定模型，Pi 分别在列有凭据的 provider 目录内解析模型，并保留匹配项。API key 命令跳过快照中 OAuth 类型的条目，bearer 命令只查询快照中类型为 OAuth 的条目。列表快照和后续实际认证读取可能观察到不同状态。类型结论适用于该快照。
+
+`cli_sink_authority` 从命令和校验后的参数追溯到认证查询、provider、非空原值及行结束符。在内置 provider 的规范拼写下，模型查找保留对应 provider。`stdout_iff` 证明了写入标准输出要求所有合格查询正常返回，且恰有一个候选贡献非空值。这两个条件也足以触发写入。不同 provider 返回相同字节仍按两项计数。后一次查询报错时，之前得到的值也不会写出。歧义诊断采用匹配 provider 的名字。`ambiguity_names_public` 证明改变值而保留每项公开的命中、归属和失败状态时，该名字列表保持相同。
+
+对原装 DeepSeek 的直接 API key 打印，进一步追溯到该 provider 的存储键或其声明的环境变量。对原装 ChatGPT OAuth 的直接 bearer 打印，使用已有的持锁刷新定理区分首次读取、锁内复用以及刷新并按要求写回的令牌。打印请求默认传入 30 分钟的最短有效期，显式值传递给同一解析器。有效期判断使用源码中的采样时刻。通用输出定理对其他 provider 以它们实际返回的认证结果为输入。
+
+LemmaScript 翻译命令分派、参数拒绝、凭据类型跳过条件、默认期限、计数判定和输出换行；Lean 描述候选查找、逐项等待、错误和最后一次输出。模型名称解析针对同一规范 provider 的候选池，复用源码的前缀、thinking 后缀分解以及宿主大小写、排序结果。模型投影跟踪用于凭据查找的 provider 和模型 ID。已有认证头模型处理 API key 与 Bearer 值的提取。
+
+差分执行固定源码的 CLI 解析、模型查找、打印循环和标准输出调用。144 组候选组合、18 组提前退出、10 组真实临时凭据文件与 OAuth 读取场景、8 组 DeepSeek API key 读取场景产生 325 项 Lean 对照。OAuth 刷新执行原始文件锁、解析和写入逻辑，服务端令牌回复由测试提供。其余通用 provider 使用受控的认证读取；对照还检查了实际查询的 provider、模型 ID 和有效期选项。[证明](PiPrint.lean) · [源码提取](extract-pi-print.cjs) · [命令对照](pi-print-compare.cjs)

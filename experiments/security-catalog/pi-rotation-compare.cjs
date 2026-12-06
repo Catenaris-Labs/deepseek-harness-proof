@@ -60,7 +60,7 @@ const FileBackend=selected(auth,"FileAuthStorageBackend",["acquireLockAsync","wi
     fs.writeFileSync(f,v,opts);
   },
 });
-const Store=selected(auth,"AuthStorage",["read","readLatestData","reloadFromStorageAsync","parseStorageData",
+const Store=selected(auth,"AuthStorage",["list","read","readLatestData","reloadFromStorageAsync","parseStorageData",
   "updateReadState","modify"],{...text,...rev,...cliAbort,resolveConfigValue:x=>x});
 const RuntimeCred=wrapClass(file("coding-agent/src/core/runtime-credentials.ts"),"RuntimeCredentials");
 const timeoutSignal={timeout(ms){context().timeout=ms;return AbortSignal.timeout(ms);}};

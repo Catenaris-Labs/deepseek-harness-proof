@@ -1396,3 +1396,11 @@ DSH 在取得回调中的授权码后检查取消信号，再等候设备凭据�
 `fetch_iff` 与 `eligible_iff` 分别描述调用 Fetch 和通过其入口取消检查的条件。`write_from_bound_callback` 将条件接到真实回复的建模输入和已有凭据写入定理，追溯写入请求所属的登录回调、验证通过的设备 ID、已获授权的当前写入槽位，以及请求送往的平台。`stock_redirects_stop` 证明对任意提供的 HTTP 响应序列，三个登录端点在运行时的状态码及模式分支都不进入跟随重定向的处理函数。证明以可成功构造的请求、Node 的 AbortController 语义、Zod 对设备 ID 的校验结果以及所给平台回复为前提。DNS、代理和对端的内部处理仍在范围之外。[组合定理](SignInTransport.lean)
 
 20 次独立调度使用 DSH 的账号方法、Zod、内置 Fetch 和禁止联网的 MockAgent，覆盖读设备前取消、读取期间取消、已收到网络响应后取消和正常完成。设备输入包含读失败、缺失记录、错误类型、无效 UUID、已有设备以及首次创建设备。100 项 Lean 对照分别观察调用参数、信号、进入本地 dispatcher 的请求、提交的 grant 和清理请求。另有 15 项原生重定向对照。这次验证使用 Node 26.4.0 内置的 Undici 8.5.0；提取器在运行检查时读取当前 Node 的对应源码分支。[离线调度](signin-device-compare.cjs) · [重定向对照](signin-transport-compare.cjs)
+
+### 登录写入的凭据在重启后用于哪个请求
+
+固定本地 Web 部署中，从一次确认成功的登录开始，`confirmed_account_use` 将文件替换、冷读取、记录查找、账号授权头和重定向策略连在一起。重新打开的文本须与本次发布的文本一致，YAML 解码须保留 grant 包装与登录负载，整个 records 节须被本地存储接受。资料、余额和登出请求的接收方是 `https://platform.deepseek.com`，通知列表、通知正文和通知事件的接收方是 `https://harness.deepseek.com`。六种操作在到达各自发送点时，都只在一个 `x-dsh-auth-token` 头里放入原始登录令牌，Fetch 规范化保留其全部字符。对这六种请求，任意 HTTP 重定向响应序列都不会触发下一跳。[从登录到账号请求的定理](SignInAccountUse.lean)
+
+`read_evidence` 还适用于来源未知的冷读取文件。任何成功构造的账号请求都要求完整记录节解析成功、固定键下存在 grant、版本恰为 1、签发方精确匹配默认平台且令牌为当前记录中的值。文件中其他记录也参与解析。原始令牌经过 Fetch 后仍逐字符相等的结论使用登录返回令牌的可打印非空 ASCII 限制。Node 的 ByteString 上限、边缘空白和禁止字符从本机内置 Fetch 提取并由 LemmaScript 翻译；两个方向的字符串裁剪在 Lean 中建模。[运行时分支提取](extract-signin-fetch.cjs)
+
+差分从原装登录流程的四份首次或重复登录结果取样，对每种操作复制同一份文件并用空缓存打开。原装账号方法及协议经过真实 Node Fetch，离线 dispatcher 记录最终 URL、方法和认证头；登出后再用新读取器确认本地记录已删除。另有九种文件变体以及独立的 Fetch 字符边界检查。对于已有文件中的旧令牌，`wire_value_iff` 还区分了空白被移除后发出空认证头，与非法字符导致请求无法构造这两种结果。首次和重复登录都包含覆盖全部 94 种允许字符的令牌。定理以可工作的版本 1 文档解码、同一份已发布文件和操作已到达发送点为前提，范围止于 HTTP 请求分发。[端到端对照](signin-account-use-compare.cjs)

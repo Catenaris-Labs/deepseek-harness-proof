@@ -5,14 +5,11 @@ const assert=require("node:assert/strict");
 const path=require("node:path");
 const {createRequire}=require("node:module");
 const [compiler,dsh,out]=process.argv.slice(2);
-const {file,methods,load,declarations}=require("./source-fixture.cjs")(compiler,dsh);
 const {oracle,literal:L}=require("./oracle.cjs");
 const fromDsh=createRequire(path.resolve(dsh,"packages/account/deepseek-account/package.json"));
 const zod=process.env.DSH_ZOD_ROOT||"zod";
 assert.equal(fromDsh(path.join(zod,"package.json")).version,"4.6.6");
 const z=fromDsh(zod).z;
-const pkg="account/deepseek-account/src/";
-const pick=(mod,ids,env)=>load(declarations(file(pkg+mod+".ts"),ids),"({"+ids.join(",")+"})",env);
 const keys=["profile","balance","list","content","event","logout"];
 const platform="https://platform.deepseek.com", fixtureId="卡 1/a?b", event="click";
 const opts=x=>x==null?"none":"(some "+x+")";
@@ -24,30 +21,10 @@ const defs=["open AccountRoute","set_option maxRecDepth 5000",
   'private def logView (v : Option LogEntry) := match v with | none => #[] | some x => #[x.label,x.path,(x.status.map toString).getD "",x.errorCode,(x.aborted.map toString).getD "",x.stage.getD "",(x.code.map toString).getD "",(x.bizCode.map toString).getD ""] ++ ((x.issues.getD []).map (fun (p : List String × String) => (String.intercalate "/" p.1) ++ ":" ++ p.2)).toArray'
 ];
 const audit=oracle(out,"AccountRouteObservations","AccountRoute",defs);
-function compileFixture(fetch,logger,delay) {
-  const classes=["PlatformAuthError","AccountUnauthorizedError"];
-  const classText=classes.map(id=>file(pkg+"protocol.ts").statements.find(n=>n.name?.text===id).getText()).join("\n");
-  const errors=load(classText,"({"+classes.join(",")+"})");
-
-  const protocol=pick("protocol",["ACCOUNT_TOKEN_HEADER","envelope",
-    "platformOrigin","platformHeaders","accountHeaders","requestAccount","requestNotifications","requestNotificationContent",
-    "requestNotificationEvent","logoutAccount","callerCancelled","platformRequest"],{z,fetch,console:logger,...errors});
-  Object.assign(protocol,errors);
-  const details=pick("details",["queries","user","decimal","wallet","summary","projectProfile","accountPayload","readAccountDetail"],
-    {z,...protocol,console:logger});
-  const notices=pick("notifications",["action","notification","list","parse","project","readNotifications","readNotificationContent","sendNotificationEvent"],
-    {z,...protocol,console:logger});
-  const metadata=pick("client-metadata",["desktopClientHeaders","platformWireLocale","platformClientHeaders"]);
-  const {revokeAccount}=pick("logout",["revokeAccount"],{...protocol,setTimeout:delay});
-  const {grant}=pick("index",["grant"],{z});
-  const cls=methods(file(pkg+"index.ts"),["readCurrentGrant","getProfile","getBalance","getDetail","detailHeaders","cacheProfile",
-    "getNotifications","getNotificationContent","reportNotificationEvent","signOut","revoke"],
-    {...protocol,...details,...notices,...metadata,revokeAccount,grant,KEY:"test-key",Remote:()=>{}});
-  return {protocol,cls};
-}
 // Each scenario gets a new provider; the transpiled source uses the current offline effects.
 let effects;
-const implementation=compileFixture((...a)=>effects.fetch(...a),{error:(...a)=>effects.logger.error(...a)},(...a)=>effects.delay(...a));
+const implementation=require("./account-route-fixture.cjs")({compiler,dsh,z,key:"test-key",
+  fetch:(...a)=>effects.fetch(...a),logger:{error:(...a)=>effects.logger.error(...a)},delay:(...a)=>effects.delay(...a)});
 function fixture(fetch,logger,delay){
   effects={fetch,logger,delay};
   return {protocol:implementation.protocol,provider:new implementation.cls()};

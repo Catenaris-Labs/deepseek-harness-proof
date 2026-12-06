@@ -33,7 +33,7 @@ function localProvider({root,file,methods,read}) {
     {source:"process",values:{GHOST:"ambient"}},{source:"user-env",values:{FALLBACK:"fallback"}}
   ]);
   const Local = methods(local,["set","unset","write","enqueue","isClosed","refresh","reconcileFromDisk",
-    "warnIgnoredKeys","changedRefs","changedRecords","modifyRecord","readRecord","listRecords","describeRecord","describe","inherited","dotenvFallback"],{...helpers,...brands,...atomic,...launch,
+    "warnIgnoredKeys","changedRefs","changedRecords","modifyRecord","deleteRecord","readRecord","listRecords","describeRecord","describe","inherited","dotenvFallback"],{...helpers,...brands,...atomic,...launch,
     ...read(local,["maskCredential"]),
     DOCUMENT_LOCK_WAIT_MS:30000,mkdir:fs.mkdir,dirname:path.dirname,readFile:fs.readFile});
   return {yaml,helpers,environment,Local,setContentionObserver};

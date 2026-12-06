@@ -22,7 +22,7 @@ const {credentialKey} = picked(file("credentials/credentials/src/index.ts"),["cr
 const {KEY,DEVICE,device,grant} = picked(account,["KEY","DEVICE","device","grant"],{z,credentialKey});
 const errors = picked(auth,["AuthorizationError","AuthorizationDeclinedError"],{HarnessError:Error});
 const Authorization = methods(auth,["registerFlow","begin","attempt","settle","cancel","warnSettledListenerFailure"],errors);
-const {Local,environment}=require("./credential-ref-file-compare.cjs").localProvider({root:dsh,file,methods,read:picked});
+const {Local,environment,yaml}=require("./credential-ref-file-compare.cjs").localProvider({root:dsh,file,methods,read:picked});
 const notify=methods(file("credentials/credentials/src/index.ts"),["notifyRecordUpdated","fanOut","warnListenerFailure"],{});
 const log = {error(...xs){effects.diag.push(xs);}};
 const protocol = picked(file("account/deepseek-account/src/protocol.ts"),["PlatformAuthError","exchange","initialization","loginOrigin","browserUrl"],{z,console:log});
@@ -40,6 +40,7 @@ const recordHook=only(ctor,n=>ts.isCallExpression(n) && n.expression.getText()==
 const bindRecord=load("function bind(ctx){"+recordHook.getText()+"}","bind",{KEY});
 const stockFlow = load("function flow(){return "+flowCall.arguments[0].getText()+"}","flow",{KEY,...protocol});
 const uuid="025a079e-b3ed-4863-8ca3-d05d05266fb5", origin="https://platform.deepseek.com", openPage=origin+"/dsh/authorize";
+const accountUse=require("./signin-account-use-compare.cjs")({compiler,dsh,out,z,KEY,Local,environment,yaml});
 let effects;
 const Account = methods(account,["startSignIn","run","getState","changed","update","rejectPayload","invalidateDetails","cancelSignIn","finishFailedCallback","cancelRequest","request"],{
   ...protocol,...details,...meta,requestPlatform,KEY,DEVICE,device,grant,Remote:()=>{},randomUUID:()=>uuid,
@@ -194,6 +195,7 @@ async function scenario(token,mode,web,filename) {
     await cold.refresh();
     assert.deepEqual(await cold.readRecord(KEY),{kind:"grant",payload:{version:1,token,issuer:origin}});
     assert.equal((await fs.stat(filename)).mode & 0o777,0o600);
+    await accountUse.check(filename,token);
   }
   const x="(⟨"+L(origin)+",false,"+pageTerm(raw,web)+","+(mode==="cancel-before")+","+(mode==="expired")+
     ",⟨⟨false,some 1,1⟩,"+(mode!=="write-fails")+","+list(observedKeys.map(L))+","+
@@ -282,10 +284,12 @@ async function main() {
     const left=path.join(dir,"first.yaml"), right=path.join(dir,"second.yaml");
     for(const filename of [left,right]) await fs.writeFile(filename,"version: 1\n",{mode:0o600});
     for(const prefix of ["first-login","repeat-login"]) {
-      const a=await scenario(prefix+"-private-A","ok",true,left);
+      const visibleASCII=Array.from({length:94},(_,i)=>String.fromCharCode(i+33)).join("");
+      const a=await scenario(prefix+"-private-A"+visibleASCII,"ok",true,left);
       assert.deepEqual(a,await scenario(prefix+"-private-B","ok",true,right));
     }
   } finally {await fs.rm(dir,{recursive:true,force:true});}
+  console.log("Cold sign-in grant use:",accountUse.write(),"observations");
   console.log("Sign-in transport:",transport.write(),"observations including 15 offline Node Fetch redirect checks");
   console.log("Sign-in exchange:",4*(modes.length+1)+4,"runs,",proof.write(),"observations");
 }

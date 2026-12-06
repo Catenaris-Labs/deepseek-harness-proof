@@ -135,3 +135,4 @@ module.exports = async function compare({yaml,Local,helpers,filename,out,control
   await require("./record-mutation-compare.cjs")({yaml,Local,filename,out,graph,setContentionObserver});
   console.log(checks.write()+" local credential record file observations");
 };
+module.exports.graph = graph;

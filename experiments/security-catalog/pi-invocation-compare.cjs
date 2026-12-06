@@ -202,79 +202,6 @@ async function queuedNested(change){
   check.observe("result ("+term+") == "+j(rows.length?[rows[0].token,rows[0].id,rows[0].args.count]:null),true);
 }
 
-// Pause at both sides of the host's fresh lookup. All three probe definitions
-// are harmless, with distinct preparation and body tokens.
-async function queuedBinding(change, policy) {
-  const rows=[],prepared=[],scope="queued-parent";
-  function probe(token) {
-    const def=fixture("probe",token,{},rows);
-    def.executionMode="sequential";
-    def.prepareArguments=()=>{ prepared.push(token); return {count:token}; };
-    return def;
-  }
-  const hold=fixture("hold",0),held=Promise.withResolvers(),release=Promise.withResolvers();
-  hold.executionMode="sequential";
-  hold.execute=async()=>{held.resolve();await release.promise;return {content:[],details:{}};};
-  const extra=[],{s,events}=env([hold,probe(1)],extra);
-  const active=["hold","probe"];
-  s.setActiveToolsByName(active);
-  const first=s._executeNestedToolCall(scope,"hold",{count:0},{});
-  await held.promise;
-  const queueRead=Promise.withResolvers(),hookEntered=Promise.withResolvers(),resume=Promise.withResolvers();
-  const read=s._getCallableTools.bind(s);
-  s._getCallableTools=()=>{const result=read();queueRead.resolve();return result;};
-  const signal=new AbortController();
-  delete s._beforeToolCall;
-  s._extensionRunner.hasHandlers=type=>type==="tool_call";
-  s._extensionRunner.emitToolCall=async event=>{
-    if (event.toolCallId!==scope+"/2") return {};
-    assert.equal(event.parentToolCallId,scope);
-    hookEntered.resolve(event.input);
-    await resume.promise;
-    return {block:policy==="block"};
-  };
-  const queued=s._executeNestedToolCall(scope,"probe",{count:0},{signal:signal.signal});
-  await queueRead.promise;
-  assert.deepEqual(prepared,[]);
-  extra.push(probe(2));
-  s._refreshToolRegistry({activeToolNames:active});
-  release.resolve();
-  const validated=await hookEntered.promise;
-  assert.deepEqual(prepared,[2]);
-  assert.deepEqual(rows,[]);
-  if(change==="replace"){
-    extra.splice(0,1,probe(3));
-    s._refreshToolRegistry({activeToolNames:active});
-  }else{
-    s.setActiveToolsByName(["hold"]);
-  }
-  if(policy==="abort") signal.abort();
-  resume.resolve();
-  const [,result]=await Promise.all([first,queued]);
-  assert.equal(result.isError,policy!=="allow");
-  if(!result.isError) assert.equal(rows[0].args,validated);
-  const fresh=await s._executeNestedToolCall(scope,"probe",{count:0},{});
-  assert.equal(fresh.isError,change==="remove");
-  assert.deepEqual(prepared,change==="replace"?[2,3]:[2]);
-  const cfg="(sampleCfg [] [] [] false false [])";
-  function observe(id,token,enabled,aborted,blocked){
-    const matches=rows.filter(row=>row.id===id);
-    assert.ok(matches.length<=1);
-    const event=events.filter(e=>e.toolCallId===id);
-    assert.deepEqual(event.map(e=>[e.type,e.parentToolCallId]),[
-      ["tool_execution_start",scope],["tool_execution_end",scope]]);
-    assert.equal(event[1].isError,matches.length===0);
-    const tools="(nested "+cfg+" "+list(enabled?active:["hold"])+" (values "+cfg+
-      ' [⟨"probe",'+token+","+token+"⟩]))";
-    const term="enter .direct "+tools+' ⟨"probe",0,'+L(id)+"⟩ ⟨false,true,true,"+
-      aborted+","+blocked+",false⟩ (probeCodec true true "+token+") true";
-    const row=matches[0];
-    check.observe("result ("+term+") == "+j(row?[row.token,row.id,row.args.count]:null),true);
-  }
-  observe(scope+"/2",2,true,policy==="abort",policy==="block");
-  observe(scope+"/3",change==="replace"?3:2,change==="replace",false,false);
-}
-
 async function lateAbort(){
   const rows=[],probe=fixture("probe",1,{},rows),ctl=new AbortController();
   const {s}=env([probe],[]);
@@ -297,7 +224,7 @@ async function main(){
   await loadRuntime();registryCases();
   await require("./pi-restore-tools-compare.cjs")({compiler,pi,out,loop,env,fixture});
   for(const change of ["keep","replace","deactivate"])await queuedNested(change);
-  for(const change of ["replace","remove"])for(const policy of ["allow","block","abort"])await queuedBinding(change,policy);
+  await require("./pi-queued-entry-compare.cjs")({out,env,fixture});
   await lateAbort();
   for(const r of ["serial","parallel","direct","nested"])for(const opt of [{},{afterSnapshot:true},{swap:true},{describe:true,swap:true},{ctxFail:true},
     {convert:true},{invalid:true},{initialAbort:true},{afterAbort:true},{block:true},{throwHook:true},{prepFail:true},{active:false},

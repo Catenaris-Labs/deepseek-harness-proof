@@ -1,7 +1,7 @@
 // Lower registry/admission conditions; verify the object and arguments which
 // flow from preparation through the scheduler and the stock definition wrapper.
 const assert=require("node:assert/strict");
-module.exports=function extract({ts,pi,decl,only,call,field,write,writeDefaults}){
+module.exports=function extract({ts,pi,decl,only,call,field,lower,write,writeDefaults,writeQueue}){
   const session=pi("coding-agent/src/core/agent-session.ts"),loop=pi("agent/src/agent-loop.ts");
   const text=node=>node.getText(), args=node=>node.arguments.map(text);
   const lines=[];
@@ -53,6 +53,38 @@ module.exports=function extract({ts,pi,decl,only,call,field,write,writeDefaults}
   const queueWait=only(runner,n=>ts.isAwaitExpression(n)&&n.expression.getText()==="previous");
   assert.equal(decl(runner,"previous").initializer.getText(),"this.queueTail");
   assert.ok(queueWait.pos>decl(runner,"exclusive").pos && call(runner,"this.host.runToolCall").pos>queueWait.end);
+  const start=only(runner,n=>ts.isAwaitExpression(n)&&ts.isCallExpression(n.expression)&&
+    n.expression.expression.getText()==="this.host.emit"&&
+    field(n.expression.arguments[0],"type").text==="tool_execution_start");
+  assert.ok(start.end<=decl(runner,"exclusive").pos);
+  const guard=only(runner,n=>ts.isIfStatement(n)&&n.expression.getText()==="exclusive");
+  assert.ok(guard.thenStatement.pos<=queueWait.pos&&queueWait.end<=guard.thenStatement.end);
+  const child=only(runner,n=>ts.isCallExpression(n)&&n.expression.getText()==="this.scopes.set"&&
+    n.arguments[0].getText()==="toolCall.id");
+  const scope=field(child.arguments[1],"holdsQueue");
+  const hostCall=call(runner,"this.host.runToolCall");
+  assert.ok(child.pos>=guard.end&&hostCall.pos>child.end);
+  assert.deepEqual(args(hostCall).slice(0,3),["toolCall","callerId","options.signal"]);
+  const host=only(nested,n=>ts.isNewExpression(n)&&n.expression.getText()==="NestedToolCallRunner").arguments[0];
+  assert.equal(field(host,"getTools").body.getText(),"this._getCallableTools()");
+  assert.equal(field(host,"isSequential").body.getText(),'this.agent.toolExecution === "sequential"');
+  const hostSteps=field(host,"runToolCall").body.statements;
+  assert.equal(hostSteps.length,3);
+  assert.equal(decl(hostSteps[0],"assistantMessage").initializer.getText(),"this._findLastAssistantMessage()");
+  const missing=hostSteps[1];
+  const denial=call(missing.thenStatement,"Promise.resolve");
+  assert.equal(field(denial.arguments[0],"isError").getText(),"true");
+  assert.equal(hostSteps[2].expression,run);
+  const exclusive=lower(decl(runner,"exclusive").initializer,{"scope.holdsQueue":"held",
+    "this.host.isSequential()":"globalSequential",
+    'this.host.getTools().find((tool) => tool.name === name)?.executionMode === "sequential"':"toolSequential"});
+  writeQueue([
+    "function queueExclusive(held: boolean, globalSequential: boolean, toolSequential: boolean): boolean { return "+exclusive+"; }",
+    "function queueChildHolds(held: boolean, exclusive: boolean): boolean { return "+
+      lower(scope,{"scope.holdsQueue":"held"})+"; }",
+    "function queueMissingAssistant(present: boolean): boolean { return "+
+      lower(missing.expression,{"assistantMessage":"present"})+"; }",
+  ].join("\n")+"\n");
   const prep=decl(loop,"prepareToolCall"),body=prep.body.statements;
   assert.equal(prep.parameters.at(-1).initializer.getText(),"currentContext.tools ?? []");
   assert.equal(decl(prep,"tool").initializer.getText(),"tools.find((t) => t.name === toolCall.name)");
@@ -85,14 +117,20 @@ module.exports=function extract({ts,pi,decl,only,call,field,write,writeDefaults}
   for(const n of ["executeToolCallsSequential","executeToolCallsParallel","runToolCall"]){
     const f=decl(loop,n), pr=call(f,"prepareToolCall"), execute=call(f,"executePreparedToolCall");
     assert.equal(execute.arguments[0].getText(),"preparation");
-    if(n==="runToolCall")assert.equal(pr.arguments.at(-1).getText(),"options.tools");else assert.equal(pr.arguments.length,5);
+    if(n==="runToolCall"){
+      assert.equal(pr.arguments.at(-1).getText(),"options.tools");
+      assert.ok(ts.isAwaitExpression(decl(f,"preparation").initializer));
+      assert.ok(pr.end<=execute.pos);
+      assert.equal(f.body.statements[2].expression.getText(),'preparation.kind === "immediate"');
+      assert.ok(ts.isReturnStatement(f.body.statements[2].thenStatement.statements[0]));
+    }else assert.equal(pr.arguments.length,5);
   }
   assert.deepEqual(args(call(decl(loop,"executePreparedToolCall"),"prepared.tool.execute")).slice(0,3),
     ["prepared.toolCall.id","prepared.args as never","signal"]);
   const val=decl(pi("ai/src/utils/validation.ts"),"validateToolArguments");
   assert.equal(decl(val,"result").initializer.getText(),"getValidator(tool.parameters).parse(structuredClone(toolCall.arguments))");
   const wrap=decl(pi("coding-agent/src/core/tools/tool-definition-wrapper.ts"),"wrapToolDefinition").body.statements[0].expression;
-  for(const key of ["parameters","prepareArguments","name"])assert.equal(field(wrap,key).getText(),"definition."+key);
+  for(const key of ["parameters","prepareArguments","name","executionMode"])assert.equal(field(wrap,key).getText(),"definition."+key);
   assert.deepEqual(args(call(field(wrap,"execute"),"definition.execute")).slice(0,4),["toolCallId","params","signal","onUpdate"]);
   const ext=decl(pi("coding-agent/src/core/extensions/wrapper.ts"),"wrapRegisteredTool");
   assert.equal(call(ext,"wrapToolDefinition").arguments[0].getText(),"registeredTool.definition");

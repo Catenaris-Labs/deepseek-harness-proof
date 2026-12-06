@@ -49,6 +49,14 @@ def takeRecord (s : Runner) (key : String) : Runner × Option Summary :=
 
 def clear (s : Runner) := {s with scopes := fun _ => none}
 
+/-- The logical start occurrence exists even when the bounded recorder drops
+    its row. The handle identifies the corresponding recorder and occurrence. -/
+theorem issued_start (s : Runner) (parent name wire : String) :
+    let (next,h) := beginCall s parent name wire
+    h.parent = parent ∧ h.id = parent ++ "/" ++ toString ((s.scopes parent).getD ⟨s.fresh,1⟩).nextId ∧
+    next.events h.recorder = .start ⟨h.id,name,wire⟩ :: s.events h.recorder := by
+  cases old : s.scopes parent <;> simp [beginCall,addEvent,bindScope,old]
+
 theorem nested_inherits_recorder (s : Runner) (parent : Handle) (name wire : String) :
     let child := (beginCall (enter s parent) parent.id name wire).2
     child.recorder = parent.recorder ∧ child.parent = parent.id ∧ child.id = parent.id ++ "/1" ∧

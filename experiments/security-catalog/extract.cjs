@@ -973,7 +973,8 @@ require("./extract-pi-pending-tools.cjs")({ts,pi,only,decl,call,lower,
   write:s=>fs.writeFileSync(path.join(out,"PiPendingToolProgram.ts"),s)});
 require("./extract-pi-restore-tools.cjs")({ts,pi,decl,only,field,lower,
   write:s=>fs.writeFileSync(path.join(out,"PiRestoreToolProgram.ts"),s)});
-require("./extract-pi-invocation.cjs")({ts,pi,decl,only,call,field,
+require("./extract-pi-invocation.cjs")({ts,pi,decl,only,call,field,lower,
+  writeQueue:s=>fs.writeFileSync(path.join(out,"PiQueueProgram.ts"),s),
   writeDefaults:s=>fs.writeFileSync(path.join(out,"PiToolDefaults.lean"),s),
   write:s=>fs.writeFileSync(path.join(out,"PiInvocationProgram.ts"),s)});
 require("./extract-downlink.cjs")({ts,dsh,decl,only,call,field,

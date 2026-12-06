@@ -77,6 +77,14 @@ PI_AGENT_LOOP="$PI_ROOT/packages/agent/src/agent-loop.ts" ./experiments/permissi
 
 循环与外部服务需要额外适配。网关的同步删除和后续查表建模为单个事件的在册状态；单次回调间的并发按 JS 事件循环的先后顺序量化。远端条件回调抽象为缺席、返回或抛错。会话索引读建模为纯查表，保留祖先链的次序。字符串预览的切片和重复按码点列表解释。源码摘要、AST 检查和运行对照只支撑这些对应关系；把 TypeScript 运行的全部行为精化到 Lean 仍是独立的证明义务。网络、文件持久化与操作系统权限也位于这一步之外。
 
+## DSH 和 Pi 凭据列表的完整方法体
+
+三个列表入口直接从固定源码的 TypeScript AST 翻译。翻译器依次处理方法中的检查、局部绑定、读取、字段映射和返回。DSH 对 Map 按迭代顺序取行并解析每个键，在映射成功后调用 `Promise.resolve`。Pi 的只读入口在加载前后检查取消，普通入口等待 `readLatestData`、枚举条目后再检查取消。Lean 同时观察字段名、字段值和顺序、同步抛错或 Promise 拒绝，以及读存储、检查信号和调用 `resolve` 的顺序。[方法体翻译](credential-list-source.cjs) · [解释器](CredentialListIR.lean)
+
+`private_fields` 允许逐项任意替换隐藏字段。给定相同的公开键与类型、枚举顺序、加载器的返回或错误和相同的信号，三个入口的观察结果都相等。`dsh_parsed_store` 从 DSH 已有的文档解析器成功结果推出每个键都可再次解析，并证明真实方法体模型按原顺序返回每条记录的 key 和 kind。`projected_values` 将三个方法成功返回的字段值接回此前按行生成的 LemmaScript 投影。Pi 的加载器在方法边界作为宿主输入，普通对象枚举和原生 Map 的次序由宿主提供。模型假定内建方法未被替换，记录是普通数据对象。[安全定理](CredentialList.lean)
+
+252 次差分对照直接执行三个上游方法，逐次比较完整的观察结果。样本包括空表、多行、整数形态的 Pi 键、DSH 键解析失败、Pi 加载失败、可选信号缺席和先后两次检查时取消。[差分检查](credential-list-compare.cjs)
+
 ## DSH 会话分叉
 
 `session/fork` 用同一份请求的会话 ID 查权限、读取源会话，并把它写入新会话的 parentSource。显式 atSeq 是包含该事件的截断点。省略时，从最后一个 turn/end 向后保留独立事件，遇到下一轮输入或收件箱边界就停止。`creation_uses_source_prefix` 证明继承区恰好是前 cut+1 个源事件，可共享的持久化前缀还受到源快照中已落盘数量的限制。新种子随后加入带 inherited 标记的边界事件，并根据已复制的历史合成缺失工具结果、步骤结束和回合结束。`recovered_start_has_log_evidence` 证明恢复器保留的每个工具开始序号在已观察事件里都有相同调用 ID 的 tool/call 记录。[分叉定理](Fork.lean)

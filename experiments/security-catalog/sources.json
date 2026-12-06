@@ -116,6 +116,7 @@
   "dsh:packages/core/tools/src/executor.ts": "f872b9c00f28a47f74f2046955f8d1c93b4f3d52e2eaba3fa3f9b55f1b3d8ffa",
   "dsh:packages/core/tools/src/index.ts": "0d547ad5d3e2309bfdd41a1a1f0d8c7eece09a94cda0ca7c04b3391faaad57c8",
   "dsh:packages/core/tools/src/json-schema.ts": "13deffdfd34539e23706b0fde235991da45b2f07c5c18dbbf3ca734c1da0c788",
+  "dsh:packages/core/tools/src/error-codes.ts": "73a060a1c909c4797c0e8096ed013779cc6e1e698807234d48835baab2f384e6",
   "dsh:packages/core/tools/src/pipeline.ts": "9ae322a5771cac6f5badad9b66d02b157543659858df630bfb0fb4236ad4667e",
   "dsh:packages/core/tools/src/schema.ts": "140a8eab0fc1ea95b29d04f0535ad05ac1d491704cf4a72915728ed01cd867a0",
   "dsh:packages/credentials/credentials-local/src/index.ts": "834d5a326d00b878390a95a5b9f2a40ed2dd43e9358b00d63f026b6ab103f254",

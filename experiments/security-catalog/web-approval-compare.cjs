@@ -16,17 +16,21 @@ const Queue = load(declarations(api, ["remoteEventSourceEndReason"]) + "\n" + qu
 const allowlist = load(declarations(file("api/remotes/src/remote-events.ts"), ["API_REMOTE_FORWARDED_EVENTS"]),
   "API_REMOTE_FORWARDED_EVENTS");
 const sourceCode = declarations(api, ["remoteEventSource", "forwardWaterfall"]);
-const proof = oracle(out, "WebApprovalObservations", "WebApproval", [
+const definitions = [
   "open HarnessSecurity.WebApproval",
   'private def outputs (rows : List Lean.Json) := rows.map (fun row => #[Fork.kind row, Fork.txt (Fork.data row) "id", if Fork.kind row == "approval/asked" then Fork.txt (Fork.data row) "toolName" else Fork.txt (Fork.data row) "outcome"]) |>.toArray',
   'private def live : DshLiveApproval.State := ⟨[(0,⟨"client",0,true⟩)],1,some [0]⟩',
   'private def remaining : DshLiveApproval.State := ⟨[(0,⟨"client",0,true⟩),(1,⟨"second",1,true⟩)],2,some [1]⟩',
-]);
+];
+const proof = oracle(out,"WebApprovalObservations","WebApproval",definitions);
+const roster = oracle(out,"ApprovalRosterDispatchObservations","ApprovalProfile",
+  [...definitions,"open HarnessSecurity.ApprovalProfile"]);
+const {bus} = require("./approval-registry-fixture.cjs")(compiler,dsh);
 const untilIdle = () => new Promise(resolve => setImmediate(resolve));
 
 async function exercise({raw = "allowed-once", kind = "result", scope = "same", closed = false,
   fallback = "default", timing = "normal", guard = false, ignoredFirst = false, missing = false, partialNext = false} = {}) {
-  const ticks = [], rows = [], listeners = new Map();
+  const ticks = [], rows = [], events = bus();
   const signal = new AbortController(), queueLifetime = new AbortController();
   const agent = {id:"session", ctx:{effect:setup => setup()}, session:{
     append(tag, data) {
@@ -52,19 +56,17 @@ async function exercise({raw = "allowed-once", kind = "result", scope = "same", 
   }
   const makeSource = load(sourceCode, "remoteEventSource", {RemoteEventQueue:WatchQueue,
     API_REMOTE_FORWARDED_EVENTS:allowlist, carrierKeyOf:x => x === agent || x === other ? x : undefined});
-  const stream = makeSource({on(name, listener) {
-    listeners.set(name, listener);
-    return () => listeners.delete(name);
-  }})(queueLifetime.signal);
+  const stream = makeSource(events)(queueLifetime.signal);
   const service = Object.assign(new Service(), {effectivePolicy:() => "ask", approvalStateOf:() => ({turnOpen:true})});
   let calls = 0;
+  if (fallback !== "default") events.on("approval/request", () => {
+    calls++;
+    if (fallback === "fail") throw Error("local continuation rejected");
+    return fallback;
+  });
   service.ctx = {waterfall(bound, name, request, next) {
-    return listeners.get(name).call(bound, request, () => {
-      calls++;
-      if (fallback === "default") return next();
-      if (fallback === "fail") throw Error("local continuation rejected");
-      return fallback;
-    });
+    const terminal = () => { calls++; return next(); };
+    return bound === undefined ? events.waterfall(name, request, terminal) : events.waterfall(bound, name, request, terminal);
   }};
   const slot = new Slot();
   const exec = {name:"probe", arguments:{}, agent, signal:signal.signal, callId:"call"};
@@ -129,6 +131,12 @@ async function exercise({raw = "allowed-once", kind = "result", scope = "same", 
   proof.observe("(" + attempt + ".source == .next)", calls === 1);
   proof.observe(run + ".2", prepared.kind === "dispatch");
   proof.observe("outputs " + run + ".1", rows);
+  const changes = fallback === "default" ? "[]" : '[.add "approval/request" 0 false false]';
+  const registered = "(snapshot (replay (boot profileWEB 0) " + changes + ") false (fun _ => true))";
+  const composed = "(dispatchChain " + attempt + " " + registered + " 0 (fun _ _ => " + downstream + ") " +
+    clock + " " + checked + ' [] [] ⟨"audit","probe",some "call",none⟩ .null .null)';
+  roster.observe(composed + ".2", prepared.kind === "dispatch");
+  roster.observe("outputs " + composed + ".1", rows);
   if (timing === "between") assert.deepEqual(ticks, ["normalize","abort","deliver"]);
 }
 async function main() {
@@ -142,7 +150,7 @@ async function main() {
   for (const raw of [null, true, 1, ["allowed-once"], {value:"allowed-once"}]) cases.push({raw});
   cases.push({missing:true}, {partialNext:true}, {partialNext:true,kind:"next",fallback:"allowed-once"});
   for (const cfg of cases) await exercise(cfg);
-  console.log("Web approval forwarding:", cases.length, "cases,", proof.write(), "observations");
+  console.log("Web approval forwarding:", cases.length, "cases,", proof.write(), "observations,", roster.write(), "registry/dispatch observations");
 }
 function stalled() { console.error("Pending Web approval comparison"); process.exitCode = 1; }
 process.once("beforeExit", stalled);

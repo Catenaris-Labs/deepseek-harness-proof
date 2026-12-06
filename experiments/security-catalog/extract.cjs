@@ -973,6 +973,8 @@ require("./extract-pi-pending-tools.cjs")({ts,pi,only,decl,call,lower,
   write:s=>fs.writeFileSync(path.join(out,"PiPendingToolProgram.ts"),s)});
 require("./extract-pi-restore-tools.cjs")({ts,pi,decl,only,field,lower,
   write:s=>fs.writeFileSync(path.join(out,"PiRestoreToolProgram.ts"),s)});
+fs.writeFileSync(path.join(out,"ApprovalProfileProgram.ts"),
+  require("./extract-approval-profile.cjs")({ts,dsh,source,pinnedText,decl,only,field,lower,dshRoot}));
 fs.writeFileSync(path.join(out,"WebApprovalProgram.ts"),
   require("./extract-web-approval.cjs")({ts,dsh,decl,only,call,field,lower}));
 fs.writeFileSync(path.join(out,"ApprovalResolutionProgram.ts"),

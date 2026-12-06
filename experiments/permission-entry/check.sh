@@ -13,15 +13,16 @@ else
   curl -fsSL "https://raw.githubusercontent.com/earendil-works/pi/$pi_commit/packages/agent/src/agent-loop.ts" -o "$work/agent-loop.ts"
 fi
 node "$here/extract.cjs" "$lsc" "$work/agent-loop.ts" "$root/upstream" "$work"
-cp "$here/PermissionProof.lean" "$work/"
+cp "$here/PermissionProof.lean" "$here/MethodPermissions.lean" "$work/"
 (cd "$work" && node "$lsc/tools/dist/lsc.js" gen --backend=lean PermissionProgram.ts)
 node "$here/compare.cjs" "$lsc" "$work/agent-loop.ts" "$root/upstream" "$work"
 export ELAN_TOOLCHAIN=$(cat "$lsc/lean-toolchain")
 libs=$(cd "$lsc" && lake env printenv LEAN_PATH)
 export LEAN_PATH="$work:$libs"
 cd "$work"
-for mod in PermissionProgram.types PermissionProgram.def PermissionProof; do
+node "$here/../lemmascript-catalog/method-refinements.cjs" "$lsc" "$work" PermissionProgram.ts
+for mod in PermissionProgram.types PermissionProgram.def MethodRefinements PermissionProof MethodPermissions; do
   lean -j 1 -DwarningAsError=true -o "$mod.olean" "$mod.lean"
 done
 lean -j 1 -DwarningAsError=true BodyObservations.lean
-echo "BodyObservations: $(grep -c '^#guard' BodyObservations.lean) slot observations matched compiled Lean"
+echo "BodyObservations: $(grep -c '^#guard' BodyObservations.lean) Lean assertions matched observed slots"

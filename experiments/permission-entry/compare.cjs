@@ -30,9 +30,9 @@ const {Slot} = load(functions.join("\n") + "\nclass Slot {" + methods.join("\n")
   scopeTarget: () => undefined, TOOL_ABORTED_BEFORE_DISPATCH: "aborted", toolErrorResult: e => ({content:[], isError:true})
 });
 
-const observations = ["import PermissionProof","open PermissionEntry"];
-function record(term,actual) {
-  observations.push("#guard ("+term+") == "+actual);
+const observations = ["import MethodPermissions","open PermissionEntry"];
+function record(term,method,actual) {
+  observations.push("#guard ("+term+") == "+actual, "#guard ("+method+") == some "+actual);
 }
 
 async function piCase(route, policy, abortInHook = false, lateAbort = false) {
@@ -69,7 +69,8 @@ async function piCase(route, policy, abortInHook = false, lateAbort = false) {
   for (const i of seen) {
     const args = [policy[i] === "block",abortInHook || (lateAbort && i === policy.length-1),
       policy[i] === "throw",controller.signal.aborted];
-    record("piMayEnter ."+route+" "+args.join(" "),entered.includes(i));
+    const inputs = "."+route+" "+args.join(" ");
+    record("piMayEnter "+inputs, "Methods.piEntry "+inputs, entered.includes(i));
   }
   if (!abortInHook && !lateAbort) assert.equal(seen.length, policy.length);
 }
@@ -108,8 +109,10 @@ async function dshCase(mode, policy) {
     const gate = ask ? "ask" : policy[i] === "deny" ? "deny" : "allow";
     const decision = p.dshEffective(gate, policy[i] === "rejected" ? "deny" : "allow");
     const answer = policy[i] === "rejected" ? "deny" : "allow";
-    record("dshMayEnter (Pure.dshEffective "+JSON.stringify(gate)+" "+JSON.stringify(answer)+") "+
-      [policy[i] === "guard",false,false,policy[i] === "throw",true,false,true].join(" "),entered.includes(i));
+    const selectors = JSON.stringify(gate)+" "+JSON.stringify(answer);
+    const inputs = [policy[i] === "guard",false,false,policy[i] === "throw",true,false,true].join(" ");
+    record("dshMayEnter (Pure.dshEffective "+selectors+") "+inputs,
+      "Methods.dshEntry "+selectors+" "+inputs, entered.includes(i));
     const k = policy[i] === "throw" ? p.dshFailure() :
       p.dshPrepare(decision,policy[i] === "guard",false,false);
     return p.dshDispatch(k) && p.dshNativeBody(true,false,true);

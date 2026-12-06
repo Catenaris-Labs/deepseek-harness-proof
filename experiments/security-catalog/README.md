@@ -69,6 +69,8 @@ PI_AGENT_LOOP="$PI_ROOT/packages/agent/src/agent-loop.ts" ./experiments/permissi
 
 [文件清单](sources.json)按完整文件 SHA-256 固定两个实现。[提取器](extract.cjs)检查相应的 TypeScript AST，投影条件、返回字段和调用位置，再交给 LemmaScript 生成 Lean 定义。[形式证明](Proofs.lean)直接引用这些定义。脚本编译生成的纯函数、方法及定理，并逐条打印具名规格的公理依赖。随后，编译产物审计从本次构建的每个生产模块读取 Lean 声明表，检查定理和公理的传递依赖。对 LemmaScript 生成的 types 和 def 模块，还检查每个定义和不透明声明的公理依赖，包括没有独立定理的生成模块。允许的基础公理为 propext、Classical.choice 和 Quot.sound。统计包含私有定理和编译器生成的辅助定理。[运行对照](compare.cjs)在内存中执行所列原函数或方法，用合成的注册表、父链、密钥和权限状态对照投影；其通过数单独报告。
 
+目录验证还会逐个读取送入 LemmaScript 的 TypeScript 函数签名。对当前 171 个投影文件中的 1,133 个函数，Lean 各检查一条等式：任取该签名建模的参数，可调用的 Velvet 方法都返回 `some (Pure.f …)`。左右两侧按投影签名取相同位置的参数，调换参数、改变返回值或返回失败均须重新通过等式检查。这使引用纯函数的既有定理可用于对应的生成方法。这里的 `number` 沿用投影的 Lean 整数模型；JavaScript 值域及上游调用点到投影的对应关系仍依赖各项模型的前提和源码证据。[等式生成器](../lemmascript-catalog/method-refinements.cjs) · [DSH 与 Pi 的 P1 应用](../permission-entry/MethodPermissions.lean)
+
 循环与外部服务需要额外适配。网关的同步删除和后续查表建模为单个事件的在册状态；单次回调间的并发按 JS 事件循环的先后顺序量化。远端条件回调抽象为缺席、返回或抛错。会话索引读建模为纯查表，保留祖先链的次序。字符串预览的切片和重复按码点列表解释。源码摘要、AST 检查和运行对照只支撑这些对应关系；把 TypeScript 运行的全部行为精化到 Lean 仍是独立的证明义务。网络、文件持久化与操作系统权限也位于这一步之外。
 
 ## DSH 会话分叉

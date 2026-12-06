@@ -67,6 +67,75 @@ async function resolutionCase(gateKind,approvalKind){
   observe("chooseApproval",flags,undefined,trace,selected==="approval");
   lines.push("#guard (PermissionTranslation.effective "+q(gateKind)+" "+q(approvalKind)+' == "allow") == '+(result.kind==="dispatch"));
 }
+// Execute the pinned native method with an inert tool. Keep its post-entry
+// signal check separate from the cancellation sample taken before resolution.
+async function nativeCase(missingState, aborted, found, nested, fail) {
+  const flags = {missingState, aborted, found};
+  const {trace, read} = sample(flags, fail);
+  const fusedSignal = {}, wrapperSignal = {}, callerSignal = {};
+  const exec = {name:"probe", agent:{}, toolSet:{}, arguments:{}, signal:wrapperSignal};
+  if (nested) exec.parent = {};
+  const state = {callerSignal, bodyInvoked:false};
+  let signalChecks = 0, fusionArgs, resolveArgs, bodyArgs, marked, bodySignal, failure;
+  class MissingTool extends Error {}
+  const Native = ds.methods(pipe, ["dispatchToolBody"], {
+    fuseToolSignals(...args) {
+      fusionArgs = args;
+      return {signal:fusedSignal, dispose() {}};
+    },
+    isAborted(signal) {
+      assert.equal(signal, fusedSignal);
+      return signalChecks++ === 0 ? read("aborted") : false;
+    },
+    toolAbortedBeforeDispatchResult: () => "cancelled",
+    ToolNotFoundError: MissingTool,
+    toolErrorResult(error) { failure = error; },
+  });
+  const slot = new Native();
+  let lookupExec;
+  slot.cancellationStates = {get(key) {
+    lookupExec = key;
+    return read("missingState") ? undefined : state;
+  }};
+  slot.resolveExecution = (...args) => {
+    resolveArgs = args;
+    return read("found") ? {execute(...args) {
+      bodyArgs = args;
+      marked = state.bodyInvoked;
+      bodySignal = exec.signal;
+    }} : undefined;
+  };
+  slot.createSuccessResult = () => "done";
+  let result;
+  try { result = await slot.dispatchToolBody(exec); }
+  catch (error) { failure = error; }
+  const faultReached = fail !== undefined && trace.includes(fail);
+  if (faultReached) assert.equal(failure?.message, "read failed");
+  else if (missingState) assert.match(failure?.message, /missing cancellation state/);
+  else if (aborted) assert.equal(result, "cancelled");
+  else if (!found) assert.ok(failure instanceof MissingTool);
+  else assert.equal(result, "done");
+  assert.equal(lookupExec, exec);
+  if (fusionArgs) {
+    assert.equal(fusionArgs[0], callerSignal);
+    assert.equal(fusionArgs[1], wrapperSignal);
+  }
+  if (resolveArgs) {
+    assert.equal(resolveArgs[0], exec.name);
+    assert.equal(resolveArgs[1], exec.agent);
+    assert.equal(resolveArgs[2], nested);
+    assert.equal(resolveArgs[3], exec.toolSet);
+  }
+  if (bodyArgs) {
+    assert.equal(marked, true);
+    assert.equal(bodySignal, fusedSignal);
+    assert.equal(bodyArgs[0], exec.arguments);
+    assert.equal(bodyArgs[1], exec);
+  }
+  assert.equal(state.bodyInvoked, Boolean(bodyArgs));
+  assert.equal(exec.signal, wrapperSignal);
+  observe("dshNativeEntry", flags, fail, trace, faultReached ? undefined : Boolean(bodyArgs));
+}
 async function piCase(aborted,blocked,fail){
   const flags={aborted,blocked},{trace,read}=sample(flags,fail);
   let atHook=false;
@@ -96,6 +165,9 @@ async function handlerCase(truthy,blocked){
 }
 async function main(){
   const bool=[false,true];
+  for (const missing of bool) for (const aborted of bool) for (const found of bool)
+    for (const nested of bool) for (const fail of [undefined,"missingState","aborted","found"])
+      await nativeCase(missing,aborted,found,nested,fail);
   for(const gate of ["allow","ask","deny","cancel"])for(const a of ["allow","deny","cancel"])await resolutionCase(gate,a);
   for(const kind of ["allow","deny","cancel"])for(const caller of bool)for(const approval of bool)
     for(const guard of bool)for(const late of bool)await dshCase(kind,caller,approval,guard,late);

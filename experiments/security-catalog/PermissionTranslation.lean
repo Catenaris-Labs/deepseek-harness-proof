@@ -101,6 +101,40 @@ theorem dsh_dispatch_reads (read : Read S) (s finalState : S) (seen : Reads)
   exact (show _ from List.mem_cons.mp member).elim Or.inl
     (fun h => Or.inr (List.mem_singleton.mp h))
 
+/-- The delegate has reached the native callback. On total observations the
+    source projection also accounts for a missing registry cancellation state. -/
+theorem dsh_native_entry_agrees (missing aborted found : Bool) :
+    evalTotal dshNativeEntry (fun k => if k = "missingState" then missing else
+      if k = "aborted" then aborted else found) =
+      some (!missing && Pure.dshNativeBody true aborted found) := by
+  cases missing <;> cases aborted <;> cases found <;> rfl
+
+/-- Even when observations change state or fail, entry requires these three
+    successful observations, in order, after any earlier preparation log. -/
+theorem dsh_native_entry_reads (read : Read S) (s finalState : S) (before seen : Reads)
+    (ran : dshNativeEntry.eval (logged read) (before,s) = ((seen,finalState),some true)) :
+    seen.reverse = before.reverse ++ [("missingState",false),("aborted",false),("found",true)] := by
+  rw [← compile_correct] at ran
+  obtain ⟨path,member,eq⟩ := successful_reads _ _ _ _ _ _ _ ran
+  have onlyPath : path = [("missingState",false),("aborted",false),("found",true)] :=
+    List.mem_singleton.mp member
+  simp [eq,onlyPath]
+
+/-- On a delegated callback for the same prepared call, the two projections
+    compose. The middleware may change the reader state before the callback. -/
+theorem dsh_prepared_native_entry_reads (read : Read S) (start afterPrepare atCallback finalState : S)
+    (prepared seen : Reads)
+    (prep : dshAfterResolution.eval (logged read) ([],start) = ((prepared,afterPrepare),some "dispatch"))
+    (body : dshNativeEntry.eval (logged read) (prepared,atCallback) = ((seen,finalState),some true)) :
+    let checks : Reads := [("cancel",false),("allow",true),("guardDenied",false),("callerLate",false),
+      ("missingState",false),("aborted",false),("found",true)]
+    seen.reverse = [("callerAtAsk",true),("approvalCancelled",false)] ++ checks ∨
+    seen.reverse = ("callerAtAsk",false) :: checks := by
+  rw [dsh_native_entry_reads _ _ _ _ _ body]
+  rcases dsh_dispatch_reads _ _ _ _ prep with h | h
+  · exact Or.inl (by rw [h]; rfl)
+  · exact Or.inr (by rw [h]; rfl)
+
 theorem pi_prepared_reads (read : Read S) (s finalState : S) (seen : Reads)
     (ran : piAfterHook.eval (logged read) ([],s) = ((seen,finalState),some "prepared")) :
     seen.reverse = [("aborted",false),("blocked",false)] := by

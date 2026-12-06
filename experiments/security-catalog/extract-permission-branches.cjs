@@ -61,6 +61,34 @@ module.exports=({ts,dsh,pi,decl,only})=>{
     "denial !== undefined":value,
   },lateBranch,new Map([[denied,["const { reason: denialReason, info: denialInfo } = denial"]]]));
 
+  // Project the native callback up to the first call of the resolved tool.
+  // Effects after this point cannot change whether entry already occurred.
+  const native = decl(pipeline, "dispatchToolBody");
+  const [state, missingState, wrapper, fusion, signal, cancelled, assignSignal, attempt] = native.body.statements;
+  assert.equal(native.body.statements.length, 8);
+  assert.deepEqual([state,wrapper,fusion,signal,assignSignal].map(text), [
+    "const state = this.cancellationStates.get(exec)", "const wrapperSignal = exec.signal",
+    "const fused = fuseToolSignals(state.callerSignal, wrapperSignal)", "const signal = fused.signal",
+    "exec.signal = signal",
+  ]);
+  const [resolve, missingTool, mark, invoke] = attempt.tryBlock.statements;
+  assert.deepEqual([resolve,mark,invoke].map(text), [
+    "const tool = this.resolveExecution(exec.name, exec.agent, exec.parent !== undefined, exec.toolSet)",
+    "state.bodyInvoked = true", "const returned = await tool.execute(exec.arguments, exec)",
+  ]);
+  assert.equal(only(native, n => ts.isCallExpression(n) && text(n.expression) === "tool.execute"),
+    decl(invoke, "returned").initializer.expression);
+  assert.equal(text(missingState.thenStatement),
+    "throw new Error('tool registry scheduler invariant violated: missing cancellation state')");
+  assert.deepEqual(cancelled.thenStatement.statements.map(text),
+    ["fused.dispose()", "return toolAbortedBeforeDispatchResult()"]);
+  assert.equal(text(missingTool.thenStatement), "throw new ToolNotFoundError(exec.name)");
+  const nativeLeaves = {"state === undefined": atom("missingState"), "isAborted(signal)": atom("aborted"), tool: atom("found")};
+  const nativeEntry = [missingState, cancelled, missingTool].reduceRight((next, statement) => {
+    assert.ok(ts.isIfStatement(statement) && !statement.elseStatement);
+    return ["branch", guard(statement.expression, nativeLeaves), ["ret", false], next];
+  }, ["ret", true]);
+
   const prep=decl(pi("agent/src/agent-loop.ts"),"prepareToolCall");
   const hook=only(prep,n=>ts.isIfStatement(n)&&text(n.expression)==="config.beforeToolCall");
   const after=hook.thenStatement.statements;
@@ -88,7 +116,7 @@ module.exports=({ts,dsh,pi,decl,only})=>{
     ["branch",guard(stop.expression,{"result.block":atom("blocked")}),["ret","stop"],["ret","replace"]],["ret","keep"]];
   const emit=x=>Array.isArray(x)?"(."+x[0]+" "+x.slice(1).map(emit).join(" ")+")":JSON.stringify(x);
   return ["import BranchSemantics","namespace HarnessSecurity.PermissionBranchAST","open BranchSemantics",
-    ...[["chooseApproval","Bool",chooseApproval],["dshAfterResolution","String",dshBody],["dshCatch","String",returned(tr.catchClause.block)],
+    ...[["chooseApproval","Bool",chooseApproval],["dshAfterResolution","String",dshBody],["dshNativeEntry","Bool",nativeEntry],["dshCatch","String",returned(tr.catchClause.block)],
       ["piAfterHook","String",piBody],["piCatch","String",returned(only(prep,ts.isCatchClause).block)],
       ["piQueue","Bool",queue],["piHandler","String",policy]].map(([name,type,p])=>"def "+name+" : Source "+type+" := "+emit(p)),
     "end HarnessSecurity.PermissionBranchAST",""].join("\n");

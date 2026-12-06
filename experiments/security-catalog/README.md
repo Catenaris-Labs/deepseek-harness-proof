@@ -1319,7 +1319,9 @@ Pi 先检查是否注册了 `tool_call` 回调。存在回调时，扩展 runner
 
 对 DSH，证明从 `prepare` 中选择审批或原决定的位置，接到审批结束后的取消、守卫和派发判断。对 Pi，证明覆盖权限钩子返回后的准备标签、嵌套队列是否需要等待，以及扩展回调是保留、替换还是立即返回结果。在读取正常且取值相同的条件下，各分支与既有 LemmaScript 函数对所有输入一致，包括任意 DSH 决策标签。两条拒绝定理直接以源码树给出的标签作为调度输入。`dsh_dispatch_reads` 和 `pi_prepared_reads` 还给出有状态读取时进入成功分支所必经的检查及其顺序。[对应定理](PermissionTranslation.lean)
 
-差分运行固定版 DSH 的 `prepare`、Pi 的 `prepareToolCall` 和 `emitToolCall`，队列部分运行原方法中的完整判定表达式。114 个案例产生 240 项 Lean 观测，包括读操作报错、短路跳过、两次取消检查取得不同值，以及审批返回对象的归属。这里把 JavaScript 的具体属性访问和外部调用作为观测，把工具结果正文的构造与决策标签分开。原始 AST 的解析、观测点选取和省略字段仍属于可信部分。[源码差分](permission-branch-compare.cjs)
+对 DSH 原生回调，`dsh_prepared_native_entry_reads` 把同一次调用的准备和工具体入口接起来。拿到派发标签之后，中间件若调用原生回调，进入工具体还须依次查到该执行对象的取消状态、读取到未取消的融合信号、按当前上下文找到工具。中间件委托和执行对象的关联是这条组合定理的前提。真实方法的差分另核对查找参数、传给工具的参数和执行对象，以及调用前的 `bodyInvoked` 标记。信号融合、工具解析和工具自身由夹具提供。[原生入口定理](PermissionTranslation.lean)
+
+差分运行固定版 DSH 的 `prepare` 和 `dispatchToolBody`、Pi 的 `prepareToolCall` 和 `emitToolCall`，队列部分运行原方法中的完整判定表达式。178 个案例产生 368 项 Lean 观测，包括读操作报错、短路跳过、两次取消检查取得不同值，以及审批返回对象的归属。这里把 JavaScript 的具体属性访问和外部调用作为观测，把工具结果正文的构造与决策标签分开。原始 AST 的解析、观测点选取和省略字段仍属于可信部分。[源码差分](permission-branch-compare.cjs)
 
 ### DSH 怎样把一次审批答复用于工具派发
 

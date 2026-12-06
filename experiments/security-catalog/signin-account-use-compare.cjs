@@ -29,10 +29,10 @@ module.exports=function accountUse({compiler,dsh,out,z,KEY,Local,environment,yam
       operations:Promise.resolve(),ctx:{get:()=>environment,logger:{warn(){}}},notifyUpdated(){},notifyRecordUpdated(){}});
   }
   function account(local) {
-    return Object.assign(new cls(),{ctx:{credentials:local},origin:platform,harnessOrigin:harness,inferenceOrigin:"https://api.deepseek.com",signedOut:new AbortController(),
+    return Object.assign(new cls(),{ctx:{credentials:local,emit(){}},origin:platform,harnessOrigin:harness,inferenceOrigin:"https://api.deepseek.com",signedOut:new AbortController(),
         detailsLifetime:new AbortController(),logoutLifetime:new AbortController(),revocations:new Set(),
         closed:false,platform:null,accountRequestHeaders:{},requestHeaders:{},requestTimeout:30000,balanceTimeout:30000,
-        logoutPolicy:{maxRetries:5,delayMs:1,requestTimeoutMs:30000},getState:()=>({}),publishSignedOut(){},changed(){}});
+        logoutPolicy:{maxRetries:5,delayMs:1,requestTimeoutMs:30000},getState:()=>({}),changed(){}});
   }
   const logout=require("./grant-logout-compare.cjs")({compiler,dsh,out,open,account,client,ops,KEY,u,platform,
     connect:mock=>{dispatch=(url,init)=>fetch(url,{...init,dispatcher:mock});}});

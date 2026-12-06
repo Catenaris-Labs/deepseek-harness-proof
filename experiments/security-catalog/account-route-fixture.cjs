@@ -19,7 +19,7 @@ module.exports=function compileFixture({compiler,dsh,z,key,fetch,logger,delay}) 
   const {revokeAccount}=pick("logout",["revokeAccount"],{...protocol,setTimeout:delay});
   const {grant}=pick("index",["grant"],{z});
   const cls=methods(file(pkg+"index.ts"),["resolveToken","resolveRequestCredential","readCurrentGrant","getProfile","getBalance","getDetail","detailHeaders","cacheProfile",
-    "getNotifications","getNotificationContent","reportNotificationEvent","signOut","revoke"],
+    "getNotifications","getNotificationContent","reportNotificationEvent","signOut","revoke","publishSignedOut"],
     {...protocol,...details,...notices,...metadata,revokeAccount,grant,KEY:key,Remote:()=>{}});
   return {protocol,cls};
 };

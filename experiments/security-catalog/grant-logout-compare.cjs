@@ -15,8 +15,7 @@ module.exports = function logoutChecks({compiler, dsh, out, open, account, clien
       ...keyHelpers, DEEPSEEK_API_KEY:"DEEPSEEK_API_KEY",
       resolveCredentialRef:async (_ctx,ref) => {assert.equal(ref,"MODEL_KEY"); return apiKey;},
     });
-  function authorizer(fresh) {
-    const service = account(fresh);
+  function authorizer(fresh, service = account(fresh)) {
     return Object.assign(new Auth(),{ctx:{get:name => name === "deepseekAccount" ? service : undefined},
       connections:new Map(["account","api-key"].map(kind => [kind,{
         route:kind, connection:() => ({baseURL:inference,reference:"MODEL_KEY"})}]))});
@@ -38,8 +37,10 @@ module.exports = function logoutChecks({compiler, dsh, out, open, account, clien
   ];
   const proof = oracle(out,"GrantLogoutObservations","GrantLogout",defs);
   const cases = ["success","retry","exhaust","already-deleted","new-login","before-read","after-rename","closed","signed-out"];
+  const flight = require("./account-flight-compare.cjs")({compiler,dsh,out,open,account,authorizer,client,u,platform,connect});
   let runs = 0;
   async function check(filename, bytes) {
+    if (runs === 0) {apiKey = "independent-key"; await flight.check(filename,bytes);}
     for (const mode of cases) {
       const file = filename + ".logout." + mode;
       await fs.writeFile(file,bytes,{mode:0o600});
@@ -47,6 +48,8 @@ module.exports = function logoutChecks({compiler, dsh, out, open, account, clien
       await local.refresh();
       if (mode === "signed-out") await local.deleteRecord(KEY);
       const p = account(local);
+      let notified = false;
+      p.ctx.emit = name => {assert.equal(name,"deepseek-account/signed-out"); notified=true;};
       const captured = await fs.readFile(file,"utf8");
       let locked = captured;
       const oldDelete = local.deleteRecord.bind(local);
@@ -104,6 +107,7 @@ module.exports = function logoutChecks({compiler, dsh, out, open, account, clien
         proof.observe("("+result+".2.map packet).toArray",seen);
         proof.observe("((coldRead "+result+".1).map (fun pair => #[pair.1] ++ pair.2.toList.toArray)).toList.toArray",
           [[device,...token]]);
+        flight.notice({captured,locked,ready,after,notified});
         if (mode !== "signed-out") proof.observe('(removeLocal '+suite+'Locked "parent" "file" '+ready+" true "+after+" true disk).returned",returned);
         const auth = authorizer(fresh);
         for (const billing of ["account","auto","api-key"]) {
@@ -128,5 +132,5 @@ module.exports = function logoutChecks({compiler, dsh, out, open, account, clien
       } finally {await mock.close();}
     }
   }
-  return {check,write() {console.log("Local logout:",runs,"runs,",proof.write(),"observations");}};
+  return {check,write() {flight.write(); console.log("Local logout:",runs,"runs,",proof.write(),"observations");}};
 };

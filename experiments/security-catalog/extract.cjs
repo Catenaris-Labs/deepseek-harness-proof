@@ -973,6 +973,8 @@ require("./extract-pi-pending-tools.cjs")({ts,pi,only,decl,call,lower,
   write:s=>fs.writeFileSync(path.join(out,"PiPendingToolProgram.ts"),s)});
 require("./extract-pi-restore-tools.cjs")({ts,pi,decl,only,field,lower,
   write:s=>fs.writeFileSync(path.join(out,"PiRestoreToolProgram.ts"),s)});
+fs.writeFileSync(path.join(out,"PermissionBranchAST.lean"),
+  require("./extract-permission-branches.cjs")({ts,dsh,pi,decl,only}));
 fs.writeFileSync(path.join(out,"PiToolPolicyProgram.ts"),
   require("./extract-pi-tool-policy.cjs")({ts,pi,decl,only,call,lower}));
 require("./extract-pi-invocation.cjs")({ts,pi,decl,only,call,field,lower,

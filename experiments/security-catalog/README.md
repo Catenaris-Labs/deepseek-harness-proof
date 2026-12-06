@@ -1536,3 +1536,13 @@ LemmaScript 翻译命令分派、参数拒绝、凭据类型跳过条件、默�
 `stored_but_too_short` 同时描述三个观察点。当锁内刷新成功、新令牌按源码写回、随后发现剩余有效期仍低于打印要求时，存储模型已有新令牌，stdout 没有凭据，stderr 给出通用错误且退出码为 1。差分在临时 auth.json 中执行原装刷新，命令返回后重新打开文件核对 access 和 refresh。它还覆盖初读后记录被删除、持锁时读不到 OAuth 记录的情形，得到无可用令牌的命令消息。磁盘结论指文件写回成功，断电后的持久性另需文件系统保证。
 
 LemmaScript 翻译从固定 TypeScript AST 提取的消息模板、异常选择、用法和退出码。Lean 组合逐项读取、异常传播、打印分支和已有刷新模型；所选模型及部分外部调用结果是输入。与源码新增 186 项 stderr 字节及退出码对照，含真实 Node Console、无颜色输出、两种异常的不同捕获位置和同步写出异常。令牌服务器使用测试响应。[提取器](extract-pi-auth-diagnostic.cjs) · [差分](pi-print-compare.cjs)
+
+### Pi 内置 MCP 服务器与登录凭据的接收方（P3、D1）
+
+会话开始时，内置 MCP 扩展先读取 agent 目录的 mcp.json，再按当前项目信任状态决定是否读取项目文件。两份文件出现同名服务器时，项目可以覆盖启用状态和工具暴露设置，也可以用完整条目替换服务器。对配置文件注册的服务器，`file_provider_origin` 证明，只要合并结果仍有 Pi provider 凭据绑定，其原始 URL 和 provider 名就必须同时等于全局文件处理完成后同名条目的绑定。这个性质允许受信项目启用原本关闭的服务器。默认信任扫描会把项目 mcp.json 计入需要决定信任的资源。[文件与信任定理](PiMcpAuthority.lean)
+
+`registry_request_origin` 将一次使用 Pi 登录凭据的初始 HTTP 分派追溯到全局配置的同一条记录、该 provider 的本次 getAuth 回复及其 apiKey 字段。仅返回认证头、没有 apiKey 或查询抛错时，注册表不会提供这个令牌。原有静态 Authorization 头可能继续存在。提供了非空 apiKey 时，传输会以 Bearer 值覆盖先前的头部，并经过 Fetch Headers 的字节校验与首尾空白规范化。对于经过 HTTP provider 校验的条目，定理还要求协议为 HTTPS，或者协议为 HTTP 且解析出的主机名是 localhost、127.0.0.1、[::1] 之一。URL 的标准化结果作为宿主输入。
+
+关闭已启动且具有会话 ID 的传输时，DELETE 重用最近一次已经完成读取的值。`file_close_origin` 给出同一连接的全局绑定和最近一次读取的来源。读取发生在请求检查取消之前，因此被取消的请求也可能改变以后 DELETE 用到的凭据。新读取为空或失败时，先前的 provider 令牌也不会继续留在这个缓存中。[请求与关闭定理](PiMcpAuthority.lean)
+
+LemmaScript 翻译固定 TypeScript 的覆盖字段名单、覆盖判定、项目凭据限制、启用判定和 Bearer 前缀。Lean 描述两个文件的逐项合并、同名与命名空间冲突、读取顺序和传输头部。定理的文件边界是解析后按原顺序枚举的常规服务器配置，URL 协议、主机与准入规则已单独建模，其他字段的验证结果和 URL 解析结果是输入。差分实际执行两个验证器、默认文件加载器、连接构造器、注册表取键和 HTTP 传输，使用临时文件、合成凭据和进程内 Fetch 接收器。242 种文件与信任组合、1,311 次请求及 12 组关闭历史共计 2,775 项 Lean 对照。这里检查文件注册的服务器与 Pi provider 认证；外部扩展注册、独立的 MCP OAuth、配置头求值、重定向后的接收方和 TLS 对端各有单独的边界。[源码提取](extract-pi-mcp.cjs) · [差分](pi-mcp-compare.cjs)

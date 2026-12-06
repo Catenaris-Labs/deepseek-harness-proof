@@ -28,26 +28,12 @@ const Layer = classFrom(tool,"ToolLayer",{NamedEntries:classFrom(store,"NamedEnt
 const toolSchema=moduleFrom("core/tools/src/schema.ts",["defineTool","projectToolSchema"],{...values,...schema,HarnessError:Error});
 const Tools = methods(tool,["register","view","executable","resolve","schemas","definitions"],{...toolSchema,
   ...from(file("core/tools/src/contracts.ts"),["RUN_CODE_NAME"]),...schema,ToolActivationError:Error});
-const fiber = vendor("fiber"), util = vendor("utils");
-const DisposableList = classFrom(util,"DisposableList");
-const utils = from(util,["buildOuterStack","isObject","handleError","composeError"]);
-const enumNode = only(fiber,n=>ts.isEnumDeclaration(n) && n.name.text==="FiberState");
-const FiberState = load(enumNode.getText(),"FiberState");
-const misc = parse(fs.readFileSync(path.join(root,"vendor/cosmokit/src/misc.ts"),"utf8"));
-const propertyFn = only(misc,n=>ts.isFunctionDeclaration(n) && n.name?.text==="defineProperty" && n.body);
-const effectInertia = new WeakMap();
-const effectMethods = ["_execute","effect","assertActive"].map(name => only(fiber,n=>ts.isMethodDeclaration(n) && n.name.text===name && n.body).getText());
-const {symbols} = from(util,["symbols"]);
+const {makeFiber,FiberState,symbols,defineProperty}=require("./scope-effect-fixture.cjs")(compiler,root);
+const util=vendor("utils");
 const trace = from(util,["isObject","getPropertyDescriptor","getTraceable","withProps","withProp","createShadow","createShadowMethod","createTraceable"],{symbols});
 const Context = methods(vendor("context"),["extend"],{symbols,...trace});
-const defineProperty = load(propertyFn.getText(),"defineProperty");
 const Service = classFrom(vendor("service"),"Service",{symbols,defineProperty});
 const scopeApi = from(scopes,["scope","createScope"],{...scoped,kScope});
-const Fiber = load("class Fiber {"+effectMethods.join("\n")+"}","Fiber",{
-  ...utils,...from(fiber,["runDisposable"],{effectInertia}),effectInertia,
-  FiberState,symbols,CordisError:Error,
-  ...from(misc,["isNullable"]),defineProperty,
-});
 
 const defs = [
   "open HarnessSecurity.ScopedRegistration HarnessSecurity",
@@ -77,7 +63,7 @@ async function compare(events, number) {
   const fibers=[];
   const layers = new Layers(s=>new Layer(s),()=>{});
   const contexts = scopesByContext.map(id=>{
-    const f=Object.assign(new Fiber(),{uid:1,state:FiberState.ACTIVE,_disposables:new DisposableList(),ctx:{logger:{error:err=>{throw err;}}}});
+    const f=makeFiber();
     fibers.push(f);
     const base=Object.assign(new Context(),{effect:f.effect.bind(f),reflect:{props:{},provide(){}}});
     if(id===undefined)return base;

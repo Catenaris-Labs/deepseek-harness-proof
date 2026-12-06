@@ -108,6 +108,8 @@ module.exports=async function compare({compiler,pi,out,loop,env,fixture}) {
         }
       }
     }
+    await require("./pi-tool-search-authority-compare.cjs")({compiler,pi,out,manager:managers.get("compact"),loop,env,fixture});
+    await require("./pi-pending-tools-compare.cjs")({out,manager:managers.get("compact"),env,fixture,loop});
     fs.writeFileSync(path.join(out,"PiRestoreToolObservations.lean"),lines.join("\n")+"\n");
     console.log("Pi transcript loadout:",samples,"restores,",calls,"model call attempts,",starts,"constructor starts,",samples+calls+managers.size+starts,"observations");
   } finally {fs.rmSync(root,{recursive:true,force:true});}

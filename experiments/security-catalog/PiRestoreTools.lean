@@ -179,6 +179,29 @@ theorem restored_execution_authority (p : Policy) (old : List Tool) (mods : List
       exact Or.inr (Or.inl (by simpa [Pure.prtNew] using newTool))
   · exact Or.inr (Or.inr explicit)
 
+theorem disk_restore_branch (p : Policy) (old : List Tool) (mods : List String) (parts : List (List Char))
+    (present nonempty : Bool) (fresh : Json) (uuid : Nat → String) (fuel : Nat) (state : State)
+    (loaded : diskLoadout p old mods parts present nonempty fresh uuid fuel = some state) :
+    ∃ disk back, PiDiskRecovery.openRead present nonempty fresh uuid
+          (PiDiskRecovery.finish PiDiskRecovery.jsonLine (PiDiskRecovery.chunks PiDiskRecovery.jsonLine parts)) = some disk ∧
+      PiBranchFile.walk (disk.rows.foldl PiBranchFile.indexEntry (fun _ => none)) fuel
+        ((PiDiskRecovery.activeRows disk.rows).getLast?.elim "" (fun r => Fork.txt r "id")) = some back ∧
+      state = restore p old mods back.reverse := by
+  unfold diskLoadout at loaded
+  cases diskRead : PiDiskRecovery.openRead present nonempty fresh uuid
+      (PiDiskRecovery.finish PiDiskRecovery.jsonLine (PiDiskRecovery.chunks PiDiskRecovery.jsonLine parts)) with
+  | none => simp [diskRead] at loaded
+  | some disk =>
+    simp only [diskRead] at loaded
+    unfold fromOpened fromLeaf at loaded
+    cases walked : PiBranchFile.walk (disk.rows.foldl PiBranchFile.indexEntry (fun _ => none)) fuel
+        ((PiDiskRecovery.activeRows disk.rows).getLast?.elim "" (fun r => Fork.txt r "id")) with
+    | none => simp [walked] at loaded
+    | some back =>
+      simp [walked] at loaded
+      subst state
+      exact ⟨disk,back,rfl,walked,rfl⟩
+
 /-- Trace an actual modeled entry back through file loading and the leaf's
     parent chain, including the case where restore kept the old loadout. -/
 theorem disk_execution_source (p : Policy) (old : List Tool) (mods : List String) (parts : List (List Char))
@@ -197,23 +220,11 @@ theorem disk_execution_source (p : Policy) (old : List Tool) (mods : List String
          (call.name ∈ recorded messages ∨
            (call.name ∉ mentioned messages ∧ p.builtin call.name = false ∧ p.registrationActive call.name = true) ∨
            "+" ++ call.name ∈ mods)) := by
-  unfold diskLoadout at loaded
-  cases diskRead : PiDiskRecovery.openRead present nonempty fresh uuid
-      (PiDiskRecovery.finish PiDiskRecovery.jsonLine (PiDiskRecovery.chunks PiDiskRecovery.jsonLine parts)) with
-  | none => simp [diskRead] at loaded
-  | some disk =>
-    simp only [diskRead] at loaded
-    unfold fromOpened fromLeaf at loaded
-    cases walked : PiBranchFile.walk (disk.rows.foldl PiBranchFile.indexEntry (fun _ => none)) fuel
-        ((PiDiskRecovery.activeRows disk.rows).getLast?.elim "" (fun r => Fork.txt r "id")) with
-    | none => simp [walked] at loaded
-    | some back =>
-      simp [walked] at loaded
-      subst state
-      refine ⟨disk,back,rfl,walked,?_⟩
-      by_cases empty : back.reverse.filterMap systemDelta = []
-      · exact Or.inl ⟨empty,by simp [restore,fromSystem,empty]⟩
-      · exact Or.inr (restored_execution_authority _ _ _ _ (by simpa using empty) _ _ _ _ _ _ executed)
+  obtain ⟨disk,back,opened,walked,rfl⟩ := disk_restore_branch _ _ _ _ _ _ _ _ _ _ loaded
+  refine ⟨disk,back,opened,walked,?_⟩
+  by_cases empty : back.reverse.filterMap systemDelta = []
+  · exact Or.inl ⟨empty,by simp [restore,fromSystem,empty]⟩
+  · exact Or.inr (restored_execution_authority _ _ _ _ (by simpa using empty) _ _ _ _ _ _ executed)
 
 private theorem key_missing (table : PiTranscript.Table) (key : String)
     (missing : PiTranscript.lookup key table = none) : key ∉ table.map Prod.fst := by

@@ -969,6 +969,8 @@ require("./extract-pi-prompt-request.cjs")({ts,pi,decl,only,call,
 
 require("./extract-pi-trust.cjs")({ts,pi,decl,only,call,lower,trustDefault,
   write:s=>fs.writeFileSync(path.join(out,"PiTrustProgram.ts"),s)});
+require("./extract-pi-pending-tools.cjs")({ts,pi,only,decl,call,lower,
+  write:s=>fs.writeFileSync(path.join(out,"PiPendingToolProgram.ts"),s)});
 require("./extract-pi-restore-tools.cjs")({ts,pi,decl,only,field,lower,
   write:s=>fs.writeFileSync(path.join(out,"PiRestoreToolProgram.ts"),s)});
 require("./extract-pi-invocation.cjs")({ts,pi,decl,only,call,field,

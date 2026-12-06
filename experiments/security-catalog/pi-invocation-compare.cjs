@@ -21,7 +21,7 @@ const declTree=file("coding-agent/src/core/agent-session.ts");
 const wrapper=source("coding-agent/src/core/tools/tool-definition-wrapper.ts","wrapToolDefinition");
 const wrapped=source("coding-agent/src/core/extensions/wrapper.ts","wrapRegisteredTools",{wrapToolDefinition:wrapper});
 const Runner=source("coding-agent/src/core/nested-tool-calls.ts","NestedToolCallRunner");
-const names=["_restoreToolsFromTranscript","_applyToolLoadout","getActiveToolNames","_getToolExposure","_isAllowedTool","_isActivatable",
+const names=["getAllTools","_startRun","_restoreToolsFromTranscript","_applyToolLoadout","getActiveToolNames","_getToolExposure","_isAllowedTool","_isActivatable",
   "_setActiveTools","setActiveToolsByName","_refreshToolRegistry","_getCallableTools","_executeNestedToolCall",
   "_installAgentRequestProjection","_installAgentToolHooks","_beforeToolCall","_isActivatedOnRegistration","_isDeclarable","_normalizePromptSnippet","_normalizePromptGuidelines"];
 const mcp=file("coding-agent/src/core/mcp-servers.ts");

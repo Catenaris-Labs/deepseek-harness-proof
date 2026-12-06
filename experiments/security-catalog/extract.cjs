@@ -1188,3 +1188,6 @@ fs.writeFileSync(path.join(out,"ResultEventFields.lean"),require("./extract-resu
 
 fs.writeFileSync(path.join(out,"SignInExchangeProgram.ts"),
   require("./extract-signin-exchange.cjs")({ts,dsh,decl,only,call,field,lower}));
+
+fs.writeFileSync(path.join(out,"SignInTransportProgram.ts"),
+  require("./extract-signin-transport.cjs")({ts,dsh,decl,only,call,field,lower}));

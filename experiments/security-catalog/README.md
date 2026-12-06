@@ -1380,3 +1380,11 @@ Cordis 进入一次 `waterfall` 时先取出符合条件的回调并复制到数
 `published_grants_private` 比较两次分别写入不同有效令牌的登录。固定公开的授权和完成地址、尝试 ID、语言、时钟、回调 nonce 和取消顺序，两次成功替换各自的文件并读到各自的 grant，页面最终状态的 JSON 文本、阶段序列、授权结果事件、浏览器回调状态码、应用写出的响应头与正文均相同。对未成功的路径，`public_substitution` 还要求两次令牌校验类别、外部操作结果和最终读取状态一致。URL 解析、URL 序列化、Zod 的非令牌字段校验以及存储读写结果是明确的输入。定理从交换阶段开始，范围限于列出的可见出口。[双执行数据保护定理](SignInExchange.lean)
 
 差分经固定源码的账号登录方法、浏览器回调、授权服务和凭据提交方法运行。60 次登录包括取消、过期、写入及读回失败、错误完成地址、可选资料无效和重复登录，另有旧提交回调的生命周期检查。其中四次分别在两份真实临时凭据文件上完成首次登录和再次登录，每次都从新建的读取器读回对应令牌。平台响应与浏览器连接在本地提供，使用合成令牌。共 499 项 Lean 对照。[差分程序](signin-exchange-compare.cjs)
+
+### DSH 登录授权码的来源与 PKCE 校验值的接收方
+
+模型从一次本地登录尝试开始。回调的 Host、解析后的 URL 源、路径、方法、参数个数、状态值和登录阶段须同时匹配。处理函数同步占用响应句柄并唤醒当前尝试等待授权码的 Promise。对任意长度的回调序列，`accepted_iff` 列出接收条件，`exchange_evidence` 将交换请求中的授权码追溯到一次满足条件的回调，`exchange_stable` 证明后续回调保留同一份交换请求。[源码提取](extract-signin-transport.cjs) · [Lean 定理](SignInTransport.lean)
+
+默认平台上的三个 POST 请求各有固定路径。初始化发送 S256 挑战值与 state，交换发送已接收的授权码、同次尝试的 verifier、回调地址和设备信息。已取得授权 ID 的尝试在取消信号生效且服务仍开放时，取消请求包含该 ID 和同一个 verifier。三个 Fetch 调用均指定 `redirect: 'error'`。模型给出传给 Fetch 的字段和值；浏览器发往本地监听地址的请求及浏览器最终收到的 302 是另一条通信路径。[账号协议源码](../../upstream/packages/account/deepseek-account/src/protocol.ts) · [请求字段定理](SignInTransport.lean)
+
+差分执行原有 60 次离线登录并检查发给 Fetch 的请求，额外采集 200 项回调及请求观测。使用 Node 自带的 Fetch 和禁用联网的 MockAgent 对三个接口各返回五种重定向，15 次均验证只发生第一跳。Lean 以 Node 解析后的 URL、解码参数、随机值及挑战值为输入。交换结论以流程通过取消检查并取得有效设备记录、到达发送点为前提。它描述应用生成的请求。DNS、TLS、平台服务端和 PKCE 密码学性质超出此定理的范围。[运行对照](signin-transport-compare.cjs)

@@ -26,6 +26,12 @@ const {Local,environment}=require("./credential-ref-file-compare.cjs").localProv
 const notify=methods(file("credentials/credentials/src/index.ts"),["notifyRecordUpdated","fanOut","warnListenerFailure"],{});
 const log = {error(...xs){effects.diag.push(xs);}};
 const protocol = picked(file("account/deepseek-account/src/protocol.ts"),["PlatformAuthError","exchange","initialization","loginOrigin","browserUrl"],{z,console:log});
+const transport = require("./signin-transport-compare.cjs")(out);
+function platformPeer(fetch) {
+  return picked(file("account/deepseek-account/src/protocol.ts"),["ACCOUNT_TOKEN_HEADER","PlatformAuthError","AccountUnauthorizedError",
+    "envelope","callerCancelled","requestPlatform","platformRequest"],{z,fetch,console:log}).requestPlatform;
+}
+const requestPlatform=platformPeer((...args)=>effects.peer(...args));
 const details = picked(file("account/deepseek-account/src/details.ts"),["user","profile","projectProfile"],{z,...protocol});
 const meta = picked(file("account/deepseek-account/src/client-metadata.ts"),["platformClientHeaders","desktopClientHeaders","platformWireLocale"]);
 const flowCall = only(account,n=>ts.isCallExpression(n) && n.expression.getText()==="ctx.authorization.registerFlow");
@@ -35,8 +41,8 @@ const bindRecord=load("function bind(ctx){"+recordHook.getText()+"}","bind",{KEY
 const stockFlow = load("function flow(){return "+flowCall.arguments[0].getText()+"}","flow",{KEY,...protocol});
 const uuid="025a079e-b3ed-4863-8ca3-d05d05266fb5", origin="https://platform.deepseek.com", openPage=origin+"/dsh/authorize";
 let effects;
-const Account = methods(account,["startSignIn","run","getState","changed","update","rejectPayload","invalidateDetails","cancelSignIn","finishFailedCallback","cancelRequest"],{
-  ...protocol,...details,...meta,KEY,DEVICE,device,grant,Remote:()=>{},randomUUID:()=>uuid,
+const Account = methods(account,["startSignIn","run","getState","changed","update","rejectPayload","invalidateDetails","cancelSignIn","finishFailedCallback","cancelRequest","request"],{
+  ...protocol,...details,...meta,requestPlatform,KEY,DEVICE,device,grant,Remote:()=>{},randomUUID:()=>uuid,
   randomBytes:n=>Buffer.alloc(n,++effects.draws),createHash:crypto.createHash,timingSafeEqual:crypto.timingSafeEqual,
   platform:()=>"fixture",arch:()=>"cpu",deviceOsVersion:()=>"version",Date:{now:()=>effects.now},streamPromises,console:log,
 });
@@ -100,7 +106,7 @@ async function scenario(token,mode,web,filename) {
   };
   ctx.authorization=Object.assign(new Authorization(),{ctx,running:new Map(),flows:new Map()});
   const provider=Object.assign(new Account(),{ctx,origin,platform:null,listeners:new Set(),revocations:new Set(),
-    detailsLifetime:new AbortController(),logoutLifetime:new AbortController(),attemptTimeout:100000,rewriteBrowserOrigin:false});
+    detailsLifetime:new AbortController(),logoutLifetime:new AbortController(),attemptTimeout:100000,requestTimeout:100000,rewriteBrowserOrigin:false});
   let local;
   if(filename) {
     local=Object.assign(new Local(),{spec:{filename},text:undefined,values:new Map(),records:new Map(),
@@ -122,19 +128,53 @@ async function scenario(token,mode,web,filename) {
     views.push({...view});
     if(view.phase==="waiting-browser") waiting.resolve();
   });
-  provider.request=async(method,body)=>{
-    if(method==="auth_init") {state=body.state;return {authorize_url:openPage,authorize_id:"init",expires_in:60};}
-    if(method==="auth_cancel") return {};
-    assert.equal(method,"auth_exchange");exchangeBody=body;entered.resolve();return gate.promise;
-  };
   const locale=["typed-describe","expired"].includes(mode)?"zh":"en";
+  const wire=transport.fixture(meta.platformWireLocale(locale),web?"web":"desktop",uuid);
+  effects.peer=async(url,init)=>{
+    const method=new URL(url).pathname.split("/").at(-1);
+    const body=JSON.parse(init.body);
+    wire.sent(method,url,init);
+    let result;
+    if(method==="auth_init") {state=body.state;result={authorize_url:openPage,authorize_id:"init",expires_in:60};}
+    else if(method==="auth_cancel") {result={};}
+    else {assert.equal(method,"auth_exchange");exchangeBody=body;entered.resolve();result=await gate.promise;}
+    return new Response(JSON.stringify({code:0,data:{biz_code:0,biz_data:result}}));
+  };
   await provider.startSignIn({version:"1",locale,timezoneOffsetSeconds:0},"http://localhost:4321",web?"web":"desktop");
   await waiting.promise;
   const response=new Writable({write(part,_encoding,next){callback.body+=part.toString();next();}});
   response.writeHead=(status,headers)=>{callback={status,headers,body:""};return response;};
   const [handler]=events.get("webserver/request");
-  await handler({method:"GET",headers:{host:"localhost:4321"},url:"/oauth/callback?"+new URLSearchParams({state,code:"offline-code"})},
-    response,()=>{throw Error("callback not claimed");});
+  const params=new URLSearchParams({state,code:"offline-code"});
+  const valid="/oauth/callback?"+params;
+  async function deliver(req,res,observed) {
+    const occupied=provider.attempt.callback!==undefined,phase=provider.attempt.view.phase;
+    const aborted=provider.attempt.controller.signal.aborted;
+    let delegated=false;
+    // The original handler executes its claim synchronously before its returned promise settles.
+    const task=handler(req,res,()=>{delegated=true;});
+    const tag=delegated?"next":provider.attempt.callback===res?"accept:"+new URL(req.url,"http://localhost:4321").searchParams.get("code"):String(observed());
+    wire.received(req,phase,occupied,aborted,tag);
+    await task;
+  }
+  async function probe(host,url,method="GET") {
+    let result;
+    const res={writeHead(status){result=status;return {end(){}};}};
+    await deliver({method,headers:{host},url},res,()=>result);
+  }
+  if(mode==="ok" && web && token==="fixture-first") {
+    await probe("localhost:4322",valid);
+    await probe("[",valid);
+    await probe("localhost:4321","http://[");
+    await probe("localhost:4321","https://fixture.invalid"+valid);
+    await probe("localhost:4321","/else?"+params);
+    await probe("localhost:4321",valid,"POST");
+    for(const p of [new URLSearchParams({code:"c"}),new URLSearchParams({state,code:""}),new URLSearchParams({state:"different",code:"c"}),
+      new URLSearchParams([...params,["state",state]]),new URLSearchParams([...params,["code","later"]])])
+      await probe("localhost:4321","/oauth/callback?"+p);
+  }
+  await deliver({method:"GET",headers:{host:"localhost:4321"},url:valid},response,()=>undefined);
+  if(mode==="ok" && web && token==="fixture-first") await probe("localhost:4321",valid.replace("offline-code","later"));
   await Promise.race([entered.promise,provider.attempt.done.then(async()=>{await provider.attempt.running;throw Error("flow ended before exchange in "+mode);})]);
   assert.equal(exchangeBody.code,"offline-code");
   const raw=mode==="foreign-page"?"https://other.invalid/dsh/authorized":mode==="bad-page"?"missing URL":origin+"/dsh/authorized?keep=1";
@@ -223,6 +263,8 @@ async function capabilityChecks() {
   done[2].resolve();assert.equal((await third.task).status,"authorized");
 }
 async function main() {
+  effects={diag:[]};
+  await transport.redirectChecks(platformPeer);
   await capabilityChecks();
   for(const s of [""," ","!","~","\u007f","A\n","α","a b","a~A"])
     proof.observe("tokenOK "+term(s),protocol.exchange.safeParse({token:s,authorized_url:origin}).success);
@@ -243,6 +285,7 @@ async function main() {
       assert.deepEqual(a,await scenario(prefix+"-private-B","ok",true,right));
     }
   } finally {await fs.rm(dir,{recursive:true,force:true});}
+  console.log("Sign-in transport:",transport.write(),"observations and 15 offline Node Fetch redirect checks");
   console.log("Sign-in exchange:",4*(modes.length+1)+4,"runs,",proof.write(),"observations");
 }
 function stalled(){console.error("Sign-in exchange fixture stalled");process.exitCode=1;}

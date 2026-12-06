@@ -122,4 +122,98 @@ theorem new_model_entry (x : Live) (keep : String → Bool) (before : String →
     have matched := (List.mem_append.mp source).resolve_left newName
     exact ⟨matched,(receipt_source x keep before limit _ matched).2.2,reg,enabled⟩
 
+private theorem active_of_nonempty (x : Live) (hits : List String) (h : hits.isEmpty = false) :
+    (loadMatches x hits).state.active = selected x.catalog x.state (names x.state ++ hits) := by
+  simp only [loadMatches,h,Bool.false_eq_true,ite_false,step]
+  split <;> rfl
+
+private theorem direct_was_active (x : Live) (keep : String → Bool) (before : String → String → Bool)
+    (limit : Nat) (k : String) (level : x.catalog.cfg.exposure k = "direct")
+    (member : k ∈ names (loadMatches x (rankedNames x keep before limit)).state) : k ∈ names x.state := by
+  let hits := rankedNames x keep before limit
+  change k ∈ names (loadMatches x hits).state at member
+  cases empty : hits.isEmpty with
+  | true => simpa [loadMatches,empty] using member
+  | false =>
+    unfold names at member
+    rw [active_of_nonempty x hits empty] at member
+    obtain ⟨t,active,eq⟩ := List.mem_map.mp member
+    obtain ⟨key,req,_,bound⟩ := (model_tool_iff ..).mp active
+    have same := (name_of_binding _ _ _ bound).symm.trans eq
+    subst key
+    rcases List.mem_append.mp req with old | hit
+    · exact old
+    · have eligible := (receipt_source x keep before limit k hit).2.2
+      simp [level] at eligible
+
+/-- No extra assumptions about the old active list are needed to exclude a
+    new nested body entry. The registry, gates and codec are held fixed. -/
+theorem search_cannot_grant_nested_entry (x : Live) (keep : String → Bool)
+    (before : String → String → Bool) (limit : Nat) (c : Call) (g : Gates) (code : Codec)
+    (ctx : Bool) (e : PiInvocation.Entry)
+    (body : enter .direct (nested x.catalog.cfg (names (loadMatches x (rankedNames x keep before limit)).state)
+      (values x.catalog.cfg x.catalog.all)) c g code ctx = some e) :
+    enter .direct (nested x.catalog.cfg (names x.state) (values x.catalog.cfg x.catalog.all))
+      c g code ctx = some e := by
+  obtain ⟨allowed,bound⟩ := nested_enter_authority _ _ _ _ _ _ _ _ body
+  have prior : Pure.piCallable (x.catalog.cfg.exposure c.name) ((names x.state).contains c.name) = true := by
+    by_cases d : x.catalog.cfg.exposure c.name = "direct"
+    · simp [Pure.piCallable,d] at allowed ⊢
+      exact direct_was_active x keep before limit c.name d allowed
+    · simpa [Pure.piCallable,d] using allowed
+  apply (enter_iff ..).mpr
+  refine ⟨?_,((enter_iff ..).mp body).2⟩
+  unfold selection
+  rw [nested_lookup,values_find,prior]
+  exact bound
+
+/-- Stock search changes the model's loadout. For nested calls only direct
+    names depend on that loadout. Every previously active direct binding must
+    still be registrable and activatable for the preservation direction. -/
+theorem search_preserves_nested_tools (x : Live) (keep : String → Bool)
+    (before : String → String → Bool) (limit : Nat)
+    (stable : ∀ t ∈ x.state.active, x.catalog.cfg.exposure t.name = "direct" →
+      registry x.catalog.cfg x.catalog.all t.name = some t ∧
+      canActivate x.catalog.cfg (registry x.catalog.cfg x.catalog.all) t.name = true) :
+    nested x.catalog.cfg (names (loadMatches x (rankedNames x keep before limit)).state)
+      (values x.catalog.cfg x.catalog.all) =
+    nested x.catalog.cfg (names x.state) (values x.catalog.cfg x.catalog.all) := by
+  let hits := rankedNames x keep before limit
+  change nested _ (names (loadMatches x hits).state) _ = _
+  by_cases empty : hits.isEmpty = true
+  · simp [loadMatches,empty]
+  have live : (loadMatches x hits).state.active = selected x.catalog x.state (names x.state ++ hits) := by
+    apply active_of_nonempty
+    simpa using empty
+  have direct (k : String) (level : x.catalog.cfg.exposure k = "direct") :
+      k ∈ names (loadMatches x hits).state ↔ k ∈ names x.state := by
+    constructor
+    · exact direct_was_active x keep before limit k level
+    · intro h
+      unfold names
+      rw [live]
+      obtain ⟨t,member,eq⟩ := List.mem_map.mp h
+      obtain ⟨bound,enabled⟩ := stable t member (by simpa [eq] using level)
+      exact List.mem_map.mpr ⟨t,(model_tool_iff ..).mpr
+        ⟨t.name,List.mem_append_left _ (List.mem_map.mpr ⟨t,member,rfl⟩),enabled,bound⟩,eq⟩
+  unfold nested
+  congr 1
+  funext t
+  by_cases d : x.catalog.cfg.exposure t.name = "direct"
+  · simp [Pure.piCallable,d,direct t.name d]
+  · simp [Pure.piCallable,d]
+
+/-- The same exact definition, schema, call ID and validated argument handle
+    reach the nested body for identical hook, context and validation outcomes. -/
+theorem search_preserves_nested_entry (x : Live) (keep : String → Bool)
+    (before : String → String → Bool) (limit : Nat) (call : Call) (g : Gates) (code : Codec)
+    (ctx : Bool)
+    (stable : ∀ t ∈ x.state.active, x.catalog.cfg.exposure t.name = "direct" →
+      registry x.catalog.cfg x.catalog.all t.name = some t ∧
+      canActivate x.catalog.cfg (registry x.catalog.cfg x.catalog.all) t.name = true) :
+    enter .direct (nested x.catalog.cfg (names (loadMatches x (rankedNames x keep before limit)).state)
+      (values x.catalog.cfg x.catalog.all)) call g code ctx =
+    enter .direct (nested x.catalog.cfg (names x.state) (values x.catalog.cfg x.catalog.all)) call g code ctx := by
+  rw [search_preserves_nested_tools x keep before limit stable]
+
 end HarnessSecurity.PiToolSearchAuthority

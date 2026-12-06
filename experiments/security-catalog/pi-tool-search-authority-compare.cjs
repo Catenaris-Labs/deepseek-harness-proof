@@ -27,7 +27,24 @@ module.exports=async function compare({compiler,pi,out,manager,loop,env,fixture}
     ranking=rank.call(this,query,docs,docs.length).map(d=>d.name);
     return rank.call(this,query,docs,limit);
   };
-  let queries=0,attempts=0;
+  let queries=0,attempts=0,nestedAttempts=0;
+  async function observeNested(s, calls, specs, state) {
+    const observed=[];
+    for (const [name] of specs) {
+      const start=calls.length;
+      const outcome=await s._executeNestedToolCall("search-parent",name,{count:7},{});
+      const entered=calls.slice(start);
+      assert.equal(entered.length,outcome.isError?0:1);
+      if (entered.length) assert.equal(entered[0].id,outcome.toolCall.id);
+      const token=entered[0]?.token;
+      observed.push(token);
+      lines.push("#guard ((nested "+state+".catalog.cfg (names "+state+".state) (values "+
+        state+".catalog.cfg "+state+".catalog.all)).find? (fun t => t.name=="+q(name)+")).map Tool.definition == "+
+        (token===undefined?"none":"some "+token));
+      nestedAttempts++;
+    }
+    return observed;
+  }
   for(const [query,limit] of [["archive",1],["archive",4],["archive_read",2],["notfound",3]]) {
     const calls=[],extension=[], senv=env([],extension),s=senv.s;
     const api={registerTool:d=>extension.push(d),getActiveTools:()=>s.getActiveToolNames(),
@@ -35,29 +52,37 @@ module.exports=async function compare({compiler,pi,out,manager,loop,env,fixture}
     // The stock extension factory registers the real tool; only its backing
     // extension API and the harmless target tool bodies are provided here.
     createExtension()(api);
-    const specs=[["archive_read","deferred"],["archive_index","codemode"],["archive_direct","direct"],["archive_hidden","hidden"]];
+    const specs=[["archive_read","deferred"],["archive_index","codemode"],["archive_direct","direct"],["archive_hidden","hidden"],
+      ["archive_enabled","direct"],["archive_model","model-only"]];
     for(const [i,[name,level]] of specs.entries())extension.push(Object.assign(fixture(name,i+2,{exposure:level},calls),{defaultActive:false}));
     s._refreshToolRegistry({activeToolNames:["tool_search"]});
     s.sessionManager=manager;
     s._restoreToolsFromTranscript(["+tool_search"]);
+    s.setActiveToolsByName([...s.getActiveToolNames(),"archive_enabled"]);
     assert.ok(s._pendingToolNames.has("later"));
     const defs=[["tool_search","model-only",1],...specs.map(([n,e],i)=>[n,e,i+2])];
     const catalog="c"+queries;
     lines.push("private def "+catalog+" := cat ["+defs.map(([n,e,i])=>"("+q(n)+","+q(e)+","+i+")").join(",")+"]");
     for(let round=0;round<2;round++) {
+      const id="s"+queries+"_"+round, order="r"+queries+"_"+round, hits="h"+queries+"_"+round;
+      lines.push("private def "+id+" := "+(round===0?
+        'step (initial '+catalog+') (.set (names (initial '+catalog+').state ++ ["archive_enabled"]))':
+        "loadMatches s"+queries+"_0 h"+queries+"_0"));
+      const previous=await observeNested(s,calls,specs,id);
       const search=s.agent.state.tools.find(t=>t.name==="tool_search");
       assert.ok(search);
       const result=await search.execute("search",{query,limit},new AbortController().signal);
       const claimed=result.details.loaded;
       assert.deepEqual(claimed,ranking.slice(0,limit));
       assert.ok(s._pendingToolNames.has("later"));
-      const id="s"+queries+"_"+round, order="r"+queries+"_"+round, hits="h"+queries+"_"+round;
-      lines.push("private def "+id+" := "+(round===0?"initial "+catalog:"loadMatches s"+queries+"_0 h"+queries+"_0"),
-        "private def "+order+" : List String := "+list(ranking),
+      lines.push("private def "+order+" : List String := "+list(ranking),
         "private def "+hits+" := rankedNames "+id+" "+order+".contains (fun a b => "+order+".idxOf a ≤ "+order+".idxOf b) "+limit,
         "#guard candidates "+id+" == "+list(documents),"#guard "+hits+" == "+list(claimed),
         "#guard (loadMatches "+id+" "+hits+").state.pending == "+list([...s._pendingToolNames]),
         "#guard view (loadMatches "+id+" "+hits+") == "+list(s.getActiveToolNames()));
+      const loaded="loaded"+queries+"_"+round;
+      lines.push("private def "+loaded+" := loadMatches "+id+" "+hits);
+      assert.deepEqual(await observeNested(s,calls,specs,loaded),previous);
       for(const [name] of specs) {
         const before=calls.length,tools=s.agent.state.tools;
         await loop.executeToolCalls({tools,messages:[]},{content:[{type:"toolCall",id:"target",name,arguments:{count:7}}]},
@@ -71,5 +96,5 @@ module.exports=async function compare({compiler,pi,out,manager,loop,env,fixture}
     queries++;
   }
   fs.writeFileSync(path.join(out,"PiToolSearchAuthorityObservations.lean"),lines.join("\n")+"\n");
-  console.log("Pi stock tool_search:",2*queries,"queries,",attempts,"subsequent model call attempts");
+  console.log("Pi stock tool_search:",2*queries,"queries,",attempts,"model call attempts,",nestedAttempts,"nested call attempts");
 };

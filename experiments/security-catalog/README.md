@@ -1448,3 +1448,13 @@ DSH 默认账号插件在确认退出和收到退出通知时分别查询任务�
 `published_signout` 把默认本地 grant 的成功删除、退出通知、任务筛选和旧凭据信号的取消串起来。要求删除已发布、后处理和解锁成功、撤销准备正常，并显式建模通知是否送达到插件。正常完成遍历时，匹配的任务收到 hook 原因 `deepseek-account/signed-out`。该次直接调用保留收件箱、尚未接纳的输入和唤醒标志；已取消的信号保留首次原因。已在途的账号请求遇错时，其 finally 也会检查凭据信号，此时已取消就按当时的注册表再筛一次。证明覆盖同步取消边界，任务和外部工具的最终停机依赖它们对信号的处理。[取消与重复回调定理](AccountTasks.lean)
 
 提取器从固定 TypeScript 源码投影状态与路由判断，交给 LemmaScript；会话折叠、对象遍历、事件交付和 AbortController 的首次取消语义用 Lean 描述。对照执行原始 TypeScript 方法和原生 AbortController，调用方提供注册表、事件分发和调度。12 组监听与请求错误调度，加上 36 次本地文件退出流程，共 1,088 项观测。包括相同或改变路由、重复取消、移除监听、清理抛错，以及第一个任务的同步监听改变第二个任务并新注册第三个任务。[源码提取](extract-account-tasks.cjs) · [差分对照](account-tasks-compare.cjs)
+
+### 取消信号、回合结束记录和冷恢复
+
+默认账号退出成功发布本地删除、通知送到插件，且插件检查到一个仍在运行的账号任务时，Agent 的活动信号会收到取消。对原先未取消的控制器，若本回合在 catch 里读到这次取消，且公开的原因字段保持原值，AgentLoop 为这个回合选择 `aborted`，并记录 `hook` 和 `deepseek-account/signed-out`。原始异常、信号原因上另加的 stack 等属性不会进入这条取消原因。按固定的会话控制器规则，这个回合失去手动继续上次失败的资格。定理针对这条记录；错误事件、其他日志和其他重试入口有各自的规则。[驱动与原因复制](../../upstream/packages/core/agent-loop/src/agent.ts) · [继续资格](../../upstream/packages/api/session-controller/src/continuation.ts)
+
+`logout_to_reopened_turn` 把账号文件删除、插件对该任务的检查、活动信号和会话记录接起来。回合已打开，执行已走到结束处理，且这次结束记录实际进入 Session 时，定理给出该次 `turn/start` 和 `turn/end` 的确切位置。在同一会话的 JSONL writer 收到这条记录、覆盖它的 flush 成功、文件和 codec 满足原有读回条件时，重新打开的文件在这两个位置保留对应记录。中间可以有其他事件，之后也可以继续写。文件写入和同步由包含这条记录的批次回执支持。[联合定理](TurnEvidence.lean) · [文件读回条件](ResultReadback.lean)
+
+取消时刻和写入时刻分别影响证据。进入回合前信号已经取消，本次调用不会生成新的回合结束记录。若驱动已经选定正常结束或错误，稍后才取消，结束记录保留已选原因。若恢复待接纳输入或补写延后的 `step/end` 时抛错，驱动到不了最后的写入。反过来，结束记录进入 Session 后，后续清理抛错仍可留下这条记录。磁盘只留下合法的未闭合回合且修复成功时，恢复生成的结束原因是 `interrupted`。此时只能据此判定之前的回合没有留下结束记录。[恢复定理](TurnEvidence.lean) · [冷修复源码](../../upstream/packages/core/session/src/repair.ts)
+
+提取器把两个收尾条件、原因字段选择以及继续资格的允许码集合和判断交给 LemmaScript。Lean 手写部分描述 catch 的观察时刻、先后发生的操作和写入失败位置。差分直接运行固定版本的 `turn()`、`Agent.cancel`、Session、文件 writer 及恢复代码。47 次回合调度包含 26 份实际落盘并连续恢复两次的文件，覆盖普通 JSONL 与 zstd；其中 6 次调度从真实本地凭据文件执行退出，分别检查退出成功以及删除发布后回调抛错。共 276 项 Lean 观测。模型提供方和工具体由夹具控制，这里证明到日志与恢复边界。[提取代码](extract-turn-evidence.cjs) · [差分代码](turn-evidence-compare.cjs)

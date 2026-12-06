@@ -40,9 +40,31 @@ module.exports = function logoutChecks({compiler, dsh, out, open, account, clien
   const flight = require("./account-flight-compare.cjs")({compiler,dsh,out,open,account,authorizer,client,u,platform,connect});
   const tasks = require("./account-tasks-compare.cjs")({compiler,dsh,out});
   const catalog = require("./catalog-flight-compare.cjs")({compiler,dsh,out,open,account,authorizer,client,u,platform,connect});
+  async function exerciseFileLogout(filename,bytes) {
+    let sequence=0;
+    const signout=async (notify,postFailure)=>{
+      const path=filename+".turn-evidence."+(++sequence);
+      await fs.writeFile(path,bytes,{mode:0o600});
+      const local=open(path);await local.refresh();
+      const svc=account(local),signal=svc.signedOut.signal;
+      svc.ctx.emit=key=>{assert.equal(key,"deepseek-account/signed-out");notify();};
+      if(postFailure)local.notifyRecordUpdated=()=>{if(!local.records.has(KEY))throw Error("fixture post-rename");};
+      const mock=new u.MockAgent();mock.disableNetConnect();connect(mock);
+      mock.get(platform).intercept({path:/.*/,method:"POST"}).reply(200,{code:0,data:{biz_code:0,biz_data:{}}});
+      try{
+        if(postFailure)await assert.rejects(svc.signOut(client),/fixture post-rename/);
+        else await svc.signOut(client);
+        await Promise.all(svc.revocations);
+        const fresh=open(path);await fresh.refresh();assert.equal(await fresh.readRecord(KEY),undefined);
+        assert.equal(signal.aborted,!postFailure);
+      }finally{await mock.close();}
+    };
+    await require("./turn-evidence-compare.cjs")({compiler,dsh,out,signout});
+    assert.equal(sequence,6);
+  }
   let runs = 0;
   async function check(filename, bytes) {
-    if (runs === 0) {apiKey = "independent-key"; await tasks.run(); await flight.check(filename,bytes); await catalog.check(filename,bytes);}
+    if (runs === 0) {apiKey = "independent-key"; await exerciseFileLogout(filename,bytes); await tasks.run(); await flight.check(filename,bytes); await catalog.check(filename,bytes);}
     for (const mode of cases) {
       const file = filename + ".logout." + mode;
       await fs.writeFile(file,bytes,{mode:0o600});

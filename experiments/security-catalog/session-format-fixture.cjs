@@ -47,7 +47,8 @@ module.exports = function(compiler,dsh,sessionClock=Date) {
   }
   const session={...source("core/session/src/known-event-types.ts"),...source("core/session/src/types.ts")};
   const core=source("core/session/src/index.ts");
-  return {get interruptedTurnClosers(){return source("core/session/src/repair.ts").interruptedTurnClosers;},
+  return {get ToolCallRecovery(){return source("core/session/src/repair.ts").ToolCallRecovery;},
+    get interruptedTurnClosers(){return source("core/session/src/repair.ts").interruptedTurnClosers;},
     get SessionPreparation(){return source("core/session/src/preparation.ts").SessionPreparation;},
     stockProjections:source("session/session-format-catalog/src/message-projections.ts").currentSessionMessageProjections,
     deriveEventMessage:source("core/session/src/surface.ts").deriveEventMessage, foldSurface:source("core/session/src/surface.ts").foldSurface, Session:core.Session, SessionStore:core.SessionStore, appendPluginRecord:core.appendPluginRecord,

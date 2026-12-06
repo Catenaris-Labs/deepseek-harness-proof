@@ -64,3 +64,36 @@ fs.writeFileSync(
     "}",
   ].join("\n") + "\n",
 );
+
+// A spent wrapper returns undefined after successful setup. runDisposable's
+// nullish fallback is relevant because only wrapper identities publish inFlight.
+const fallback = invoke.body.statements[1].expression;
+assert.ok(ts.isBinaryExpression(fallback) && fallback.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken);
+assert.equal(invoke.body.statements[0].getText(), "const result = dispose()");
+const finalize = only(effect, (n) => ts.isVariableDeclaration(n) && n.name.getText() === "finalizeDisposal")
+  .initializer.body;
+assert.ok(ts.isTryStatement(finalize.statements[1]));
+assert.equal(finalize.statements[1].tryBlock.statements[0].getText(), "result = callback()");
+const publication = finalize.statements[2];
+assert.ok(ts.isIfStatement(publication));
+assert.equal(publication.expression.getText(), "isObject(result) && 'then' in result");
+assert.equal(publication.thenStatement.statements[1].getText(), "return inFlight = pending");
+assert.ok(
+  publication.thenStatement.statements[0].getText().includes("if (inFlight === pending) inFlight = undefined"),
+);
+const args = new Map([
+  ["effectInertia.get(dispose)?.()", "hasPublishedTask"],
+  ["result", "hasReturnedTask"],
+]);
+const left = args.get(fallback.left.getText()),
+  right = args.get(fallback.right.getText());
+assert.ok(left && right);
+fs.writeFileSync(
+  path.join(out, "SharedCleanupProgram.ts"),
+  "function sharedTask(hasPublishedTask: boolean, hasReturnedTask: boolean): boolean {\n" +
+    "  if (" +
+    left +
+    ") return true;\n  return " +
+    right +
+    ";\n}\n",
+);

@@ -445,6 +445,13 @@ compile_module NestedCleanupProgram.def
 compile_module NestedCleanup
 compile_module NestedCompletion
 compile_module NestedCallbacks
+cp "$here/SharedCleanup.lean" "$here/SharedVisibility.lean" "$here/SharedCompletion.lean" .
+node "$lsc/tools/dist/lsc.js" gen --backend=lean SharedCleanupProgram.ts
+compile_module SharedCleanupProgram.types
+compile_module SharedCleanupProgram.def
+compile_module SharedCleanup
+compile_module SharedVisibility
+compile_module SharedCompletion
 node "$here/nested-cleanup-compare.cjs" "$lsc" "$root/upstream" "$work"
 # Inspect the compiled environment independently of the human-readable list
 # of named specifications, including imported and private dependencies.

@@ -130,7 +130,7 @@ private theorem valid_settle (h : Valid c es root s) (reply : Reply) : Valid c e
   | ok | wait => exact ⟨h.pending,h.released,h.once⟩
   | fail => exact ⟨by simp [settle],h.released,h.once⟩
 
-private theorem valid_tick (h : Valid c es root s) (reply : Reply) : Valid c es root (tick c es s reply) := by
+theorem valid_tick (h : Valid c es root s) (reply : Reply) : Valid c es root (tick c es s reply) := by
   cases phase : s.phase with
   | failed => simpa [tick,phase] using h
   | waiting => simpa [tick,phase] using valid_settle h reply

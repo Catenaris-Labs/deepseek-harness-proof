@@ -13,14 +13,26 @@ const { kScope } = from(scope, ["kScope"]);
 const scopeAPI = from(scope, ["scopeOf", "scopeChainOf"], { kScope, scopeParents: new WeakMap() });
 const storage = from(store, ["ScopedLayers", "NamedEntries", "AnonymousEntries"], scopeAPI);
 const { ToolLayer } = from(tools, ["ToolLayer"], storage);
-const Tools = methods(tools, ["restrict", "view", "executable"], {
+const Tools = methods(tools, ["restrict", "view", "executable", "resolve"], {
   ...scopeAPI,
   ...from(file("core/tools/src/contracts.ts"), ["RUN_CODE_NAME"]),
 });
 const lines = [
-  "import NestedCallbacks",
+  "import SharedCompletion",
+  "open HarnessSecurity.NestedCleanup.Shared",
   "open HarnessSecurity.NestedCleanup",
-  "private def pump (c : Catalog) (es : List Registration) (host join : Option Nat) (reply : Reply) (s : CallState) : CallState :=",
+  "open HarnessSecurity",
+  'private def keys := (List.range 5).map (fun i => "tool" ++ toString i)',
+  "private def seed (c : Catalog) : RestrictionOwner.State := (List.range 5).foldl (fun s i =>",
+  '  RestrictionOwner.install s (c.owner i) ⟨some 0,⟨none,some ["tool" ++ toString i]⟩,keys⟩ true false true) {}',
+  "private def heldView (s : RestrictionOwner.State) (admitted same closed : Bool) (id : Nat) : Bool :=",
+  '  let name := "tool" ++ toString id',
+  "  let ident : StepAdmission.Identity := ⟨id, some id⟩",
+  "  let c : StepAdmission.Candidate := ⟨name,ident,false,some true,false⟩",
+  "  let rows := (StepAdmission.resolve false (if admitted then [c] else [])).getD []",
+  "  let now := RestrictionHistory.view (RestrictionOwner.live s) name (some ⟨ident,false⟩) [] (0,none)",
+  "  !(StepAdmission.view closed 0 (if same then 0 else 1) (fun _ => now.map (·.definition)) rows).isEmpty",
+  "private def pump (c : Catalog) (es : List Registration) (host join : Option Nat) (reply : HarnessSecurity.NestedCleanup.Reply) (s : CallState) : CallState :=",
   "  (List.range (es.length + 4)).foldl (fun cur _ => dispatch c es cur (match cur.phase, cur.pending with",
   "    | .waiting, _ => .wait",
   "    | .running, .host id :: _ => if some id = host then reply else .ok",
@@ -39,7 +51,7 @@ function guard(expression) {
   lines.push("#guard " + expression);
   checks++;
 }
-function world() {
+function world(observer = () => {}) {
   const owners = [],
     tokens = [],
     refs = [],
@@ -57,6 +69,7 @@ function world() {
         const id = current,
           undo = append(value);
         return () => {
+          observer(id);
           released.push(id);
           return undo();
         };
@@ -74,10 +87,16 @@ function world() {
     events.push(".push " + id);
     return id;
   }
+  function register(id) {
+    const name = "tool" + id;
+    if (!layers.global.tools.has(name)) layers.global.tools.insert(name, { definition: { name } });
+  }
+  const acquire = () => services[0].resolve({ agent: scope, signal: new AbortController().signal });
+  const admitted = (id, set, same) => Boolean(services[0].executable("tool" + id, same ? scope : undefined, set));
   function mask(owner) {
     const id = push(owner, true),
       name = "tool" + id;
-    layers.global.tools.insert(name, { definition: { name } });
+    register(id);
     current = id;
     refs[id] = services[owner].restrict({ deny: [name] });
     installed.push(id);
@@ -117,7 +136,21 @@ function world() {
       guard(s + ".released.contains " + id + " == " + visible);
     }
   }
-  return { refs, mask, group, collect, snapshot, compare, released };
+  const visible = (id) => Boolean(services[0].executable("tool" + id, scope));
+  return {
+    refs,
+    mask,
+    group,
+    collect,
+    snapshot,
+    compare,
+    released,
+    installed,
+    visible,
+    register,
+    acquire,
+    admitted,
+  };
 }
 function pump(w, root, spent = [], host = "none", join = "none", reply = "ok") {
   const { c, es } = w.snapshot(),
@@ -307,8 +340,30 @@ async function shapes() {
       for (const mode of ["ok", "throw", "pause"]) await ordinary(who, kind, mode);
   for (const alias of [false, true]) for (const reject of [false, true]) await inFlight(alias, reject);
   for (const gen of [false, true]) await nestedSetup(gen);
+  const nestedChecks = checks;
+  const inertia = new WeakMap();
+  const { runDisposable } = from(file("../vendor/cordis/src/fiber.ts"), ["runDisposable"], {
+    effectInertia: inertia,
+  });
+  for (const published of [false, true])
+    for (const returned of [false, true]) {
+      const publishedTask = Promise.resolve(),
+        returnedTask = Promise.resolve();
+      let called = false;
+      function callback() {
+        called = true;
+        if (published) inertia.set(callback, () => publishedTask);
+        return returned ? returnedTask : undefined;
+      }
+      const task = runDisposable(callback);
+      assert.ok(called);
+      assert.equal(task, published ? publishedTask : returned ? returnedTask : undefined);
+      guard("Pure.sharedTask " + published + " " + returned + " == " + Boolean(task));
+    }
+  await require("./shared-cleanup-compare.cjs")({ world, define, guard, deferred, turn, list });
+  console.log(checks - nestedChecks + " shared cleanup source comparisons");
   fs.writeFileSync(path.join(out, "NestedCleanupObservations.lean"), lines.join("\n") + "\n");
-  console.log(checks + " nested cleanup source comparisons");
+  console.log(nestedChecks + " nested cleanup source comparisons");
 })().catch((error) => {
   console.error(error);
   process.exitCode = 1;

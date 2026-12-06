@@ -46,3 +46,18 @@ const template=set.arguments[1];
 assert.equal(template.templateSpans[0].expression.getText(),"token");
 add("Bearer","token: string","string",JSON.stringify(template.head.text)+" + token");
 fs.writeFileSync(path.join(out,"PiMcpProgram.ts"),source.join("\n")+"\n");
+const methodCalls=(fn,name)=>only(decl(wire,fn),n=>ts.isCallExpression(n)&&n.expression.getText()===name);
+const post=methodCalls("send","this.authorizedFetch"),stream=methodCalls("openSseStream","this.authorizedFetch");
+const shutdown=methodCalls("close","this.fetch"),forward=methodCalls("authorizedFetch","this.fetch");
+const option=(obj,key)=>only(obj,n=>ts.isPropertyAssignment(n)&&n.name.getText()===key).initializer;
+assert.equal(option(post.arguments[1],"body").getText(),"JSON.stringify(message)");
+assert.equal(shutdown.arguments[0].getText(),"this.url");
+assert.equal(forward.arguments[0].getText(),"this.url");
+for(const node of [shutdown,forward]) {
+  assert.ok(!node.arguments[1].properties.some(p=>ts.isSpreadAssignment(p)||p.name.getText()==="redirect"));
+}
+const methods=[["Post",post.arguments[0]],["Stream",stream.arguments[0]],["Close",option(shutdown.arguments[1],"method")]];
+fs.writeFileSync(path.join(out,"PiMcpRedirectProgram.ts"),methods.map(([name,literal])=>{
+  assert.ok(ts.isStringLiteral(literal));
+  return "function mc"+name+"Method(): string { return "+JSON.stringify(literal.text)+"; }";
+}).join("\n")+"\n");

@@ -181,6 +181,8 @@ async function main(){
     }
   }
   const closeCount=await closeCases();
+  await require("./pi-mcp-redirect-compare.cjs")({pi,out,agentDir,cwd,defaultLoadConfig,isEnabled,Connection,transport,
+    registryToken,setSink:f=>{sink=f;},rows,string,opt,list});
   fs.writeFileSync(path.join(out,"PiMcpObservations.lean"),lines.join("\n")+"\n");
   console.log(fcount+" file/trust combinations, "+qcount+" HTTP request comparisons, "+closeCount+" close histories, "+lines.filter(s=>s.startsWith("#guard")).length+" Lean checks");
 }

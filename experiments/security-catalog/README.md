@@ -1545,4 +1545,12 @@ LemmaScript 翻译从固定 TypeScript AST 提取的消息模板、异常选择�
 
 关闭已启动且具有会话 ID 的传输时，DELETE 重用最近一次已经完成读取的值。`file_close_origin` 给出同一连接的全局绑定和最近一次读取的来源。读取发生在请求检查取消之前，因此被取消的请求也可能改变以后 DELETE 用到的凭据。新读取为空或失败时，先前的 provider 令牌也不会继续留在这个缓存中。[请求与关闭定理](PiMcpAuthority.lean)
 
-LemmaScript 翻译固定 TypeScript 的覆盖字段名单、覆盖判定、项目凭据限制、启用判定和 Bearer 前缀。Lean 描述两个文件的逐项合并、同名与命名空间冲突、读取顺序和传输头部。定理的文件边界是解析后按原顺序枚举的常规服务器配置，URL 协议、主机与准入规则已单独建模，其他字段的验证结果和 URL 解析结果是输入。差分实际执行两个验证器、默认文件加载器、连接构造器、注册表取键和 HTTP 传输，使用临时文件、合成凭据和进程内 Fetch 接收器。242 种文件与信任组合、1,311 次请求及 12 组关闭历史共计 2,775 项 Lean 对照。这里检查文件注册的服务器与 Pi provider 认证；外部扩展注册、独立的 MCP OAuth、配置头求值、重定向后的接收方和 TLS 对端各有单独的边界。[源码提取](extract-pi-mcp.cjs) · [差分](pi-mcp-compare.cjs)
+LemmaScript 翻译固定 TypeScript 的覆盖字段名单、覆盖判定、项目凭据限制、启用判定和 Bearer 前缀。Lean 描述两个文件的逐项合并、同名与命名空间冲突、读取顺序和传输头部。定理的文件边界是解析后按原顺序枚举的常规服务器配置，URL 协议、主机与准入规则已单独建模，其他字段的验证结果和 URL 解析结果是输入。差分实际执行两个验证器、默认文件加载器、连接构造器、注册表取键和 HTTP 传输，使用临时文件、合成凭据和进程内 Fetch 接收器。242 种文件与信任组合、1,311 次请求及 12 组关闭历史共计 2,775 项 Lean 对照。这里检查文件注册的服务器与 Pi provider 认证；外部扩展注册、独立的 MCP OAuth、配置头求值和 TLS 对端各有单独的边界。[源码提取](extract-pi-mcp.cjs) · [差分](pi-mcp-compare.cjs)
+
+### Pi 内置 MCP 重定向后的凭据接收方（D1、D2）
+
+在使用原装 Fetch 的 CLI 里，MCP 发送 JSON 消息、打开 SSE 流和关闭会话分别从 POST、GET 和 DELETE 开始。配置与令牌读取的定理现已接到锁定版本 Undici 的分派序列。`exact_prefix` 证明，携带初始 provider Bearer 的请求，恰好构成从第一跳开始连续同源的那一段。这里的源取 URL 解析后的协议、主机名和有效端口。第一次离开这个源后，即使同一次 Fetch 又跳回原地址，也不会恢复凭据。另一次 GET 重连或 POST 可以重新读取 provider，本次 DELETE 使用已有的令牌缓存。[逐跳来源定理](PiMcpRedirect.lean)
+
+`outside_observations_independent` 比较两次执行。在请求方法、正文、起始地址和已受理的重定向回复一致时，替换合法的 provider 令牌会保持所有外源分派的地址、方法、正文和 Authorization 头相同。定理单独量化回复序列；服务器可以因收到不同令牌而返回不同回复。同源允许改变路径。观察边界是 Fetch 向 dispatcher 的分派，URL/Location 的解析结果是输入；静态头、TLS 对端、代理转发和服务端持有的数据另计。
+
+LemmaScript 提取三种请求方法，复用已从固定 Undici 源码提取的状态码、方法改写规则和重定向上限。差分从真实的全局文件与受信项目的启用设置出发，执行原装连接、传输和 Undici Fetch，由禁用外网的 MockAgent 在 dispatcher 记录各跳。90 条链覆盖两种令牌、三种命令、五种重定向状态、相对地址、默认端口等价、主机或端口或协议变化、跳回原源及超出上限；226 项 Lean 对照检查逐跳结果、凭据接收顺序以及 45 组替换令牌的双执行结果。[固定源码差分](pi-mcp-redirect-compare.cjs)

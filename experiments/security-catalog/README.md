@@ -1564,3 +1564,12 @@ Pi 为使用 MCP 自身 OAuth 的 HTTP 连接打开 agent 目录下的 mcp-auth.
 请求前如果记录仍在提前刷新窗口之外，或者没有可用的 refresh_token，连接直接采用首次读取的 access_token。进入提前刷新分支后，若本次调用取得刷新锁，回调会再次读文件。`proactive_origin` 证明只有锁内访问令牌与初读值相同、锁内仍有刷新凭据时，才进入刷新交换函数。另一次调用已在刷新时，本次调用可以只等待它。即使刷新失败，连接也重新从文件读取。另一写入者在此期间更新或删除记录，会影响这次请求能取得的值。`oauth_hop_source` 把这两种读取接到 GET、POST 的 Fetch 重定向模型。每一跳携带的该 OAuth Bearer 都来自实际选中的文件快照和记录，接收方与连接 URL 同源。这里从已选择 MCP OAuth 的连接开始，凭据字段按 OAuth 类型解释，状态文件按已完成 JSON 解析的普通值建模。非数字过期字段的 JS 数值转换及 URL 序列化是宿主输入。授权服务器如何发放刷新结果、锁失效后的竞争和断电后的文件内容仍需独立验证。
 
 LemmaScript 提取了命名键模板、迁移和删除分支、刷新窗口及时机判断。差分执行临时文件上的原版存储类、同步文件锁与刷新锁、MCP 连接、token 回调和 HTTP 头部构造。76 组文件历史含 236 次操作，另有 4 对交错日程和 17 次连接取令牌，共 849 项 Lean 对照。令牌交换和网络接收使用受控替身。[提取器](extract-pi-mcp-oauth-store.cjs) · [文件和连接差分](pi-mcp-store-compare.cjs)
+
+
+### Pi 内置 MCP 刷新响应如何成为下一次请求的凭据（D1、D3）
+
+一次 token POST 收到响应后，Pi 先检查 JSON 是否含字符串类型的 OAuth 错误，再检查 HTTP 成功状态和令牌字段。正常返回须含非空的 access_token 和 token_type。refresh_token 缺失、为 null 或为空字符串时保留本次交换实际提交的刷新令牌。scope 缺失时沿用本次 grant 的非空 scope。授权服务器返回的新 access_token 始终取自本次响应。未通过准入的响应不会触发本次尝试的 saveTokens；authorizeMcp 在外层还可能清理凭据并重试。定理对这两种写入有不同的作用范围。[响应准入与字段来源](PiMcpRefresh.lean)
+
+保存前，provider 重新读取该账户。已有行的 serverUrl 与连接的完整 URL 不同，就从只有本 URL 的记录开始写入。相同时保留其余状态，并替换整个 tokens 和过期时间。旧格式记录仍经过文件存储的迁移路径。保存成功后，即使其他键在最终重读前改变，只要刚写入的命名记录保持不变，提前刷新路径返回的 access_token 就等于本次响应里的值。时钟和文件快照是输入。模型计算二进制浮点毫秒时刻及 JSON 文件值，非数字 expires_in 的 JS Number 转换依赖宿主。证明起于本次交换的响应，授权端身份、发现和失败后外层重试各自需要证据。
+
+LemmaScript 从固定源码投影可选字段缺失、必填字符串、错误响应和 scope 回退条件。113 个响应场景调用原版 runFlow、HTTP 响应解析、provider 和文件存储，另有 3 条路径从连接用的 token() 入口经过真实刷新锁、refreshStoredTokens 和 authorizeMcp。独立 Fetch 替身提供合成响应，不访问网络。锁内只有 refresh_token 改变时，原版实现发出新的刷新值；access_token 已改变时，跳过交换并返回新访问令牌。共 286 项源码与 Lean 对照。[源码投影](extract-pi-mcp-refresh.cjs) · [差分验证](pi-mcp-refresh-compare.cjs)

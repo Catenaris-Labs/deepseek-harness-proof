@@ -198,6 +198,7 @@ async function main(){
   histories();
   isolatedAccounts();
   const connectionCount=await connections();
+  await require("./pi-mcp-refresh-compare.cjs")({file,functions,klass,store,filename,server:a,key:ka,legacy:old,out,val,stateTerm});
   for(const [name,url] of [a,b,c,["sales-team",a[1]],["sales_team",a[1]],["alpha","https://store.invalid/mcp?x=1#memo"]]){
     const r=storeKeys(name,url);
     guard(k([name,url])+" == (⟨"+str(r.key)+","+str(r.legacyKey)+"⟩ : Keys)");

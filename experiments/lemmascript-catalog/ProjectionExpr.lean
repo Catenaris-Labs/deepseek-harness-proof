@@ -37,6 +37,7 @@ inductive Expr : Type → Type 1 where
   | empty : Expr (Array α)
   | push (xs : Expr (Array α)) (x : Expr α) : Expr (Array α)
   | includes [BEq α] (xs : Expr (Array α)) (x : Expr α) : Expr Bool
+  | any (xs : Expr (Array α)) (p : α → Expr Bool) : Expr Bool
   | every (xs : Expr (Array α)) (p : α → Expr Bool) : Expr Bool
   | filter (xs : Expr (Array α)) (p : α → Expr Bool) : Expr (Array α)
 
@@ -69,6 +70,7 @@ def Expr.eval : {α : Type} → Expr α → α
   | _, .empty => #[]
   | _, .push xs x => xs.eval.push x.eval
   | _, @Expr.includes t inst xs x => @Array.contains t inst xs.eval x.eval
+  | _, .any xs p => xs.eval.any fun a => (p a).eval
   | _, .every xs p => xs.eval.all fun a => (p a).eval
   | _, .filter xs p => xs.eval.filter fun a => (p a).eval
 
@@ -93,6 +95,8 @@ def Expr.admissible : {α : Type} → Expr α → Bool
   | _, .empty => true
   | _, .push xs x => xs.admissible && x.admissible && decide (xs.eval.size + 1 < 2^32)
   | _, @Expr.includes _ _ xs x => xs.admissible && x.admissible
+  | _, .any xs p => xs.admissible && (xs.eval.anyM (m := Option) fun x =>
+      if (p x).admissible then some (p x).eval else none).isSome
   | _, .every xs p => xs.admissible && (xs.eval.allM (m := Option) fun x =>
       if (p x).admissible then some (p x).eval else none).isSome
   | _, .filter xs p => xs.admissible && xs.eval.all fun x => (p x).admissible

@@ -1,4 +1,5 @@
 import RestrictionHistory
+import ProjectionBodies
 import «EffectOwnerProgram.def»
 
 namespace HarnessSecurity.RestrictionOwner
@@ -52,6 +53,20 @@ theorem generated_methods (uid unloading present : Bool) (waiting : Array Bool) 
 
 theorem waits_iff (waiting : Array Bool) : Pure.unloadWaits waiting = true ↔ true ∈ waiting := by
   simp [Pure.unloadWaits,Array.any_eq_true,Array.mem_iff_getElem]
+
+theorem projected_waits_iff (waiting : Array Bool) :
+    (ProjectedBodies.unloadWaits (.value waiting)).checked = some true ↔
+      (ProjectedBodies.unloadWaits (.value waiting)).admissible = true ∧ true ∈ waiting := by
+  rw [Projection.checked_iff, ProjectedBodies.unloadWaits_correct]
+  exact and_congr_right fun _ => waits_iff waiting
+
+/-- A positive result from the checked dependency scan preserves the restriction
+    state and releases no cleanup handles, for every owner and initial state. -/
+theorem projected_wait_preserves_state (s : State) (owner : Nat) (waiting : Array Bool)
+    (wait : (ProjectedBodies.unloadWaits (.value waiting)).checked = some true) :
+    capture s owner waiting = (s, []) := by
+  have dependent := ((projected_waits_iff waiting).mp wait).2
+  simp [capture, (waits_iff waiting).mpr dependent]
 
 theorem empty_sound : sound {} := by simp [sound]
 

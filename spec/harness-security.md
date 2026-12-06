@@ -35,7 +35,7 @@ DSH 选择原装 `dsh web`（base + web-app），Pi 选择原装本地 coding ag
 
 对生成的权限方法，Lean 进一步证明 Pi 的最终 veto 以及 DSH 的直接拒绝、审批拒绝、允许后的守卫拒绝都会在对应槽位正常返回 `some false`。对任意建模输入，两套方法链分别等于已有的工具体进入判定，涵盖允许路径。权限投影的十个 TypeScript 函数另由独立的 Lean 语句解释器执行。对每个函数的全部建模输入，解释结果与生成方法一致。固定上游源码的 203 个调度槽位同时对照解释器、生成方法和纯函数的结果。[投影语句的 P1 定理](../experiments/permission-entry/SourcePermissions.lean) · [生成方法上的 P1 定理](../experiments/permission-entry/MethodPermissions.lean)
 
-对安全目录的 171 个 TypeScript 投影，另一个前端读取全部 1,133 个函数体，将其翻译为 Lean 表达式。Lean 对每个函数证明表达式求值与 LemmaScript 生成的纯函数相同，并证明在该次执行满足值域条件时，它也与可调用方法相同。在解释器上还直接证明了 DSH 继承权限需要每一层都允许、替换凭据值不会改变 Pi 和 DSH 的列表结果，以及 DSH 在结果缺失时如何根据开始记录选择报告。保证从投影函数入口开始。下表中涉及上游异步调用、磁盘或外部服务的前提仍分别适用。[解释器上的安全定理](../experiments/security-catalog/ProjectedSecurity.lean) · [值域、定理与运行对照](../experiments/security-catalog/README.md)
+对安全目录的 185 个 TypeScript 投影，另一个前端读取全部 1,213 个函数体，将其翻译为 Lean 表达式。Lean 对每个函数证明表达式求值与 LemmaScript 生成的纯函数相同，并证明在该次执行满足值域条件时，它也与可调用方法相同。在解释器上还直接证明了 DSH 继承权限需要每一层都允许、替换凭据值不会改变 Pi 和 DSH 的列表结果，以及 DSH 在结果缺失时如何根据开始记录选择报告。保证从投影函数入口开始。下表中涉及上游异步调用、磁盘或外部服务的前提仍分别适用。[解释器上的安全定理](../experiments/security-catalog/ProjectedSecurity.lean) · [值域、定理与运行对照](../experiments/security-catalog/README.md)
 
 D2 的凭据列表出口已经覆盖 DSH 和 Pi 三个上游方法的完整函数体。固定键、类型、枚举顺序、加载器结果和取消条件，任意替换私有字段，列表的返回值、错误和已建模的宿主调用顺序都相同。DSH 的结论还接到了凭据文档解析器的成功结果。Pi 的只读加载器进一步接到了解码后的凭据文件。对任意有限的列表调用序列，替换秘密字符串并保持公开标签和结构，逐次返回、错误、读盘与否及缓存的公开内容都相同。JSON 解码失败时的具体错误消息由宿主给出。普通可写存储也接入了共享重载和文件后端回调。对于普通记录和字符串类型标签，给定相同修订号、调度及宿主结果的公开部分，替换私有字段保留列表观察。加载报错时，无信号的调用方使用处理错误当时的缓存，有信号的调用方传播错误。锁库与文件系统的原语仍是宿主边界。[共享重载定理](../experiments/security-catalog/PiShared.lean) · [锁内发布与失败回退](../experiments/security-catalog/PiSharedLock.lean)。[只读加载与缓存定理](../experiments/security-catalog/PiReadonly.lean) [完整方法体与安全定理](../experiments/security-catalog/CredentialList.lean)
 

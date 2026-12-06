@@ -190,178 +190,26 @@ node "$here/../permission-entry/extract.cjs" "$lsc" "$PI_ROOT/packages/agent/src
 node "$here/../permission-entry/compare.cjs" "$lsc" "$PI_ROOT/packages/agent/src/agent-loop.ts" "$root/upstream" "$work"
 cp "$here/PiCompactionFailure.lean" "$here/PiCheckpointEvent.lean" "$here/PiSessionWrite.lean" "$here/PiSummaryRequest.lean" "$here/PiCompactionTrigger.lean" "$here/PiContextSecrecy.lean" "$here/PiDiskRecovery.lean" "$here/PiContextProjection.lean" "$here/WriterPublication.lean" "$here/SdkJournal.lean" "$here/JournalRoute.lean" "$here/CordisClientCall.lean" "$here/CordisInvoke.lean" "$here/CordisJson.lean" "$here/CordisWire.lean" "$here/CordisGateway.lean" "$work/"
 cp "$here/HostPanel.lean" "$here/HostSettlement.lean" "$here/HostApproval.lean" "$here/DynamicTools.lean" "$here/DshLiveApproval.lean" "$here/DshSdkDispatch.lean" "$here/DshSdkEvents.lean" "$here/DshBlockAssembly.lean" "$here/DshReplayWriter.lean" "$here/DshReplayEnvelope.lean" "$here/DshThinkingPrefix.lean" "$here/DshResponsesOptions.lean" "$here/DshResponsesImages.lean" "$here/PresetSwitch.lean" "$here/ScopeLineage.lean" "$here/ScopedRegistration.lean" "$here/DelegationPreset.lean" "$here/ChildStart.lean" "$here/PolicyPersistence.lean" "$here/PolicyPublication.lean" "$here/PolicyHistory.lean" "$here/PresetHistory.lean" "$here/ApprovalProjection.lean" "$here/RestoredDispatch.lean" "$here/StructuredCapture.lean" "$here/ChildSettlement.lean" "$here/NoticeJournal.lean" "$here/NoticeRecovery.lean" "$here/StoredMemo.lean" "$here/PolicyCache.lean" "$here/AccountUnary.lean" "$here/Refusal.lean" "$here/PolicyWarnings.lean" "$here/StockEvents.lean" "$here/RecordEquality.lean" "$here/CredentialRefresh.lean" "$here/SecretFile.lean" "$here/CredentialRpc.lean" "$here/RecordMutation.lean" "$here/CredentialRecordFile.lean" "$here/CredentialRefFile.lean" "$here/JournalIO.lean" "$here/JournalRetry.lean" "$here/ColdRewrite.lean" "$here/ColdReopen.lean" "$here/ShellLaunch.lean" "$here/ShellProfiles.lean" "$here/WindowsGrant.lean" "$here/WindowsRunner.lean" "$here/WindowsNative.lean" "$here/SearchJournal.lean" "$here/SearchCredentialResult.lean" "$here/KeyAuthorization.lean" "$here/LaunchCredentials.lean" "$here/AccountWire.lean" "$here/AccountWatch.lean" "$here/AccountIdentity.lean" "$here/AccountRoute.lean" "$here/LogScan.lean" "$here/PromptCheckpoint.lean" "$here/PromptHistory.lean" "$here/ReceiptBinding.lean" "$here/RawUpload.lean" "$here/GatewayCancel.lean" "$here/GatewayApply.lean" "$here/DescriptorRegistry.lean" "$here/RecoveryKeys.lean" "$here/SlotReferences.lean" "$here/BatchAdmission.lean" "$here/BatchAdmissionFixtures.lean" "$here/Waterfall.lean" "$here/ApprovalLifetime.lean" "$here/SpillCleanup.lean" "$here/SpillStorage.lean" "$here/SpillPreview.lean" "$here/ToolCompletion.lean" "$here/SearchBatch.lean" "$here/SearchResult.lean" "$here/SettingsNotice.lean" "$here/SettingsView.lean" "$here/DefaultPreset.lean" "$here/ApprovalCheckpoint.lean" "$here/ApprovalLog.lean" "$here/FilesCleanup.lean" "$here/FilesTransport.lean" "$here/Inference.lean" "$here/ModelListing.lean" "$here/PiBatch.lean" "$here/PiDeepSeek.lean" "$here/PiRedirect.lean" "$here/PiExtensions.lean" "$here/PiTrust.lean" "$here/PiTrustStore.lean" "$here/PiTrustCache.lean" "$here/PiPromptFiles.lean" "$here/PiPromptRequest.lean" "$here/PiPromptReplay.lean" "$here/PiInvocation.lean" "$here/Downlink.lean" "$here/NotificationTrace.lean" "$here/EventFeed.lean" "$here/MuxAdmission.lean" "$here/HttpRouting.lean" "$here/HostAdmission.lean" "$here/PiSessionAudit.lean" "$here/PiNestedAudit.lean" "$here/PiNestedReceipt.lean" "$here/PiResultPublication.lean" "$here/PiStockWrite.lean" "$here/PiWriteQueue.lean" "$here/PiStockRead.lean" "$here/PiExport.lean" "$here/PiShare.lean" "$here/PiEditSplice.lean" "$here/PiEditMatch.lean" "$here/PiShareTransport.lean" "$here/PiReplay.lean" "$here/JsText.lean" "$here/WebPermissionCommand.lean" "$here/WatchInvocation.lean" "$here/BytePreview.lean" "$here/ByteOptions.lean" "$here/ByteAccess.lean" "$here/WatchScope.lean" "$here/FileWatch.lean" "$here/FileReport.lean" "$here/FileMutation.lean" "$here/FileWrite.lean" "$here/Escalation.lean" "$here/SessionRegistry.lean" "$here/JournalSeq.lean" "$here/PiOAuth.lean" "$here/PiOAuthTransport.lean" "$here/PiGrant.lean" "$here/PiRotation.lean" "$here/PiResponses.lean" "$here/PiBodyValue.lean" "$here/PiObjectKeys.lean" "$here/PiStrictSchema.lean" "$here/PiTranscript.lean" "$here/PiBodyHelpers.lean" "$here/PiBody.lean" "$here/PiJSONNumber.lean" "$here/PiJSONWire.lean" "$here/PiRequestTools.lean" "$here/PiPayloadHook.lean" "$here/PiBuiltinHooks.lean" "$here/PiAuthHeaders.lean" "$here/PiErrorDisplay.lean" "$here/PiConnectionDisplay.lean" "$here/PiStreamFailure.lean" "$here/PiFinalArguments.lean" "$here/UploadIndex.lean" "$here/UploadStorage.lean" "$here/RelayReplay.lean" "$here/Relay.lean" "$here/Interrupt.lean" "$here/Authorization.lean" "$here/WebEgress.lean" "$here/StepAdmission.lean" "$here/ApprovalBinding.lean" "$here/Checkpoint.lean" "$here/PiBranchFile.lean" "$here/SeedEvent.lean" "$here/ToolRecord.lean" "$here/SurfaceRewrite.lean" "$here/ImageOffload.lean" "$here/ImageRequest.lean" "$here/PiImageContext.lean" "$here/RestoreHeader.lean" "$here/ColdRestore.lean" "$here/Fork.lean" "$here/ZipAttachments.lean" "$here/ZipExport.lean" "$here/MarkdownExport.lean" "$here/ToolScope.lean" "$here/Replies.lean" "$here/WebSearch.lean" "$here/Delegation.lean" "$here/Presets.lean" "$here/AuditQueue.lean" "$here/Credentials.lean" "$here/../permission-entry/PermissionProof.lean" "$here/ExecutorEntry.lean" "$here/Approval.lean" "$here/DispatchSignals.lean" "$here/DispatchReport.lean" "$here/ResultOwner.lean" "$here/ResultJournal.lean" "$here/ResultReadback.lean" "$here/RecoveryClaim.lean" "$here/ResumeStability.lean" "$here/PiRestoreTools.lean" "$here/PiPendingTools.lean" "$here/PiToolSearchAuthority.lean" "$here/PiQueuedEntry.lean" "$here/PiToolPolicy.lean" "$here/BranchSemantics.lean" "$here/PermissionTranslation.lean" "$here/StockToolFields.lean" "$here/SnapshotIsolation.lean" "$here/SnapshotFreeze.lean" "$here/ApprovalRace.lean" "$here/WebApproval.lean" "$here/ApprovalProfile.lean" "$here/ApprovalSources.lean" "$here/ApprovalInFlight.lean" "$here/SignInExchange.lean" "$here/SignInTransport.lean" "$here/SignInAccountUse.lean" "$here/GrantYaml.lean" "$here/GrantYamlDocument.lean" "$here/GrantLogout.lean" "$here/AccountFlight.lean" "$here/CatalogFlight.lean" "$here/AccountTasks.lean" "$here/TurnEvidence.lean" "$here/WriteCancel.lean" "$here/ProcessExit.lean" "$here/FallbackRange.lean" "$here/SystemdScope.lean" "$here/JobExit.lean" "$here/PtyExit.lean" "$here/PiCheckOutput.lean" "$here/PiPrint.lean" "$here/PiAuthDiagnostic.lean" "$here/PiMcpAuthority.lean" "$here/PiMcpRedirect.lean" "$here/PiMcpClientAuth.lean" "$here/PiMcpDiscovery.lean" "$here/PiMcpRecovery.lean" "$here/PiMcpRefresh.lean" "$here/PiMcpOAuthStore.lean" "$here/Proofs.lean" "$here/Remote.lean" "$here/ResourceResolution.lean" "$work/"
+node "$here/restriction-source.cjs" "$lsc" "$root/upstream" "$work"
+node "$here/restriction-owner-source.cjs" "$lsc" "$root/upstream" "$work"
+node "$here/nested-cleanup-source.cjs" "$lsc" "$root/upstream" "$work"
+node "$here/setup-rollback-source.cjs" "$lsc" "$root/upstream" "$work"
+node "$here/pi-resume-source.cjs" "$lsc" "$PI_ROOT" "$work"
+node "$here/pi-child-env-source.cjs" "$lsc" "$PI_ROOT" "$work"
+node "$here/pi-overlay-source.cjs" "$lsc" "$PI_ROOT" "$work"
+node "$here/pi-request-key-source.cjs" "$lsc" "$PI_ROOT" "$work"
+node "$here/approved-edit-source.cjs" "$lsc" "$root/upstream" "$work"
+node "$here/approval-display-source.cjs" "$lsc" "$root/upstream" "$work"
+node "$here/trajectory-origin-source.cjs" "$lsc" "$root/upstream" "$work"
+node "$here/pi-federation-source.cjs" "$lsc" "$PI_ROOT" "$work"
+node "$here/pi-federation-cache-source.cjs" "$lsc" "$PI_ROOT" "$work"
 cd "$work"
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiContextProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiDiskProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiSecrecyProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiTriggerProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiCompactionFailureProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiCheckpointEventProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiSummaryProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean RawUploadProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean ReceiptBindingProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PromptHistoryProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PromptCheckpointProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean LogScanProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean SignInExchangeProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean SignInTransportProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean GrantYamlProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean AccountFlightProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean CatalogFlightProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean AccountTasksProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean TurnEvidenceProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean WriteCancelProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean ProcessExitProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean FallbackRangeProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean SystemdScopeProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean JobExitProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PtyExitProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiCheckOutputProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiPrintProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiAuthDiagnosticProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiMcpProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiMcpRedirectProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiMcpStoreProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiMcpRefreshProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiMcpRecoveryProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiMcpDiscoveryProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiMcpClientAuthProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean AccountWireProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PolicyCacheProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean ApprovalProjectionProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean DispatchGuardsProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean StructuredCaptureProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean ChildSettlementProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean NoticeJournalProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean StoredMemoProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PolicyPersistenceProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean ChildStartProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean DelegationPresetProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean ScopedRegistrationProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean LaunchCredentialProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean KeyAuthorizationProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean SearchCredentialProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean ColdRewriteProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean ShellLaunchProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean WindowsGrantProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean WindowsRunnerProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean WindowsNativeProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiNestedProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiStockWriteProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiStockReadProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiExportProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiShareProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiEditSpliceProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiEditMatchProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean JournalCursorProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean SearchJournalProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean CredentialRefreshProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean SecretFileProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean CredentialRpcProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean CredentialRefFileProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean CredentialRecordFileProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean RecordMutationProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean DynamicToolsProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean HostApprovalProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean HostSettlementProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean CordisInvokeProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean CordisClientCallProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean JournalRouteProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean WriterPublicationProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean ScopeLineageProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PresetSwitchProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean AccountUnaryProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean AccountWatchProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean AccountIdentityProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean AccountRouteProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean GatewayCancelProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean GatewayApplyProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean DescriptorRegistryProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean RecoveryKeyProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean SlotReferencesProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean ExecutorEntryProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean BatchAdmissionProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean WaterfallProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean SnapshotProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean ApprovalLifetimeProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean SpillCleanupProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean SpillProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean ToolCompletionProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean DispatchReportProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean ResultOwnerProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean SearchResultProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean DefaultPresetProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean SettingsViewProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean ApprovalLogProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean FilesProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean InferenceProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean CatalogProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean DownlinkProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean EventFeedProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean MuxProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean HttpRoutingProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean HostAdmissionProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiDeepSeekProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiRedirectProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiFormProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiGrantProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiRotationProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiResponsesProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiOptionProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiTranscriptProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiWireProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiPayloadHookProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiBuiltinResourceProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiAuthHeaderProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiErrorDisplayProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiConnectionProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiStreamFailureProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiFinalArgumentsProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean InterruptProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean RelayProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean SeedEventProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean ToolRecordProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean SurfaceRewriteProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean ImageOffloadProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean ImageRequestProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiImageContextProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean DshResponsesImageProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean DshOptionProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean DshPrefixProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean DshReplayProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean DshWriterProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean DshAssemblyProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean DshSdkProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean DshDispatchProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean RestoreHeaderProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean RestoreCutProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean RelayReplayProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean UploadIndexProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiExtensionProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiTrustProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiPromptRequestProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiTrustStoreProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiPendingToolProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiQueueProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiToolPolicyProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean ApprovalResolutionProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean WebApprovalProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean ApprovalProfileProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean ApprovalSourceProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiRestoreToolProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiInvocationProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiBatchProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiFileProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiReplayProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean CommandProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean FileWatchProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean BytePreviewProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean FileReportProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean FileMutationProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean FileWriteProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean EscalationProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean SecurityProgram.ts
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PermissionProgram.ts
+# Use the same complete input set for translation and all projection checks.
+set -- ./*.ts
+shasum -a 256 "$@" > projection-inputs.sha256
+for input do
+  node "$lsc/tools/dist/lsc.js" gen --backend=lean "${input#./}"
+done
 cp "$here/audit/CatalogAxioms.lean" .
 lean -j 1 -DwarningAsError=true -o CatalogAxioms.olean CatalogAxioms.lean
 compile_module() {
@@ -378,12 +226,14 @@ done
 # Include both in the compiled-environment audit, even for proofs using only Pure.
 for types_file in ./*.types.lean; do
   program=${types_file#./}
-  mod=${program%.types.lean}.def
-  if ! grep -Fxq "import «${mod}»" compiled-imports; then
-    compile_module "$mod"
-  fi
+  for suffix in types def; do
+    mod=${program%.types.lean}.$suffix
+    if ! grep -Fxq "import «${mod}»" compiled-imports; then
+      compile_module "$mod"
+    fi
+  done
 done
-node "$here/../lemmascript-catalog/method-refinements.cjs" "$lsc" "$work" ./*.ts
+node "$here/../lemmascript-catalog/method-refinements.cjs" "$lsc" "$work" "$@"
 compile_module MethodRefinements
 cp "$here/../permission-entry/MethodPermissions.lean" "$here/../permission-entry/PermissionIR.lean" "$here/../permission-entry/SourcePermissions.lean" .
 compile_module MethodPermissions
@@ -392,8 +242,8 @@ compile_module PermissionIR
 compile_module PermissionIRProofs
 compile_module SourcePermissions
 cp "$here/../lemmascript-catalog/ProjectionExpr.lean" .
-node "$here/../lemmascript-catalog/projection-semantics.cjs" "$lsc" ProjectionBodies.lean ./*.ts
-node "$here/../lemmascript-catalog/projection-observations.cjs" "$lsc" ProjectionObservations.lean ./*.ts
+node "$here/../lemmascript-catalog/projection-semantics.cjs" "$lsc" ProjectionBodies.lean "$@"
+node "$here/../lemmascript-catalog/projection-observations.cjs" "$lsc" ProjectionObservations.lean "$@"
 compile_module ProjectionExpr
 compile_module ProjectionBodies
 cp "$here/ProjectedSecurity.lean" .
@@ -422,109 +272,54 @@ compile_module PiRevisionSource
 compile_module PiRevision
 node "$here/pi-revision-compare.cjs" "$lsc" "$PI_ROOT" "$work"
 cp "$here/RestrictionHistory.lean" .
-node "$here/restriction-source.cjs" "$lsc" "$root/upstream" "$work"
-node "$lsc/tools/dist/lsc.js" gen --backend=lean RestrictionProgram.ts
-compile_module RestrictionProgram.types
-compile_module RestrictionProgram.def
 compile_module RestrictionHistory
 node "$here/restriction-compare.cjs" "$lsc" "$root/upstream" "$work"
 cp "$here/RestrictionOwner.lean" "$here/RestoredRestriction.lean" .
-node "$here/restriction-owner-source.cjs" "$lsc" "$root/upstream" "$work"
-node "$lsc/tools/dist/lsc.js" gen --backend=lean EffectOwnerProgram.ts
-compile_module EffectOwnerProgram.types
-compile_module EffectOwnerProgram.def
 compile_module FreshRestrictionSource
 compile_module RestrictionOwner
 compile_module RestoredRestriction
 node "$here/restriction-owner-compare.cjs" "$lsc" "$root/upstream" "$work"
 cp "$here/NestedCleanup.lean" "$here/NestedCompletion.lean" "$here/NestedCallbacks.lean" .
-node "$here/nested-cleanup-source.cjs" "$lsc" "$root/upstream" "$work"
-node "$lsc/tools/dist/lsc.js" gen --backend=lean NestedCleanupProgram.ts
-compile_module NestedCleanupProgram.types
-compile_module NestedCleanupProgram.def
 compile_module NestedCleanup
 compile_module NestedCompletion
 compile_module NestedCallbacks
 cp "$here/SharedCleanup.lean" "$here/SharedVisibility.lean" "$here/SharedCompletion.lean" .
-node "$lsc/tools/dist/lsc.js" gen --backend=lean SharedCleanupProgram.ts
-compile_module SharedCleanupProgram.types
-compile_module SharedCleanupProgram.def
 compile_module SharedCleanup
 compile_module SharedVisibility
 compile_module SharedCompletion
 node "$here/nested-cleanup-compare.cjs" "$lsc" "$root/upstream" "$work"
 cp "$here/SetupRollback.lean" "$here/ChildRollback.lean" "$here/ColdRollback.lean" .
-node "$here/setup-rollback-source.cjs" "$lsc" "$root/upstream" "$work"
-node "$lsc/tools/dist/lsc.js" gen --backend=lean RollbackProgram.ts
-compile_module RollbackProgram.types
-compile_module RollbackProgram.def
 compile_module RollbackOrder
 compile_module SetupRollback
 compile_module ChildRollback
 compile_module ColdRollback
 node "$here/setup-rollback-compare.cjs" "$lsc" "$root/upstream" "$work"
 cp "$here/PiResumePrivacy.lean" "$here/PiResumeTerminal.lean" .
-node "$here/pi-resume-source.cjs" "$lsc" "$PI_ROOT" "$work"
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiResumeProgram.ts
-compile_module PiResumeProgram.types
-compile_module PiResumeProgram.def
 compile_module PiResumePrivacy
 compile_module PiResumeTerminal
 node "$here/pi-resume-compare.cjs" "$lsc" "$PI_ROOT" "$work"
 cp "$here/PiChildEnv.lean" .
-node "$here/pi-child-env-source.cjs" "$lsc" "$PI_ROOT" "$work"
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiChildEnvProgram.ts
-compile_module PiChildEnvProgram.types
-compile_module PiChildEnvProgram.def
 compile_module PiChildEnv
 node "$here/pi-child-env-compare.cjs" "$lsc" "$PI_ROOT" "$work"
 cp "$here/PiRuntimeOverlay.lean" .
-node "$here/pi-overlay-source.cjs" "$lsc" "$PI_ROOT" "$work"
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiOverlayProgram.ts
-compile_module PiOverlayProgram.types
-compile_module PiOverlayProgram.def
 compile_module PiRuntimeOverlay
 cp "$here/PiRequestKey.lean" .
-node "$here/pi-request-key-source.cjs" "$lsc" "$PI_ROOT" "$work"
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiRequestKeyProgram.ts
-compile_module PiRequestKeyProgram.types
-compile_module PiRequestKeyProgram.def
 compile_module PiRequestKey
 cp "$here/ApprovalEffects.lean" "$here/ApprovedWrite.lean" "$here/ApprovedEdit.lean" .
 compile_module ApprovalEffects
 compile_module ApprovedWrite
-node "$here/approved-edit-source.cjs" "$lsc" "$root/upstream" "$work"
-node "$lsc/tools/dist/lsc.js" gen --backend=lean ApprovedEditProgram.ts
-compile_module ApprovedEditProgram.types
-compile_module ApprovedEditProgram.def
 compile_module ApprovedEdit
 cp "$here/ApprovalDisplay.lean" "$here/BatchEditDisplay.lean" .
-node "$here/approval-display-source.cjs" "$lsc" "$root/upstream" "$work"
-node "$lsc/tools/dist/lsc.js" gen --backend=lean ApprovalDisplayProgram.ts
-compile_module ApprovalDisplayProgram.types
-compile_module ApprovalDisplayProgram.def
 compile_module ApprovalDisplay
 compile_module BatchEditDisplay
 cp "$here/TrajectoryResultOrigin.lean" .
-node "$here/trajectory-origin-source.cjs" "$lsc" "$root/upstream" "$work"
-node "$lsc/tools/dist/lsc.js" gen --backend=lean TrajectoryOriginProgram.ts
-compile_module TrajectoryOriginProgram.types
-compile_module TrajectoryOriginProgram.def
 compile_module TrajectoryResultOrigin
 node "$here/trajectory-origin-compare.cjs" "$lsc" "$root/upstream" "$work"
 node "$here/approval-display-compare.cjs" "$lsc" "$root/upstream" "$work"
 cp "$here/PiFederation.lean" .
-node "$here/pi-federation-source.cjs" "$lsc" "$PI_ROOT" "$work"
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiFederationProgram.ts
-compile_module PiFederationProgram.types
-compile_module PiFederationProgram.def
 compile_module PiFederation
 node "$here/pi-federation-compare.cjs" "$lsc" "$PI_ROOT" "$work"
 cp "$here/JsonStringBoundary.lean" "$here/FederationClient.lean" "$here/FederationTokenCache.lean" .
-node "$here/pi-federation-cache-source.cjs" "$lsc" "$PI_ROOT" "$work"
-node "$lsc/tools/dist/lsc.js" gen --backend=lean PiFederationCacheProgram.ts
-compile_module PiFederationCacheProgram.types
-compile_module PiFederationCacheProgram.def
 compile_module JsonStringBoundary
 compile_module FederationClient
 compile_module FederationTokenCache
@@ -532,6 +327,9 @@ cp "$here/FederationRejection.lean" .
 compile_module FederationRejection
 node "$here/pi-federation-rejection-compare.cjs" "$lsc" "$PI_ROOT" "$work"
 node "$here/pi-federation-cache-compare.cjs" "$lsc" "$PI_ROOT" "$work"
+# Catch any new or overwritten projection produced after the proof input set was frozen.
+shasum -a 256 ./*.ts > final-projection-inputs.sha256
+cmp projection-inputs.sha256 final-projection-inputs.sha256
 # Inspect the compiled environment independently of the human-readable list
 # of named specifications, including imported and private dependencies.
 {

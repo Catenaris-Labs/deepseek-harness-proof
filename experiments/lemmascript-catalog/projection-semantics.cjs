@@ -161,7 +161,7 @@ function translate(fun, sig, known) {
           expect(v.type, element, name);
           return term("boolean", "includes", xs.code, v.code);
         }
-        if (["every", "filter"].includes(f.name.text) && ts.isArrowFunction(arg) && arg.parameters.length === 1) {
+        if (["every", "some", "filter"].includes(f.name.text) && ts.isArrowFunction(arg) && arg.parameters.length === 1) {
           const p = arg.parameters[0];
           if (!ts.isIdentifier(p.name) || p.initializer || p.dotDotDotToken || p.questionToken || arg.modifiers)
             fail(n);
@@ -171,8 +171,8 @@ function translate(fun, sig, known) {
           const test = expr(arg.body, local);
           expect(test.type, "boolean", name);
           return term(
-            f.name.text === "every" ? "boolean" : xs.type,
-            f.name.text,
+            f.name.text === "filter" ? xs.type : "boolean",
+            f.name.text === "some" ? "any" : f.name.text,
             xs.code,
             "(fun " + binder + " => " + test.code + ")",
           );

@@ -69,11 +69,13 @@ PI_AGENT_LOOP="$PI_ROOT/packages/agent/src/agent-loop.ts" ./experiments/permissi
 
 [文件清单](sources.json)按完整文件 SHA-256 固定两个实现。[提取器](extract.cjs)检查相应的 TypeScript AST，投影条件、返回字段和调用位置，再交给 LemmaScript 生成 Lean 定义。[形式证明](Proofs.lean)直接引用这些定义。脚本编译生成的纯函数、方法及定理，并逐条打印具名规格的公理依赖。随后，编译产物审计从本次构建的每个生产模块读取 Lean 声明表，检查定理和公理的传递依赖。对 LemmaScript 生成的 types 和 def 模块，还检查每个定义和不透明声明的公理依赖，包括没有独立定理的生成模块。允许的基础公理为 propext、Classical.choice 和 Quot.sound。统计包含私有定理和编译器生成的辅助定理。[运行对照](compare.cjs)在内存中执行所列原函数或方法，用合成的注册表、父链、密钥和权限状态对照投影；其通过数单独报告。
 
-目录验证还会逐个读取送入 LemmaScript 的 TypeScript 函数签名。对当前 171 个投影文件中的 1,133 个函数，Lean 各检查一条等式：任取该签名建模的参数，可调用的 Velvet 方法都返回 `some (Pure.f …)`。左右两侧按投影签名取相同位置的参数，调换参数、改变返回值或返回失败均须重新通过等式检查。这使引用纯函数的既有定理可用于对应的生成方法。这里的 `number` 沿用投影的 Lean 整数模型；JavaScript 值域及上游调用点到投影的对应关系仍依赖各项模型的前提和源码证据。[等式生成器](../lemmascript-catalog/method-refinements.cjs) · [DSH 与 Pi 的 P1 应用](../permission-entry/MethodPermissions.lean)
+目录验证先生成所有 TypeScript 投影，固定清单，由 LemmaScript、独立的函数体翻译器和 Node 对照使用同一组文件。若后续步骤新增或改写投影，验证会失败。随后逐个读取投影的函数签名。对当前 185 个投影文件中的 1,213 个函数，Lean 各检查一条等式：任取该签名建模的参数，可调用的 Velvet 方法都返回 `some (Pure.f …)`。左右两侧按投影签名取相同位置的参数，调换参数、改变返回值或返回失败均须重新通过等式检查。这使引用纯函数的既有定理可用于对应的生成方法。这里的 `number` 沿用投影的 Lean 整数模型；JavaScript 值域及上游调用点到投影的对应关系仍依赖各项模型的前提和源码证据。[等式生成器](../lemmascript-catalog/method-refinements.cjs) · [DSH 与 Pi 的 P1 应用](../permission-entry/MethodPermissions.lean)
 
-同一批投影另走一条翻译路径。前端读取 TypeScript 编译器解析出的函数体，把语句、短路、函数调用、算术和数组操作翻译成带类型的 Lean 表达式。每个函数生成两条定理。第一条证明表达式的求值结果等于 LemmaScript 的纯函数。第二条证明，对任意建模参数，带值域检查的解释器与可调用方法返回相同结果，当且仅当本次求值满足模型的值域条件。1,133 个函数共对应 2,266 条定理。Node 还执行未经插桩的投影，并用插桩副本记录中间算术结果是否越界。Lean 对照 7,762 个域内结果，并检查另外 31 次越界运行返回 `none`。[表达式解释器](../lemmascript-catalog/ProjectionExpr.lean) · [定理生成器](../lemmascript-catalog/projection-semantics.cjs) · [运行对照](../lemmascript-catalog/projection-observations.cjs)
+同一批投影另走一条翻译路径。前端读取 TypeScript 编译器解析出的函数体，把语句、短路、函数调用、算术和数组操作翻译成带类型的 Lean 表达式。每个函数生成两条定理。第一条证明表达式的求值结果等于 LemmaScript 的纯函数。第二条证明，对任意建模参数，带值域检查的解释器与可调用方法返回相同结果，当且仅当本次求值满足模型的值域条件。1,213 个函数共对应 2,426 条定理。Node 还执行未经插桩的投影，并用插桩副本记录中间算术结果是否越界。Lean 对照 8,240 个域内结果，并检查另外 31 次越界运行返回 `none`。[表达式解释器](../lemmascript-catalog/ProjectionExpr.lean) · [定理生成器](../lemmascript-catalog/projection-semantics.cjs) · [运行对照](../lemmascript-catalog/projection-observations.cjs)
 
-数值按整数解释，检查实际读到的数值以及实际执行的加、减、乘的结果是否落在 JavaScript 安全整数范围内。模型合并正零和负零。字符串由 Unicode 标量构成，长度按 UTF-16 码元计算。数组采用普通稠密数组的值语义。带代理或访问器的对象、稀疏数组、未配对代理码元、任意浮点输入及资源耗尽均超出这个模型。上游代码如何抽取为这 171 个投影，仍需分别查看各项源码证据。
+数值按整数解释，检查实际读到的数值以及实际执行的加、减、乘的结果是否落在 JavaScript 安全整数范围内。模型合并正零和负零。字符串由 Unicode 标量构成，长度按 UTF-16 码元计算。数组采用普通稠密数组的值语义。带代理或访问器的对象、稀疏数组、未配对代理码元、任意浮点输入及资源耗尽均超出这个模型。DSH 卸载依赖的扫描按 JavaScript 的 `some` 短路。对任意已有权限状态，解释器判定仍有依赖时，收集步骤保留全部限制并返回空的清理句柄列表。[卸载定理](RestrictionOwner.lean)
+
+上游代码如何抽取为这 185 个投影，仍需分别查看各项源码证据。
 
 循环与外部服务需要额外适配。网关的同步删除和后续查表建模为单个事件的在册状态；单次回调间的并发按 JS 事件循环的先后顺序量化。远端条件回调抽象为缺席、返回或抛错。会话索引读建模为纯查表，保留祖先链的次序。字符串预览的切片和重复按码点列表解释。源码摘要、AST 检查和运行对照只支撑这些对应关系；把 TypeScript 运行的全部行为精化到 Lean 仍是独立的证明义务。网络、文件持久化与操作系统权限也位于这一步之外。
 

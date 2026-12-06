@@ -100,8 +100,8 @@ inductive Effect
 
 def request (r : Activation) (user : Bool) : Effect :=
   match r.execution with
-  | .localAgent a => .cancel a (ciReason user) true
-  | .external controller => .abortDispose controller (ciReason user)
+  | .localAgent a => .cancel a (interruptReason user) true
+  | .external controller => .abortDispose controller (interruptReason user)
 
 /-- Outer none is a rejection. Some none is a normally accepted no-op. -/
 abbrev Outcome := Option (Option Effect)

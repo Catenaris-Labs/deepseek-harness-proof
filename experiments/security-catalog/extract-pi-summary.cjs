@@ -21,7 +21,7 @@ module.exports = ({ts,pi,decl,only,lower,program,layout})=>{
     fn("srHistory","count: number","boolean",lower(history,{"messagesToSummarize.length":"count"})),
     fn("srCap","","number",decl(utils,"TOOL_RESULT_MAX_CHARS").initializer.getText()),
     fn("srShort","units: number,cap: number","boolean",lower(cond(cut,x=>x.includes("text.length")),{"text.length":"units","maxChars":"cap"})),
-    fn("srReject","stop: string","boolean",failure.slice(0,2).map(s=>lower(s.expression,{"response.stopReason":"stop"})).join(" || ")),
+    fn("piSummaryRejectStop","stop: string","boolean",failure.slice(0,2).map(s=>lower(s.expression,{"response.stopReason":"stop"})).join(" || ")),
     fn("srCall","tag: string","boolean",lower(tool,{"block.type":"tag"})),
     fn("srEndRetry","attempt: number,budget: number,transient: boolean","boolean",
       lower(stopRetry,{"maxAttempts":"budget","isRetryableAssistantError(response)":"transient"}))

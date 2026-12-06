@@ -22,7 +22,7 @@ module.exports = function interrupt({dsh,ts,decl,only,pinnedText,dshRoot,fixture
   fn("ciResident(present: boolean, sameCaller: boolean, rootLive: boolean)",test(root,"activationAgent"),[["activation !== undefined","present"],["activationAgent(activation) === caller","sameCaller"],["this.ctx.agents.get(activation.root.id) === activation.root","rootLive"]]);
   fn("ciUnowned(delegated: boolean, present: boolean)",test(root,"delegated||"),[["activation !== undefined","present"]]);
   fn("ciForbidden(ancestor: boolean, differentRoot: boolean, included: boolean)",test(stop,"activation.ancestors.includes"),[["authority.kind === 'ancestor'","ancestor"],["this.rootOf(authority.agent) !== activation.root","differentRoot"],["activation.ancestors.includes(authority.agent.id)","included"]]);
-  fn("ciReason(user: boolean)",decl(stop,"kind").initializer,[["authority.kind === 'user'","user"]],"string");
+  fn("interruptReason(user: boolean)",decl(stop,"kind").initializer,[["authority.kind === 'user'","user"]],"string");
   const guard=decl(sub("list-children"),"resolveAgentPath");
   fn("ciNonlocal(index: number, length: number, mode: string)",test(guard,"segments.length"),[["segments.length","length"],["child.mode","mode"]]);
   const creation=decl(mgr,"resolveCreationAncestry");

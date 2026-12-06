@@ -112,7 +112,7 @@ def attempt (results : Nat → Reply) (i : Nat) (remaining : Nat) : Outcome :=
   match results i with
   | .failed => ⟨1,false⟩
   | .returned stop tool transient delay =>
-    if stop != "error" then ⟨1,!Pure.srReject stop && !tool⟩ else
+    if stop != "error" then ⟨1,!Pure.piSummaryRejectStop stop && !tool⟩ else
       if Pure.srEndRetry 0 remaining transient then ⟨1,false⟩ else
         match delay with
         | .failed => ⟨1,false⟩
@@ -168,7 +168,7 @@ theorem length_stops_split (make : Nat → Phase → Request) (response : Phase 
     (budget : Nat) (tool transient : Bool) (delay : Delay)
     (shortened : response .history (make 0 .history) 0 = .returned "length" tool transient delay) :
     dispatch make response budget 0 [.history,.turn] = [⟨.history,make 0 .history⟩] := by
-  cases budget <;> simp [dispatch,attempt,shortened,Pure.srReject]
+  cases budget <;> simp [dispatch,attempt,shortened,Pure.piSummaryRejectStop]
 
 theorem attempts_bounded (results : Nat → Reply) (i remaining : Nat) :
     0 < (attempt results i remaining).calls ∧ (attempt results i remaining).calls <= remaining+1 := by

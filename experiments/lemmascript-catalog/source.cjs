@@ -29,5 +29,19 @@ module.exports = function source(compiler) {
     if (fingerprint(node) !== expected) throw Error("Review changed source: " + node.name.getText());
     return node;
   }
-  return {ts, parse, only, decl, fingerprint, pinned};
+  // Type vocabulary for the catalog's projected, fully annotated function signatures.
+  function projectedType(node) {
+    if (node && ts.isArrayTypeNode(node)) return projectedType(node.elementType) + "[]";
+    switch (node?.kind) {
+      case ts.SyntaxKind.BooleanKeyword: return "boolean";
+      case ts.SyntaxKind.StringKeyword: return "string";
+      case ts.SyntaxKind.NumberKeyword: return "number";
+      default: throw Error("Unsupported projected type: " + node?.getText());
+    }
+  }
+  function leanType(type) {
+    if (type.endsWith("[]")) return "(Array " + leanType(type.slice(0,-2)) + ")";
+    return {boolean:"Bool", string:"String", number:"Int"}[type];
+  }
+  return {ts, parse, only, decl, fingerprint, pinned, projectedType, leanType};
 };

@@ -2,17 +2,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const [compiler, work, ...inputs] = process.argv.slice(2);
-const {ts, parse} = require("./source.cjs")(compiler);
-
-function leanType(type) {
-  if (type && ts.isArrayTypeNode(type)) return "(Array " + leanType(type.elementType) + ")";
-  switch (type?.kind) {
-    case ts.SyntaxKind.BooleanKeyword: return "Bool";
-    case ts.SyntaxKind.StringKeyword: return "String";
-    case ts.SyntaxKind.NumberKeyword: return "Int";
-    default: throw Error("Unsupported projected type: " + type?.getText());
-  }
-}
+const {ts, parse, projectedType, leanType} = require("./source.cjs")(compiler);
 
 const files = inputs.map(input => path.basename(input)).sort();
 const imports = [], proofs = [];
@@ -33,11 +23,11 @@ for (const file of files) {
       }
       const arg = "x" + args.length;
       args.push(arg);
-      binders.push("(" + arg + " : " + leanType(param.type) + ")");
+      binders.push("(" + arg + " : " + leanType(projectedType(param.type)) + ")");
     }
     const applied = ["«" + name + "»", ...args].join(" ");
     proofs.push(["theorem «" + name + "»", ...binders, ":"].join(" ") + "\n" +
-      "    (_root_." + applied + " : Option " + leanType(fun.type) + ") = some (_root_.Pure." + applied + ") := rfl");
+      "    (_root_." + applied + " : Option " + leanType(projectedType(fun.type)) + ") = some (_root_.Pure." + applied + ") := rfl");
   }
 }
 if (!proofs.length) throw Error("No projected methods found");

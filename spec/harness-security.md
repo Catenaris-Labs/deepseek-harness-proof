@@ -35,6 +35,8 @@ DSH 选择原装 `dsh web`（base + web-app），Pi 选择原装本地 coding ag
 
 对生成的权限方法，Lean 进一步证明 Pi 的最终 veto 以及 DSH 的直接拒绝、审批拒绝、允许后的守卫拒绝都会在对应槽位正常返回 `some false`。对任意建模输入，两套方法链分别等于已有的工具体进入判定，涵盖允许路径。权限投影的十个 TypeScript 函数另由独立的 Lean 语句解释器执行。对每个函数的全部建模输入，解释结果与生成方法一致。固定上游源码的 203 个调度槽位同时对照解释器、生成方法和纯函数的结果。[投影语句的 P1 定理](../experiments/permission-entry/SourcePermissions.lean) · [生成方法上的 P1 定理](../experiments/permission-entry/MethodPermissions.lean)
 
+对安全目录的 171 个 TypeScript 投影，另一个前端读取全部 1,133 个函数体，将其翻译为 Lean 表达式。Lean 对每个函数证明表达式求值与 LemmaScript 生成的纯函数相同，并证明在该次执行满足值域条件时，它也与可调用方法相同。在解释器上还直接证明了 DSH 继承权限需要每一层都允许、替换凭据值不会改变 Pi 和 DSH 的列表结果，以及 DSH 在结果缺失时如何根据开始记录选择报告。保证从投影函数入口开始。下表中涉及上游异步调用、磁盘或外部服务的前提仍分别适用。[解释器上的安全定理](../experiments/security-catalog/ProjectedSecurity.lean) · [值域、定理与运行对照](../experiments/security-catalog/README.md)
+
 DSH 默认 Web 的动态插件入口另有一条贯穿 P1 和 P2 的定理。对 Cordis runner 的 12 个 RPC，只有有效的 owner 连接能通过网关进入方法。在严格描述符已挂载的前提下，可以继续追溯该连接使用的浏览器或 API 凭据。在严格 invoke 入口，实际调用的处理函数来自该插件当前运行的方法表。插件 ID、运行 ID、方法名和解码后的参数均可追溯到同一请求。若从空表按本次运行的注册历史重建，还能定位这次调用使用的包装函数在哪个名称下注册。[处理函数分发定理](../experiments/security-catalog/CordisInvoke.lean) 对于成功的请求结算，Host 按请求 ID 找到登记，并只提交与答复运行 ID 对应的活跃运行的包。这个结论允许持有效凭据的程序发出请求，人的审批意图仍是外部前提。[默认网关与结算定理](../experiments/security-catalog/CordisGateway.lean)
 
 对从浏览器插件 `host.call` 发起的普通 JSON 请求，插件选择方法和参数，运行时从加载对象读取插件 ID 及运行 ID。在默认严格入口，成功进入处理函数要求 owner 连接、Host 活跃运行和当次注册的方法三者相符。只要上述两个 ID 自加载以来保持一致，还可以将这次调用追溯到审批记录、启动的运行和读取的插件代码。Host 移除或替换运行后，仍持有旧 ID 的页面回调无法进入处理函数。[P1、P2 浏览器调用定理](../experiments/security-catalog/CordisClientCall.lean)

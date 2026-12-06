@@ -1438,3 +1438,13 @@ DSH 自建的版本 1 文件先写设备记录，再写默认账号 grant。两�
 `historical_load_after_logout` 从旧请求实际获准开始。它允许中间经过任意有限次查询、回包、清理或失效。假定凭据删除已发布，下一次冷读取观察到删除后的默认文件，缓存仍开放且持有账号作用域，切换前的 JavaScript 代数计数器小于 2⁵³。Lean 证明本次查询不会发出 HTTP 请求，提供的目录为空。即使后来重新登录、启动了新的查询，旧请求的成功或失败回调也无法改写目录，旧请求的清理也无法清掉新请求。前者依靠代数比较，后者依靠 Promise 对象身份。模型用新编号表示对象身份。定理约束本地缓存，网络对端的状态在证明范围之外。
 
 两个判断由固定源码表达式经 LemmaScript 翻译；缓存调度、Promise 身份和文件读取的衔接由手写 Lean 模型描述。源码差分使用本地凭据文件、原生 Fetch、离线 dispatcher 和可控的回包交付顺序。18 组调度产生 560 项观测，覆盖退出、以相同或不同令牌重新登录、主动失效、关闭和超时，并交叉检查旧请求成功或失败。[提取器](extract-catalog-flight.cjs) · [源码差分](catalog-flight-compare.cjs)
+
+### 退出账号时，哪些运行中的任务会被取消
+
+DSH 默认账号插件在确认退出和收到退出通知时分别查询任务注册表。AgentLoop 准备请求时，把本次配置的 provider 写入会话的 `request/context`；元数据完全相同就复用上条记录。Session 只折叠尚未读过的事件，其他事件即使提到 provider，也不会改变这项绑定。Lean 证明分段折叠与整段折叠相同，且本次绑定后总能读到本次 provider。这条日志记录发生在发送前。[绑定来源](../../upstream/packages/core/agent-loop/src/agent.ts) · [会话读取](../../upstream/packages/core/session/src/index.ts)
+
+确认时，插件报告当前是否存在“对外显示为运行中，最近绑定到 deepseek-account”的任务。执行取消时，注册表先返回一份对象列表，再逐个读取对象当时的状态和路由；维护阶段对外显示为空闲。候选范围以注册表列出的对象为准，同步回调可在轮到下个任务前改变它的路由。两次观察到相同状态时，确认报告为真，当且仅当取消循环至少调用一次 `cancel`。[监听与报告](../../upstream/packages/llm/llm-deepseek-account/src/account-tasks.ts) · [选择定理](AccountTasks.lean)
+
+`published_signout` 把默认本地 grant 的成功删除、退出通知、任务筛选和旧凭据信号的取消串起来。要求删除已发布、后处理和解锁成功、撤销准备正常，并显式建模通知是否送达到插件。正常完成遍历时，匹配的任务收到 hook 原因 `deepseek-account/signed-out`。该次直接调用保留收件箱、尚未接纳的输入和唤醒标志；已取消的信号保留首次原因。已在途的账号请求遇错时，其 finally 也会检查凭据信号，此时已取消就按当时的注册表再筛一次。证明覆盖同步取消边界，任务和外部工具的最终停机依赖它们对信号的处理。[取消与重复回调定理](AccountTasks.lean)
+
+提取器从固定 TypeScript 源码投影状态与路由判断，交给 LemmaScript；会话折叠、对象遍历、事件交付和 AbortController 的首次取消语义用 Lean 描述。对照执行原始 TypeScript 方法和原生 AbortController，调用方提供注册表、事件分发和调度。12 组监听与请求错误调度，加上 36 次本地文件退出流程，共 1,088 项观测。包括相同或改变路由、重复取消、移除监听、清理抛错，以及第一个任务的同步监听改变第二个任务并新注册第三个任务。[源码提取](extract-account-tasks.cjs) · [差分对照](account-tasks-compare.cjs)

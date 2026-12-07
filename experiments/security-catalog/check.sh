@@ -54,6 +54,7 @@ node "$here/pi-trust-compare.cjs" "$lsc" "$PI_ROOT" "$work"
 node "$here/pi-trust-store-compare.cjs" "$lsc" "$PI_ROOT" "$work"
 node "$here/pi-trust-cache-compare.cjs" "$lsc" "$PI_ROOT" "$work"
 node "$here/pi-prompt-files-compare.cjs" "$lsc" "$PI_ROOT" "$work"
+node "$here/pi-bundled-surface.cjs" "$lsc" "$PI_ROOT" "$work"
 node "$here/extract-pi-search-argv.cjs" "$lsc" "$PI_ROOT" "$work"
 node "$here/pi-search-compare.cjs" "$lsc" "$PI_ROOT" "$work"
 node "$here/extract-pi-powershell.cjs" "$lsc" "$PI_ROOT" "$work"
@@ -323,6 +324,9 @@ compile_module PiSearchSource
 compile_module PiSearchAuthority
 compile_module PiPowerShellSource
 compile_module PiPowerShellAuthority
+cp "$here/PiRegistryCoverage.lean" .
+compile_module PiBundledSurface
+compile_module PiRegistryCoverage
 node "$here/pi-child-env-compare.cjs" "$lsc" "$PI_ROOT" "$work"
 cp "$here/PiRuntimeOverlay.lean" .
 compile_module PiRuntimeOverlay
@@ -471,6 +475,7 @@ done
   echo 'import StoredMemo'
   echo 'import StructuredCapture'
   echo 'import RestoredDispatch'
+  echo 'import PiRegistryCoverage'
   echo 'import PiSearchAuthority'
   echo 'import PiPowerShellAuthority'
   echo 'import PiListAuthority'
@@ -673,6 +678,7 @@ done
   awk '/^theorem / {print "#print axioms HarnessSecurity.PresetHistory." $2}' PresetHistory.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.ApprovalProjection." $2}' ApprovalProjection.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.RestoredDispatch." $2}' RestoredDispatch.lean
+  awk '/^theorem / {print "#print axioms HarnessSecurity.PiRegistryCoverage." $2}' PiRegistryCoverage.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.PiSearchAuthority." $2}' PiSearchAuthority.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.PiBuiltinDispatch." $2}' PiBuiltinDispatch.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.PiPowerShellAuthority." $2}' PiPowerShellAuthority.lean

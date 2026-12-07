@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const {createRequire} = require("node:module");
 const {createHash} = require("node:crypto");
 
-module.exports = function extract(root, out) {
+module.exports = function extract(root, out, visit) {
   const pins = require("./sources.json");
   const req = createRequire(path.resolve(root, "packages/boot/config-editor/package.json"));
   const lib = process.env.DSH_YAML_ROOT || "yaml";
@@ -39,6 +39,7 @@ module.exports = function extract(root, out) {
         assert.equal(row.name, "cordis:group");
         walk(preset, row.config, ids, guards);
       } else {
+        if (visit) visit({preset,provider:row.name,path:ids,guards,config:row.config});
         rows.push("⟨" + [quote(preset), strList(ids), quote(row.name), "[" + guards.join(",") + "]"].join(",") + "⟩");
       }
     }

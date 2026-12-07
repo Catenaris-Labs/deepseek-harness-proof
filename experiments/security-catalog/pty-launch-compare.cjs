@@ -43,7 +43,7 @@ const Slot=load(guards.map(n=>decl(pipeline,n).getText()).join("\n")+"\nclass Sl
     scopeTarget:()=>undefined,toolErrorResult:()=>({content:[],isError:true}),toolAbortedResult:()=>({content:[],isError:true}),
     APPROVAL_ERROR_NAME:"ApprovalError",APPROVAL_REJECTED:"rejected",APPROVAL_CANCELLED:"cancelled",
     APPROVAL_UNAVAILABLE:"unavailable",TOOL_ABORTED:"aborted",TOOL_ABORTED_BEFORE_DISPATCH:"aborted"});
-async function runSlot(tool,actor,signal,gate,answer,veto) {
+async function runSlot(tool,actor,signal,gate,answer,veto,args={command:"fixture"}) {
   const slot=new Slot(),errorResult={isError:true,content:[]};
   let lookups=0;
   Object.assign(slot,{executionMode:()=>({kind:"exclusive"}),cancellationStates:new WeakMap(),deferredContexts:new WeakMap(),
@@ -54,7 +54,7 @@ async function runSlot(tool,actor,signal,gate,answer,veto) {
     resolveExecution(name,owner){assert.strictEqual(owner,actor);assert.equal(name,tool.name);lookups++;return tool;},
     createSuccessResult:()=>({content:[]}),normalizeDispatchResult:(_e,r)=>r,materializeFinalResult:r=>r,
     cancellationResult:()=>errorResult,complete:async(_exec,o)=>o.result});
-  await executeBatch({agent:actor,signal,calls:[{id:"1",name:tool.name,arguments:JSON.stringify({command:"fixture"})}]},slot,()=>1);
+  await executeBatch({agent:actor,signal,calls:[{id:"1",name:tool.name,arguments:JSON.stringify(args)}]},slot,()=>1);
   assert.equal(lookups,Number(gate!=="deny" && answer!=="rejected" && !veto));
 }
 const q=JSON.stringify;

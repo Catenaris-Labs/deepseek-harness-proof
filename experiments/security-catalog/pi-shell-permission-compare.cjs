@@ -19,6 +19,7 @@ module.exports = async function compare({file, load, methods, declarations, loop
   };
   const bashSchema = load(declarations(tree,["bashSchema"]),"bashSchema",{Type});
   await require("./pi-powershell-compare.cjs")({file,load,declarations,loop,env,out,bashSchema});
+  await require("./pi-shell-output-compare.cjs")({file,load,declarations,loop,env,out,bashSchema});
   const shellFile = file("coding-agent/src/utils/shell.ts");
   const envKey = load(declarations(shellFile,["SHELL_COMMAND_ENV_VAR"]),"SHELL_COMMAND_ENV_VAR");
   const Runner = methods(file("coding-agent/src/core/extensions/runner.ts"), ["createToolContext","createContext","assertActive"]);

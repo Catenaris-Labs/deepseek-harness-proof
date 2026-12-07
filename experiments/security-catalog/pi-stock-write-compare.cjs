@@ -17,7 +17,7 @@ module.exports = async function compare({compiler,pi,out,file,load,declarations,
   const compact = v => typeof v === "string" ? v.replaceAll(root,"/work") : v;
   const str = x => JSON.stringify(compact(x));
   const arr = xs => "[" + xs.join(",") + "]";
-  const defs = ["import PiWriteQueue","open HarnessSecurity PiStockWrite PiInvocation",
+  const defs = ["import PiWriteQueue","import PiWriteLookup","open HarnessSecurity PiStockWrite PiInvocation",
     'private def cfg : Config := ⟨fun _ => false,false,fun _ => true,false,fun _ => false,fun _ => "direct"⟩',
     'private def paths : Paths := ⟨false,"/work/home",id,(fun a b => a ++ "/" ++ b),',
     '  (fun u => if u == "file:///work/url.txt" then some "/work/url.txt" else none),',
@@ -42,6 +42,7 @@ module.exports = async function compare({compiler,pi,out,file,load,declarations,
       const ctl=new AbortController();
       const requests=[];
       let keyReply=null;
+      const lookups=[];
       const rawPath=opt.rewrite?"raw.txt":spelling;
       if(opt.existing){
         await fs.promises.mkdir(directory,{recursive:true});
@@ -49,6 +50,7 @@ module.exports = async function compare({compiler,pi,out,file,load,declarations,
       }
       const withFileMutationQueue=source(toolFile("file-mutation-queue"),"withFileMutationQueue",{
         resolve:path.resolve,realpath:async p=>{
+          lookups.push(p);
           if(opt.cancel==="key")ctl.abort();
           try{
             if(opt.fail==="key" || opt.keyError)throw Object.assign(Error("fixture key"),{code:opt.keyError??"EIO"});
@@ -118,8 +120,40 @@ module.exports = async function compare({compiler,pi,out,file,load,declarations,
         gate+" ⟨fun _ x => some x,fun _ _ => "+(opt.badArgs?"none":"some 1")+"⟩ true 1"+
         " (fun _ => "+supplied+") paths "+str(cwd)+" "+str(opt.ctx?directory:"")+" (fun _ => "+(keyReply??".failed false false false \"\"")+
         ") (fun _ => true) "+io);
+      assert.ok(lookups.length<=1);
+      const origin=opt.nested?".nested "+active:".model .direct [] "+active;
+      const list="(PiStockRead.sourceTools cfg [⟨\"write\",1,1⟩] ("+origin+"))";
+      guard("PiWriteLookup.lookup "+list+".1 "+list+".2 ⟨\"write\",0,"+str(opt.nested?"parent/1":"w")+"⟩ "+
+        gate+" ⟨fun _ x => some x,fun _ _ => "+(opt.badArgs?"none":"some 1")+"⟩ true true 1 "+
+        "(fun _ => "+supplied+") paths "+str(cwd)+" "+str(opt.ctx?directory:""),
+        lookups.length?"(some "+str(lookups[0])+")":"none");
       guard(name+".requests",arr(requests));
       guard(name+".ack",outcome.isError?"none":"(some "+str(outcome.result.content[0].text)+")");
+    }
+    const lookupCases = [
+      {value:"/registered", reply:'.canonical "/registered"'},
+      {error:{code:"ENOENT"}, reply:'.failed true true true "ENOENT"'},
+      {error:{code:"ENOTDIR"}, reply:'.failed true true true "ENOTDIR"'},
+      {error:{code:"EIO"}, reply:'.failed true true true "EIO"'},
+      {error:{}, reply:'.failed true true false ""'},
+      {error:null, reply:'.failed true false false ""'},
+      {error:"rejected", reply:'.failed false true false ""'}
+    ];
+    for(const sample of lookupCases){
+      const pathsAsked=[];
+      const actual=source(toolFile("file-mutation-queue"),"getMutationQueueKey",{
+        resolve:p=>"/cwd/"+p,
+        realpath:async p=>{
+          pathsAsked.push(p);
+          if ("error" in sample) throw sample.error;
+          return sample.value;
+        }
+      });
+      let result;
+      try { result=await actual("note"); } catch (e) { assert.equal(e,sample.error); }
+      assert.equal(pathsAsked.length,1);
+      guard('PiWriteKeyProgram.getKey (fun p => "/cwd/" ++ p) (fun _ => '+sample.reply+') "note"',
+        "("+str(pathsAsked[0])+", "+(result===undefined?"none":"some "+str(result))+")");
     }
     // Observe the precise arguments passed to Node's resolver. Drive and URI
     // conversion here are host operations, independent of their destination.

@@ -68,6 +68,43 @@ module.exports = function extract(compiler, pi, out) {
   const missing = text(decl(queue,"isMissingPathError").body.statements[0].expression)
     .replace('typeof error === "object"',"object").replace("error !== null","present")
     .replace('"code" in error',"hasCode").replaceAll("error.code","code");
+  // Lower the complete queue-key method for the pinned string/IO fragment.
+  // Bind operands through the source identifiers, rejecting unsupported forms.
+  assert.equal(key.parameters.length,1);
+  assert.equal(key.body.statements.length,2);
+  const local = key.body.statements[0].declarationList.declarations;
+  assert.equal(local.length,1);
+  assert.equal(attempt.tryBlock.statements.length,1);
+  assert.equal(recovery.length,2);
+  assert.equal(recovery[0].thenStatement.statements.length,1);
+  const param = text(key.parameters[0].name), binding = text(local[0].name);
+  function operand(node,locals) {
+    assert.ok(ts.isIdentifier(node) && locals.has(node.text));
+    return locals.get(node.text);
+  }
+  function argument(expr,name,locals) {
+    assert.ok(ts.isCallExpression(expr) && text(expr.expression)===name);
+    assert.equal(expr.arguments.length,1);
+    return operand(expr.arguments[0],locals);
+  }
+  const resolveArg = argument(local[0].initializer,"resolve",new Map([[param,"filePath"]]));
+  const frame = new Map([[param,"filePath"],[binding,"resolved"]]);
+  const readArg = argument(attempt.tryBlock.statements[0].expression.expression,"realpath",frame);
+  const errorBinding = text(attempt.catchClause.variableDeclaration.name);
+  const errors = new Map([[errorBinding,"error"]]);
+  assert.equal(argument(recovery[0].expression,"isMissingPathError",errors),"error");
+  assert.equal(operand(recovery[1].expression,errors),"error");
+  const fallback = operand(recovery[0].thenStatement.statements[0].expression,frame);
+  const program = ["import PiStockWrite", "namespace HarnessSecurity.PiWriteKeyProgram",
+    "def getKey (resolve : String → String) (read : String → PiStockWrite.Resolution)",
+    "    (filePath : String) : String × Option String :=",
+    "  let resolved := resolve "+resolveArg,
+    "  ("+readArg+", match read "+readArg+" with",
+    "    | .canonical key => some key",
+    "    | .failed obj present hasCode code =>",
+    "      if Pure.piWriteMissing obj present hasCode code then some "+fallback+" else none)",
+    "end HarnessSecurity.PiWriteKeyProgram",""];
+  fs.writeFileSync(path.join(out,"PiWriteKeyProgram.lean"),program.join("\n"));
   const registered = decl(queue,"withFileMutationQueue");
   assert.equal(text(decl(registered,"currentQueue").initializer),"fileMutationQueues.get(key) ?? Promise.resolve()");
   assert.equal(text(decl(registered,"chainedQueue").initializer),"currentQueue.then(() => nextQueue)");

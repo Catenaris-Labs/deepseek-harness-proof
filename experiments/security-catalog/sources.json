@@ -1,4 +1,6 @@
 {
+  "dsh:packages/attachment/attachment-local/src/store.ts": "665395f3f5b89c97a22863334d990b392bd9cde567437dd9fd38020a1ad83cdf",
+  "dsh:packages/attachment/attachment-local/src/index.ts": "4e2a7e494100253fc4d1107e99dc7e7459fec9d42b77e8e377af28bf59d3a7ac",
   "dsh:packages/schedule/schedule/src/index.ts": "9570d7773bd1d14aa6e7bd973b071360d95feaaf8638a62c14557e3f4fd12751",
   "dsh:packages/schedule/tool-schedule/src/index.ts": "6d5b898d6e3671a5ed78ba541de1d811b91f853c30f9f2ea913772b94b8c6dc5",
   "dsh:packages/subagent/subagent/src/depth.ts": "3883f5a8694c57f124b704a4c142f9cdfb05410804ccc8053386e92e7f5cbc86",

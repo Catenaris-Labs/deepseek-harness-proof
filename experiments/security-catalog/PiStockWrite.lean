@@ -167,12 +167,48 @@ theorem abort_after_write (p : Paths) (cwd ctx : String) (args : Args) (key : St
 
 /-- The observation is the stock write definition in the session registry. A
 decoder maps the validated argument object at entry to its path/content fields. -/
-def dispatched (cfg : Config) (all : List Tool) (prior requested : List String) (route : PermissionEntry.PiRoute)
+private def fromTools (route : PermissionEntry.PiRoute) (tools : List Tool)
     (call : Call) (g : Gates) (code : Codec) (ready : Bool) (stock : Nat) (fields : Nat → Args)
     (p : Paths) (cwd ctx : String) (key : String → Resolution) (turn : String → Bool) (io : IOState) : Result :=
-  match enter route (loadout cfg (registry cfg all) prior requested) call g code ready with
+  match enter route tools call g code ready with
   | some e => if e.tool.name = "write" ∧ e.tool.definition = stock then perform p cwd ctx (fields e.args) key turn io else {}
   | none => {}
+
+def dispatched (cfg : Config) (all : List Tool) (prior requested : List String) (route : PermissionEntry.PiRoute) :=
+  fromTools route (loadout cfg (registry cfg all) prior requested)
+
+/-- The nested runner reads the callable definitions at dispatch. A registered
+    definition that replaced the builtin is outside this stock writer's trace. -/
+def nestedDispatched (cfg : Config) (all : List Tool) (active : List String) :=
+  fromTools .direct (nested cfg active (values cfg all))
+
+private theorem request_entry (route : PermissionEntry.PiRoute) (tools : List Tool)
+    (call : Call) (g : Gates) (code : Codec) (ready : Bool) (stock : Nat) (fields : Nat → Args)
+    (p : Paths) (cwd ctx : String) (key : String → Resolution) (turn : String → Bool) (io : IOState)
+    (req : Request) (seen : req ∈ (fromTools route tools call g code ready stock fields p cwd ctx key turn io).requests) :
+    ∃ (e : PiInvocation.Entry) (raw : Nat), enter route tools call g code ready = some e ∧
+      call.name = "write" ∧ e.tool.definition = stock ∧ e.id = call.id ∧
+      code.prepare e.tool call.raw = some raw ∧ code.validate e.tool raw = some e.args ∧
+      g.aborted = false ∧ (g.hook = true → g.hookReturned = true ∧ g.hookAbort = false ∧ g.blocked = false) ∧
+      ∃ dest, target p cwd ctx (fields e.args) = some dest ∧
+        (req = .mkdir (p.dirname dest) ∨ req = .write dest (fields e.args).content "utf-8") := by
+  unfold fromTools at seen
+  split at seen
+  · rename_i e hit
+    split at seen
+    · rename_i original
+      obtain ⟨sel,⟨raw,prepared,checked⟩,id,aborted,hook,_,_⟩ := (enter_iff ..).mp hit
+      have named : e.tool.name = call.name := by simpa [selection] using List.find?_some sel
+      refine ⟨e,raw,hit,named.symm.trans original.1,original.2,id,prepared,checked,aborted,hook,?_⟩
+      cases req with
+      | mkdir dir =>
+        obtain ⟨dest,_,path,_,_,_,eq⟩ := (mkdir_iff ..).mp seen
+        exact ⟨dest,path,Or.inl (congrArg Request.mkdir eq)⟩
+      | write dest data encoding =>
+        obtain ⟨path,_,_,_,_,rfl,rfl⟩ := (write_iff ..).mp seen
+        exact ⟨dest,path,Or.inr rfl⟩
+    · simp at seen
+  · simp at seen
 
 theorem effect_authority (cfg : Config) (all : List Tool) (prior requested : List String)
     (route : PermissionEntry.PiRoute) (call : Call) (g : Gates) (code : Codec) (ready : Bool)
@@ -187,23 +223,40 @@ theorem effect_authority (cfg : Config) (all : List Tool) (prior requested : Lis
       (g.hook = true → g.hookReturned = true ∧ g.hookAbort = false ∧ g.blocked = false) ∧
       ∃ dest, target p cwd ctx (fields e.args) = some dest ∧
         (req = .mkdir (p.dirname dest) ∨ req = .write dest (fields e.args).content "utf-8") := by
-  unfold dispatched at seen
-  split at seen
-  · rename_i e hit
-    split at seen
-    · rename_i original
-      obtain ⟨requestedOk,active,reg⟩ := model_enter_authority _ _ _ _ _ _ _ _ _ _ hit
-      obtain ⟨sel,⟨raw,prepared,checked⟩,id,aborted,hook,_,_⟩ := (enter_iff ..).mp hit
-      have named : e.tool.name = call.name := by simpa [selection] using List.find?_some sel
-      refine ⟨e,raw,named.symm.trans original.1,requestedOk,active,reg,original.2,id,prepared,checked,aborted,hook,?_⟩
-      cases req with
-      | mkdir dir =>
-        obtain ⟨dest,_,path,_,_,_,eq⟩ := (mkdir_iff ..).mp seen
-        exact ⟨dest,path,Or.inl (congrArg Request.mkdir eq)⟩
-      | write dest data encoding =>
-        obtain ⟨path,_,_,_,_,rfl,rfl⟩ := (write_iff ..).mp seen
-        exact ⟨dest,path,Or.inr rfl⟩
-    · simp at seen
-  · simp at seen
+  obtain ⟨e,raw,hit,name,rest⟩ := request_entry route _ call g code ready stock fields p cwd ctx key turn io req seen
+  obtain ⟨requestedOk,active,reg⟩ := model_enter_authority _ _ _ _ _ _ _ _ _ _ hit
+  exact ⟨e,raw,name,requestedOk,active,reg,rest⟩
+
+theorem nested_effect_authority (cfg : Config) (all : List Tool) (active : List String)
+    (call : Call) (g : Gates) (code : Codec) (ready : Bool) (stock : Nat) (fields : Nat → Args)
+    (p : Paths) (cwd ctx : String) (key : String → Resolution) (turn : String → Bool) (io : IOState)
+    (req : Request) (seen : req ∈
+      (nestedDispatched cfg all active call g code ready stock fields p cwd ctx key turn io).requests) :
+    ∃ (e : PiInvocation.Entry) (raw : Nat), call.name = "write" ∧
+      Pure.piCallable (cfg.exposure call.name) (active.contains call.name) = true ∧
+      registry cfg all call.name = some e.tool ∧ e.tool.definition = stock ∧ e.id = call.id ∧
+      code.prepare e.tool call.raw = some raw ∧ code.validate e.tool raw = some e.args ∧
+      g.aborted = false ∧ (g.hook = true → g.hookReturned = true ∧ g.hookAbort = false ∧ g.blocked = false) ∧
+      ∃ dest, target p cwd ctx (fields e.args) = some dest ∧
+        (req = .mkdir (p.dirname dest) ∨ req = .write dest (fields e.args).content "utf-8") := by
+  obtain ⟨e,raw,hit,name,rest⟩ := request_entry .direct _ call g code ready stock fields p cwd ctx key turn io req seen
+  obtain ⟨callable,reg⟩ := nested_enter_authority _ _ _ _ _ _ _ _ hit
+  exact ⟨e,raw,name,callable,reg,rest⟩
+
+/-- A final veto on this nested call excludes even the preparatory mkdir. -/
+theorem nested_veto_excludes_requests (cfg : Config) (all : List Tool) (active : List String)
+    (call : Call) (g : Gates) (code : Codec) (ready : Bool) (stock : Nat) (fields : Nat → Args)
+    (p : Paths) (cwd ctx : String) (key : String → Resolution) (turn : String → Bool) (io : IOState)
+    (hook : g.hook = true) (veto : g.blocked = true) :
+    (nestedDispatched cfg all active call g code ready stock fields p cwd ctx key turn io).requests = [] := by
+  cases trace : (nestedDispatched cfg all active call g code ready stock fields p cwd ctx key turn io).requests with
+  | nil => rfl
+  | cons req rest =>
+    have seen : req ∈ (nestedDispatched cfg all active call g code ready stock fields p cwd ctx key turn io).requests := by
+      simp [trace]
+    obtain ⟨_,_,_,_,_,_,_,_,_,_,pass,_⟩ :=
+      nested_effect_authority cfg all active call g code ready stock fields p cwd ctx key turn io req seen
+    have impossible := (pass hook).2.2.symm.trans veto
+    contradiction
 
 end HarnessSecurity.PiStockWrite

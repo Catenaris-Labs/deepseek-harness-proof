@@ -33,7 +33,8 @@ module.exports = async function compare({compiler,pi,out,file,load,declarations,
     {content:""},{content:"two lines\n中文🙂"}
   ];
   try {
-    for (const [i,opt] of cases.entries()) {
+    const trials = [...cases, ...cases.map(opt => ({...opt, nested:true})), {nested:true, deactivate:true}];
+    for (const [i,opt] of trials.entries()) {
       const directory=opt.ctx ? path.join(root,opt.ctx) : cwd;
       const spelling=opt.path==="absolute"?path.join(root,"abs.txt"):opt.path==="file://URL"?"file://"+path.join(root,"url.txt"):
         opt.path??("case"+i+".txt");
@@ -79,16 +80,42 @@ module.exports = async function compare({compiler,pi,out,file,load,declarations,
       s._extensionRunner.createToolContext=()=>({cwd:opt.ctx?directory:""});
       const input={path:rawPath,content:opt.badArgs?{}:content};
       const beforeToolCall=async({args})=>{if(opt.rewrite)args.path=spelling;return {block:!!opt.deny};};
+      s._beforeToolCall=beforeToolCall;
+      let removedAtStart=false;
+      if(opt.deactivate){
+        const emit=s._extensionRunner.emit;
+        s._extensionRunner.emit=async event=>{
+          await emit(event);
+          if(event.type==="tool_execution_start"){
+            assert.equal(event.toolCallId,"parent/1");
+            s.setActiveToolsByName([]);
+            removedAtStart=true;
+          }
+        };
+      }
       if(opt.initialAbort)ctl.abort();
-      const outcome=await loop.runToolCall({type:"toolCall",name:"write",id:"w",arguments:input},
-        {assistantMessage:{role:"assistant",content:[]},context:{tools,messages:[]},tools,signal:ctl.signal,beforeToolCall});
+      const outcome=opt.nested
+        ? await s._executeNestedToolCall("parent","write",input,{signal:ctl.signal})
+        : await loop.runToolCall({type:"toolCall",name:"write",id:"w",arguments:input},
+          {assistantMessage:{role:"assistant",content:[]},context:{tools,messages:[]},tools,signal:ctl.signal,beforeToolCall});
+      // A nested request uses the current callable list even if an earlier
+      // model loadout still holds the writer.
+      if(opt.deactivate){
+        assert.ok(removedAtStart);
+        assert.ok(tools.some(t=>t.name==="write"));
+        assert.equal(outcome.isError,true);
+        assert.deepEqual(requests,[]);
+      }
       const gate="⟨"+[!!opt.initialAbort,true,true,false,!!opt.deny,false].join(",")+"⟩";
       const supplied="⟨"+str(spelling)+","+str(content)+"⟩";
       const polls=["key","mkdir","write"].map((v,i)=>opt.cancel===v?i:undefined).filter(v=>v!==undefined);
       const io="⟨("+(polls.length?"fun i => decide (i ≥ "+polls[0]+")":"fun _ => false")+"),"+(opt.fail!=="mkdir")+","+(opt.fail!=="write")+"⟩";
       const name="trial"+i;
-      defs.push("private def "+name+" : Result := dispatched cfg [⟨\"write\",1,1⟩] [] "+(opt.inactive?"[]":"[\"write\"]")+
-        ' .direct ⟨"write",0,"w"⟩ '+gate+" ⟨fun _ x => some x,fun _ _ => "+(opt.badArgs?"none":"some 1")+"⟩ true 1"+
+      const active=opt.inactive || opt.deactivate ? "[]" : '["write"]';
+      const dispatch=opt.nested ? 'nestedDispatched cfg [⟨"write",1,1⟩] '+active
+        : 'dispatched cfg [⟨"write",1,1⟩] [] '+active+" .direct";
+      defs.push("private def "+name+" : Result := "+dispatch+' ⟨"write",0,'+str(opt.nested?"parent/1":"w")+'⟩ '+
+        gate+" ⟨fun _ x => some x,fun _ _ => "+(opt.badArgs?"none":"some 1")+"⟩ true 1"+
         " (fun _ => "+supplied+") paths "+str(cwd)+" "+str(opt.ctx?directory:"")+" (fun _ => "+(keyReply??".failed false false false \"\"")+
         ") (fun _ => true) "+io);
       guard(name+".requests",arr(requests));

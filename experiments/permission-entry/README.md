@@ -16,7 +16,7 @@
 | 核对项 | DSH | Pi |
 |---|---|---|
 | 授权检查与执行是否属于同次调用 | 从批次位置、同一执行对象、审批登记和当前守卫追到工具体。已捕获作用域中的守卫须已放行或在扫描中有撤销操作。[执行器](../security-catalog/ExecutorEntry.lean) · [守卫](../security-catalog/LiveGuards.lean) | 普通调用从请求采用的工具列表取定义，嵌套调用读取当时可调用的列表。准备阶段校验返回的参数对象同时交给前置钩子和工具体。[调用定理](../security-catalog/PiInvocation.lean) |
-| 工具体的动作和资源 | 原装写入、编辑及部分本地执行后端有独立定理。还需对默认部署中每个受控入口给出统一的主体、策略和最终交付关系。[原装编辑](../security-catalog/ApprovedEdit.lean) | 默认列表为 read、bash、edit、write。读、写和 Bash 已分别把模型与嵌套入口接到文件或进程请求。原装嵌套 write 的建目录和写文件均要求分派时定义可调用，钩子最终拒绝会排除这两种请求。edit 的内容定理从成功读文件开始。仍需将四者统一接入实际调用主体、会话配置和资源权限；继承的本地账户权限应明确列为宿主契约。[读](../security-catalog/PiStockRead.lean) · [写](../security-catalog/PiStockWrite.lean) · [编辑](../security-catalog/PiEditMatch.lean) · [Bash](../security-catalog/PiShellAuthority.lean) |
+| 工具体的动作和资源 | 原装写入、编辑及部分本地执行后端有独立定理。还需对默认部署中每个受控入口给出统一的主体、策略和最终交付关系。[原装编辑](../security-catalog/ApprovedEdit.lean) | 默认列表为 read、bash、edit、write。读、写和 Bash 已分别把模型与嵌套入口接到文件或进程请求。原装嵌套 write 的建目录和写文件均要求分派时定义可调用，钩子最终拒绝会排除这两种请求。原装 edit 现已从两种入口接到访问检查、读取与写入。三类文件请求都使用入队前解析的同一路径，写入内容接到原有匹配器。[编辑权限](../security-catalog/PiEditAuthority.lean)仍需将四者统一接入实际调用主体、会话配置和资源权限；继承的本地账户权限应明确列为宿主契约。[读](../security-catalog/PiStockRead.lean) · [写](../security-catalog/PiStockWrite.lean) · [编辑](../security-catalog/PiEditMatch.lean) · [Bash](../security-catalog/PiShellAuthority.lean) |
 | 完整性的证据 | 需要从固定部署的入口、注册及调度源码推出所有受控执行均经已证策略，并覆盖跨异步步骤的身份、参数和资源绑定。 | 需要从运行时注册、恢复与分发源码推出所有适用入口均有对应定理，并明确会话授权与工具实际使用的本地资源之间的边界。 |
 
 两侧的源码投影均有差分证据。整条 P1 的验收还要求说明源码中的每种相关执行如何落入这些定理；单个投影的编译成功、模型之间的等式及一组运行对照，分别只能证明各自覆盖的环节。

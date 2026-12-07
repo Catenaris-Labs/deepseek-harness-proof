@@ -27,6 +27,36 @@ module.exports=function extract(compiler,pi,out){
   assert.equal(compact(decl(body,"finalContent").initializer),"bom+(content===normalizedContent?newContent:applyReplacementsToOriginal(content,replacements))");
   assert.equal(compact(call(body,"ops.writeFile")),"ops.writeFile(absolutePath,finalContent)");
   const queue=call(body,"withFileMutationQueue").arguments[1],stmts=queue.body.statements;
+  const execute=only(body,n=>ts.isMethodDeclaration(n)&&text(n.name)==="execute");
+  const entry=execute.body.statements;
+  assert.equal(entry.length,3);
+  assert.equal(compact(entry[0]),"const{path,edits}=validateEditInput(input);");
+  assert.equal(compact(entry[1]),"constabsolutePath=resolveToCwd(path,ctx?.cwd||cwd);");
+  assert.equal(entry[2].expression.expression.getText(),"withFileMutationQueue");
+  assert.equal(entry[2].expression.arguments[0].getText(),"absolutePath");
+  const validation=decl(edit,"validateEditInput").body.statements;
+  assert.equal(validation.length,2);
+  assert.equal(compact(validation[0].expression),"!Array.isArray(input.edits)||input.edits.length===0");
+  assert.ok(ts.isThrowStatement(validation[0].thenStatement.statements[0]));
+  assert.equal(compact(validation[1]),"return{path:input.path,edits:input.edits};");
+  const prologue=stmts.slice(0,-5);
+  assert.equal(prologue.length,11);
+  const abort=decl(queue,"throwIfAborted").initializer.body.statements;
+  assert.equal(abort.length,1);
+  assert.equal(text(abort[0].expression),"signal?.aborted");
+  assert.ok(ts.isThrowStatement(abort[0].thenStatement));
+  assert.equal(compact(prologue[1]),"throwIfAborted();");
+  assert.equal(compact(prologue[2].tryBlock),"{awaitops.access(absolutePath);}");
+  const failure=prologue[2].catchClause.block.statements;
+  assert.equal(compact(failure[0]),"throwIfAborted();");
+  assert.ok(ts.isThrowStatement(failure.at(-1)));
+  assert.deepEqual(prologue.slice(3).map(compact),[
+    "throwIfAborted();","constbuffer=awaitops.readFile(absolutePath);",'constrawContent=buffer.toString("utf-8");',
+    "throwIfAborted();","const{bom,text:content}=splitBom(rawContent);",
+    "constnormalizedContent=normalizeToLF(content);",
+    "const{baseContent,newContent,replacements}=applyEditsToNormalizedContent(normalizedContent,edits,path,);",
+    "consteditDiff=generateEditDiff(path,baseContent,newContent,replacements);"
+  ]);
   const tail=stmts.slice(-5);
   assert.deepEqual(tail.map(n=>ts.SyntaxKind[n.kind]),["ExpressionStatement","FirstStatement","ExpressionStatement","ExpressionStatement","ReturnStatement"]);
   assert.equal(compact(tail[0]),"throwIfAborted();");assert.equal(compact(tail[3]),"throwIfAborted();");

@@ -232,6 +232,7 @@ async function main(){
     {exposure:"deferred",active:false},{exposure:"codemode",active:false},{exposure:"model-only"},{exposure:"hidden"}])
     await execute(r,opt);
   await require("./pi-shell-permission-compare.cjs")({file,load,methods,declarations,loop,env,out});
+  await require("./pi-edit-authority-compare.cjs")({compiler,out,file,load,declarations,loop,env});
   await require("./pi-stock-write-compare.cjs")({compiler,pi,out,file,load,declarations,loop,env});
   await require("./pi-stock-read-compare.cjs")({compiler,pi,out,file,load,declarations,loop,env});
   await require("./pi-batch-compare.cjs")({file,load,declarations,observeBatch,out});

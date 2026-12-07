@@ -23,6 +23,13 @@
 
 对 Pi 普通及嵌套调用，恢复后四个原装直接工具的名字可以追到磁盘分支或启动名单。已将恢复后启用的原装 ls 接到目录枚举及各条 stat 请求。[目录资源授权](../security-catalog/PiListAuthority.lean) 会话目录只决定相对路径的解析基准，账户权限由操作系统执行。对 DSH，默认 Web 四份预设的插件声明已逐行抽取，后台任务的取消已接到原装 jobs-local 的所有者检查与生产者回调。Host 自身的注册、动态产生的实现及尚未建模的工具体仍影响整体 P1 的验收。[恢复后的资源请求](../security-catalog/PiRestoredResources.lean) · [预设声明](../security-catalog/WebPresetAuthority.lean) · [后台任务授权](../security-catalog/JobAuthority.lean)
 
+### 文件与附件后端的授权边界
+
+| 入口 | 本次证明到达的资源 | 前提与剩余边界 |
+|---|---|---|
+| Pi 新会话和恢复会话中的原装 `edit.execute`，含模型及嵌套调用 | 定理把下列四类 Node 文件请求追到本次进入的工具定义、通过校验的参数对象和执行前钩子（若存在）的决定。恢复时还能追到磁盘分支或初始名单。先对入队路径发出 `realpath`，队列回调按原先计算的文件路径调用 `access(R_OK \| W_OK)`、`readFile`、`writeFile(path, text, "utf-8")`。写入参数含读取时的 BOM 和匹配器算出的编辑结果。写入请求发出后仍可能失败。 | Node 适配器从固定源码的导入和函数实参抽取。队列调度、Node 调用结果和读取时解码出的文本由宿主提供。钩子及异步间隔可改变参数对象，定理明确采用执行到相应位置时的字段。文件访问沿用本机账户权限。TUI 的 `renderCall → computeEditsDiff` 是另一处文件读取入口。它的展示权限需单独核对。[文件操作定理](../security-catalog/PiEditNode.lean) |
+| DSH 默认 Web 预设中登记的 `read_image` | 对一次已进入原装附件后端的执行，整串操作都来自同一个获准槽位、选中的注册实例和输入字节。临时文件创建、写入、已有对象校验、清理及目录同步也包含在轨迹中。该结论对成功和出错的后端执行都成立。 | 语义输入包括注册历史、Host 的文件与附件服务以及编解码和散列原语。存储定理从已通过附件准备的请求开始，目录同步追到辅助函数入口。[注册与存储定理](../security-catalog/ImageRegistryLink.lean) |
+
 ### P1 的搜索、PowerShell 和持久终端路径
 
 - 方法 `createAllToolDefinitions` 返回八个原装定义。Lean 从实际进入分派的定义反推注册历史：命中后来注册的定义，或者命中八个原装定义中的某一个。以无额外注册的注册表恢复会话时，文件能改变启用名单，不能凭空产生第九个定义。实际 Pi CLI 还随附 `llama.cpp`、`codemode`、`tool-search`、`mcp` 四个扩展工厂。已核对其中 `codemode` 和 `tool_search` 两个工具的原始声明均为默认不激活、仅对模型可见；即使恢复的名单含有它们，保留这一可见性时，嵌套调用也无法进入。下文覆盖模型入口的工具搜索。codemode 的 worker 与模型接口、MCP 动态注册仍需单独覆盖。[注册表覆盖定理](../security-catalog/PiRegistryCoverage.lean)

@@ -347,6 +347,9 @@ compile_module PiWriteKeyProgram
 compile_module PiWriteLookup
 cp "$here/PiRestoredDispatch.lean" .
 compile_module PiRestoredDispatch
+compile_module PiEditNodeAdapters
+cp "$here/PiEditNode.lean" .
+compile_module PiEditNode
 cp "$here/PiMcpStart.lean" .
 compile_module PiMcpStartSource
 compile_module PiMcpStart
@@ -565,6 +568,7 @@ done
   echo 'import PtyArgRefinement'
   echo 'import JobAuthority'
   echo 'import ImageRegistryLink'
+  echo 'import PiEditNode'
   echo 'import PiRestoredDispatch'
   echo 'import ImagePresetAuthority'
   echo 'import ImageStoreAuthority'
@@ -793,6 +797,7 @@ done
   awk '/^theorem / {print "#print axioms HarnessSecurity.ImageStoreAuthority." $2}' ImageStoreAuthority.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.ImageRegistration." $2}' ImageRegistration.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.ImageRegistryLink." $2}' ImageRegistryLink.lean
+  awk '/^theorem / {print "#print axioms HarnessSecurity.PiEditNode." $2}' PiEditNode.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.PiRestoredDispatch." $2}' PiRestoredDispatch.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.ImagePresetAuthority." $2}' ImagePresetAuthority.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.PiWriteLookup." $2}' PiWriteLookup.lean

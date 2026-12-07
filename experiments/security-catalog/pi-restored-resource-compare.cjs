@@ -7,7 +7,7 @@ const path = require("node:path");
 
 module.exports = async function compare({compiler, pi, out, managers, root, loop, env, fixture}) {
   const {ts} = require("../lemmascript-catalog/source.cjs")(compiler);
-  const {file, load} = require("./source-fixture.cjs")(compiler, pi);
+  const {file, load, declarations} = require("./source-fixture.cjs")(compiler, pi);
   const q = JSON.stringify;
   const source = (name, symbol, bindings) => {
     const tree = file("coding-agent/src/core/tools/" + name + ".ts");
@@ -15,7 +15,7 @@ module.exports = async function compare({compiler, pi, out, managers, root, loop
   };
   const realpaths = [];
   const queue = source("file-mutation-queue", "withFileMutationQueue", {resolve: path.resolve, realpath: async p => {realpaths.push(p);return p;}});
-  const lines = ["import PiRestoredDispatch","import PiListAuthority", "open HarnessSecurity PiRestoredResources PiInvocation",
+  const lines = ["import PiEditNode","import PiListAuthority", "open HarnessSecurity PiRestoredResources PiInvocation",
     'private def sess : PiStockSession.Session := ⟨"/session",fun f => (PiStockFactories.base.map Prod.snd).idxOf f,fun _ => 1⟩',
     'private def host : PiStockSession.Host := {',
     '  paths := ⟨false,"",id,(· ++ ·),fun _ => none,fun p => p.startsWith "/",String.intercalate "/",fun _ => "/session"⟩',
@@ -107,6 +107,7 @@ module.exports = async function compare({compiler, pi, out, managers, root, loop
       ',false⟩ ⟨fun _ x => some x,fun _ _ => some 1⟩ true host';
     lines.push("#guard otherDefinition (" + term + ") == " + (entries.length ? "some "+entries[0].token : "none"));
   }
+  await require("./pi-restored-edit-compare.cjs")({source,load,file,declarations,managerClass:manager.constructor,root,env,loop,fixture,lines});
   await require("./pi-restored-dispatch-compare.cjs")({root,managers,lines,loop,env,fixture});
   const lsRel = "packages/coding-agent/src/core/tools/ls.ts";
   const lsBytes = fs.readFileSync(path.join(pi,lsRel));

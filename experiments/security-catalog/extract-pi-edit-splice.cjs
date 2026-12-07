@@ -66,6 +66,61 @@ module.exports=function extract(compiler,pi,out){
   const vars=[notice.head.text,...notice.templateSpans.map(x=>x.literal.text)];
   fs.writeFileSync(path.join(out,"PiEditSpliceData.lean"),["namespace HarnessSecurity.PiEditSpliceData",
     ...vars.map((v,i)=>"def msg"+i+" := "+JSON.stringify(v)),"end HarnessSecurity.PiEditSpliceData"].join("\n")+"\n");
+  // Resolve the stock operation adapters to the actual Node imports. Unknown
+  // APIs, operands or extra operations require a fresh lowering rule.
+  const imports = new Map();
+  for (const stmt of edit.statements.filter(ts.isImportDeclaration)) {
+    for (const spec of stmt.importClause?.namedBindings?.elements ?? []) {
+      imports.set(spec.name.text,[stmt.moduleSpecifier.text,(spec.propertyName ?? spec.name).text]);
+    }
+  }
+  assert.equal(compact(decl(body,"ops").initializer),"options?.operations??defaultEditOperations");
+  const adapters = decl(edit,"defaultEditOperations").initializer.properties;
+  const alternatives = adapters.map(prop => {
+    const {name,initializer:fn} = prop;
+    assert.ok(ts.isArrowFunction(fn) && ts.isCallExpression(fn.body));
+    const call = fn.body;
+    const binding = imports.get(text(call.expression));
+    assert.equal(binding?.[0],"fs/promises");
+    const local = fn.parameters.map(param => text(param.name));
+    const args = call.arguments.map(text);
+    switch (binding[1]) {
+      case "access": {
+        assert.equal(name.text,"access");
+        assert.deepEqual(local,["path"]);
+        assert.equal(args.length,2);
+        assert.equal(args[0],local[0]);
+        const flags = call.arguments[1];
+        assert.equal(flags.operatorToken.kind,ts.SyntaxKind.BarToken);
+        const modes = [flags.left,flags.right].map(flag => {
+          assert.deepEqual(imports.get(text(flag.expression)),["fs","constants"]);
+          assert.ok(["R_OK","W_OK"].includes(flag.name.text));
+          return JSON.stringify(flag.name.text);
+        });
+        return "  | .access p => .access p ["+modes.join(",")+"]";
+      }
+      case "readFile":
+        assert.equal(name.text,"readFile");
+        assert.deepEqual(local,["path"]);
+        assert.deepEqual(args,local);
+        return "  | .read p => .readFile p";
+      case "writeFile":
+        assert.equal(name.text,"writeFile");
+        assert.deepEqual(local,["path","content"]);
+        assert.deepEqual(args.slice(0,2),local);
+        assert.equal(args.length,3);
+        assert.ok(ts.isStringLiteral(call.arguments[2]));
+        return "  | .write p data => .writeFile p data "+JSON.stringify(call.arguments[2].text);
+      default: throw Error("unsupported stock edit adapter "+binding[1]);
+    }
+  });
+  fs.writeFileSync(path.join(out,"PiEditNodeAdapters.lean"),[
+    "import PiEditAuthority","namespace HarnessSecurity.PiEditNodeAdapters",
+    "inductive Event", "  | realpath (p : String)", "  | access (p : String) (flags : List String)",
+    "  | readFile (p : String)", "  | writeFile (p : String) (data : PiEditSplice.Units) (encoding : String)",
+    "  deriving DecidableEq, BEq, Repr",
+    "def lower : PiEditAuthority.Request → Event",...alternatives,"end HarnessSecurity.PiEditNodeAdapters"
+  ].join("\n")+"\n");
   const overlap=only(decl(diff,"applyEditsToNormalizedContent"),n=>ts.isIfStatement(n)&&text(n.expression).startsWith("previous.matchIndex +"));
   const projection=[
     "function peOverlap(start: number, size: number, next: number): boolean { return "+text(overlap.expression)

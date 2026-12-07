@@ -61,6 +61,27 @@ module.exports = function extract(compiler,root,out) {
   const targetCheck=predicate(when("request.patch.active===true"),{
     "target!==undefined":"hasTarget","request.patch.timing!==undefined":"hasTiming","request.patch.active===true":"activeTrue"
   });
+  const method=name=>only(store,n=>ts.isMethodDeclaration(n)&&n.name.getText()===name&&n.body);
+  const list=method("list").body.statements;
+  assert.equal(compact(list[0]),"const{limit,offset}=resolveListPage(request)");
+  assert.equal(call(list[1],"this.entries").arguments.length,0);
+  assert.equal(compact(call(method("entries"),"(await this.getDomain()).table('tasks').entries")),"(awaitthis.getDomain()).table('tasks').entries()");
+  assert.equal(compact(call(method("view"),"(await this.getDomain()).table('tasks').get")),"(awaitthis.getDomain()).table('tasks').get(request.id)");
+  const page=decl(store,"resolveListPage").body.statements;
+  assert.equal(compact(page[0]),"constlimit=request.limit??DEFAULT_LIST_LIMIT");
+  assert.equal(compact(page[1]),"constoffset=request.offset??0");
+  assert.equal(compact(page[2].expression),"!Number.isSafeInteger(limit)||limit<1||limit>MAX_LIST_LIMIT||!Number.isSafeInteger(offset)||offset<0");
+  const integer=name=>{
+    const n=decl(store,name).initializer;
+    assert.ok(ts.isNumericLiteral(n)); return Number(n.text);
+  };
+  fs.writeFileSync(path.join(out,"SchedulePage.lean"),[
+    "namespace HarnessSecurity.SchedulePage",
+    "def valid (limit offset : Option Int) : Bool :=",
+    "  let size := limit.getD "+integer("DEFAULT_LIST_LIMIT"),"  let start := offset.getD 0",
+    "  1 ≤ size && size ≤ "+integer("MAX_LIST_LIMIT")+" && 0 ≤ start && start ≤ 9007199254740991",
+    "end HarnessSecurity.SchedulePage"
+  ].join("\n")+"\n");
   fs.writeFileSync(path.join(out,"ScheduleSource.lean"),[
     "namespace HarnessSecurity.ScheduleSource","inductive Operation",
     ...ops.map(([k])=>"  | "+k),"  deriving DecidableEq, Repr, BEq","def toolName : Operation → String",

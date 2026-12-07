@@ -38,6 +38,11 @@ private theorem firstEligible (f : String → Bool) (ts : List Tool) (k : String
   | cons t ts ih =>
     by_cases h : t.name = k <;> cases hk : f k <;> cases ht : f t.name <;> simp_all
 
+theorem registry_by_name (cfg : Config) (all : List Tool) (k : String) :
+    registry cfg all k = if allowed cfg k then all.reverse.find? (fun t => t.name == k) else none := by
+  unfold registry
+  rw [← List.filter_reverse, firstEligible]
+
 theorem registered_iff (cfg : Config) (all : List Tool) (k : String) (t : Tool) :
     registry cfg all k = some t ↔ allowed cfg k = true ∧ t.name = k ∧
     ∃ suffix earlier, all.reverse = suffix ++ t :: earlier ∧ ∀ u ∈ suffix, u.name ≠ k := by

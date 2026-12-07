@@ -231,6 +231,7 @@ async function main(){
     {convert:true},{invalid:true},{initialAbort:true},{afterAbort:true},{block:true},{throwHook:true},{prepFail:true},{active:false},
     {exposure:"deferred",active:false},{exposure:"codemode",active:false},{exposure:"model-only"},{exposure:"hidden"}])
     await execute(r,opt);
+  await require("./pi-stock-session-compare.cjs")({compiler,pi,out,file,load,methods,declarations,env,fixture,loop});
   await require("./pi-shell-permission-compare.cjs")({file,load,methods,declarations,loop,env,out});
   await require("./pi-edit-authority-compare.cjs")({compiler,out,file,load,declarations,loop,env});
   await require("./pi-stock-write-compare.cjs")({compiler,pi,out,file,load,declarations,loop,env});

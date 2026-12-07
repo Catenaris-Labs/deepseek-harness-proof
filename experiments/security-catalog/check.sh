@@ -334,6 +334,8 @@ compile_module PiSearchGrant
 compile_module PiSearchGrantBinding
 cp "$here/PiSearchDefaults.lean" .
 compile_module PiSearchDefaults
+cp "$here/PiFreshPermissions.lean" .
+compile_module PiFreshPermissions
 node "$here/pi-child-env-compare.cjs" "$lsc" "$PI_ROOT" "$work"
 cp "$here/PiRuntimeOverlay.lean" .
 compile_module PiRuntimeOverlay
@@ -502,6 +504,7 @@ done
   echo 'import PiSearchGrant'
   echo 'import PiSearchGrantBinding'
   echo 'import PiSearchDefaults'
+  echo 'import PiFreshPermissions'
   echo 'import PiSearchAuthority'
   echo 'import PiPowerShellAuthority'
   echo 'import PiListAuthority'
@@ -712,6 +715,7 @@ done
   awk '/^theorem / {print "#print axioms HarnessSecurity.PiSearchGrant." $2}' PiSearchGrant.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.PiSearchGrantBinding." $2}' PiSearchGrantBinding.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.PiSearchDefaults." $2}' PiSearchDefaults.lean
+  awk '/^theorem / {print "#print axioms HarnessSecurity.PiFreshPermissions." $2}' PiFreshPermissions.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.PiSearchAuthority." $2}' PiSearchAuthority.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.PiBuiltinDispatch." $2}' PiBuiltinDispatch.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.PiPowerShellAuthority." $2}' PiPowerShellAuthority.lean

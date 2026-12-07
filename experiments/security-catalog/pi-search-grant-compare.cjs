@@ -21,7 +21,7 @@ module.exports = async function compare({compiler,pi,out,loop,env,fixture}) {
   const bundled=file("coding-agent/src/extensions/tool-search/index.ts");
   const makeExtension=load(declarations(bundled,["createToolSearchExtension"]),"createToolSearchExtension",
     {createToolSearchToolDefinition:makeTool});
-  const lines=["import PiSearchDefaults","open HarnessSecurity PiInvocation PiStockSession PiPendingTools PiSearchGrant PiSearchGrantBinding",
+  const lines=["import PiFreshPermissions","open HarnessSecurity PiInvocation PiStockSession PiPendingTools PiSearchGrant PiSearchGrantBinding",
     'private def config : Config := ⟨fun _ => false,false,fun _ => false,false,fun _ => false,fun k => if k == "tool_search" then "model-only" else "deferred"⟩',
     'private def reg (shadow : Bool) : Registration := ⟨[],9,9,if shadow then [⟨"tool_search",99,99⟩] else []⟩',
     'private def live (n : Nat) : Live := ⟨⟨config,[],[⟨"tool_search",9,9⟩,⟨"amber",n,n⟩],fun _ => false⟩,⟨[⟨"tool_search",9,9⟩],[],[]⟩⟩',
@@ -96,7 +96,36 @@ module.exports = async function compare({compiler,pi,out,loop,env,fixture}) {
   const activeApi=makeApi(ext,rt,"/fixture",{});
   makeExtension()(activeApi.api);activeApi.commit();
   const registered=ext.tools.get("tool_search").definition;
-  const session=env(originals.map((name,i)=>fixture(name,i)),[registered,fixture("codemode",8,{exposure:"model-only"})]).s;
+  const codeModule=file("coding-agent/src/extensions/codemode/index.ts");
+  const makeCodemode=load(declarations(codeModule,["createCodemodeExtension"]),"createCodemodeExtension",{
+    createCodemodeToolDefinition:()=>fixture("codemode",8,{exposure:"model-only"})
+  });
+  let codemode;
+  makeCodemode()({registerTool:tool=>{codemode=tool;}});
+  const base=originals.map((name,i)=>fixture(name,i));
+  for(const include of [false,true]){
+    const {s}=env([], [registered,codemode]);
+    const extensionRunner=s._extensionRunner;
+    const Build=methods(file("coding-agent/src/core/agent-session.ts"),["_buildRuntime"],{
+      createAllToolDefinitions:()=>Object.fromEntries(base.map(t=>[t.name,t])),
+      ExtensionRunner:class{constructor(){return extensionRunner;}},ModelRegistry:class{}
+    });
+    Object.assign(s,{_cwd:"/fixture",_resourceLoader:{getExtensions:()=>({extensions:[],runtime:{}})},
+      settingsManager:{getImageAutoResize:()=>true,getShellCommandPrefix:()=>undefined,getShellPath:()=>undefined},
+      _bindExtensionCore(){},_applyExtensionBindings(){}});
+    Build.prototype._buildRuntime.call(s,{includeAllExtensionTools:include});
+    s.sessionManager={getBranch:()=>[{type:"thinking_level_change",thinkingLevel:"off"}]};
+    s._restoreToolsFromTranscript([]);
+    const model=s.getActiveToolNames(),nested=s._getCallableTools().map(t=>t.name);
+    assert.deepEqual(model,["read","bash","edit","write"]);assert.deepEqual(nested,model);
+    for(const [route,names] of [[".model .parallel",model],[".nested",nested]]){
+      const state="(PiFreshPermissions.startup s "+include+")";
+      lines.push('#guard (let s : PiStockSession.Session := ⟨"/fixture",fun _ => 1,fun _ => 2⟩; '+
+        '(PiStockRead.sourceTools '+state+'.catalog.cfg '+state+'.catalog.all (PiFreshPermissions.origin s '+include+
+        ' ('+route+'))).2.map Tool.name) == '+JSON.stringify(names));
+    }
+  }
+  const session=env(base,[registered,codemode]).s;
   Session.prototype._bindExtensionCore.call(session,runner);
   session.setActiveToolsByName(["tool_search"]);
   const state=session.agent.state,active=state.tools;
@@ -114,5 +143,5 @@ module.exports = async function compare({compiler,pi,out,loop,env,fixture}) {
     lines.push('#guard (hits staticLive ⟨true,true,10,fun k => k == '+JSON.stringify(query)+',fun _ _ => true⟩).length == '+batch.messages[0].details.loaded.length);
   }
   fs.writeFileSync(path.join(out,"PiSearchGrantObservations.lean"),lines.join("\n")+"\n");
-  console.log("14 tool_search binding traces and 10 static catalog model queries");
+  console.log("14 tool_search binding traces and 10 static catalog model queries, 4 fresh dispatch lists");
 };

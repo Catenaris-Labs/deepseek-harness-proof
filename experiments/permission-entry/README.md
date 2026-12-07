@@ -34,7 +34,7 @@
 - DSH 持久终端创建时按所有者的会话选择沙箱模式。对于已接入事件系统并安装拦截器的会话，只要该 Agent 正在创建终端或仍持有终端，每次追加都保持此前的有效模式。一次批量追加里只要含有被拒的模式变更，整批都不会写入日志。证明要求各次检查时活动持续存在；本地进程启动时采用的参数见下一条。[终端模式定理](../security-catalog/PtyMode.lean)
 
 - DSH 原装持久 Bash 和 PowerShell 在创建新终端时共用同一条路径。对 `minimal` 模型入口，Lean 将本次槽位的授权接到 Agent 对象、该 Agent 所属会话的沙箱策略、工作目录和本地 PTY 请求。受限模式提交给进程服务的 argv 必须来自 sandbox.confine。提取器逐条翻译完整的 spawnArgv 函数体；Lean 解释这段语句，并证明对所有建模输入，其返回值与终端启动定理使用的参数函数一致。同时保留沙箱缺席、调用失败与直接启动的不同轨迹。[函数体语义与资源衔接](../security-catalog/PtyArgRefinement.lean)直接启动时，node-pty 收到其中的程序和剩余参数；经过 Linux scope 时，node-pty 收到 systemd-run，原 argv 完整排在 runner 参数之后，目标工作目录另写入启动请求。验证覆盖上述交付点。沙箱如何构造 argv、操作系统执行和 Linux 启动器后续读取不包含在此定理内。[工具槽位到沙箱授权](../security-catalog/PtyLaunch.lean) · [本地 PTY 调用](../security-catalog/PtyAllocation.lean)
-- 对 Pi 八个原装定义和两个静态声明的扩展工具，已从工厂和会话源码取出实际可见性。在当前注册表只有这些名字与对应可见性时，即使恢复的会话启用了 `tool_search`，任意查询都没有可加载的命中，也不会写入启用名单。动态注册出现后适用上文的名单授权定理。[静态注册表与搜索](../security-catalog/PiSearchDefaults.lean)
+- 对 Pi 八个原装定义和两个静态声明的扩展工具，已从工厂和会话源码取出实际可见性。在当前注册表只有这些名字与对应可见性时，即使恢复的会话启用了 `tool_search`，任意查询都没有可加载的命中，也不会写入启用名单。对新建、无恢复记录、无额外工具和筛选规则的会话，构造器首次刷新注册表后，模型入口与嵌套入口都只能选到原装 read、bash、edit、write。每个实际进入的工具都能接到该工具已有的文件或进程资源模型。恢复状态或动态注册改变名单后，适用各自的恢复与注册定理。[新会话的两个入口与资源定理](../security-catalog/PiFreshPermissions.lean)[静态注册表与搜索](../security-catalog/PiSearchDefaults.lean)
 
 ## 证据与边界
 

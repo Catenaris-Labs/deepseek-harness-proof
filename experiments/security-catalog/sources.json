@@ -1,4 +1,7 @@
 {
+  "dsh:packages/schedule/schedule/src/index.ts": "9570d7773bd1d14aa6e7bd973b071360d95feaaf8638a62c14557e3f4fd12751",
+  "dsh:packages/schedule/tool-schedule/src/index.ts": "6d5b898d6e3671a5ed78ba541de1d811b91f853c30f9f2ea913772b94b8c6dc5",
+  "dsh:packages/subagent/subagent/src/depth.ts": "3883f5a8694c57f124b704a4c142f9cdfb05410804ccc8053386e92e7f5cbc86",
   "dsh:packages/account/deepseek-account/package.json": "b59ae370ddce44ef8ac300bf25fa603c2f62e76ad1f2b8b22d2a3ae22e461723",
   "dsh:packages/account/deepseek-account/src/client-metadata.ts": "08ffee5bdac33d0b9d180e544aa33806f40fd3bdc0d5dbbddcf606fb872482f4",
   "dsh:packages/account/deepseek-account/src/details.ts": "c7db39da4f62a14368155cc13b4d254480abc6122de397ac5a4f40ba8dbce7cb",

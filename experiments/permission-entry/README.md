@@ -23,6 +23,11 @@
 
 对 Pi 普通及嵌套调用，恢复后四个原装直接工具的名字可以追到磁盘分支或启动名单。已将恢复后启用的原装 ls 接到目录枚举及各条 stat 请求。[目录资源授权](../security-catalog/PiListAuthority.lean) 会话目录只决定相对路径的解析基准，账户权限由操作系统执行。对 DSH，默认 Web 四份预设的插件声明已逐行抽取，后台任务的取消已接到原装 jobs-local 的所有者检查与生产者回调。Host 自身的注册、动态产生的实现及尚未建模的工具体仍影响整体 P1 的验收。[恢复后的资源请求](../security-catalog/PiRestoredResources.lean) · [预设声明](../security-catalog/WebPresetAuthority.lean) · [后台任务授权](../security-catalog/JobAuthority.lean)
 
+### P1 的 PowerShell 和持久终端路径
+
+- Pi 的原装 `powershell` 在恢复后的模型和嵌套入口共用同一个注册与授权定理。Windows 会先发起 `where` 查询并探测候选文件，再检查超时、取消和工作目录。解释器选择成功后，提交给进程接口的程序、参数数组、命令和目录都有对应结论。非 Windows 的这条路径没有查询或启动请求。源码对照覆盖同名原装工具正常进入、工具未激活、最终拒绝、参数错误和取消等情况。模型中的系统查询结果和 Windows 路径原语来自宿主。输出截断产生的临时文件属于另一类资源。[注册与拒绝定理](../security-catalog/PiBuiltinDispatch.lean) · [解释器与命令行定理](../security-catalog/PiPowerShellAuthority.lean)
+- DSH 的 `minimal` 预设在非 Windows 声明持久 Bash，在 Windows 声明持久 PowerShell。发送、读取、发信号和关闭都先按终端 ID 找到记录，再比较 Agent 对象身份。原装工具的首个命令发送从批次槽位、该槽位的授权和 Agent 引用接到本地 PTY 的 `terminal.write`。Lean 核对了目标终端、包装后的文本和提交用的回车。写入前异步检查返回时还须由同一个操作持有发送位置。这里覆盖模型命令输入；终端创建和清理、Bash 初始化写入、模拟器自动应答仍需各自的交付定理。该组合以工具查找结果、回调正常到达和宿主对象身份映射为观察量。[所有权检查](../security-catalog/TerminalAccess.lean) · [终端输入](../security-catalog/PersistentInput.lean)
+
 ## 证据与边界
 
 [提取器](extract.cjs) 校验源文件 SHA-256，读取 TypeScript AST 中的返回标签、分支条件、调度出口和实际调用点，把一次调用的控制流投影为 LemmaScript 支持的纯函数。LemmaScript 生成 Lean 定义，Lean 检查定理。提取器、调度槽与一次调用的对应、回调与异常的抽象是受信部分；这里尚无完整 TypeScript 语义到该投影的精化证明。

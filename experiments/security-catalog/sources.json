@@ -424,5 +424,11 @@
   "@anthropic-ai/sdk:0.129.0": "d5696e9c8459b49a97d0daa9e2fba1e283ceb0cf9a8d206f88875ccb3eb23379",
   "dsh:packages/jobs/jobs-local/src/index.ts": "bed9b709090b1d4913a35400477852c494c2eca170a1fefdd7f90fd71ea76982",
   "dsh:packages/jobs/tool-jobs/src/index.ts": "e5843388c72bf0f6e09662d72630b9bcd72714117f3be7d4c136568d2bff005c",
-  "pi:packages/coding-agent/src/core/tools/ls.ts": "b8a7d1c020293a9087d43eb292052ecc4101c3be039ca1165063f8a03a763b34"
+  "pi:packages/coding-agent/src/core/tools/ls.ts": "b8a7d1c020293a9087d43eb292052ecc4101c3be039ca1165063f8a03a763b34",
+  "pi:packages/coding-agent/src/utils/shell.ts": "58802731f421e872fec8c5ad9c623c55198fa9d270d567c87b283f050cd5a758",
+  "pi:packages/coding-agent/src/core/tools/powershell.ts": "4eb47ec993011120960d73985c4d51ae40a3df91e95d76792100c2f0fe2b434e",
+  "dsh:packages/terminal/terminal/src/index.ts": "6d0cb1c1119c0d1e9ee61b4f5c8d65b8654dda79c55dfbd37f03170c340e903f",
+  "dsh:packages/shell/tool-bash-persistent/src/index.ts": "34931b9070ab7c7b51aad6f0e6fe0d47136225f8feb1a3b3aa6d640b069b1464",
+  "dsh:packages/shell/tool-pwsh-persistent/src/index.ts": "b0092a4d5634266e90055543a56bccc197561ece44a3d1a650c09b7db1b2863d",
+  "dsh:packages/terminal/terminal-bash/src/session.ts": "f6fe872615650f580a6bf0351f61e3f18f8d310576bd64c88ab248ebd0e0ee54"
 }

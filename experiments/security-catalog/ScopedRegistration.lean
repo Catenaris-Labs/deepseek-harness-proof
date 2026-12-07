@@ -176,7 +176,9 @@ private theorem nearest_member (global : Option (ToolScope.Registration α)) (la
       | some x => exact .inr ⟨l,by simp,by simpa [h] using old⟩
     · exact .inr ⟨x,List.mem_cons_of_mem _ mem,hit⟩
 
-private theorem lookup_member (scopeFor : Nat → Option Nat) (edits : List Edit)
+/-- Recover the layer supplying the actual registration, across local shadowing,
+    inherited filters, ancestors and global registrations. -/
+theorem lookup_member (scopeFor : Nat → Option Nat) (edits : List Edit)
     (chain : Chain) (child : Nat) (filters : List ToolScope.Filter) (key : String)
     (r : ToolScope.Registration StepAdmission.Identity) (seen : lookup scopeFor edits chain child filters key = some r) :
     ∃ whereAt, (whereAt = some child ∨ whereAt = none ∨ ∃ item ∈ chain, whereAt = some item.1) ∧

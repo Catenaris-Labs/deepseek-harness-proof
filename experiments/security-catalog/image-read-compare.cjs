@@ -80,4 +80,5 @@ async function run(){
   fs.writeFileSync(path.join(out,"ImageReadObservations.lean"),lines.join("\n")+"\n");
   console.log(count+" read_image comparisons, "+streams+" stream calls and "+saves+" attachment submissions");
 }
-run().catch(e=>{console.error(e);process.exitCode=1;});
+module.exports = {register};
+if (require.main === module) run().catch(e=>{console.error(e);process.exitCode=1;});

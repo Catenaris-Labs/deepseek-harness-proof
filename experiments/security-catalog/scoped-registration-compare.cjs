@@ -104,6 +104,7 @@ async function compare(events, number) {
   raw.layers=layers;
   const services=contexts.map(ctx=>trace.getTraceable(ctx,raw));
   if(number===0)await require("./dynamic-tools-compare.cjs")({out,moduleFrom,from,file,methods,trace,rawService:raw,contexts,services,keys,layers,scoped,Context,toolSchema:{...toolSchema,...schema}});
+  if(number===0)await require("./image-registration-compare.cjs")({out,keys,services,layers,toolSchema});
   const handles=new Map(), registrations=new WeakMap(), definitions=new Map(), steps=[];
   const child=keys.get(11), key="alpha", terms=[];
   // Reuse the original definition object on deliberately repeated registrations.

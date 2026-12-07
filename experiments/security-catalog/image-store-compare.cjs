@@ -20,7 +20,7 @@ const tmp = path.posix.join(rootDir,"tmp",uuid);
 const lines = ["import ImageStoreAuthority","open HarnessSecurity.ImageStoreAuthority HarnessSecurity.ImageStoreIR",
   "open HarnessSecurity.ImageStoreProgram","private def backend : Store :=",
   '  ⟨"/dsh",'+q(uuid)+',String.intercalate "/",fun _ => '+q(hash)+',8,fun _ => some "image/png",fun _ _ => some [91,92,93]⟩'];
-async function trial(mode) {
+function memoryStore(mode) {
   let trace = [], operands = [], stageBytes;
   function record(op,resource,reply="ok") {
     trace.push("(."+op+",."+reply+")");
@@ -66,6 +66,10 @@ async function trial(mode) {
   const Service = methods(api,["saveImage"],bindings);
   const service = Object.assign(new Service(),{root:rootDir,compression:{run:f=>f()},
     imageLimits:{maxImageBytes:8},normalizationPolicy:{}});
+  return {service,trace,operands};
+}
+async function trial(mode) {
+  const {service,trace,operands} = memoryStore(mode);
   const input = {data:original,mediaType:mode==="wrongMedia"?"image/jpeg":"image/png",name:"label.jpg"};
   if (mode==="empty") input.data=Buffer.alloc(0);
   let ref, error;
@@ -90,7 +94,8 @@ async function trial(mode) {
     lines.push("#guard "+ops+" == HarnessSecurity.ImageStoreTrace.publication "+(mode==="existing"));
   }
 }
-(async()=>{
+module.exports = {memoryStore,hash,uuid};
+if (require.main === module) (async()=>{
   const modes=["new","existing","empty","wrongMedia","stagingDir","write","flush","objectDir","link","checksum","protect","syncShard","syncObjects"];
   for (const m of modes) await trial(m);
   fs.writeFileSync(path.join(out,"ImageStoreObservations.lean"),lines.join("\n")+"\n");

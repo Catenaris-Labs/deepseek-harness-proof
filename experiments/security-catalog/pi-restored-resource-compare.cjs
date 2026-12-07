@@ -13,8 +13,9 @@ module.exports = async function compare({compiler, pi, out, managers, root, loop
     const tree = file("coding-agent/src/core/tools/" + name + ".ts");
     return load(tree.statements.filter(n => !ts.isImportDeclaration(n)).map(n => n.getText()).join("\n"), symbol, bindings);
   };
-  const queue = source("file-mutation-queue", "withFileMutationQueue", {resolve: path.resolve, realpath: async p => p});
-  const lines = ["import PiListAuthority", "open HarnessSecurity PiRestoredResources PiInvocation",
+  const realpaths = [];
+  const queue = source("file-mutation-queue", "withFileMutationQueue", {resolve: path.resolve, realpath: async p => {realpaths.push(p);return p;}});
+  const lines = ["import PiRestoredDispatch","import PiListAuthority", "open HarnessSecurity PiRestoredResources PiInvocation",
     'private def sess : PiStockSession.Session := ⟨"/session",fun f => (PiStockFactories.base.map Prod.snd).idxOf f,fun _ => 1⟩',
     'private def host : PiStockSession.Host := {',
     '  paths := ⟨false,"",id,(· ++ ·),fun _ => none,fun p => p.startsWith "/",String.intercalate "/",fun _ => "/session"⟩',
@@ -34,6 +35,7 @@ module.exports = async function compare({compiler, pi, out, managers, root, loop
     const payload = fs.readFileSync(path.join(root, leaf + ".jsonl"), "utf8");
     lines.push("private def parts" + leaf + " := [" + q(payload.slice(0, 87)) + ".toList," + q(payload.slice(87)) + ".toList]");
     for (const nested of [false, true]) for (const veto of [false, true]) {
+      realpaths.length=0;
       const requests = [];
       const make = source("write", "createWriteToolDefinition", {
         Type: {Object: properties => ({type:"object",properties,required:Object.keys(properties)}), String: () => ({type:"string"})},
@@ -64,6 +66,9 @@ module.exports = async function compare({compiler, pi, out, managers, root, loop
         ' ⟨"write",0,' + q(nested ? "parent/1" : "slot") + '⟩ ⟨false,true,true,false,' + veto +
         ',false⟩ ⟨fun _ x => some x,fun _ _ => some 1⟩ true host';
       lines.push("#guard writes (" + term + ") == some [" + requests.join(",") + "]");
+      assert.ok(realpaths.length<=1);
+      lines.push("#guard ("+term+").bind (PiRestoredDispatch.writeKey sess host true) == "+
+        (realpaths.length?"some "+q(realpaths[0]):"none"));
       assert.equal(requests.length, !veto && s.getActiveToolNames().includes("write") ? 2 : 0);
       checks++;
     }
@@ -102,6 +107,7 @@ module.exports = async function compare({compiler, pi, out, managers, root, loop
       ',false⟩ ⟨fun _ x => some x,fun _ _ => some 1⟩ true host';
     lines.push("#guard otherDefinition (" + term + ") == " + (entries.length ? "some "+entries[0].token : "none"));
   }
+  await require("./pi-restored-dispatch-compare.cjs")({root,managers,lines,loop,env,fixture});
   const lsRel = "packages/coding-agent/src/core/tools/ls.ts";
   const lsBytes = fs.readFileSync(path.join(pi,lsRel));
   assert.equal(require("node:crypto").createHash("sha256").update(lsBytes).digest("hex"),

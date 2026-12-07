@@ -50,22 +50,46 @@ def resume (cfg : Config) (s : Session) (extra : List Tool) (newActive : String 
   let back ← branch disk fuel
   return observe cfg s extra (origin (policy cfg s extra newActive) initial back.reverse route) c g codec ready h
 
-private theorem listed (cfg : Config) (s : Session) (extra : List Tool) (newActive : String → Bool)
-    (initial : List String) (rows : List Json) (route : Route) (k : Kind)
-    (direct : cfg.exposure k.name = "direct")
-    (admitted : PiEditAuthority.permittedName cfg (base s ++ extra) k.name
+theorem direct_requested (cfg : Config) (s : Session) (extra : List Tool) (newActive : String → Bool)
+    (initial : List String) (rows : List Json) (route : Route) (key : String)
+    (direct : cfg.exposure key = "direct")
+    (admitted : PiEditAuthority.permittedName cfg (base s ++ extra) key
       (origin (policy cfg s extra newActive) initial rows route)) :
-    k.name ∈ (lists (policy cfg s extra newActive) initial rows).2 := by
+    key ∈ (lists (policy cfg s extra newActive) initial rows).2 := by
   cases route with
   | model scheduler => exact admitted.1
   | nested =>
     have callable := (pi_callable_cases ..).mp admitted
-    have member : k.name ∈ (active (policy cfg s extra newActive) initial rows).map Tool.name := by
+    have member : key ∈ (active (policy cfg s extra newActive) initial rows).map Tool.name := by
       simpa [direct] using callable
     obtain ⟨t, mem, name⟩ := List.mem_map.mp member
-    obtain ⟨key, requestedName, _, hit⟩ := (model_tool_iff ..).mp mem
+    obtain ⟨requestedKey, requestedName, _, hit⟩ := (model_tool_iff ..).mp mem
     have same := ((registered_iff ..).mp hit).2.1
     simpa only [← same, name] using requestedName
+
+/-- For any of the eight direct builtins, a replayed name must come from the
+    selected transcript branch, even if other registrations auto-activate. -/
+theorem builtin_from_branch (cfg : Config) (s : Session) (extra : List Tool) (auto : String → Bool)
+    (initial : List String) (rows : List Json) (route : Route) (key : String)
+    (builtin : key ∈ PiStockFactories.base.map Prod.fst) (direct : cfg.exposure key = "direct")
+    (permitted : PiEditAuthority.permittedName cfg (base s ++ extra) key
+      (origin (policy cfg s extra auto) initial rows route)) :
+    let delta := rows.filterMap systemDelta
+    (delta = [] ∧ key ∈ initial) ∨ (delta ≠ [] ∧ key ∈ recorded delta) := by
+  intro delta
+  have requestedKey := direct_requested cfg s extra auto initial rows route key direct permitted
+  by_cases empty : delta = []
+  · exact Or.inl ⟨empty,by simpa [lists,←show delta = rows.filterMap systemDelta from rfl,empty] using requestedKey⟩
+  · have has : delta.isEmpty = false := by simpa using empty
+    have source : key ∈ recorded delta ∨ key ∈ additions (policy cfg s extra auto) delta := by
+      simpa only [lists,←show delta = rows.filterMap systemDelta from rfl,has,Bool.false_eq_true,ite_false,
+        requested,List.foldl_nil,List.mem_append] using requestedKey
+    refine Or.inr ⟨empty,source.resolve_right ?_⟩
+    intro added
+    have enabled := (List.mem_filter.mp added).2
+    change Pure.prtNew ((mentioned delta).contains key) ((PiStockFactories.base.map Prod.fst).contains key)
+      (auto key) = true at enabled
+    simp [Pure.prtNew,builtin] at enabled
 
 /-- Names in a transcript never confer the identity of an executable object.
     For each of the four original factories the recorded-name alternative is
@@ -88,21 +112,8 @@ theorem resource_from_file (cfg : Config) (s : Session) (extra : List Tool) (new
   obtain ⟨back, branchOk, result⟩ := Option.bind_eq_some_iff.mp rest
   have hit := Option.some.inj result
   obtain ⟨name, impl, id, permitted, args, _, gate, _, effects⟩ := stock_authority _ _ _ _ _ _ _ _ _ _ _ _ hit
-  have names := listed cfg s extra newActive initial back.reverse route k direct (name ▸ permitted)
-  refine ⟨disk, back, diskOk, branchOk, ?_, name, impl, id, args, gate, effects⟩
-  by_cases empty : back.reverse.filterMap systemDelta = []
-  · exact Or.inl ⟨empty, by simpa [lists, empty] using names⟩
-  · have builtin : (PiStockFactories.base.map Prod.fst).contains k.name = true := by cases k <;> decide
-    have notEmpty : (back.reverse.filterMap systemDelta).isEmpty = false := by simpa using empty
-    have source : k.name ∈ recorded (back.reverse.filterMap systemDelta) ∨
-        k.name ∈ additions (policy cfg s extra newActive) (back.reverse.filterMap systemDelta) := by
-      simpa only [lists, notEmpty, Bool.false_eq_true, ite_false, requested, List.foldl_nil, List.mem_append] using names
-    refine Or.inr ⟨empty, source.resolve_right ?_⟩
-    intro added
-    have selected := (List.mem_filter.mp added).2
-    change Pure.prtNew ((mentioned (back.reverse.filterMap systemDelta)).contains k.name)
-      ((PiStockFactories.base.map Prod.fst).contains k.name) (newActive k.name) = true at selected
-    rw [builtin] at selected
-    simp [Pure.prtNew] at selected
+  have builtin : k.name ∈ PiStockFactories.base.map Prod.fst := by cases k <;> decide
+  exact ⟨disk,back,diskOk,branchOk,builtin_from_branch cfg s extra newActive initial back.reverse route k.name
+    builtin direct (name ▸ permitted),name,impl,id,args,gate,effects⟩
 
 end HarnessSecurity.PiRestoredResources

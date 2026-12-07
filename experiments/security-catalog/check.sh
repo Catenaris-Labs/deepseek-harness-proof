@@ -450,6 +450,10 @@ compile_module PtyPolicySource
 compile_module PtyProvider
 cp "$here/LiveGuards.lean" .
 compile_module LiveGuards
+cp "$here/P1Verdict.lean" .
+compile_module P1Verdict
+cp "$here/P1Inventory.lean" .
+compile_module P1Inventory
 node "$here/live-guards-compare.cjs" "$lsc" "$root/upstream" "$work"
 # Catch any new or overwritten projection produced after the proof input set was frozen.
 shasum -a 256 ./*.ts > final-projection-inputs.sha256
@@ -567,6 +571,8 @@ done
   echo 'import PtyProvider'
   echo 'import PtyArgRefinement'
   echo 'import JobAuthority'
+  echo 'import P1Verdict'
+  echo 'import P1Inventory'
   echo 'import ImageRegistryLink'
   echo 'import PiEditNode'
   echo 'import PiRestoredDispatch'
@@ -796,6 +802,8 @@ done
   awk '/^theorem / {print "#print axioms HarnessSecurity.ImageStoreTrace." $2}' ImageStoreTrace.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.ImageStoreAuthority." $2}' ImageStoreAuthority.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.ImageRegistration." $2}' ImageRegistration.lean
+  for thm in of_coverage Pi.fresh_iff Pi.fresh_write Dsh.write_scope Dsh.approved_write; do echo "#print axioms HarnessSecurity.P1Verdict.$thm"; done
+  awk '/^theorem / {print "#print axioms HarnessSecurity.P1Inventory." $2}' P1Inventory.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.ImageRegistryLink." $2}' ImageRegistryLink.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.PiEditNode." $2}' PiEditNode.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.PiRestoredDispatch." $2}' PiRestoredDispatch.lean

@@ -222,6 +222,7 @@ async function lateAbort(){
 }
 async function main(){
   await loadRuntime();registryCases();
+  await require("./pi-search-grant-compare.cjs")({compiler,pi,out,loop,env,fixture});
   await require("./pi-restore-tools-compare.cjs")({compiler,pi,out,loop,env,fixture});
   for(const change of ["keep","replace","deactivate"])await queuedNested(change);
   await require("./pi-tool-policy-compare.cjs")({compiler,pi,out,env,fixture,loop});

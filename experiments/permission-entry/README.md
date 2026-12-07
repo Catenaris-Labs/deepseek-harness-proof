@@ -25,10 +25,13 @@
 
 ### P1 的搜索、PowerShell 和持久终端路径
 
-- 方法 `createAllToolDefinitions` 返回八个原装定义。Lean 从实际进入分派的定义反推注册历史：命中后来注册的定义，或者命中八个原装定义中的某一个。以无额外注册的注册表恢复会话时，文件能改变启用名单，不能凭空产生第九个定义。实际 Pi CLI 还随附 `llama.cpp`、`codemode`、`tool-search`、`mcp` 四个扩展工厂。已核对其中 `codemode` 和 `tool_search` 两个工具的原始声明均为默认不激活、仅对模型可见；即使恢复的名单含有它们，保留这一可见性时，嵌套调用也无法进入。模型入口的扩展实现和 MCP 动态注册仍须单独覆盖。[注册表覆盖定理](../security-catalog/PiRegistryCoverage.lean)
+- 方法 `createAllToolDefinitions` 返回八个原装定义。Lean 从实际进入分派的定义反推注册历史：命中后来注册的定义，或者命中八个原装定义中的某一个。以无额外注册的注册表恢复会话时，文件能改变启用名单，不能凭空产生第九个定义。实际 Pi CLI 还随附 `llama.cpp`、`codemode`、`tool-search`、`mcp` 四个扩展工厂。已核对其中 `codemode` 和 `tool_search` 两个工具的原始声明均为默认不激活、仅对模型可见；即使恢复的名单含有它们，保留这一可见性时，嵌套调用也无法进入。下文覆盖模型入口的工具搜索。代码执行扩展与 MCP 动态注册仍需单独覆盖。[注册表覆盖定理](../security-catalog/PiRegistryCoverage.lean)
 - Pi 的原装 `grep` 和 `find` 在同一权限入口之后分别启动 `rg` 和 `fd`。从有效恢复分支可追到工具对象、通过校验的参数、最终钩子、可执行程序来源、完整参数数组和启动目录。搜索目录时 `rg` 在该目录中搜索 `.`；文件查询直接传文件路径；`fd` 把搜索根目录放在最后一个参数，启动时继承 Pi 进程目录。源码对照记录了缓存检查、PATH 版本探测、目录检查和搜索进程请求，也覆盖检查途中取消。安装器目前只建模到调用与返回路径，安装过程中的网络和磁盘操作尚待连接。系统路径原语、JS 数值转换和宿主 IO 结果仍是输入。[搜索进程授权定理](../security-catalog/PiSearchAuthority.lean)
 - Pi 的原装 `powershell` 在恢复后的模型和嵌套入口共用同一个注册与授权定理。Windows 会先发起 `where` 查询并探测候选文件，再检查超时、取消和工作目录。解释器选择成功后，提交给进程接口的程序、参数数组、命令和目录都有对应结论。非 Windows 的这条路径没有查询或启动请求。源码对照覆盖同名原装工具正常进入、工具未激活、最终拒绝、参数错误和取消等情况。模型中的系统查询结果和 Windows 路径原语来自宿主。输出截断产生的临时文件属于另一类资源。[注册与拒绝定理](../security-catalog/PiBuiltinDispatch.lean) · [解释器与命令行定理](../security-catalog/PiPowerShellAuthority.lean)
 - DSH 的 `minimal` 预设在非 Windows 声明持久 Bash，在 Windows 声明持久 PowerShell。发送、读取、发信号和关闭都先按终端 ID 找到记录，再比较 Agent 对象身份。原装工具的首个命令发送从批次槽位、该槽位的授权和 Agent 引用接到本地 PTY 的 `terminal.write`。Lean 核对了目标终端、包装后的文本和提交用的回车。写入前异步检查返回时还须由同一个操作持有发送位置。这里覆盖模型命令输入；终端创建和清理、Bash 初始化写入、模拟器自动应答仍需各自的交付定理。该组合以工具查找结果、回调正常到达和宿主对象身份映射为观察量。[所有权检查](../security-catalog/TerminalAccess.lean) · [终端输入](../security-catalog/PersistentInput.lean)
+
+- Pi 的模型调用原装 `tool_search` 后，搜索从当前候选里挑名字，真正写入 `agent.state.tools` 时，接收这次调用的会话会再查自己的注册表和启用权限。Lean 证明写入的每个工具都通过这次复查，并追踪扩展运行时实际绑定到哪个会话。源码对照直接记录名单赋值，包括绑定换到另一会话和赋值后重建提示词抛错。排名分数、挂钩及宿主操作的结果仍用模型输入表达。[名单授权](../security-catalog/PiSearchGrant.lean) · [会话绑定与恢复入口](../security-catalog/PiSearchGrantBinding.lean)
+- DSH 持久终端创建时按所有者的会话选择沙箱模式。对于已接入事件系统并安装拦截器的会话，只要该 Agent 正在创建终端或仍持有终端，每次追加都保持此前的有效模式。一次批量追加里只要含有被拒的模式变更，整批都不会写入日志。证明要求各次检查时活动持续存在；进程启动时使用的沙箱参数还需单独追踪。[终端模式定理](../security-catalog/PtyMode.lean)
 
 ## 证据与边界
 

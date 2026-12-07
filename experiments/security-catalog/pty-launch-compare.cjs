@@ -144,4 +144,5 @@ async function run(){
   fs.writeFileSync(path.join(out,"PtyLaunchObservations.lean"),lines.join("\n")+"\n");
   console.log("168 batch-to-subprocess cases, "+submits+" provider requests, "+allocations+" captured node-pty calls");
 }
-run().catch(e=>{console.error(e);process.exitCode=1;});
+module.exports={backend,Terminal,nativeAllocator,runSlot};
+if (require.main===module) run().catch(e=>{console.error(e);process.exitCode=1;});

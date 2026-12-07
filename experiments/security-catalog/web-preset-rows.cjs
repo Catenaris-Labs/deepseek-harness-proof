@@ -13,8 +13,9 @@ module.exports = function extract(root, out, visit) {
   assert.equal(req(path.join(lib, "package.json")).version, "2.9.0");
   const yaml = req(lib), base = "packages/bundle/web-app/";
   function read(relative) {
-    const bytes = fs.readFileSync(path.join(root, base, relative));
-    assert.equal(createHash("sha256").update(bytes).digest("hex"), pins["dsh:" + base + relative], relative);
+    const key = path.posix.join(base, relative);
+    const bytes = fs.readFileSync(path.join(root, key));
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), pins["dsh:" + key], key);
     return bytes.toString();
   }
   function parse(file) {
@@ -57,6 +58,21 @@ module.exports = function extract(root, out, visit) {
       walk(row.config.id, row.config.plugins, [], []);
     }
   }
+  const hostPatch=parse(host.slice(2));
+  const registryRows=hostPatch.flatMap(p=>p.insert??[]).filter(r=>r.id==="agent-preset-registry");
+  assert.equal(registryRows.length,1);
+  const [registry]=registryRows;
+  assert.equal(registry.name,"@deepseek-ai/dsh-agent-preset-registry");
+  assert.equal(registry.disabled,undefined);
+  assert.ok(ids.includes(registry.config.default));
+  const basePatch = parse("../base/cordis.patch.yml");
+  const attachments = basePatch.flatMap(p => p.insert ?? []).filter(r => r.id === "attachment-local");
+  assert.equal(attachments.length,1);
+  assert.equal(attachments[0].disabled,undefined);
+  assert.ok(!hostPatch.some(p=>p.id===attachments[0].id||(p.insert??[]).some(r=>r.id===attachments[0].id)));
+  fs.writeFileSync(path.join(out,"WebDefaultAgent.lean"),["namespace HarnessSecurity.WebDefaultAgent",
+    "def preset := "+quote(registry.config.default),"def attachmentProvider := "+quote(attachments[0].name),
+    "end HarnessSecurity.WebDefaultAgent",""].join("\n"));
   fs.writeFileSync(path.join(out, "WebPresetRows.lean"), [
     "namespace HarnessSecurity.WebPresetRows",
     "inductive Guard | never | posix | windows | profileContext deriving DecidableEq",

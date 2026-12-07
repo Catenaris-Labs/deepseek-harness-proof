@@ -403,6 +403,9 @@ compile_module ImageStoreIR
 compile_module ImageStoreProgram
 compile_module ImageStoreTrace
 compile_module ImageStoreAuthority
+cp "$here/ImagePresetAuthority.lean" .
+compile_module WebDefaultAgent
+compile_module ImagePresetAuthority
 node "$here/job-authority-compare.cjs" "$lsc" "$root/upstream" "$work"
 cp "$here/JobAuthority.lean" .
 compile_module JobSource
@@ -554,6 +557,7 @@ done
   echo 'import PtyProvider'
   echo 'import PtyArgRefinement'
   echo 'import JobAuthority'
+  echo 'import ImagePresetAuthority'
   echo 'import ImageStoreAuthority'
   echo 'import PiWriteLookup'
   echo 'import ImageReadAuthority'
@@ -778,6 +782,7 @@ done
   awk '/^theorem / {print "#print axioms HarnessSecurity.ImageStoreIR." $2}' ImageStoreIR.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.ImageStoreTrace." $2}' ImageStoreTrace.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.ImageStoreAuthority." $2}' ImageStoreAuthority.lean
+  awk '/^theorem / {print "#print axioms HarnessSecurity.ImagePresetAuthority." $2}' ImagePresetAuthority.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.PiWriteLookup." $2}' PiWriteLookup.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.ImageReadAuthority." $2}' ImageReadAuthority.lean
   awk '/^theorem / {print "#print axioms HarnessSecurity.WebFsSurface." $2}' WebFsSurface.lean

@@ -5,6 +5,7 @@ const path = require("node:path");
 const assert = require("node:assert/strict");
 const [compiler,root,out] = process.argv.slice(2);
 require("./extract-schedule-authority.cjs")(compiler,root,out);
+require("./web-preset-rows.cjs")(root,out);
 const {file,load,methods,declarations}=require("./source-fixture.cjs")(compiler,root);
 const {ts}=require("../lemmascript-catalog/source.cjs")(compiler);
 const {Slot}=require("./native-approval-fixture.cjs")(compiler,root);

@@ -21,6 +21,8 @@
 
 两侧的源码投影均有差分证据。整条 P1 的验收还要求说明源码中的每种相关执行如何落入这些定理；单个投影的编译成功、模型之间的等式及一组运行对照，分别只能证明各自覆盖的环节。
 
+对 Pi 普通及嵌套调用，恢复后四个原装直接工具的名字可以追到磁盘分支或启动名单。已将恢复后启用的原装 ls 接到目录枚举及各条 stat 请求。[目录资源授权](../security-catalog/PiListAuthority.lean) 会话目录只决定相对路径的解析基准，账户权限由操作系统执行。对 DSH，默认 Web 四份预设的插件声明已逐行抽取，后台任务的取消已接到原装 jobs-local 的所有者检查与生产者回调。Host 自身的注册、动态产生的实现及尚未建模的工具体仍影响整体 P1 的验收。[恢复后的资源请求](../security-catalog/PiRestoredResources.lean) · [预设声明](../security-catalog/WebPresetAuthority.lean) · [后台任务授权](../security-catalog/JobAuthority.lean)
+
 ## 证据与边界
 
 [提取器](extract.cjs) 校验源文件 SHA-256，读取 TypeScript AST 中的返回标签、分支条件、调度出口和实际调用点，把一次调用的控制流投影为 LemmaScript 支持的纯函数。LemmaScript 生成 Lean 定义，Lean 检查定理。提取器、调度槽与一次调用的对应、回调与异常的抽象是受信部分；这里尚无完整 TypeScript 语义到该投影的精化证明。

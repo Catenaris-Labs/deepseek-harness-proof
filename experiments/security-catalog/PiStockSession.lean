@@ -113,6 +113,40 @@ def observe (cfg : Config) (s : Session) (extra : List Tool) (origin : PiStockRe
     | some k, none => .stock k e (resources s h k e.args)
     | _, _ => .other e
 
+def Outcome.entry : Outcome → Option PiInvocation.Entry
+  | .stopped => none
+  | .stock _ e _ | .other e => some e
+
+theorem observed_entry (cfg : Config) (s : Session) (extra : List Tool) (origin : PiStockRead.Origin)
+    (c : Call) (g : Gates) (codec : Codec) (ready : Bool) (h : Host) :
+    (observe cfg s extra origin c g codec ready h).entry =
+      enter (PiStockRead.sourceTools cfg (base s ++ extra) origin).1
+        (PiStockRead.sourceTools cfg (base s ++ extra) origin).2 c g codec ready := by
+  cases en : enter (PiStockRead.sourceTools cfg (base s ++ extra) origin).1
+      (PiStockRead.sourceTools cfg (base s ++ extra) origin).2 c g codec ready with
+  | none => simp only [observe, en, Outcome.entry]
+  | some e =>
+    cases nm : kinds.find? (fun x => x.name == c.name) <;>
+      cases ex : extra.reverse.find? (fun t => t.name == c.name) <;>
+      simp only [observe, en, nm, ex, Outcome.entry]
+
+theorem all_entries_authorized (cfg : Config) (s : Session) (extra : List Tool) (origin : PiStockRead.Origin)
+    (c : Call) (g : Gates) (codec : Codec) (ready : Bool) (h : Host) (e : PiInvocation.Entry)
+    (observed : (observe cfg s extra origin c g codec ready h).entry = some e) :
+    registry cfg (base s ++ extra) c.name = some e.tool ∧
+    PiEditAuthority.permittedName cfg (base s ++ extra) c.name origin ∧ e.id = c.id ∧
+    (∃ raw, codec.prepare e.tool c.raw = some raw ∧ codec.validate e.tool raw = some e.args) ∧
+    (g.hook = true → g.hookReturned = true ∧ g.hookAbort = false ∧ g.blocked = false) := by
+  rw [observed_entry] at observed
+  obtain ⟨_, args, id, _, hook, _⟩ := (enter_iff ..).mp observed
+  cases origin with
+  | model route prior names =>
+    obtain ⟨mem, active, reg⟩ := model_enter_authority _ _ _ _ _ _ _ _ _ _ observed
+    exact ⟨reg, ⟨mem, active⟩, id, args, hook⟩
+  | nested names =>
+    obtain ⟨active, reg⟩ := nested_enter_authority _ _ _ _ _ _ _ _ observed
+    exact ⟨reg, active, id, args, hook⟩
+
 theorem stock_iff (cfg : Config) (s : Session) (extra : List Tool) (origin : PiStockRead.Origin)
     (c : Call) (g : Gates) (codec : Codec) (ready : Bool) (h : Host)
     (k : Kind) (e : PiInvocation.Entry) (requests : List Resource) :

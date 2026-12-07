@@ -195,9 +195,11 @@ open ApprovalLifetime ApprovedWrite FileWrite
 
 /-- One registered stock write continuation. Observable operations include
     a failed link/replace/rename, not just successful publications. -/
-def attempts (e : ApprovalLifetime.Entry WriteArgs) (run : Run) : List Attempt :=
-  ((run.resolveInput e.capture.args.path).toList.flatMap fun t =>
-    publish run.host run.policy t run.intent run.io e.capture.args.content)
+def publishAttempts (args : WriteArgs) (run : Run) : List Attempt :=
+  ((run.resolveInput args.path).toList.flatMap fun t =>
+    publish run.host run.policy t run.intent run.io args.content)
+
+abbrev attempts (e : ApprovalLifetime.Entry WriteArgs) := publishAttempts e.capture.args
 
 def events (id : String) (s : ApprovalLifetime.State WriteArgs) (act : Action WriteArgs)
     (dispatch : Waterfall.Dispatch) (run : Run) : List (Event (ApprovalLifetime.Entry WriteArgs) Attempt) := Id.run do
@@ -211,23 +213,28 @@ def admits (id : String) (s : ApprovalLifetime.State WriteArgs) (act : Action Wr
     id = w.eventId ∧ w.client ∈ t.clients ∧ Approval.accepted {t.question with raw := "allowed-once"} ∧
     Approval.runnable t.stages ∧ e = ⟨s.epoch,t.capture⟩ ∧ e.capture.tool = "write"
 
-def covers (run : Run) (e : ApprovalLifetime.Entry WriteArgs) (a : Attempt) : Prop :=
-  a.content = e.capture.args.content ∧ ∃ initial p, run.resolveInput e.capture.args.path = some initial ∧
+def resourceScope (run : Run) (args : WriteArgs) (a : Attempt) : Prop :=
+  a.content = args.content ∧ ∃ initial p, run.resolveInput args.path = some initial ∧
     run.policy = some p ∧ ((p.mode = "danger-full-access" ∧ a.path = initial.key) ∨
     (p.mode = "workspace-write" ∧ ∃ actual root, run.host.resolve initial.display = some actual ∧
      a.path = actual.key ∧ listedRoot run.host p root ∧ run.host.under a.path root = some true))
 
+abbrev covers (run : Run) (e : ApprovalLifetime.Entry WriteArgs) := resourceScope run e.capture.args
+
 def refused (act : Action WriteArgs) : Prop :=
   ∃ w raw, act = .reply w (.result raw) ∧ raw ≠ "allowed-once"
 
-theorem write_scope (run : Run) (e : ApprovalLifetime.Entry WriteArgs) (a : Attempt)
-    (hit : a ∈ attempts e run) : covers run e a := by
+theorem publish_scope (run : Run) (args : WriteArgs) (a : Attempt)
+    (hit : a ∈ publishAttempts args run) : resourceScope run args a := by
   obtain ⟨t,found,issued⟩ := List.mem_flatMap.mp hit
   obtain ⟨p,target,_,hp,_,_,_,_,path,content,mode⟩ := publication_bound _ _ _ _ _ _ _ issued
   refine ⟨content,t,p,by simpa using found,hp,?_⟩
   rcases mode with ⟨full,rfl⟩ | ⟨workspace,resolved,rs,r,rootsEq,member,under⟩
   · exact Or.inl ⟨full,path⟩
   · exact Or.inr ⟨workspace,target,r,resolved,path,root_origin _ _ _ _ rootsEq member,under⟩
+
+theorem write_scope (run : Run) (e : ApprovalLifetime.Entry WriteArgs) (a : Attempt)
+    (hit : a ∈ attempts e run) : covers run e a := publish_scope run e.capture.args a hit
 
 theorem approved_write (id : String) (s : ApprovalLifetime.State WriteArgs) (act : Action WriteArgs)
     (dispatch : Waterfall.Dispatch) (run : Run) :

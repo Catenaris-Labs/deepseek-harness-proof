@@ -16,9 +16,11 @@
 |---|---|---|
 | Web 宿主的 HTTP / RPC 调用者 | 有身份要求的路由需要通过认证的 Peer；受控 RPC 依描述符检查主体与实参，再交给接收器。 | 有认证与路由局部定理。仍需把默认宿主所有相关接收器与动态注册路径逐一归入有效策略。[身份](../experiments/security-catalog/HostAdmission.lean) · [注册](../experiments/security-catalog/DescriptorRegistry.lean) |
 | 普通模型批次、程序化子调用、恢复后的工具调用 | 当前 Agent 与执行实例、可见定义、策略、必要审批、守卫决定能否进入实际工具体。 | 调度模型中已证最终拒绝阻止进入。还需从默认注册历史、恢复状态和每个真实入口建立覆盖。[入口定理](../experiments/permission-entry/SourcePermissions.lean) · [注册与实际定义](../experiments/security-catalog/ImageRegistration.lean) |
-| 文件工具的原装 `write`，经 Web 审批继续执行 | 对应登记代次、Agent 和工具参数；策略约束每个发布尝试的目标。普通工作区模式需要检查该实际路径位于允许根下。 | `Dsh.approved_write` 将 owner 回答、当前登记、守卫及工作区根接到同一局部判定，覆盖失败的 link/replace/rename 尝试。前提包括正确的审批快照、实际选中原装写工具及本次宿主路径观测；直接允许、临时文件操作和其他文件工具需各自证据。[局部判定](../experiments/security-catalog/P1Verdict.lean) · [路径检查](../experiments/security-catalog/FileWrite.lean) |
+| 原装 `write` 的已调度批次槽位 | 直接放行或审批放行都须通过执行守卫。提权还须得到与该 Agent、调用 ID 和目标模式相符的沙箱批准。 | 已把获胜的原装工具登记、非空文件名、原始内容和有效沙箱策略接到文件发布尝试，涵盖失败返回。Web owner 回复与批次槽位的审批快照仍需在同一次真实调用上对齐。[槽位与文件发布](../experiments/security-catalog/P1WriteDispatch.lean) · [Web 审批](../experiments/security-catalog/P1Verdict.lean) |
 | 文件搜索、图片、进程、任务 | 搜索与图像涉及文件读取，图像还调用附件存储。进程工具交付启动参数；后台任务和定时任务还访问宿主服务。 | 已有具体路径定理。各资源须按自己的后端策略归入总定理；内部附件写入不能套用用户写文件的工作区策略。[图像](../experiments/security-catalog/ImageRegistryLink.lean) · [进程](../experiments/security-catalog/ShellLaunch.lean) · [后台任务](../experiments/security-catalog/JobAuthority.lean) · [定时任务](../experiments/security-catalog/ScheduleReads.lean) |
 | 委托、工作流、技能、计划与目标、交互、Web、Cordis、展示、Office 及条件挂载的插件管理 | 由实际注册的调用者、工具、服务和传参决定资源范围，不能用同名工具的证明代替。 | 登记清单已固定；这些组尚无覆盖其全部受控交付的部署定理。内容、配置或命令类提供者是否可到达受控入口，也须依源码判定，不能仅按包名排除。[默认部署声明](../upstream/packages/bundle/web-app/presets/standard.patch.yml) |
+
+`session_handoff` 还证明，每个发布尝试所用的工作区取自同一 Session 对象，按当前工作目录、会话头目录、部署根的顺序选择。额外根来自配置或该 Session 的有效登记。空历史且未申请提权时，模式为 `workspace-write`。待覆盖的部分包括真实调用提供的 Agent 到 Session 对象绑定、校验后的字段与历史、宿主路径观测，以及发布之前的临时文件操作和随后的记账。[会话策略与写入](../experiments/security-catalog/P1WriteDispatch.lean)
 
 `standard_registration_sites` 将实际抽取的 standard 预设逐行与清单比对，区分操作系统、profileContext 和使用同一个插件包的两处子 Agent 注册。清单共有 27 处启用声明；有 profileContext 时为 28 处。计数单位是预设内的声明位置。Host 的 base/web 包、运行时产生的定义、以及每个工具里的后端请求另需覆盖。[可执行清单](../experiments/security-catalog/P1Inventory.lean)
 
@@ -29,7 +31,7 @@ Pi 以启动它的 OS 账户运行。工具名单与前置钩子决定能否调�
 | 来源与主体 | 生效的策略及最终资源 | 已证与待证 |
 |---|---|---|
 | 新会话的模型调用或嵌套调用 | 会话所选原装定义，经过校验的参数及前置钩子；初始名单为 read、bash、edit、write。 | `Pi.fresh_iff` 对这四个工具的两种来源消去准入和最终否决义务，将模型内剩余问题精确化为各工具可达请求是否满足给定资源策略。[入口判定](../experiments/security-catalog/P1Verdict.lean) |
-| 上一行中的原装 write | 解析同一调用的路径；入队时查询 realpath，回调向其父目录请求 mkdir，向解析出的文件交付内容和编码。 | `Pi.fresh_write` 对这三类请求证明共同判定，包含拒绝、未开始和中途失败。结论为会话能力和实际操作数绑定；文件系统、调度和参数字段按模块中的边界解释。[写入判定](../experiments/security-catalog/P1Verdict.lean) |
+| 新会话的原装 `write` | 入队时查询 `realpath`。回调对目标的父目录发出递归 `mkdir`，再向该文件发出 UTF-8 的 `writeFile`。 | 已证从会话准入到这三类请求及其实际参数，也覆盖拒绝、队列未开始和中途失败。默认委托函数和渲染器展开已对照源码。调度、经校验的字段和宿主路径解析仍有模型边界。[会话准入](../experiments/security-catalog/P1Verdict.lean) · [Node 参数](../experiments/security-catalog/P1PiNativeWrite.lean) |
 | 恢复的普通或嵌套调用、搜索和附带扩展 | 恢复分支上的工具名单、当前注册实例、调用钩子。静态注册含八个原装工具及两个捆绑的模型工具；MCP 连接还可产生动态定义。 | 已有恢复、搜索、进程与文件效果定理。需统一覆盖恢复后选中的每个实现及动态后端；识别出一个工具名不能排除其他资源操作。[恢复分派](../experiments/security-catalog/PiRestoredDispatch.lean) · [MCP](../experiments/security-catalog/PiMcpStart.lean) |
 | 终端预览等工具体以外的受控资源操作 | 显示组件在本地账户下工作。需确定显示入口的调用来源及其资源策略。 | 工具体的最终拒绝性质适用于相应工具调用。独立显示读取要提供自己的授权说明与覆盖证据。[执行与界面边界](../experiments/permission-entry/README.md) |
 

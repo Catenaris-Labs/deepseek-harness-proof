@@ -34,6 +34,58 @@ module.exports = function extract(compiler, pi, out) {
   const mkdir = call(ops,"fsMkdir"), store = call(ops,"fsWriteFile");
   assert.deepEqual(mkdir.arguments.map(text),["dir","{ recursive: true }"]);
   assert.deepEqual(store.arguments.map(text),["path","content",'"utf-8"']);
+  // Resolve the concrete local delegate, including the object spread that
+  // follows execute. Both operations must have a single, known native sink.
+  const renderers = source("core/tools/renderers/write");
+  const spread = factoryFields.filter(ts.isSpreadAssignment);
+  assert.deepEqual(spread.map(f => text(f.expression)),["writeRenderers"]);
+  const presentation = decl(renderers,"writeRenderers").initializer.properties;
+  assert.ok(presentation.every(ts.isMethodDeclaration));
+  assert.deepEqual(presentation.map(f => text(f.name)),["renderCall","renderResult"]);
+  assert.equal(factoryFields.filter(f => f.name && text(f.name) === "execute").length,1);
+  function imported(local) {
+    const spec = only(write, n => ts.isImportSpecifier(n) && n.name.text === local);
+    return [spec.parent.parent.parent.moduleSpecifier.text, (spec.propertyName ?? spec.name).text];
+  }
+  assert.deepEqual(imported("writeRenderers"),["./renderers/write.ts","writeRenderers"]);
+  assert.deepEqual(imported("fsMkdir"),["fs/promises","mkdir"]);
+  assert.deepEqual(imported("fsWriteFile"),["fs/promises","writeFile"]);
+  assert.deepEqual(ops.properties.map(f => text(f.name)),["writeFile","mkdir"]);
+  const [writeDelegate, dirDelegate] = ops.properties.map(f => f.initializer);
+  assert.ok(ts.isArrowFunction(writeDelegate) && ts.isArrowFunction(dirDelegate));
+  assert.equal(writeDelegate.body,store);
+  assert.equal(writeDelegate.parameters.length,2);
+  assert.equal(dirDelegate.parameters.length,1);
+  const chain = dirDelegate.body;
+  assert.ok(ts.isCallExpression(chain) && ts.isPropertyAccessExpression(chain.expression));
+  assert.equal(chain.expression.expression,mkdir);
+  assert.equal(chain.expression.name.text,"then");
+  assert.equal(chain.arguments.length,1);
+  const continuation = chain.arguments[0];
+  assert.ok(ts.isArrowFunction(continuation) && !continuation.parameters.length &&
+    ts.isBlock(continuation.body) && !continuation.body.statements.length);
+  function localOperand(node, parameters, leanNames) {
+    assert.ok(ts.isIdentifier(node));
+    const index = parameters.findIndex(p => ts.isIdentifier(p.name) && p.name.text === node.text);
+    assert.ok(index >= 0, "Unbound native operand " + node.text);
+    return leanNames[index];
+  }
+  const fileArgs = store.arguments.slice(0,2).map(n =>
+    localOperand(n,writeDelegate.parameters,["destination","content"]));
+  const dirArg = localOperand(mkdir.arguments[0],dirDelegate.parameters,["directory"]);
+  const opts = mkdir.arguments[1].properties;
+  assert.equal(opts.length,1);
+  assert.equal(text(opts[0].name),"recursive");
+  assert.ok([ts.SyntaxKind.TrueKeyword,ts.SyntaxKind.FalseKeyword].includes(opts[0].initializer.kind));
+  assert.ok(ts.isStringLiteral(store.arguments[2]));
+  const native = ["import PiStockWrite","namespace HarnessSecurity.PiWriteNativeSource",
+    "inductive Request | realpath (path : String) | mkdir (path : String) (recursive : Bool)",
+    "  | writeFile (path content encoding : String) deriving DecidableEq, Repr",
+    "def delegate : PiStockWrite.Request → Request",
+    "  | .mkdir directory => .mkdir "+dirArg+" "+text(opts[0].initializer),
+    "  | .write destination content _ => .writeFile "+fileArgs.join(" ")+" "+JSON.stringify(store.arguments[2].text),
+    "end HarnessSecurity.PiWriteNativeSource",""];
+  fs.writeFileSync(path.join(out,"PiWriteNativeSource.lean"),native.join("\n"));
   let sample = 0;
   const plan = body.slice(1).map(stmt => {
     if (ts.isReturnStatement(stmt)) {

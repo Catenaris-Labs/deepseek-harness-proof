@@ -430,5 +430,8 @@
   "dsh:packages/terminal/terminal/src/index.ts": "6d0cb1c1119c0d1e9ee61b4f5c8d65b8654dda79c55dfbd37f03170c340e903f",
   "dsh:packages/shell/tool-bash-persistent/src/index.ts": "34931b9070ab7c7b51aad6f0e6fe0d47136225f8feb1a3b3aa6d640b069b1464",
   "dsh:packages/shell/tool-pwsh-persistent/src/index.ts": "b0092a4d5634266e90055543a56bccc197561ece44a3d1a650c09b7db1b2863d",
-  "dsh:packages/terminal/terminal-bash/src/session.ts": "f6fe872615650f580a6bf0351f61e3f18f8d310576bd64c88ab248ebd0e0ee54"
+  "dsh:packages/terminal/terminal-bash/src/session.ts": "f6fe872615650f580a6bf0351f61e3f18f8d310576bd64c88ab248ebd0e0ee54",
+  "pi:packages/coding-agent/src/utils/tools-manager.ts": "9f6050cc2d190e81f7af50d0373fbc074a8b0cb31ff2bed65a59e5875e798724",
+  "pi:packages/coding-agent/src/core/tools/grep.ts": "4fc29730b5721ec9658fc13d5ec93961cc996e815842f15d2fe2d289c13ed91d",
+  "pi:packages/coding-agent/src/core/tools/find.ts": "ecfb9e05efa6086cf58305c87c87c7cd1d0098f6c4b084dca1cf4bd6b491515f"
 }

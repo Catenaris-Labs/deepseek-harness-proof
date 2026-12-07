@@ -21,7 +21,7 @@ module.exports = async function compare({compiler,pi,out,loop,env,fixture}) {
   const bundled=file("coding-agent/src/extensions/tool-search/index.ts");
   const makeExtension=load(declarations(bundled,["createToolSearchExtension"]),"createToolSearchExtension",
     {createToolSearchToolDefinition:makeTool});
-  const lines=["import PiSearchGrantBinding","open HarnessSecurity PiInvocation PiStockSession PiPendingTools PiSearchGrant PiSearchGrantBinding",
+  const lines=["import PiSearchDefaults","open HarnessSecurity PiInvocation PiStockSession PiPendingTools PiSearchGrant PiSearchGrantBinding",
     'private def config : Config := ⟨fun _ => false,false,fun _ => false,false,fun _ => false,fun k => if k == "tool_search" then "model-only" else "deferred"⟩',
     'private def reg (shadow : Bool) : Registration := ⟨[],9,9,if shadow then [⟨"tool_search",99,99⟩] else []⟩',
     'private def live (n : Nat) : Live := ⟨⟨config,[],[⟨"tool_search",9,9⟩,⟨"amber",n,n⟩],fun _ => false⟩,⟨[⟨"tool_search",9,9⟩],[],[]⟩⟩',
@@ -89,6 +89,30 @@ module.exports = async function compare({compiler,pi,out,loop,env,fixture}) {
       trace[0][2].map(([name,n])=>"("+q(name)+","+n+")").join(",")+"])":"none";
     lines.push("#guard keyView ("+term+") == "+expected);
   }
+  const sourceFactory=file("coding-agent/src/core/tools/index.ts").statements.find(n=>n.name?.text==="createAllToolDefinitions");
+  const originals=sourceFactory.body.statements.at(-1).expression.properties.map(p=>p.name.text);
+  const rt=makeRuntime(),runner=Object.assign(new Runner(),{runtime:rt});
+  const ext={path:"builtin:tool-search",sourceInfo:{path:"builtin:tool-search"},tools:new Map()};
+  const activeApi=makeApi(ext,rt,"/fixture",{});
+  makeExtension()(activeApi.api);activeApi.commit();
+  const registered=ext.tools.get("tool_search").definition;
+  const session=env(originals.map((name,i)=>fixture(name,i)),[registered,fixture("codemode",8,{exposure:"model-only"})]).s;
+  Session.prototype._bindExtensionCore.call(session,runner);
+  session.setActiveToolsByName(["tool_search"]);
+  const state=session.agent.state,active=state.tools;
+  let stores=0;
+  Object.defineProperty(state,"tools",{get:()=>active,set:()=>stores++});
+  lines.push('private def staticLive : Live := ⟨⟨{config with exposure := fun k => ((PiSearchDefaults.levels.lookup k).getD "hidden")},[],PiSearchDefaults.levels.map (fun x => ⟨x.1,9,9⟩),fun _ => false⟩,⟨[⟨"tool_search",9,9⟩],[],[]⟩⟩');
+  for(const query of [...originals,"codemode","tool_search"]) {
+    const call={type:"toolCall",id:"static",name:"tool_search",arguments:{query,limit:10}};
+    const batch=await loop.executeToolCalls({tools:active,messages:[]},{content:[call]},
+      {toolExecution:"parallel"},new AbortController().signal,async()=>{});
+    assert.equal(batch.messages.length,1);
+    assert.equal(batch.messages[0].isError,false);
+    assert.deepEqual(batch.messages[0].details.loaded,[]);
+    assert.equal(stores,0);
+    lines.push('#guard (hits staticLive ⟨true,true,10,fun k => k == '+JSON.stringify(query)+',fun _ _ => true⟩).length == '+batch.messages[0].details.loaded.length);
+  }
   fs.writeFileSync(path.join(out,"PiSearchGrantObservations.lean"),lines.join("\n")+"\n");
-  console.log("14 stock tool_search model-call to AgentSession store traces");
+  console.log("14 tool_search binding traces and 10 static catalog model queries");
 };

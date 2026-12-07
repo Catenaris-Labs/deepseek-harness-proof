@@ -52,6 +52,44 @@ assert.equal(apply.body.statements[0].declarationList.declarations[0].initialize
 const array = method(session,"_applyToolLoadout").body.statements;
 assert.equal(array.at(-2).getText(),"this.agent.state.tools = declared;");
 assert.equal(array.at(-1).getText(),"return declared;");
+// Read the exposure from each definition returned by the stock factory.
+const base = decl(pinned("core/tools/index.ts"),"createAllToolDefinitions");
+const properties = base.body.statements.at(-1).expression.properties;
+const defaultExposure = method(session,"_getToolExposure").body.statements[0].expression;
+assert.equal(defaultExposure.left.getText(),"this._toolDefinitions.get(name)?.definition.exposure");
+assert.equal(defaultExposure.operatorToken.kind,ts.SyntaxKind.QuestionQuestionToken);
+assert.ok(ts.isStringLiteral(defaultExposure.right));
+const exposureRows = properties.map(property=>{
+  const key=property.name.text;
+  const src=pinned("core/tools/"+key+".ts");
+  const returned=decl(src,property.initializer.expression.text).body.statements.at(-1).expression;
+  let object=returned;
+  if(ts.isCallExpression(returned)){
+    assert.equal(returned.expression.text,"createShellToolDefinition");
+    object=decl(pinned("core/tools/bash.ts"),"createShellToolDefinition").body.statements.at(-1).expression;
+  }
+  assert.ok(ts.isObjectLiteralExpression(object));
+  const from=key==="powershell"?"bash":key;
+  for(const prop of object.properties) {
+    if(ts.isSpreadAssignment(prop)) {
+      const render=pinned("core/tools/renderers/"+from+".ts");
+      let entries;
+      if(from==="bash"){
+        assert.equal(prop.expression.getText(),"createShellRenderers(config.prompt)");
+        entries=decl(render,"createShellRenderers").body.statements.at(-1).expression;
+      } else {
+        assert.equal(prop.expression.text,from+"Renderers");
+        entries=decl(render,prop.expression.text).initializer;
+      }
+      assert.deepEqual(entries.properties.map(p=>p.name?.text).sort(),["renderCall","renderResult"]);
+    } else assert.ok(prop.name && !ts.isComputedPropertyName(prop.name));
+  }
+  assert.ok(!object.properties.some(p=>p.name?.text==="defaultActive"));
+  const explicit=object.properties.find(p=>p.name?.text==="exposure");
+  if(explicit)assert.ok(ts.isStringLiteral(explicit.initializer));
+  const level=explicit?.initializer.text ?? defaultExposure.right.text;
+  return "("+JSON.stringify(key)+","+JSON.stringify(level)+")";
+});
 const runtime = decl(loader,"createExtensionRuntime");
 const invalidate = only(runtime,n=>ts.isPropertyAssignment(n)&&n.name.text==="invalidate");
 assert.equal(invalidate.initializer.body.statements[0].getText(),"if (state.staleMessage) return;");
@@ -64,5 +102,6 @@ fs.writeFileSync(path.join(out,"PiSearchGrantSource.lean"),[
   "namespace HarnessSecurity.PiSearchGrantSource",
   "def toolName : String := "+JSON.stringify(key.text),
   "def request (active hits : List String) := "+parts.join(" ++ "),
+  "def stockExposure : List (String × String) := ["+exposureRows.join(",")+"]",
   "def defaultStale : String := "+JSON.stringify(assign.right.right.text),
   "end HarnessSecurity.PiSearchGrantSource",""].join("\n"));

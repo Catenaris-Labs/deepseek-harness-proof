@@ -433,5 +433,16 @@
   "dsh:packages/terminal/terminal-bash/src/session.ts": "f6fe872615650f580a6bf0351f61e3f18f8d310576bd64c88ab248ebd0e0ee54",
   "pi:packages/coding-agent/src/utils/tools-manager.ts": "9f6050cc2d190e81f7af50d0373fbc074a8b0cb31ff2bed65a59e5875e798724",
   "pi:packages/coding-agent/src/core/tools/grep.ts": "4fc29730b5721ec9658fc13d5ec93961cc996e815842f15d2fe2d289c13ed91d",
-  "pi:packages/coding-agent/src/core/tools/find.ts": "ecfb9e05efa6086cf58305c87c87c7cd1d0098f6c4b084dca1cf4bd6b491515f"
+  "pi:packages/coding-agent/src/core/tools/find.ts": "ecfb9e05efa6086cf58305c87c87c7cd1d0098f6c4b084dca1cf4bd6b491515f",
+  "pi:packages/coding-agent/src/core/tools/renderers/bash.ts": "d334f18bd44ceb7081afb35795ecc84a8e0215fe13e5bf74049721ca04099e0f",
+  "pi:packages/coding-agent/src/core/tools/renderers/read.ts": "524b4dd080192736d92fc5181ab02b2c1e68a8b208d01cf80a2075aa26c58843",
+  "pi:packages/coding-agent/src/core/tools/renderers/write.ts": "59723b9e77710ef6bef218728bbc585debf53d2320955e7697cbc3e4d1c3bd20",
+  "pi:packages/coding-agent/src/core/tools/renderers/edit.ts": "9f3f6d87ed42ab9a587e751c1299a42af12e6c76848110e8fa7dcbf6852367a8",
+  "pi:packages/coding-agent/src/core/tools/renderers/grep.ts": "8a990da5f4305b0976ad4c245188fbf1fd5e4a3bad69b86c2ffd85bdd1115927",
+  "pi:packages/coding-agent/src/core/tools/renderers/find.ts": "a33591e8193eb2a5591596019676899587f783149434f857eaf331edb8fabe70",
+  "pi:packages/coding-agent/src/core/tools/renderers/ls.ts": "69ef43c9bcc3082b4c7880b0ad2edf4c0605c84fac326a2254e55397b9c81084",
+  "pi:packages/coding-agent/src/core/tools/bash.ts": "71709ee87db2ad4ac75ef8d649c8ccbb841c13a233dd318ef69ed6645ad3cea7",
+  "dsh:packages/subprocess/subprocess-local/src/index.ts": "418d71d3fca82671e2adb7db383d4225c9a6c0847a85519b7bb5367fbf7eb1e0",
+  "dsh:packages/subprocess/subprocess-local/src/shell-activity.ts": "86c0fadc2f61d245ec0b17ef65c333f59d3614433701788504f27e7583181dcf",
+  "dsh:packages/subprocess/subprocess-local/src/linux-scope.ts": "7d86a3f1983f6d78fad4c62d1d8c864da5d4f3c404128700cda0bf6c71b7e8d4"
 }
